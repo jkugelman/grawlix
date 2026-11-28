@@ -33,6 +33,7 @@ import rhymes from './tools/rhymes.js';
 import assonance from './tools/assonance.js';
 import consonance from './tools/consonance.js';
 import stress_shift from './tools/stress_shift.js';
+import spoonerisms from './tools/spoonerisms.js';
 import space_out from './tools/space_out.js';
 import search from './tools/search.js';
 import regex from './tools/regex.js';
@@ -72,6 +73,7 @@ export const TOOLS = {
 
   phone_search,
   rhymes,
+  spoonerisms,
   assonance,
   consonance,
   stress_shift,

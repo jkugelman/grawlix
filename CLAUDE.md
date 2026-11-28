@@ -58,7 +58,7 @@ Design (each doc holds both the user-visible behavior of its area and the whys b
 - [`docs/segmenter.md`](docs/segmenter.md) — **single source of truth for the segmenter**, which guesses where the spaces go in run-together entries: Norvig's algorithm, the wordfreq corpus, every scoring refinement with its measured tradeoff, and the spacing table that Rhymes, Phone search, Initialisms, Optional letters, and the word-relative match modes share.
   Opens with a human-readable overview worth linking to outsiders.
   Read before tuning segmentation.
-- [`docs/phonetics.md`](docs/phonetics.md) — the sound-based tools (Rhymes, Phone search, Stress shift) and their shared CMU pronunciation core: how words are read, Phone search's ARPABET sound dialect and the translation of typed words into it, matching and replace, and the letter–sound alignment behind highlights.
+- [`docs/phonetics.md`](docs/phonetics.md) — the sound-based tools (Rhymes, Phone search, Stress shift, Spoonerisms) and their shared CMU pronunciation core: how words are read, Phone search's ARPABET sound dialect and the translation of typed words into it, matching and replace, and the letter–sound alignment behind highlights.
   Read before touching `engine/phonetics.js`, `phone-*.js`, or any phonetic tool.
 - [`docs/cmu-supplement.md`](docs/cmu-supplement.md) — Grawlix's own pronunciation dictionary layered over CMU: what's in it, the tokens judged to need no entry, and the LLM passes and scripts (`scripts/cmu-supplement/`) for adding to it.
   Read before editing `site/data/cmu-supplement.dict`.

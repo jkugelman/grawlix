@@ -141,8 +141,9 @@ export function buildParamHTML(param, value, toolKey, wiring) {
     const idx = Math.max(0, choices.findIndex(c => c.value.toLowerCase() === cur));
     const ticks = choices.map(c => `<span>${esc(c.label)}</span>`).join('');
     const valuesAttr = ` data-range-values="${esc(choices.map(c => c.value).join(','))}"`;
+    const helpAttr = param.help ? ` data-help="${toolKey}/${param.key}"` : '';
     return `<span class="tool-row-param tool-row-range">${labelHTML}<span class="tool-row-range-wrap">`
-      + `<input type="range" min="0" max="${max}" step="1" value="${idx}"${valuesAttr}${wiring}>`
+      + `<input type="range" min="0" max="${max}" step="1" value="${idx}"${valuesAttr}${helpAttr}${wiring}>`
       + `<span class="tool-row-range-ticks">${ticks}</span>`
       + `</span></span>`;
   }

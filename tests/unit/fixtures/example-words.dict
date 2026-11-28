@@ -1,5 +1,7 @@
 a AH0
 a(2) EY1
+abdomen AE0 B D OW1 M AH0 N
+abdomen(2) AE1 B D AH0 M AH0 N
 actress AE1 K T R AH0 S
 all AO1 L
 amundsen EY1 M AH0 N D S AH0 N
@@ -18,11 +20,14 @@ brown B R AW1 N
 bunny B AH1 N IY0
 cactus K AE1 K T AH0 S
 cake K EY1 K
+cap K AE1 P
 caps K AE1 P S
 carrot K AE1 R AH0 T
 carrot(2) K EH1 R AH0 T
+cat K AE1 T
 chain CH EY1 N
 climb K L AY1 M
+cold K OW1 L D
 cost K AA1 S T
 cost(2) K AO1 S T
 cow K AW1
@@ -31,6 +36,7 @@ cybercrime S AY1 B ER0 K R AY2 M
 daisy D EY1 Z IY0
 darkest D AA1 R K AH0 S T
 deepest D IY1 P AH0 S T
+demo D EH1 M OW0
 diggity D IH1 G AH0 T IY0
 doctor D AA1 K T ER0
 doctor(2) D AO1 K T ER0
@@ -45,7 +51,11 @@ event IH0 V EH1 N T
 event(2) IY0 V EH1 N T
 fire F AY1 ER0
 fire(2) F AY1 R
+flap F L AE1 P
+flat F L AE1 T
 friar F R AY1 ER0
+gain G EY1 N
+gas G AE1 S
 give G IH1 V
 grace G R EY1 S
 grape G R EY1 P
@@ -74,16 +84,22 @@ key K IY1
 kick K IH1 K
 knee N IY1
 know N OW1
+lane L EY1 N
 letter L EH1 T ER0
 letters L EH1 T ER0 Z
+lettuce L EH1 T AH0 S
+light L AY1 T
 lime L AY1 M
 look L UH1 K
 loss L AO1 S
 love L AH1 V
+main M EY1 N
 margherita M AA2 R G ER0 IY1 T AH0
 margherita(2) M AA2 R G AH0 R IY1 T AH0
+mass M AE1 S
 may M EY1
 me M IY1
+meadow M EH1 D OW2
 mime M AY1 M
 moved M UW1 V D
 naptime N AE1 P T AY2 M
@@ -92,6 +108,8 @@ neon N IY1 AA0 N
 new N UW1
 new(2) N Y UW1
 no N OW1
+old OW1 L D
+omen OW1 M AH0 N
 on AA1 N
 on(2) AO1 N
 outhouse AW1 T HH AW2 S
@@ -107,16 +125,20 @@ pretty P R IH1 T IY0
 profit P R AA1 F AH0 T
 profit(2) P R AA1 F IH0 T
 psilocybin S AY2 L AH0 S AY1 B AH0 N
+rain R EY1 N
 recommended R EH2 K AH0 M EH1 N D IH0 D
 rhyme R AY1 M
+right R AY1 T
 rose R OW1 Z
 s EH1 S
 saguaro S AH0 G W AO1 R OW0
+scores S K AO1 R Z
 scott S K AA1 T
 secret S IY1 K R AH0 T
 secret(2) S IY1 K R IH0 T
 sense S EH1 N S
 shared SH EH1 R D
+sores S AO1 R Z
 sound S AW1 N D
 spoonerism S P UW1 N ER0 IH2 Z AH0 M
 stargaze S T AA1 R G EY2 Z
@@ -129,6 +151,7 @@ swan(2) S W AO1 N
 swap S W AA1 P
 tacks T AE1 K S
 take T EY1 K
+tell T EH1 L
 there's DH EH1 R Z
 theresa T ER0 IY1 S AH0
 theresa(2) T ER0 EY1 S AH0
@@ -149,6 +172,8 @@ tuck T AH1 K
 turrets T ER1 AH0 T S
 twenty T W EH1 N T IY0
 twenty(2) T W EH1 N IY0
+us AH1 S
+us(2) Y UW2 EH1 S
 wasted W EY1 S T IH0 D
 watermelon W AO1 T ER0 M EH2 L AH0 N
 way W EY1

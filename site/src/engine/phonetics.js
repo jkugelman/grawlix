@@ -195,7 +195,7 @@ function isCheckedStressed(nucleus) {
   return stress > '0' && stress <= '9' && CHECKED.has(nucleus.slice(0, -1));
 }
 
-function splitCluster(cons, nucleus) {
+export function splitCluster(cons, nucleus) {
   const least = cons.length && isCheckedStressed(nucleus) ? 1 : 0;
   for (let i = least; i <= cons.length; i++) {
     const onset = cons.slice(i);

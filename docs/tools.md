@@ -9,7 +9,7 @@ Source material: shipped catalog lives in `TOOLS` in [`site/src/engine/tools.js`
 **Status** — `✓` = shipped.
 Blank = planned.
 `TBD` in any field = not yet specified; fill in when the design firms up.
-**Phonetics** loads the CMU Pronouncing Dictionary at runtime — the worker fetches and caches it on first use (no bundling); Rhymes, Assonance, Consonance, Phone search, and Stress shift ship, the rest are planned.
+**Phonetics** loads the CMU Pronouncing Dictionary at runtime — the worker fetches and caches it on first use (no bundling); Rhymes, Assonance, Consonance, Phone search, Stress shift, and Spoonerisms ship, the rest are planned.
 **Thesaurus** is gated on bundling a semantic dataset — WordNet (preferred) ahead of Roget's Thesaurus (XML): WordNet is permissively licensed, ships structured synonym/antonym/hypernym relations, and the same dataset can back a prospective morphology layer — see [`planned/tools.md`](planned/tools.md#capability-families) for the family rationale.
 Tool lists in those two categories are provisional.
 
@@ -23,6 +23,7 @@ Each shipped tool's full examples are in its own file, in the markup [`engine/to
 | ✓ | Patterns | 🛶 Umiaq | Advanced search with variables and constraints | AB;BA → age out · outage |
 | ✓ | Phonetics | 📱 Phone search | Search (and replace) by sound | knee → honey |
 | ✓ | Phonetics | 🎵 Rhymes | Rhyming words and phrases | rhyme → climb |
+| ✓ | Phonetics | 🥄 Spoonerisms | Entries that trade their opening sounds | light rain → right lane |
 | ✓ | Phonetics | 👄 Assonance | Same vowel sounds in order | outhouse → brown cow |
 | ✓ | Phonetics | 👅 Consonance | Same consonant sounds in order | carrot cake → karate kick |
 | ✓ | Phonetics | 😅 Stress shift | Same sounds, stress on another syllable | into it · intuit |

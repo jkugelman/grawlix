@@ -3,7 +3,7 @@
 Planned sound-based tools and the engine work they need: an eSpeak NG fallback for words the CMU Pronouncing Dictionary lacks, and tools built on it (spoonerisms, a slant-rhyme tier, homophone groups, phonetic substitution, and more).
 The tool catalog lives in [`../tools.md`](../tools.md); this doc owns the *how*.
 
-What has shipped is recorded elsewhere: Rhymes, Assonance and Consonance, Phone search, Stress shift, and the CMU core they share are in [`phonetics.md`](../phonetics.md) § *Pronunciations*, § *Rhymes*, § *Assonance and Consonance*, § *Phone search and letter–sound alignment*, and § *Stress shift*; the segmenter that reads unspaced entries for them is in [`segmenter.md`](../segmenter.md).
+What has shipped is recorded elsewhere: Rhymes, Assonance and Consonance, Phone search, Stress shift, Spoonerisms, and the CMU core they share are in [`phonetics.md`](../phonetics.md) § *Pronunciations*, § *Rhymes*, § *Assonance and Consonance*, § *Phone search and letter–sound alignment*, § *Stress shift*, and § *Spoonerisms*; the segmenter that reads unspaced entries for them is in [`segmenter.md`](../segmenter.md).
 
 > **Status: planned.**
 > The CMU-side syllabifier and schwa set ship ([`phonetics.md`](../phonetics.md) § *Rhymes*); nothing that needs eSpeak exists.
@@ -165,6 +165,7 @@ The algorithm produces, for example:
 
 **Two modes.** (a) Spoonerize a *query* and look the results up; (b) **mine** the wordlist for entry-pairs whose onset-swap yields two *other* valid entries.
 Both are the same syllabify-and-swap engine over the phonemized, cached wordlist.
+Entry-to-entry spoonerisms, one entry trading into another, ship as the Spoonerisms tool on CMU readings ([`../phonetics.md`](../phonetics.md) § *Spoonerisms*); what remains here is spoonerizing text into words that aren't one entry.
 
 ### Other phonetic tools
 

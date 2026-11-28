@@ -826,7 +826,7 @@ const realRespace = (q, e) => {
 // 'forms' when the two are one entry in other forms; 'words' when one's
 // content words all appear in the other, which a spoonerism survives, since
 // its trade makes different words (TOO TRUE / TRUE TO, TO being a stop word).
-function boring(q, e) {
+export function boring(q, e) {
   if (q.fam === e.fam || q.variant === e.variant) return 'forms';
   if (q.norm.replace(/[0-9]+/g, '#') === e.norm.replace(/[0-9]+/g, '#')) return 'forms';
   const infl = (s, l) => inflects(s.norm, l.norm) || inflects(s.variant, l.variant);

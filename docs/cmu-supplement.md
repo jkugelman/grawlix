@@ -1,6 +1,6 @@
 # The CMU supplement
 
-[`site/data/cmu-supplement.dict`](../site/data/cmu-supplement.dict) is Grawlix's own pronunciation dictionary, layered over the CMU Pronouncing Dictionary for Rhymes, Phone search and Stress shift.
+[`site/data/cmu-supplement.dict`](../site/data/cmu-supplement.dict) is Grawlix's own pronunciation dictionary, layered over the CMU Pronouncing Dictionary for Rhymes, Phone search, Stress shift and Spoonerisms.
 How it loads and how lookups use it is in [`phonetics.md`](phonetics.md) § *Pronunciations*; this doc covers what's in it and how to add to it.
 
 ## What's in it

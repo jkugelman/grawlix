@@ -1,6 +1,6 @@
 # Phonetics
 
-The sound-based tools, Rhymes, Assonance, Consonance, Phone search and Stress shift, and the pronunciation core they share: the CMU Pronouncing Dictionary, how a word gets read, Phone search's sound dialect and the translation of words into it, and the letter–sound alignment that highlights matches.
+The sound-based tools, Rhymes, Assonance, Consonance, Phone search, Stress shift and Spoonerisms, and the pronunciation core they share: the CMU Pronouncing Dictionary, how a word gets read, Phone search's sound dialect and the translation of words into it, and the letter–sound alignment that highlights matches.
 The segmenter that reads unspaced entries for them is in [`segmenter.md`](segmenter.md); Grawlix's own pronunciation dictionary is in [`cmu-supplement.md`](cmu-supplement.md); planned sound tools are in [`planned/phonetics.md`](planned/phonetics.md).
 The tools are listed in [`tools.md`](tools.md), and the Phone search box's helper panel in [`design.md`](design.md) § *Pattern assist*.
 
@@ -345,3 +345,59 @@ The index maps each grouped entry to its groups' keys, so bucketing an entry is 
 A `keepGroup` re-checks the shift and applies Show, because a filter upstream can thin a group down to members stressed alike.
 On the 865k-row merge (with unspaced entries CMU lacks left unread), the index builds in about three seconds.
 CMU's own wrinkles come through: it lists ELEVEN, EMOTION, and ERODE with an EE- reading stressed on the first syllable, which looks just like REsearch and DEtail.
+
+## Spoonerisms
+
+Spoonerisms ([`engine/tools/spoonerisms.js`](../site/src/engine/tools/spoonerisms.js)) finds pairs of entries where trading two consonant runs of one gives the sounds of the other: LIGHT RAIN / RIGHT LANE, TREE POSE / PETE ROSE, MACH ONE / WALKMAN.
+Typed, it keeps the rows that pair with the typed entry; in all-mode (`✱`) it lists every pair in the wordlist, one group each, holding every spelling of the two entries.
+Unlike Twins, it doesn't rank its pairs: a row either is a spoonerism or isn't.
+A **Match** slider picks **Strict** (the default) or **Loose**, in both modes.
+Strict is what most people mean by a spoonerism; Loose is wordplay in the same spirit, so the slider's help popup and the notes on the card's examples explain it.
+
+**The trades are Twins'.**
+[`engine/spoonerisms.js`](../site/src/engine/spoonerisms.js) holds the rules behind Twins' spoonerism route, and both tools import it; [`design.md`](design.md) § *Twins* records John's ratings of each rule.
+A run is the consonants before a vowel, a word's opening or a cluster inside it, and one of the two traded runs must open a word.
+The traded readings compare by phones alone, so word breaks may move, and vowels as written, without the reductions Rhymes and the sound route make.
+A word opening with a vowel has an empty onset, which may trade with a whole one.
+In ACING / SAYING it trades with the S (AY-SING, SAY-ING), and in OFF KEY / COFFEE with the K that opens KEY.
+An empty onset trading with part of a cluster is a sound shift, since the sound just moves (COLD SORES / OLD SCORES, I'M STUCK / TIME SUCK, ACTING / CATTING).
+Shifts made up 11 of the 12 pairs John rated junk, so Spoonerisms leaves them out; Twins still scores them.
+Only sounds that open a syllable trade.
+A cluster inside a word is split as Rhymes splits it, and the consonants that end the syllable before it stay put: PES-TERED keeps its S, so it doesn't pair with SCEPTRED, nor BRUSH-LAND with SHRUBLAND.
+A lone consonant between vowels always opens the second syllable here, even after a stressed short vowel, where Rhymes would keep it back: DEMO / MEADOW is a good trade.
+The rule drops 91 of 1,738 pairs at 40 and up, some of them tempting (SPOTLIGHT / STOP LIGHT); John agreed with all ten he was shown being dropped.
+Trades come in these kinds:
+- two words trade whole openings (TREE POSE / PETE ROSE, NO FEE / PHONY);
+- an opening trades with a cluster inside a word (BUTTERFLY / FLUTTERBY, DEMO / MEADOW);
+- a trade takes part of a run (PRETTY / TRIPPY, the P of PR);
+- the trade remakes the same words spelled anew (NEW YOU / YOU KNEW).
+
+A trade that moves an R onto or off a vowel, or a nasal beside AE, is out, since either recolors the vowel (ARDOR / RODDER).
+Twins' other rules hold too: no pair of two forms of one entry, or of the same words reordered (COULDA WOULDA SHOULDA), and spelled-out letters only where two words trade whole openings.
+
+**Strict trades the openings of two separate words that keep their places** (LIGHT RAIN / RIGHT LANE, CAT FLAP / FLAT CAP).
+Each word of the result has as many sounds as the partner's word in its place, so a sound that crosses a space is out: TREE POSE / PETE ROSE (the T lands in PETE), NO FEE / PHONY, OFF KEY / COFFEE.
+So is a sound from inside a word, even a separate one (BILL BAILEY / LIL BABY takes BAILEY's L), and a swap within one word (BUTTERFLY / FLUTTERBY, BITTER LEMONS / BITTER MELONS).
+The same words remade count when the spelling changes (NEW YOU / YOU KNEW).
+Loose allows all of these, and they make up most pairs: at 40 and up, Strict keeps 31 of 1,647, and on the full list 337 of 6,194.
+Allowing swaps within one word as long as the spaces hold would keep nearly all single words rearranged (DOSES / SODAS, BOLO / LOBO).
+
+**Either entry finds the other.**
+Runs stay within a word, so a trade can work from one side only: TREE POSE trades its TR into PETE ROSE, but PETE ROSE's T and R sit in different words.
+So both sides of a pair are tried.
+A typed entry that's in the wordlist is read as each of its listed spellings, as all-mode reads them: typed text arrives lowercased, and read as typed, lowercase CDE is no longer letters and misses DEECE.
+Typed text the list lacks gets Phone search's wider splits.
+On the full wordlist, typing each entry of each all-mode pair finds its partner, Strict or Loose.
+
+**No letter gate.**
+Twins scores a spoonerism only when the pair rhymes or passes its letter filter, which keeps its scans fast; Spoonerisms has no such gate.
+On entries scored 40 and up it finds 1,647 pairs; Twins' gate loses a handful of these, which neither rhyme nor pass its letter filter (LIKE SO / CYCLO).
+
+**A trade keeps a reading's phones, only in another order.**
+So two entries can pair only when some reading of each holds the same phones, its *bag*, and every search starts there.
+`prepare` reads every entry once and keeps, for each reading, a hash of its sorted phones, a hash of its phones and its entry's index, sorted by bag in typed arrays.
+Typed, the tool looks up the typed entry's bags and tries only the entries sharing one, so after the first query a query takes about 20 ms.
+A row the index never saw, such as one an upstream transform respaced, is read and checked when it arrives.
+All-mode trades only the bags holding two different readings, keys each pair by its two norms, and finds both sliders' pairs in one pass.
+On the full 752k-row merge, reading takes about 9 seconds in Node and keeps 13.3 MB; pairing takes 3 seconds more and finds 6,194 pairs.
+The reading index holds row indices, so an edit purges it rather than patching it.

@@ -1,8 +1,10 @@
 // Spoonerism trades over twins-sound.js readings: every way two consonant
-// runs of an entry can trade places, each with a tier, for Twins' spoonerism
-// route; docs/design.md § Twins and scripts/twins/README.md § Findings record
-// the rules' ratings.
+// runs of an entry can trade places, each with a tier. Shared by Twins'
+// spoonerism route and the Spoonerisms tool (docs/phonetics.md § Spoonerisms);
+// docs/design.md § Twins and scripts/twins/README.md § Findings record the
+// rules' ratings.
 import { PHONES } from './twins-sound.js';
+import { splitCluster } from './phonetics.js';
 
 export const spoonKey = (p) => String.fromCharCode(...p);
 const isVowelPhone = (p) => /^[AEIOU]/.test(PHONES[p]);
@@ -21,6 +23,14 @@ export function sharedSuffix(a, b) {
 const [R_, AE_] = ['R', 'AE'].map((x) => PHONES.indexOf(x)), NASAL = new Set(['M', 'N', 'NG'].map((x) => PHONES.indexOf(x)));
 const colors = (piece, prev) => piece.length > 0 && prev != null && ((piece[0] === R_ && isVowelPhone(prev)) || (NASAL.has(piece[0]) && prev === AE_));
 
+// Where the syllable after a cluster inside a word begins: PES-tered, AUC-tion.
+// A lone consonant always opens the next one, though splitCluster would leave
+// it behind a stressed short vowel: DE-mo / MEA-dow is a good trade.
+function onsetAt(v, p, { s, e, initial }) {
+  if (initial || e - s < 2) return s;
+  return s + splitCluster(p.slice(s, e).map((x) => PHONES[x]), PHONES[p[s - 1]] + v.s[s - 1])[0].length;
+}
+
 // Runs stay within a word, so a trade can work from one side only: TREE
 // POSE trades into PETE ROSE, never back. A caller checking one side alone
 // silently misses spoonerisms; `pair` tries both.
@@ -37,6 +47,7 @@ export function eachTrade(v, tiers, visit) {
       x = y + 1;
     }
   }
+  for (const r of runs) r.onset = onsetAt(v, p, r);
   const before = (k) => (k > 0 && word[k - 1] === word[k] ? p[k - 1] : null);
   const pieces = (r) => {
     const out = [[r.s, r.e, true]];
@@ -64,29 +75,44 @@ export function eachTrade(v, tiers, visit) {
       else if (inner) tier = tiers.inner;
       else if (!A.length || !B.length) tier = tiers.loose;
       else tier = tiers.exact;
-      visit(t, tier);
+      visit({
+        phones: t, wl, tier,
+        openings: !inner && af && bf && A.length > 0 && B.length > 0,
+        onsets: as >= ri.onset && bs >= rj.onset && (A.length > 0 || bf) && (B.length > 0 || af),
+      });
     }
   }
 }
 
-export function tradesOf(sound, tiers) {
+// `strict` trades swap two words' whole openings, each word keeping its place,
+// so a trade's key carries its word lengths: without them TREE POSE, whose T
+// lands in the other word, still matches PETE ROSE.
+// `onsets` trades only sounds that open a syllable, so PES-TERED keeps its S
+// (SCEPTRED), and a vowel's empty onset only for a whole one: ACING / SAYING
+// trades, while in COLD SORES / OLD SCORES a sound just moves.
+export function tradesOf(sound, tiers, { strict = false, onsets = false } = {}) {
   const out = new Map();
   const keep = (key, tier) => { if (tier !== Infinity && !(out.get(key) <= tier)) out.set(key, tier); };
-  for (const v of sound.vs) eachTrade(v, tiers, (t, tier) => keep(spoonKey(t), tier));
+  for (const v of sound.vs) eachTrade(v, tiers, (t) => {
+    if (onsets && !t.onsets) return;
+    if (!strict) keep(spoonKey(t.phones), t.tier);
+    else if (t.openings) keep(spoonKey(t.phones) + '|' + t.wl, t.tier);
+  });
   return out;
 }
 
-const keyOf = (v) => (v.key ??= spoonKey(v.full));
+const looseKey = (v) => (v.key ??= spoonKey(v.full));
+const strictKey = (v) => (v.strictKey ??= spoonKey(v.full) + '|' + v.wl);
 const sumOf = (v) => (v.sum ??= v.full.reduce((t, p) => t + p, 0));
 const bagOf = (v) => (v.bag ??= spoonKey([...v.full].sort((a, b) => a - b)));
 export const sameSounds = (a, b) => a.sound.vs.some((x) => b.sound.vs.some((y) =>
   x.full.length === y.full.length && sumOf(x) === sumOf(y) && bagOf(x) === bagOf(y)));
 
-export function makeTrades(tiers) {
-  const cache = new WeakMap();
+export function makeTrades(tiers, rules = {}) {
+  const cache = new WeakMap(), keyOf = rules.strict ? strictKey : looseKey;
   const of = (x) => {
     let out = cache.get(x);
-    if (!out) cache.set(x, (out = tradesOf(x.sound, tiers)));
+    if (!out) cache.set(x, (out = tradesOf(x.sound, tiers, rules)));
     return out;
   };
   const loose = (x, y) => {

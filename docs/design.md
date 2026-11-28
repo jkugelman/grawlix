@@ -318,7 +318,7 @@ Because the move is a real array reorder, it round-trips through the URL like an
 **Cheat-sheet popovers are a per-param opt-in.**
 A tool param declares an optional `help` HTML string on its schema; `buildHelpHTML` produces the standard markup — a `<kbd>`-and-description grid plus an optional footer link — but `help` accepts any HTML.
 At load time `PARAM_HELP` is built from every param that declares `help`, keyed `toolKey/paramKey`.
-`buildParamHTML` emits a matching `data-help` attribute for any param that declares `help`, and `attachHelpPopups` binds a `PopupHelp` popover to *every* `data-help` input found by a document-wide scan, resolving its content through `PARAM_HELP`.
+`buildParamHTML` emits a matching `data-help` attribute for any text or slider param that declares `help`, and `attachHelpPopups` binds a `PopupHelp` popover to *every* `data-help` input found by a document-wide scan, resolving its content through `PARAM_HELP`.
 It runs whenever the panel re-renders and an anchor may have been rebuilt — `mountPanel` and `rerenderRows` — destroying the prior popovers and rebinding from scratch each time.
 Search's `pattern` param carries the wildcard cheat sheet; Regex's `pattern` and `replace` params carry regex-syntax sheets (no cheat sheet covers all of regex, so both link out to regexone.com).
 Several **non-tool inputs** ride the same mechanism: the stats-bar score-range filter (`data-help="filter/score"`) and the scoring tiers' score field (`rule/score`).
@@ -437,7 +437,7 @@ Two lines then leave each box about eight letters, where Before/After buttons be
 ### Space out
 
 Space out ([`engine/tools/space_out.js`](../site/src/engine/tools/space_out.js)) emits the most likely ways to put the spaces back in each run-together entry.
-The readings come from the segmenter, which has its own reference: [`segmenter.md`](segmenter.md) covers the algorithm, the corpus, every scoring refinement, and the spacing table that Rhymes, Phone search, Stress shift, Initialisms, Optional letters, and the word-relative match modes share.
+The readings come from the segmenter, which has its own reference: [`segmenter.md`](segmenter.md) covers the algorithm, the corpus, every scoring refinement, and the spacing table that Rhymes, Phone search, Stress shift, Spoonerisms, Initialisms, Optional letters, and the word-relative match modes share.
 This section covers only the tool's wiring.
 
 **Space out and rich displays.**
@@ -465,7 +465,7 @@ It degenerates harmlessly, but a downstream tool that wants to treat multi-word 
 ### The sound-based tools
 
 The sound-based tools and the CMU pronunciation core they share have their own doc.
-[`phonetics.md`](phonetics.md) covers how words are read, Rhymes' modes, Assonance and Consonance, Phone search's sound dialect and how words translate into it, the letter–sound alignment, and Stress shift.
+[`phonetics.md`](phonetics.md) covers how words are read, Rhymes' modes, Assonance and Consonance, Phone search's sound dialect and how words translate into it, the letter–sound alignment, Stress shift, and Spoonerisms.
 
 ### Twins
 
@@ -552,6 +552,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
   John rated 80 pairs from a scan of the whole list (`scripts/twins/swapscan.mjs`): both words changed came out 24 good and 6 junk of 50, and the route rejects most of the junk while keeping nearly all the good.
   The route is rare in practice, 0.1 hits a random query, and adds a few percent to query time.
 - A **spoonerism route** catches two entries that read the same once two consonant runs of one trade places: PIE TIN / TIE PIN, LIGHT RAIN / RIGHT LANE, GETTING LOW / LETTING GO, BLOW YOUR NOSE / KNOW YOUR BLOWS.
+  Its trades live in [`engine/spoonerisms.js`](../site/src/engine/spoonerisms.js), shared with the Spoonerisms tool ([`phonetics.md`](phonetics.md) § *Spoonerisms*), with the tiers passed in as Twins' `spoon*` knobs.
   A run is the consonants before a vowel, a word's opening or a cluster inside it, and one of the two must open a word.
   Runs stay within a word, so a trade can work from one side only: TREE POSE trades its TR into PETE ROSE, but PETE ROSE's T and R sit in different words.
   A pair scores the better of its two sides, so typing either entry finds the other at the same score; the row's trades are tried only when the two hold the same sounds, which adds about 4% to query time.
@@ -566,7 +567,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
     Nor may an R leave or reach a vowel, or a nasal leave or reach AE, since either recolors the vowel (KEERY / RICKEY, ARDOR / RODDER, NAPPER / PANNER were rated junk); that also costs MAHRE / RAMI.
     When both entries end in -ING or -ED, the trade sits in the stems and the pair scores 0.10 more: John rated none of those good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated about as well as the rest.
     Spelled-out letters never count (D.C. / CD), and the same words spelled the same (COULDA WOULDA SHOULDA) stay reorders.
-    The route only scores pairs that rhyme or pass the letter filter at the tool's cutoff, both of which the tool passes on to scoring, so it surfaces every pair the route scores; it misses a few that do neither (MACH ONE / WALKMAN).
+    The route only scores pairs that rhyme or pass the letter filter at the tool's cutoff, both of which the tool passes on to scoring, so it surfaces every pair the route scores; it misses a few that do neither (LIKE SO / CYCLO), which the Spoonerisms tool finds.
     The list holds about 2,300 such pairs, and the route adds about a tenth to query time.
     A near-spoonerism with one sound moved (FIRE TRUCK / FRIAR TUCK) is the sound route's.
 - An **anagram route** catches two entries with the same letters (MARISA TOMEI / IT'S A ME MARIO, LIVERPOOL FC / PELVIC FLOOR, VLADIMIR NABOKOV / VIVIAN DARKBLOOM), scored by length so long ones top the list and mid-length ones sit mid-list: 0.38 at seven letters, 0.04 less a letter more, down to 0.08.
