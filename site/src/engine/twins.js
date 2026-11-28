@@ -6,9 +6,10 @@ import { spacingReader } from './space-out.js';
 import { hasCmuDict } from './phonetics.js';
 import { spacedReading, tableSplits, typedReading, widerSplits } from './phone-reading.js';
 import { sharedRun, mayShareRun } from './twins-run.js';
-import { makeSoundScorer, readEntry, prepReading, rhymeKeys, rhymeMatch, canon, PHONES } from './twins-sound.js';
+import { makeSoundScorer, readEntry, prepReading, rhymeKeys, rhymeMatch, canon } from './twins-sound.js';
 import { contentOf, shareKey } from './twins-swap.js';
 import { candidates, letterFilter } from './twins-filter.js';
+import { makeTrades, sharedSuffix } from './spoonerisms.js';
 
 // WordNet meaning links between two prepped entries, or null; the harness
 // and the tool each supply their own reader.
@@ -453,70 +454,7 @@ export function makeScorer(overrides = {}) {
     };
   }
 
-  const SPOONS = new WeakMap();
-  const isVowelPhone = (p) => /^[AEIOU]/.test(PHONES[p]);
-  const spoonKey = (p) => String.fromCharCode(...p);
-  // A shared -ING or -ED leaves the play to the stems: John rated none of
-  // those good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated
-  // about as well as the rest.
-  const BORING_SUFFIX = /...(ings?|ed)$/;
-  // An R leaving or reaching a vowel recolors it, as does a nasal beside AE:
-  // KEERY / RICKEY, ARDOR / RODDER and NAPPER / PANNER were rated junk.
-  const [R_, AE_] = ['R', 'AE'].map((x) => PHONES.indexOf(x)), NASAL = new Set(['M', 'N', 'NG'].map((x) => PHONES.indexOf(x)));
-  const colors = (piece, prev) => piece.length > 0 && prev != null && ((piece[0] === R_ && isVowelPhone(prev)) || (NASAL.has(piece[0]) && prev === AE_));
-  // Keyed by phones alone, so word breaks may move (TREE POSE / PETE ROSE).
-  function spoonsOf(q) {
-    let out = SPOONS.get(q);
-    if (out) return out;
-    out = new Map();
-    const keep = (key, tier) => { if (tier !== Infinity && !(out.get(key) <= tier)) out.set(key, tier); };
-    for (const v of q.sound.vs) {
-      const p = [...v.full], word = [], starts = [];
-      for (let k = 0, at = 0; k < v.wl.length; at += v.wl[k++]) { starts.push(at); for (let x = 0; x < v.wl[k]; x++) word.push(k); }
-      const runs = [];
-      for (let k = 0; k < v.wl.length; k++) {
-        const end = starts[k] + v.wl[k];
-        for (let x = starts[k]; x < end;) {
-          let y = x;
-          while (y < end && !isVowelPhone(p[y])) y++;
-          if (y < end && (y > x || x === starts[k])) runs.push({ s: x, e: y, initial: x === starts[k] });
-          x = y + 1;
-        }
-      }
-      const before = (k) => (k > 0 && word[k - 1] === word[k] ? p[k - 1] : null);
-      const pieces = (r) => {
-        const out = [[r.s, r.e, true]];
-        for (let k = 1; k < r.e - r.s; k++) out.push([r.s, r.s + k, false], [r.e - k, r.e, false]);
-        return out;
-      };
-      const bag = (wl, q) => { const w = []; for (let k = 0, at = 0; k < wl.length; at += wl[k++]) w.push(q.slice(at, at + wl[k]).join()); return w.sort().join('|'); };
-      const orig = bag(v.wl, p);
-      for (let i = 0; i < runs.length; i++) for (let j = i + 1; j < runs.length; j++) {
-        const ri = runs[i], rj = runs[j];
-        if (!ri.initial && !rj.initial) continue;
-        for (const [as, ae, af] of pieces(ri)) for (const [bs, be, bf] of pieces(rj)) {
-          const A = p.slice(as, ae), B = p.slice(bs, be);
-          if (A.join() === B.join()) continue;
-          const landA = bs > ae ? before(bs) : B.length ? B[B.length - 1] : before(as);
-          if (colors(A, before(as)) || colors(B, before(bs)) || colors(B, before(as)) || colors(A, landA)) continue;
-          const t = [...p.slice(0, as), ...B, ...p.slice(ae, bs), ...A, ...p.slice(be)];
-          const wl = [...v.wl];
-          wl[word[as]] += B.length - A.length;
-          wl[word[bs]] += A.length - B.length;
-          let tier;
-          const inner = !ri.initial || !rj.initial || word[as] === word[bs];
-          if (bag(wl, t) === orig) tier = K.spoonLoose;
-          else if (!af || !bf) tier = K.spoonPartial;
-          else if (inner) tier = K.spoonInner;
-          else if (!A.length || !B.length) tier = K.spoonLoose;
-          else tier = K.spoon;
-          keep(spoonKey(t), tier);
-        }
-      }
-    }
-    SPOONS.set(q, out);
-    return out;
-  }
+  const TRADES = makeTrades({ exact: K.spoon, inner: K.spoonInner, partial: K.spoonPartial, loose: K.spoonLoose });
   // Gated on a rhyme or the letter filter at the tool's cutoff,
   // both of which the tool passes on to scoring: the tool surfaces every pair
   // this scores. Spoonerisms skip the shared-word and WordNet checks that keep
@@ -574,29 +512,17 @@ export function makeScorer(overrides = {}) {
     if (loose > maxLoose || (h && h.loose <= loose) || !toolSees(q, e) || (K.related && relationOf(q, e))) return h;
     return { e, cost: loose * lenOf(q, e), loose, anagram: true, letters: h?.loose ?? null, diff: reversal ? '⇆ reversal' : '⇆ anagram' };
   }
-  const tradeLoose = (x, y) => {
-    const spoons = spoonsOf(x);
-    let loose = Infinity;
-    for (const v of y.sound.vs) loose = Math.min(loose, spoons.get(v.key ??= spoonKey(v.full)) ?? Infinity);
-    return loose;
-  };
-  const sumOf = (v) => (v.sum ??= v.full.reduce((t, p) => t + p, 0));
-  const bagOf = (v) => (v.bag ??= spoonKey([...v.full].sort((a, b) => a - b)));
-  const sameSounds = (q, e) => q.sound.vs.some((a) => e.sound.vs.some((b) =>
-    a.full.length === b.full.length && sumOf(a) === sumOf(b) && bagOf(a) === bagOf(b)));
   function spoonRoute(q, e, h, maxLoose) {
     if (K.spoon === Infinity || K.spoon > maxLoose || (h && h.loose <= K.spoon) || !q.sound || !e.sound) return h;
     // Start from whichever side is cached, the query's, sparing a trade list
     // and a letter filter per row. Trades aren't symmetric (TREE POSE trades
     // into PETE ROSE, not back), so the other side is tried too when the two
     // hold the same sounds; one side alone silently misses spoonerisms.
-    const [x, y] = SPOONS.has(e) && !SPOONS.has(q) ? [e, q] : [q, e];
-    let loose = tradeLoose(x, y);
-    if (loose > K.spoon && sameSounds(x, y)) loose = Math.min(loose, tradeLoose(y, x));
+    const [x, y] = TRADES.has(e) && !TRADES.has(q) ? [e, q] : [q, e];
+    let loose = TRADES.pair(x, y);
     if (loose === Infinity || !spoonGate(x, y)) return h;
     if (loose > K.spoon && (q.sound.spelled || e.sound.spelled)) return h;
-    const suffix = q.norm.match(BORING_SUFFIX)?.[1];
-    if (suffix && suffix === e.norm.match(BORING_SUFFIX)?.[1]) loose += K.spoonSuffix;
+    if (sharedSuffix(q.norm, e.norm)) loose += K.spoonSuffix;
     if (loose > maxLoose || (h && h.loose <= loose)) return h;
     const kind = loose === K.spoon ? '' : loose === K.spoonLoose ? 'loose ' : loose === K.spoonPartial ? 'partial ' : 'inner ';
     return { e, cost: loose * lenOf(q, e), loose, spoon: true, letters: h?.loose ?? null, diff: `⇄ ${kind}spoonerism` };
@@ -657,7 +583,7 @@ export function makeScorer(overrides = {}) {
   // score: so the pair is scored in a fixed order, and a hit also the other
   // way, keeping the better. Only hits pay for the second pass.
   function score(q, e, maxLoose) {
-    if (K.spoon !== Infinity && q.sound && !SPOONS.has(q)) spoonsOf(q);
+    if (K.spoon !== Infinity && q.sound) TRADES.of(q);
     const [a, b] = e.norm < q.norm ? [e, q] : [q, e];
     let h = scoreOrdered(a, b, maxLoose);
     if (h) {
@@ -812,11 +738,11 @@ export function makeScorer(overrides = {}) {
     let pool = idx ? idx.map((i) => corpus[i]) : corpus;
     if (idx) {
       const rhymes = K.rhyme !== Infinity && q.rhymes?.length, runs = K.run !== Infinity && runBits, swaps = swapFinder(q);
-      const spoons = K.spoon !== Infinity && q.sound && spoonsOf(q), anagrams = K.anagram !== Infinity && q.norm.length >= Math.min(K.anagramMin, K.reversalMin);
+      const spoons = K.spoon !== Infinity && q.sound, anagrams = K.anagram !== Infinity && q.norm.length >= Math.min(K.anagramMin, K.reversalMin);
       const kept = new Set(pool);
       pool = pool.concat(corpus.filter((e) => !kept.has(e)
         && ((rhymes && e.rhymes?.length && rhymeMatch(q.rhymes, e.rhymes, K.rhymeFromStress)) || (runs && mayShareRun(q.norm, e.norm)) || (swaps && swaps(e.display))
-          || (spoons && e.sound?.vs.some((v) => spoons.has(v.key ??= spoonKey(v.full))) && spoonGate(q, e))
+          || (spoons && e.sound && TRADES.hits(q, e) && spoonGate(q, e))
           || (anagrams && e.norm.length === q.norm.length && (sortedOf(e) === sortedOf(q) || e.norm === reversedOf(q))))));
     }
     for (const e of pool) {
