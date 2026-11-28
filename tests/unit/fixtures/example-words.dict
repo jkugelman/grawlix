@@ -1,28 +1,61 @@
 a AH0
 a(2) EY1
+actress AE1 K T R AH0 S
+all AO1 L
+amundsen EY1 M AH0 N D S AH0 N
+amundsen(2) AA1 M AH0 N D S AH0 N
+and AH0 N D
+and(2) AE1 N D
 anton AE1 N T AO2 N
+apples AE1 P AH0 L Z
+bad B AE1 D
 bass B AE1 S
 bass(2) B EY1 S
 black B L AE1 K
+body B AA1 D IY0
 brass B R AE1 S
+brown B R AW1 N
 bunny B AH1 N IY0
+cactus K AE1 K T AH0 S
+cake K EY1 K
+caps K AE1 P S
+carrot K AE1 R AH0 T
+carrot(2) K EH1 R AH0 T
 chain CH EY1 N
 climb K L AY1 M
+cost K AA1 S T
+cost(2) K AO1 S T
+cow K AW1
 crazy K R EY1 Z IY0
 cybercrime S AY1 B ER0 K R AY2 M
 daisy D EY1 Z IY0
+darkest D AA1 R K AH0 S T
+deepest D IY1 P AH0 S T
+diggity D IH1 G AH0 T IY0
+doctor D AA1 K T ER0
+doctor(2) D AO1 K T ER0
+drop D R AA1 P
+drop(2) D R AO1 P
+easter IY1 S T ER0
 easy IY1 Z IY0
+eggs EH1 G Z
 ego IY1 G OW0
+enemy EH1 N AH0 M IY0
 event IH0 V EH1 N T
 event(2) IY0 V EH1 N T
 fire F AY1 ER0
 fire(2) F AY1 R
 friar F R AY1 ER0
+give G IH1 V
 grace G R EY1 S
 grape G R EY1 P
+guy G AY1
 hard HH AA1 R D
 heart HH AA1 R T
+helmet HH EH1 L M AH0 T
 honey HH AH1 N IY0
+hot HH AA1 T
+hotdog HH AA1 T D AO2 G
 i AY1
 in IH0 N
 in(2) IH1 N
@@ -35,35 +68,62 @@ it IH1 T
 it(2) IH0 T
 jacuzzi JH AH0 K UW1 Z IY0
 jelly JH EH1 L IY0
+karate K ER0 AA1 T IY0
 kelly K EH1 L IY0
 key K IY1
+kick K IH1 K
 knee N IY1
+know N OW1
 letter L EH1 T ER0
 letters L EH1 T ER0 Z
 lime L AY1 M
+look L UH1 K
+loss L AO1 S
 love L AH1 V
+margherita M AA2 R G ER0 IY1 T AH0
+margherita(2) M AA2 R G AH0 R IY1 T AH0
 may M EY1
+me M IY1
 mime M AY1 M
 moved M UW1 V D
 naptime N AE1 P T AY2 M
 near N IH1 R
 neon N IY1 AA0 N
+new N UW1
+new(2) N Y UW1
 no N OW1
 on AA1 N
 on(2) AO1 N
+outhouse AW1 T HH AW2 S
 p P IY1
 p.s P IY1 Z
+pass P AE1 S
+penny P EH1 N IY0
 pete P IY1 T
+pillows P IH1 L OW0 Z
+pizza P IY1 T S AH0
 pose P OW1 Z
+pretty P R IH1 T IY0
+profit P R AA1 F AH0 T
+profit(2) P R AA1 F IH0 T
 psilocybin S AY2 L AH0 S AY1 B AH0 N
+recommended R EH2 K AH0 M EH1 N D IH0 D
 rhyme R AY1 M
 rose R OW1 Z
 s EH1 S
+saguaro S AH0 G W AO1 R OW0
+scott S K AA1 T
+secret S IY1 K R AH0 T
+secret(2) S IY1 K R IH0 T
 sense S EH1 N S
 shared SH EH1 R D
 sound S AW1 N D
 spoonerism S P UW1 N ER0 IH2 Z AH0 M
+stargaze S T AA1 R G EY2 Z
+statement S T EY1 T M AH0 N T
+station S T EY1 SH AH0 N
 street S T R IY1 T
+supporting S AH0 P AO1 R T IH0 NG
 swan S W AA1 N
 swan(2) S W AO1 N
 swap S W AA1 P
@@ -80,13 +140,21 @@ to T UW1
 to(2) T IH0
 to(3) T AH0
 tourette's T ER0 EH1 T S
+town T AW1 N
 tracks T R AE1 K S
 train T R EY1 N
 tree T R IY1
 truck T R AH1 K
 tuck T AH1 K
 turrets T ER1 AH0 T S
+twenty T W EH1 N T IY0
+twenty(2) T W EH1 N IY0
 wasted W EY1 S T IH0 D
+watermelon W AO1 T ER0 M EH2 L AH0 N
 way W EY1
+wise W AY1 Z
 word W ER1 D
+year Y IH1 R
 you Y UW1
+your Y AO1 R
+your(2) Y UH1 R

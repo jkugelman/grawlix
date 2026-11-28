@@ -50,8 +50,9 @@ test('every text param matches on letters alone, or is listed as reading more', 
   const other = Object.entries(TOOLS).flatMap(([tool, def]) => def.params
     .filter(p => !p.type && !p.norm).map(p => `${tool}/${p.key}`));
   assert.deepEqual(other.sort(), [
-    'back_off/pattern', 'head_off/pattern', 'phone_search/entry', 'phone_search/replace',
-    'rebus/symbol', 'regex/pattern', 'regex/replace', 'rhymes/entry', 'search/pattern',
-    'search/replace', 'twins/entry', 'umiaq/query',
+    'assonance/entry', 'back_off/pattern', 'consonance/entry', 'head_off/pattern',
+    'phone_search/entry', 'phone_search/replace', 'rebus/symbol', 'regex/pattern',
+    'regex/replace', 'rhymes/entry', 'search/pattern', 'search/replace', 'twins/entry',
+    'umiaq/query',
   ], 'Flag a param that holds only letters `norm: true`; list one whose spaces or symbols matter.');
 });

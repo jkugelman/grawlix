@@ -3,7 +3,7 @@
 Planned sound-based tools and the engine work they need: an eSpeak NG fallback for words the CMU Pronouncing Dictionary lacks, and tools built on it (spoonerisms, a slant-rhyme tier, homophone groups, phonetic substitution, and more).
 The tool catalog lives in [`../tools.md`](../tools.md); this doc owns the *how*.
 
-What has shipped is recorded elsewhere: Rhymes, Phone search, Stress shift, and the CMU core they share are in [`phonetics.md`](../phonetics.md) § *Pronunciations*, § *Rhymes*, § *Phone search and letter–sound alignment*, and § *Stress shift*; the segmenter that reads unspaced entries for them is in [`segmenter.md`](../segmenter.md).
+What has shipped is recorded elsewhere: Rhymes, Assonance and Consonance, Phone search, Stress shift, and the CMU core they share are in [`phonetics.md`](../phonetics.md) § *Pronunciations*, § *Rhymes*, § *Assonance and Consonance*, § *Phone search and letter–sound alignment*, and § *Stress shift*; the segmenter that reads unspaced entries for them is in [`segmenter.md`](../segmenter.md).
 
 > **Status: planned.**
 > The CMU-side syllabifier and schwa set ship ([`phonetics.md`](../phonetics.md) § *Rhymes*); nothing that needs eSpeak exists.
@@ -123,7 +123,7 @@ The Rhymes Match slider has three stops (Whole, Strict, Loose).
 The natural fourth is a **near/slant tier**: Loose already accepts a rhyme when the stressed vowel + the rest of the tail match exactly; slant would also accept a tail whose **coda consonants are merely similar** — voiced/unvoiced pairs or same place of articulation (worm/swarm, bend/sand).
 That needs a consonant-similarity model, which IPA phonetic features make tractable but CMU's bare ARPABET does not.
 
-This generalizes to **rhyme-quality tiers**: perfect → near/slant → assonance (vowels only) / consonance (consonants only).
+This generalizes to **rhyme-quality tiers**: perfect → near/slant → assonance (vowels only) / consonance (consonants only), the last two shipped as tools of their own ([`phonetics.md`](../phonetics.md) § *Assonance and Consonance*).
 The core design question is whether to *surface* slant matches as a weaker, ranked/labeled tier rather than mixing them in flat — a forced rhyme should be **flagged, not hidden**.
 (Assonance, vowels-only matching like CAT ~ CAB, is a *looser* stop than slant, not the same thing.)
 

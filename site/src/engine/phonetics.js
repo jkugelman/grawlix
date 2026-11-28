@@ -239,12 +239,12 @@ const isWeak = vowel => vowel.endsWith('0') && vowel.slice(0, 2) !== 'OW' && RED
 
 // Own coda, never the next syllable's onset: SAW RED has to keep folding, since a
 // word-initial R colors nothing before it.
-function nucleusKey(vowel, coda) {
+function nucleusKey(vowel, coda, reduce = true) {
   const folded = foldVowel([vowel, ...coda], 0);
   const stress = folded[folded.length - 1];
   if (stress < '0' || stress > '9') return folded;
   const bare = folded.slice(0, -1);
-  return stress === '0' && REDUCIBLE.has(bare) ? 'AX' : bare;
+  return reduce && stress === '0' && REDUCIBLE.has(bare) ? 'AX' : bare;
 }
 
 const MAX_WHOLE_KEYS = 16;
@@ -311,6 +311,96 @@ export function wholeEntryReadings(text) {
     }
   }
   return out;
+}
+
+// ─── Vowel & consonant skeletons ─────────────────────────────────────────────
+
+// Each vowel folded against its own coda, as Whole rhyme does: HERO keeps its IY,
+// since its R opens the next syllable. A coda R colors the vowel, so it stays in
+// the key, or ERA's "air" is VET's EH. A reduced vowel before R is ER, which CMU
+// writes either way: MARQUEE is AA0 R, FORGET ER0.
+// Stress is stressed or not, primary and secondary alike: CMU's secondaries are
+// unreliable, EVACUATION's AE2 in one reading and AE1 in the other.
+function vowelSkeletonOf(pron, mode, unstressed = false) {
+  const loose = mode === 'loose';
+  return syllabify(smoothR(pron)).map(({ nucleus, coda }) => {
+    const said = unstressed ? nucleus.replace(/\d$/, '0') : nucleus;
+    const vowel = nucleusKey(said, coda, loose);
+    const r = coda[0] === 'R';
+    if (vowel === 'AX') return r ? 'ER0' : 'AX';
+    return vowel + (r ? 'R' : '') + (/[12]$/.test(said) ? '1' : '0');
+  });
+}
+
+// One-syllable words a phrase says unstressed, though CMU, listing each word alone,
+// stresses them all: without this, WHERE YOU AT meets SARUMAN and HAPPY meets
+// AT EASE. A word on its own keeps CMU's stress. A contraction is written with its
+// apostrophe where the bare letters are another word: ILL and WELL stay stressed.
+export const UNSTRESSED_IN_PHRASE = new Set(`a an the of and or nor but to for from in on at by with as
+is are was were am be been it its i you he she we they me him her us them my your his our their do does did
+has have had can could would should will shall may might must im ive i'll i'd youre youve youll youd hes he'll
+hed shes she'll she'd we'll weve we'd theyre theyve theyll theyd 'em`.split(/\s+/));
+
+const isUnstressedInPhrase = word => {
+  const spelled = stripAccents(cmuSpelling(word)).toLowerCase();
+  return UNSTRESSED_IN_PHRASE.has(spelled) || UNSTRESSED_IN_PHRASE.has(spelled.replaceAll("'", ''));
+};
+
+const VOICELESS_OF = { B: 'P', D: 'T', G: 'K', V: 'F', DH: 'TH', Z: 'S', ZH: 'SH', JH: 'CH' };
+
+// ER is a vowel to CMU but carries an R the ear hears: without it BIRD meets BUD.
+// No flap: Strict keeps every consonant as CMU writes it, so BUTTER isn't BUDDER.
+function consonantSkeletonOf(pron, mode) {
+  const out = [];
+  for (const tok of pron.split(' ')) {
+    const ph = tok.replace(/\d$/, '');
+    if (ph === 'ER') out.push('R');
+    else if (!isVowel(ph)) out.push(mode === 'loose' ? VOICELESS_OF[ph] ?? ph : ph);
+  }
+  return out;
+}
+
+const SKELETONS = { vowels: vowelSkeletonOf, consonants: consonantSkeletonOf };
+
+const skeletonsOfProns = unstressed => prons => prons.map(pron => {
+  const out = { phones: pron.split(' ') };
+  for (const [kind, of] of Object.entries(SKELETONS)) {
+    out[kind] = {};
+    for (const mode of ['strict', 'loose']) out[kind][mode] = of(pron, mode, unstressed).join(' ');
+  }
+  return out;
+});
+const skeletonsOf = wordLookup(skeletonsOfProns(false));
+const unstressedSkeletonsOf = wordLookup(skeletonsOfProns(true));
+
+// A backtick spelling is two words (pronsOf), and only one may go unstressed: I'LL, not ILL.
+const spellingsOf = word => (word.includes('`') ? [word.replaceAll('`', "'"), word.replaceAll('`', '')] : [word]);
+
+// An empty skeleton is no key, or a typed OH would find every all-vowel entry
+// while All mode, whose bucketize drops an empty key, shows no such group.
+export function soundSkeletonsOf(text, kind, mode = 'loose') {
+  if (!hasCmuDict()) return [];
+  const split = splitWords(text);
+  const words = [];
+  for (const word of split) {
+    const sounds = spellingsOf(word).flatMap(spelled =>
+      (split.length > 1 && isUnstressedInPhrase(spelled) ? unstressedSkeletonsOf : skeletonsOf)(spelled) ?? []);
+    if (!sounds.length) return [];
+    words.push({ letters: cmuKey(word).toLowerCase(), sounds });
+  }
+  settleThe(words);
+  let keys = [''];
+  for (const { sounds } of words) {
+    const next = new Set();
+    for (const key of keys) {
+      for (const sound of sounds) {
+        const f = sound[kind][mode];
+        if (next.size < MAX_WHOLE_KEYS) next.add(key && f ? key + ' ' + f : key + f);
+      }
+    }
+    keys = [...next];
+  }
+  return keys.filter(Boolean);
 }
 
 // ─── Sound strings ───────────────────────────────────────────────────────────

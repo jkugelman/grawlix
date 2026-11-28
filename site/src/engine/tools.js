@@ -30,6 +30,8 @@ import palindromes from './tools/palindromes.js';
 import semordnilap from './tools/semordnilap.js';
 import phone_search from './tools/phone_search.js';
 import rhymes from './tools/rhymes.js';
+import assonance from './tools/assonance.js';
+import consonance from './tools/consonance.js';
 import stress_shift from './tools/stress_shift.js';
 import space_out from './tools/space_out.js';
 import search from './tools/search.js';
@@ -70,6 +72,8 @@ export const TOOLS = {
 
   phone_search,
   rhymes,
+  assonance,
+  consonance,
   stress_shift,
 
   anagrams,

@@ -131,7 +131,7 @@ A transform that shows its input but declares no glyph gets `→`: a glyph-less 
 ## The group-row model
 
 A **group row** clusters the merged wordlist rather than transforming it entry by entry, then runs the rest of the pipeline as a *per-group* sub-pipeline.
-Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter set — POST, STOP, SPOT, TOPS cluster under `opst`), Consonantcy (consonant skeleton), Vowelcy (vowel skeleton), Caesar shift (shift-invariant key — STEEDS and TUFFET cluster), Cryptogram (letter-pattern key — LEVEL and ROTOR cluster), Initialisms (word-initial letters of multi-word displays), Dead center (the centered core), Rhymes (the rhyming part), and Stress shift (a clique of readings alike but for stress).
+Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter set — POST, STOP, SPOT, TOPS cluster under `opst`), Consonantcy (consonant skeleton), Vowelcy (vowel skeleton), Caesar shift (shift-invariant key — STEEDS and TUFFET cluster), Cryptogram (letter-pattern key — LEVEL and ROTOR cluster), Initialisms (word-initial letters of multi-word displays), Dead center (the centered core), Rhymes (the rhyming part), Assonance and Consonance (the vowel or consonant sounds in order), and Stress shift (a clique of readings alike but for stress).
 
 **All-mode is a flag on the stack row, not a separate tool.**
 A flat tool declares groupability by adding a `group: { key, columns }` sub-object — `key(entry)` returns the equivalence's canonical string — or an array of them, when one entry reads several ways (Rhymes' pronunciations, Dead center's cores) — and `columns` declares the per-group attributes that surface in the row.

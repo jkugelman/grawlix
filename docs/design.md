@@ -457,10 +457,10 @@ The segmenter's log-likelihood is a ranking signal only, never displayed.
 Chaining `[space_out, head_off]` runs Head off on a synthetic multi-word entry; Head off works on the norm (`abarreloflaughs`), which has no `norms` entry for `barreloflaughs`, so the row drops.
 It degenerates harmlessly, but a downstream tool that wants to treat multi-word entries differently will need to define it.
 
-### Rhymes, Phone search, and Stress shift
+### The sound-based tools
 
 The sound-based tools and the CMU pronunciation core they share have their own doc.
-[`phonetics.md`](phonetics.md) covers how words are read, Rhymes' modes, Phone search's sound dialect and how words translate into it, the letter–sound alignment, and Stress shift.
+[`phonetics.md`](phonetics.md) covers how words are read, Rhymes' modes, Assonance and Consonance, Phone search's sound dialect and how words translate into it, the letter–sound alignment, and Stress shift.
 
 ### Twins
 

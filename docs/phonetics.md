@@ -1,12 +1,12 @@
 # Phonetics
 
-The sound-based tools, Rhymes, Phone search and Stress shift, and the pronunciation core they share: the CMU Pronouncing Dictionary, how a word gets read, Phone search's sound dialect and the translation of words into it, and the letter–sound alignment that highlights matches.
+The sound-based tools, Rhymes, Assonance, Consonance, Phone search and Stress shift, and the pronunciation core they share: the CMU Pronouncing Dictionary, how a word gets read, Phone search's sound dialect and the translation of words into it, and the letter–sound alignment that highlights matches.
 The segmenter that reads unspaced entries for them is in [`segmenter.md`](segmenter.md); Grawlix's own pronunciation dictionary is in [`cmu-supplement.md`](cmu-supplement.md); planned sound tools are in [`planned/phonetics.md`](planned/phonetics.md).
 The tools are listed in [`tools.md`](tools.md), and the Phone search box's helper panel in [`design.md`](design.md) § *Pattern assist*.
 
 ## Pronunciations
 
-Rhymes, Phone search, and Stress shift run on the **CMU Pronouncing Dictionary** ([`engine/phonetics.js`](../site/src/engine/phonetics.js)): ~135k pronunciations of ~122k words, each a flat ARPABET phone string carrying a stress digit on every vowel (`1` primary, `2` secondary, `0` unstressed) and no syllable boundaries.
+The sound-based tools run on the **CMU Pronouncing Dictionary** ([`engine/phonetics.js`](../site/src/engine/phonetics.js)): ~135k pronunciations of ~122k words, each a flat ARPABET phone string carrying a stress digit on every vowel (`1` primary, `2` secondary, `0` unstressed) and no syllable boundaries.
 It is a worker-owned data asset beside the segmenter's corpus (`cmudict` in [`engine/assets.js`](../site/src/engine/assets.js)): fetched from the upstream `cmusphinx/cmudict` repo on first use, parsed, and cached decoded in IndexedDB.
 Upstream still takes the occasional fix, so it auto-updates (`autoUpdate`, [`worker-protocol.md`](worker-protocol.md) § *`check-assets`*).
 Lookups key on a word's letters, accents folded (`CAFÉ` is `CAFE`).
@@ -123,6 +123,49 @@ Six rules carry it, each validated against CMU and the shipped wordlists (the se
 
 A word-by-word rhyme (CODE PAGE / ROAD RAGE pairing word with word) falls out of this wherever the paired words have equal syllable counts, the common case; it would differ only for a pair like BANANA SPLIT / HAVANA LIT, whose word divisions carry different syllable counts.
 It isn't a separate mode, since syllable-by-syllable is the more general relation.
+
+## Assonance and Consonance
+
+Assonance and Consonance ([`engine/tools/assonance.js`](../site/src/engine/tools/assonance.js), [`engine/tools/consonance.js`](../site/src/engine/tools/consonance.js)) keep entries whose vowel sounds, or consonant sounds, come in the same order as the typed entry's: OUTHOUSE finds BROWN COW and COW TOWN, WHISKEY finds A WISE GUY.
+They are the sound counterparts of Vowelcy and Consonantcy, built from one factory ([`engine/tools/sound_skeleton.js`](../site/src/engine/tools/sound_skeleton.js)), and like them they ignore word breaks, so a phrase can meet a word.
+An entry's key is its **sound skeleton**, the vowels or the consonants of its pronunciation in order, from `soundSkeletonsOf` ([`engine/phonetics.js`](../site/src/engine/phonetics.js)).
+Entries are read as Rhymes reads them, unspaced ones through the spacing table and the typed entry at the wider window (§ *Rhymes*).
+
+**Every word must be readable.**
+As in Whole rhyme, one word neither dictionary knows leaves the entry with no key.
+An entry gets one key per reading, the product of its words' pronunciations capped at 16, so LIVES sits in both the AY and the IH group.
+Unlike Whole rhyme, only citation pronunciations count (§ *Phone search and letter–sound alignment*): CMU's weak AND (AH N D) would file every *X and Y* entry under a second key.
+THE is "thee" only before a vowel sound, as everywhere (`settleThe`).
+
+**Assonance keys every vowel and its stress.**
+Vowels are cut by `syllabify` and folded the way Whole rhyme folds a nucleus: the cot–caught merger, the before-R folds judged against the vowel's own coda, and AY or AW before an unstressed ER counted as one vowel, so TIRE meets SPIRE (§ *Pronunciations*).
+An R that closes the vowel's syllable colors it, so it stays in the key: ERA (EHR AH) doesn't meet VETERAN read as VET-ran (EH AH), nor FAIR meet FED.
+HERO keeps a plain IY in its IY R reading, since there the R opens the next syllable.
+Each vowel is stressed or unstressed, and two entries meet only when their stresses line up, so HAPPY (HAP-py) doesn't meet AT EASE (at-EASE).
+Primary and secondary stress count alike, since CMU's secondary marks are unreliable: EVACUATION is AE2 in one reading and AE1 in the other.
+CMU lists each word alone and so stresses every one-syllable word, but a phrase says its function words unstressed.
+In a phrase of two or more words, the one-syllable articles, prepositions, pronouns, auxiliaries and their contractions (`UNSTRESSED_IN_PHRASE`) count as unstressed, which lets CUP OF TEA meet UP A TREE and keeps WHERE YOU AT off SARUMAN.
+A function word on its own keeps CMU's stress.
+A contraction whose letters spell another word counts only with its apostrophe: I'LL and WE'LL are unstressed, ILL and WELL are not, and a run-together WELL that could be either gets a key for each.
+**Loose**, the default, folds the unstressed vowels into Whole rhyme's restricted schwa class: AA AE AH AO EH IH OW UH, so RABBIT meets PACKET and FELLOW meets FELLA.
+ER0, IY0, UW0 and the diphthongs stay distinct, so BUTTER doesn't meet BUTTON.
+A reduced vowel before a coda R is ER, which CMU writes either way (MARQUEE is AA0 R, FORGET ER0), so MARQUEE meets PERCEIVE.
+**Strict** keeps every vowel as CMU writes it.
+Loose is the default because CMU's choice between AH0 and IH0 for a reduced vowel is a coin flip, so Strict splits groups the ear hears as one.
+
+**Consonance keys every consonant.**
+ER, a vowel to CMU, adds an R: it is heard, and without it BIRD meets BUD.
+**Loose**, the default, merges the voicing pairs T/D, P/B, K/G, F/V, S/Z, TH/DH, CH/JH and SH/ZH, which is what lets WHISKEY meet A WISE GUY.
+**Strict** keeps every consonant as CMU writes it, with no flap: LATTER doesn't meet LADDER, though Loose merges them anyway.
+A consonant held across a word break counts twice, so BLACK CAT keeps both its K sounds.
+An entry with no consonants (OH, I OWE) has no key, so a typed OH finds nothing, as All mode, which drops an empty key, shows no such group.
+
+**All mode buckets by skeleton.**
+The group floor is `bucketize`'s two different words, inflections counting as one ([`pipeline.md`](pipeline.md) § *The group-row model*), as for Vowelcy.
+Rhymes' shared-last-word rule doesn't apply: the whole skeleton has to match, so AUNT AGATHA never shares a key with AGATHA.
+Each group shows a **Vowels** or **Consonants** column, the skeleton's length, which sorts away the huge groups that short skeletons make.
+On a 752k-entry merge, Assonance makes 46,768 groups under Loose (largest 4,412 entries) and 56,280 under Strict; Consonance makes 73,992 under Loose (largest 459) and 69,041 under Strict.
+Grouping takes about as long as Whole rhyme on the same merge.
 
 ## Phone search and letter–sound alignment
 
