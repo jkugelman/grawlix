@@ -17,6 +17,7 @@ const SYNC_WORKER_PREFIX     = 'sync_worker_';
 const EDITS_DEFAULT_FILENAME = 'My Edits.txt';
 const DISK_SYNC_POLL_INTERVAL = 2000;
 const MIRROR_WRITE_DELAY      = 500;
+const PERMISSION_CHECK_TIMEOUT = 2000;
 
 // Dialog callbacks injected by the app layer (configureSyncDialogs). Keeping the
 // references here instead of importing the ui dialogs is what lets data/ avoid an
@@ -51,6 +52,9 @@ function isMirrorList(list)  { return list === MERGED_ID || list.type !== 'edits
 function editsSyncKey()      { const e = getEditsWordlist(); return e ? e.dbKey : null; }
 function listForSyncKey(key) { return key === MERGED_ID ? MERGED_ID : state.sources.find(s => s.dbKey === key) || null; }
 function syncFilename(key)   { return syncTargets.get(key)?.handle?.name || ''; }
+// A write to a stalled handle never settles either, which would pin the status
+// on 'writing' for good.
+function isStalled(key)      { return syncStatus.get(key) === 'stalled'; }
 
 const SyncStatus = {
   get(key) { return syncTargets.has(key) ? (syncStatus.get(key) || 'synced') : null; },
@@ -151,11 +155,11 @@ const MirrorSync = {
 
   schedule(list) {
     const key = syncKey(list);
-    if (!syncTargets.has(key) || !isMirrorList(list)) return;
+    if (!syncTargets.has(key) || !isMirrorList(list) || isStalled(key)) return;
     this._debounce(key, () => this._flush(key));
   },
   scheduleMerged() {
-    if (!syncTargets.has(MERGED_ID)) return;
+    if (!syncTargets.has(MERGED_ID) || isStalled(MERGED_ID)) return;
     this._debounce(MERGED_ID, () => this._flush(MERGED_ID));
   },
   _debounce(key, fn) {
@@ -165,7 +169,7 @@ const MirrorSync = {
 
   async _flush(key) {
     const t = syncTargets.get(key);
-    if (!t) return;
+    if (!t || isStalled(key)) return;
     // Above the serialize, not below: serializing All Wordlists is the expensive
     // half of a save, so flagging only Disk.write makes it look instantaneous.
     SyncStatus.set(key, 'writing');
@@ -252,7 +256,7 @@ const EditsSync = {
   },
 
   scheduleWrite() {
-    if (!this.isActive()) return;
+    if (!this.isActive() || isStalled(editsSyncKey())) return;
     clearTimeout(this._writeTimer);
     this._writeTimer = setTimeout(() => this._flushWrite(), MIRROR_WRITE_DELAY);
   },
@@ -262,7 +266,7 @@ const EditsSync = {
   // the poll holds it, re-arm rather than drop, else (the poll reconciles only on an
   // external change) the local edit sits unflushed until the next one.
   async _flushWrite() {
-    if (!syncTargets.get(editsSyncKey())) return;
+    if (!syncTargets.get(editsSyncKey()) || isStalled(editsSyncKey())) return;
     if (this._reconcileInFlight) { this.scheduleWrite(); return; }
     this._reconcileInFlight = true;
     try { await this.reconcile(); }
@@ -392,10 +396,26 @@ function sanitizeFilenameStem(name) {
   return stem;
 }
 
+// Chrome's File System Access backend can wedge so that every call on a stored
+// handle never settles, with nothing logged. Boot awaits this before retiring
+// the splash, so a target that doesn't answer in time is marked stalled instead,
+// and resumes if the answer ever arrives.
 async function partitionSyncPermissions() {
+  const TIMED_OUT = Symbol('timed out');
+  const checks = [...syncTargets].map(([key, t]) => {
+    const query = Disk.queryPermission(t.handle, 'readwrite');
+    const deadline = new Promise(r => setTimeout(() => r(TIMED_OUT), PERMISSION_CHECK_TIMEOUT));
+    return Promise.race([query, deadline]).then(perm => ({ key, t, query, perm }));
+  });
   const granted = [], prompt = [];
-  for (const [key, t] of syncTargets) {
-    (await Disk.queryPermission(t.handle, 'readwrite') === 'granted' ? granted : prompt).push(key);
+  for (const { key, t, query, perm } of await Promise.all(checks)) {
+    if (perm !== TIMED_OUT) { (perm === 'granted' ? granted : prompt).push(key); continue; }
+    SyncStatus.set(key, 'stalled');
+    query.then(late => {
+      if (late !== 'granted' || syncTargets.get(key) !== t || !isStalled(key)) return;
+      SyncStatus.set(key, 'synced');
+      activateSyncTarget(key).catch(err => console.error('sync resume failed', err));
+    });
   }
   return { granted, prompt };
 }

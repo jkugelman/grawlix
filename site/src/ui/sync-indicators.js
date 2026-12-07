@@ -26,6 +26,7 @@ export function syncSignHTML(list) {
   const file = esc(syncFilename(key));
   let tone, text, title;
   if      (status === 'unavailable') { tone = 'warn'; text = `Can’t find ${file}`; title = 'Manage disk sync'; }
+  else if (status === 'stalled')     { tone = 'warn'; text = 'Sync paused';        title = 'Manage disk sync'; }
   else if (status === 'conflict')    { tone = 'warn'; text = 'Sync conflict';      title = 'Manage disk sync'; }
   else                               { tone = 'ok';   text = file;                 title = `Synced to ${file} — manage disk sync`; }
 

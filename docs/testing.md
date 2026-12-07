@@ -105,6 +105,9 @@ Playwright's WebKit is a Linux build that approximates Safari but isn't it. iOS-
 **Real File System Access.**
 The native file pickers and permission prompts can't be driven headless.
 `tests/browser/disk-sync.spec.js` installs an in-memory fake for `showOpenFilePicker` / `showSaveFilePicker` / the handle, so the app's own attach/reconcile/write code is exercised, but the picker UI, permission grant, and boot reconnect-splash flow stay manual.
+[`tests/browser/disk-sync-stalled.spec.js`](../tests/browser/disk-sync-stalled.spec.js) covers boot against a wedged backend: it stores real OPFS handles as sync targets (a fake loses its methods to IDB's structured clone) and, after a reload, swaps every `FileSystemHandle` method for one that never settles.
+WebKit can't store a handle in IDB, so it skips there.
+Run it headed (`npm run test:browser -- disk-sync-stalled --project=chromium --headed --debug`) to poke at the stalled state by hand.
 The 3-way merge — the deletion-resurrection risk — is also covered directly via `sync.merge3`, which needs no fake at all.
 The action-row **sync pill** is asserted at the DOM level against the same fake — that it reflects sync state (the synced filename) once a list is attached.
 The sync **dialog's** button layout and copy aren't pinned by tests — that's brittle markup/copy (see *Strategy*); the doors' behavior is exercised through the attach paths (`sync.attachMirror` with and without `{ existing }`, `attachEditsExisting`/`attachEditsNew`), including that a mirror's "use existing" overwrites the target file with rescored output.

@@ -424,6 +424,11 @@ After first paint, `partitionSyncPermissions` calls `queryPermission` (the only 
 Targets in `'prompt'` state go to the **reconnect splash** — the loading splash, repurposed (`ReconnectSplash`, reusing the `_hasAnimatedIn` entrance), showing one **`Open <filename>`** button per file (FSA ties one permission request to one gesture, so it's one click per file; a stale handle escalates to a re-pick) plus a muted **Skip for now** link set far apart.
 Skip is *safe* — the full app already runs from IDB, sync just stays paused — but not *ideal* (the file drifts), so it's deliberately demoted, not a peer button.
 The harm guarded against is a user not realizing sync stopped; the splash and the per-list pill make it noticeable, never silent.
+A target whose check doesn't answer within 2 seconds is marked **stalled**: Chrome's File System Access backend can wedge so that every call on a stored handle, `requestPermission` and reads included, never settles and logs nothing (seen in Chrome 158 on a profile left idle for a week).
+Boot would otherwise wait on it forever behind the splash, and a Reconnect button would hang the same way, so a stalled target gets no button.
+Its pill reads **Sync paused** and its dialog says the browser isn't responding and that restarting it usually fixes this.
+Writes skip a stalled target, since a write to its handle would hang too and pin the pill on saving.
+If the check answers `granted` later, the target resumes as if it had answered on time.
 A mid-session lapse is per-list, surfaced on the pill as **Can't find _filename_** (the user turns sync off and re-sets-up, or the boot splash re-grants on next launch) — there is no inline mid-session reconnect.
 
 **Detection: feature + media query.**
@@ -436,7 +441,7 @@ All sync — status *and* control — lives in a single always-present element (
 Unconnected, it's a primary **Sync to disk** button.
 Once connected it becomes a status **pill**: a small ring (green, `--ok-fg`, when healthy) plus the bare **_filename_**.
 Each channel says one thing — the ring's colour is the state, the ring's motion is activity, the text is identity — so the healthy label carries no verb at all and the "Synced to …" phrasing moves to the `title`.
-Only the two error states spend words: **Sync conflict**, or **Can't find _filename_** when the file is gone, both escalating the ring and the text to an attention tint (`var(--warn-fg)`).
+Only the error states spend words: **Sync conflict**, **Can't find _filename_** when the file is gone, or **Sync paused** when the browser stops answering about it, each escalating the ring and the text to an attention tint (`var(--warn-fg)`).
 A write is signalled by the ring alone, whose stroke drains and refills (`sync-ring-drain`) for the duration of the save.
 Transient status deliberately never reaches the label: `.wls-actions` is `margin-left: auto`, so the pill's right edge is pinned while its left edge floats, and an earlier **Saving…** label shrank the control by ~100px and snapped it back twice per save.
 Dropping the verb also buys width back in a row that folds controls into a kebab under pressure (§ *The wordlist bar*).

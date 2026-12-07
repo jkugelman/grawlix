@@ -629,6 +629,7 @@ const __grawlixTest = {
     },
     scheduleEditsWrite() { return EditsSync.scheduleWrite(); },
     isSynced(name) { return syncTargets.has(syncKey(this._list(name))); },
+    status(name) { return SyncStatus.get(syncKey(this._list(name))); },
     previewSaving(name = MERGED_NAME, ms = 1800) {
       const key = syncKey(this._list(name));
       SyncStatus.set(key, 'writing');

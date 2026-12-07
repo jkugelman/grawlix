@@ -29,6 +29,10 @@ export const SyncDialog = (() => {
       </div>`;
   }
 
+  function syncNote(html) {
+    return `<p class="sync-dialog-note attention"><span class="sync-dialog-note-icon" aria-hidden="true">⚠️</span><span>${html}</span></p>`;
+  }
+
   function render(target) {
     const key = syncKey(target);
     const synced = syncTargets.has(key);
@@ -44,13 +48,14 @@ export const SyncDialog = (() => {
       inner = `<p class="sync-dialog-lead">Grawlix keeps your wordlists in ${esc(getBrowser().name)}'s storage on this device. Disk sync — keeping a list in sync with a file your construction software reads — needs a Chromium browser like Chrome or Edge. Use <strong>Download</strong> to save a file out anytime.</p>
         <div class="sync-dialog-actions"><button type="button" class="dialog-cancel-btn primary">Got it</button></div>`;
     } else if (synced) {
-      const unavailable = SyncStatus.get(key) === 'unavailable';
+      const status = SyncStatus.get(key);
       title = `Syncing ${listLabel} to disk`;
       inner = `${diagram(mirror ? '→' : '⇄')}
         <p class="sync-dialog-lead">${mirror
           ? `<strong>${name}</strong> is shared by Grawlix and your construction software. It will stay up to date as you make changes.`
           : `<strong>${name}</strong> is shared between Grawlix and your construction software. Edit in either place — changes flow both ways.`}</p>
-        ${unavailable ? `<p class="sync-dialog-note attention"><span class="sync-dialog-note-icon" aria-hidden="true">⚠️</span><span>Grawlix can't find <strong>${name}</strong> — it may have been moved or deleted, so syncing is paused.</span></p>` : ''}
+        ${status === 'unavailable' ? syncNote(`Grawlix can't find <strong>${name}</strong> — it may have been moved or deleted, so syncing is paused.`) : ''}
+        ${status === 'stalled' ? syncNote(`${esc(getBrowser().name)} isn't responding when Grawlix asks about <strong>${name}</strong>, so syncing is paused. Restarting ${esc(getBrowser().name)} usually fixes this.`) : ''}
         <div class="sync-dialog-actions"><button type="button" class="danger" onclick="SyncDialog.act('stopSync')">Turn off</button></div>
         ${walkthrough}`;
     } else {
