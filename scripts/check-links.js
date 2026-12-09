@@ -104,10 +104,30 @@ const checks = [
 
 // ─── Report ───────────────────────────────────────────────────────────────────
 
-const results = await Promise.all(checks.map(async c => {
+// CheckErrors retry too: a struggling host can answer 502 or a truncated file.
+const RETRY_DELAYS_S = [10, 60, 300];
+const LATER_RETRY_DELAY_S = 1200;
+const windowArg = process.argv.find(a => a.startsWith('--retry-window='));
+const RETRY_WINDOW_S = windowArg ? Number(windowArg.split('=')[1]) * 60 : 120;
+
+const describeError = err =>
+  err instanceof CheckError ? err.message : `${err.name}: ${err.cause?.message ?? err.message}`;
+
+async function runCheck(c) {
   try { return { ...c, ok: true, detail: await c.run() }; }
-  catch (err) { return { ...c, ok: false, detail: err instanceof CheckError ? err.message : `${err.name}: ${err.cause?.message ?? err.message}` }; }
-}));
+  catch (err) { return { ...c, ok: false, detail: describeError(err) }; }
+}
+
+const start = Date.now();
+const results = await Promise.all(checks.map(runCheck));
+for (let round = 0; ; round++) {
+  const failing = results.flatMap((r, i) => r.ok ? [] : [i]);
+  const delay = RETRY_DELAYS_S[round] ?? LATER_RETRY_DELAY_S;
+  if (!failing.length || (Date.now() - start) / 1000 + delay > RETRY_WINDOW_S) break;
+  for (const i of failing) console.log(`retry in ${delay}s  ${results[i].name}: ${results[i].detail}`);
+  await new Promise(resolve => setTimeout(resolve, delay * 1000));
+  await Promise.all(failing.map(async i => { results[i] = await runCheck(checks[i]); }));
+}
 
 for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'}  ${r.name}: ${r.detail}\n      ${r.url}`);
 
