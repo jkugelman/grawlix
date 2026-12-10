@@ -19,7 +19,7 @@ Constructors use Grawlix in two modes that share one UI:
 Neither mode is primary.
 The workspace-leaning design accommodates sidekick mode for free as long as load is fast and chrome isn't loud — sidekick is just "brief use, leave."
 
-Entry lookups (Wiktionary definitions, Wikipedia, and thesaurus inline, plus link-outs to Google, OneLook, XWord Info, Crosserville, and Puzzmo) are differentially valuable to constructors using grid software without built-in lookup.
+Entry lookups (Wiktionary definitions, Wikipedia, and thesaurus inline, plus link-outs to Google, OneLook, XWord Info, Crosserville, Crossword Reference, and Puzzmo) are differentially valuable to constructors using grid software without built-in lookup.
 Crossfire and Crossword Compiler are the populations that benefit most; Ingrid has Google integration and Crosserville has clue lookup, so those populations need Grawlix-side lookup less.
 
 Mobile is a third mode — theme research on the go (subway, Discord), where a constructor wants to act on an idea before it evaporates.
@@ -1121,7 +1121,7 @@ The panel **slides** in however it opens — a click, an in-session Back/Forward
 A route open is also **view-first** — it never auto-focuses a field (which would pop the mobile keyboard on a restore); that guard rides the same flag through both the synchronous and the worker-seeded focus paths.
 
 A deep link or reload opens the panel **as soon as the app shell renders — ahead of `firstPaint`/`workerReady`** (`Router.openPendingEntry`, called right after `renderAll`): the panel synthesizes a bare target and seeds its fields from the worker (no clicked row to read).
-It waits on none of the corpus build, which on a four-wordlist setup is a second-plus of worker CPU while a shared link's whole payload is the panel — so the entry text, the seven Search link-outs, and the Wikipedia/Wiktionary/thesaurus cards (plain fetches, no wordlist involved) land in tens of milliseconds instead of after the merge.
+It waits on none of the corpus build, which on a four-wordlist setup is a second-plus of worker CPU while a shared link's whole payload is the panel — so the entry text, the eight Search link-outs, and the Wikipedia/Wiktionary/thesaurus cards (plain fetches, no wordlist involved) land in tens of milliseconds instead of after the merge.
 What shows at once and what waits on the corpus, with the shimmer placeholders and why the fields stay locked, is [`entry-panel.md`](entry-panel.md) § *Loading and clearing*; each worker-fed block holds its un-ready reply and re-asks on `whenWorkerCommitted()` (`ready` in [`worker-protocol.md`](worker-protocol.md)).
 The splash deliberately stays up **behind** the panel (z-200 under its z-600) for that stretch: the table underneath is still empty, and a visible "0 entries" behind a panel about a real entry reads as a wrong answer rather than a pending one.
 The splash keeps its logo centered in the full viewport and lets the panel sit over it.

@@ -223,7 +223,7 @@ export const LookupSection = (() => {
     // Wikipedia and Wiktionary need an exact page title, so their links (and
     // inline fetches) follow the resolved form once known — a raw `groundfrost`
     // 404s where `ground frost` resolves. Google/OneLook are searches; XWord Info,
-    // Crosserville, and Puzzmo are letters-only — all fine on the raw text.
+    // Crosserville, Crossword Reference, and Puzzmo are letters-only — all fine on the raw text.
     const resolvedTarget = resolved.get(entry) || entry;
     const RESOLVED_LINKS = new Set(['wikipedia', 'wiktionary']);
     const links = LOOKUP_SOURCES.map(s => {
