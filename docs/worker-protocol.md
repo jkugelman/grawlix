@@ -22,7 +22,7 @@ The worker executes against its owned corpus, sorts and filters the result itsel
   A flat scan **streams** its survivors as `partial` snapshots: each a sorted window over the client's reported viewport (see `viewport`), plus a climbing total and a version.
   The table paints a climbing, correctly sorted result that reshuffles as better matches arrive, and a mid-stream scroll always sees a sorted window of the rows it is viewing.
 - **Grouped**: a first window of group rows (each with a `firstChains` window of its chains) plus result-level summaries; the worker keeps the full sorted, filtered group list and serves later windows on demand.
-  A **tuple** tool (Umiaq, Weave) produces a fixed-arity tuple result, structurally a grouped result (each tuple a row of N side-by-side single-atom chains), and rides the grouped tier's whole path: payload shape, retained `lastGroupedResult`, and `fetchGroups`/`fetchGroupChains`/`fetchAllGroups`.
+  A **tuple** tool (Umiaq, Weave, Double date) produces a fixed-arity tuple result, structurally a grouped result (each tuple a row of N side-by-side single-atom chains), and rides the grouped tier's whole path: payload shape, retained `lastGroupedResult`, and `fetchGroups`/`fetchGroupChains`/`fetchAllGroups`.
   A long tuple run **streams** as `partialGroups` snapshots, the grouped-tier sibling of `partial`.
 - **Transform**: an inline `firstChains` window plus a `chainCount` and result-level summaries; the worker keeps the sorted, filtered chain list and serves later windows via `fetchTransformRows`.
   A stack of filters and transforms with a transform in it **streams** as `partialChains` snapshots.
@@ -65,7 +65,7 @@ That branch is fine; the streamed branch must adopt.
 **A tuple producer may decline to retain.**
 `findTuples` returns `{ tuples, retained }`; `retained: false` means it streamed every tuple and `tuples` is empty, so the executor leaves `state.groups` empty and `executePipeline` returns `rows: []`.
 Retaining a second copy of a result the worker already holds packed is what forced the `TUPLE_CAP_*` ceilings — the eager set costs ~1172 B/tuple against the packed join's ~75 B/tuple (measured, full Weave scan), so on that path the terminal cannot recompute even in principle: the packed join is the only copy.
-Weave retains below `retainLimit` and drops the set whole above it (a *partly* filled set would still look complete to the executor and be cached as a prefix tile answering later runs with silently missing tuples); Umiaq still retains unconditionally.
+Weave retains below `retainLimit` and drops the set whole above it (a *partly* filled set would still look complete to the executor and be cached as a prefix tile answering later runs with silently missing tuples); Umiaq and Double date retain unconditionally.
 Two invariants this rests on: the streamed slot is claimed on the **first** batch even when the score range admits nothing — otherwise a run whose filter matches nothing finishes looking non-streamed and gets rebuilt from rows that no longer exist — and an elided executor state is **never** offered as a prefix tile, since it prices at zero bytes and would therefore always be admitted, leaving every later run that seeds from it returning nothing.
 
 **All three terminals adopt** when `streamed`: flat adopts `lastFlatResult.indices`, transform adopts `lastTransformResult.chains`, and the tuple/group terminal ([`postResult`, worker.js](../site/src/engine/worker.js) `laneKind !== 'single'`) adopts the retained grouped slot (the `groups` list for a set cluster, the `view` ordinal permutation for a packed record) — each incremental merge used a *total* comparator, so the streamed order equals a from-scratch sort.
@@ -1243,7 +1243,7 @@ A transform run streams via `partialChains` and a **tuple producer** via `partia
 
 #### `partialGroups` (streaming tuple snapshot)
 `{ type: 'partialGroups', runId, version, windowStart, laneKind, atomCount, total, chainCount, firstGroups, groupWidthHints, stats, histogramCounts, histogramLayout, filtered }` — **a SORTED snapshot of the tuple producer's tuples so far**, the grouped-tier sibling of `partial`.
-Umiaq (≥2 patterns) emits tuples as the join finds them, Weave as its scan finds them; each batch merges into the running sorted `lastGroupedResult.groups` and posts a snapshot.
+Umiaq (≥2 patterns) emits tuples as the join finds them, Weave as its scan finds them, and Double date once its scan has settled on one spelling per phrase; each batch merges into the running sorted `lastGroupedResult.groups` and posts a snapshot.
 **One run posts one or more `partialGroups` followed by exactly one terminal `result`** (the same `runId`).
 Posted when the tuple producer is the **last non-inert tool**, or when only stream-safe filters follow it — `streamPlan` returns those as `downstream` stages that run per-batch in its emit path, so each `partialGroups` snapshot is already filtered.
 A group-cluster run never streams (buffered-out); a transform streams via `partialChains` (below).

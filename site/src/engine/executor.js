@@ -436,7 +436,7 @@ async function runStackRow(stackRow, state, wordlist, vocab, signal, y, emit = n
       const poolRows = state.grouped ? state.groups.flatMap(g => g.chains) : state.groups[0].chains;
       const prepared = def.prepare(params);
       const onBatch = emit ? await makeTupleEmit(emit, downstream, wordlist, vocab, signal, y) : null;
-      const { tuples, capped, truncated, retained } = await def.findTuples(poolRows.map(rowLastEntry), prepared, { wordlist, vocab, y, signal, onBatch });
+      const { tuples, capped, truncated, retained } = await def.findTuples(poolRows.map(rowLastEntry), prepared, { wordlist, vocab, cache: y.cache, y, signal, onBatch });
       // Empty rows are the result here, not a gap to repair: the stream already carried
       // every tuple, and rebuilding them reinstates the peak packing exists to avoid.
       state.elided = retained === false;

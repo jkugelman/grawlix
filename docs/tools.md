@@ -47,7 +47,7 @@ Tool lists in those two categories are provisional.
 |   | Phonetic | 🔊 Phonetic substitution | Swap one phoneme for another across the wordlist | TBD |
 | ✓ | Phrase | 🌌 Space out | Guess at where spaces go in multi-word entries | spaceout → space out |
 | ✓ | Phrase | 🔠 Initialisms | Starting letters spell a word | hot → Helen of Troy |
-|   | Phrase | 👯 Double occupancy | Two-part entries where both halves compound with one reference term | green light + house → greenhouse, lighthouse |
+| ✓ | Phrase | 🥂 Double date | Two-word phrases where each word pairs with a partner | ball + chain → fast food |
 | ✓ | Rebus | 🚌 Rebus | Squeeze a letter string into one rebus cell | I'm busy → I'm Ⓑy |
 |   | Required | ❗ Required letters | Contains every given letter (in any order) | TBD |
 | ✓ | Search | 🔍 Search | Search (and replace) with wildcards | un*ed · c?t |

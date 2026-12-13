@@ -113,6 +113,15 @@ test('a group-only tool counts against the one-✱ rule', () => {
   assert.deepEqual(decode('stress_shift&anagrams&all').rows.map(r => r.tool), ['stress_shift']);
 });
 
+test("double_date writes only what differs from a shared partner after both words", () => {
+  assert.equal(query(makeToolRow('double_date', { first: 'house' })), 'double_date=house');
+  assert.equal(query(makeToolRow('double_date', { second: 'house' })), 'double_date=&second=house');
+  const url = 'double_date=ball&first-side=before&second=chain';
+  const { params } = decode(url).rows[0];
+  assert.deepEqual(params, { first: 'ball', 'first-side': 'before', second: 'chain', 'second-side': 'after' });
+  assert.equal(query(makeToolRow('double_date', params)), url);
+});
+
 test("weave's numeric Runs elides at its default, which the number input types as a string", () => {
   assert.equal(query(makeToolRow('weave', { entry: 'socks' })), 'weave=socks');
   assert.equal(decode('weave=socks').rows[0].params.runs, '4');

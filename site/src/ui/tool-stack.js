@@ -159,7 +159,43 @@ export function buildPairListHTML(params, values, toolKey, rowToken) {
   return `<div class="rebus-pairs">${rows}</div>`;
 }
 
+const flipSideTitle = (side, label) => `Put the partner ${side === 'before' ? 'after' : 'before'} the ${label} word`;
+
+// A flip only changes data-side, which CSS mirrors: rebuilding the row would drop
+// focus from a half-typed term.
+function buildTermSidesHTML(params, values, toolKey, wiringFn) {
+  const lines = params.filter(p => p.type === 'side').map(sideP => {
+    const termP = params.find(p => p.key === sideP.of);
+    const side = values[sideP.key] === 'before' ? 'before' : 'after';
+    const title = flipSideTitle(side, sideP.label);
+    const input = buildTextInputHTML({ ...termP, placeholder: blankTermPlaceholder(termP, params, values) },
+      values[termP.key], toolKey, `${wiringFn(termP)} aria-label="Partner for the ${esc(sideP.label)} word"`);
+    return `<div class="term-side" data-side="${side}">`
+      + `<div class="term-side-sum"><span class="term-side-word">${esc(sideP.label)}</span>`
+      + `<span class="term-side-plus" aria-hidden="true">+</span>`
+      + `<span class="tool-row-param tool-row-param-text">${input}</span></div>`
+      + `<button type="button" class="term-side-flip"${wiringFn(sideP)} title="${esc(title)}" aria-label="${esc(title)}">`
+      + `<svg width="14" height="14" aria-hidden="true"><use href="#icon-swap"/></svg></button></div>`;
+  });
+  return `<div class="term-sides">${lines.join('')}</div>`;
+}
+
+function blankTermPlaceholder(termP, params, values) {
+  const other = params.find(p => p.type === 'side' && p.of !== termP.key);
+  return (values[other?.of] || '').trim() || termP.placeholder;
+}
+
+function syncTermPlaceholders(rowEl, row) {
+  for (const input of rowEl?.querySelectorAll('.term-side input') ?? []) {
+    const termP = row.def.params.find(p => p.key === input.dataset.key);
+    input.placeholder = blankTermPlaceholder(termP, row.def.params, row.params);
+  }
+}
+
 export function buildToolRowPartsHTML(params, values, toolKey, wiringFn, opts = {}) {
+  if (params.some(p => p.type === 'side')) {
+    return { caret: '', main: buildTermSidesHTML(params, values, toolKey, wiringFn), asides: '', replace: '' };
+  }
   if (params.some(p => p.repeat)) {
     return { caret: '', main: buildPairListHTML(params, values, toolKey, opts.rowToken), asides: '', replace: '' };
   }
@@ -874,6 +910,21 @@ export const ToolStack = (() => {
         toggleAllMode(parseInt(allBtn.dataset.allToggle, 10));
         return;
       }
+      const flipBtn = e.target.closest('.term-side-flip[data-row]');
+      if (flipBtn) {
+        const row = stack[parseInt(flipBtn.dataset.row, 10)];
+        if (!row) return;
+        const { key } = flipBtn.dataset;
+        const side = row.params[key] === 'before' ? 'after' : 'before';
+        row.params[key] = side;
+        flipBtn.closest('.term-side').dataset.side = side;
+        flipBtn.title = flipSideTitle(side, row.def.params.find(p => p.key === key).label);
+        flipBtn.setAttribute('aria-label', flipBtn.title);
+        row._error = null;
+        bumpPipelineVersion();
+        _navigate();
+        return;
+      }
       const segBtn = e.target.closest('.tool-row-param[data-row] .seg-btn');
       if (segBtn) {
         const host = segBtn.closest('.tool-row-param[data-row]');
@@ -951,6 +1002,7 @@ export const ToolStack = (() => {
       // itself repaints reactively off the bumpPipelineVersion() below.
       row._error = null;
       syncInvertState(input.closest('.tool-row, .search-bar'), row);
+      syncTermPlaceholders(input.closest('.tool-row'), row);
       bumpPipelineVersion();
       _navigate();
     });

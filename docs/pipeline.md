@@ -227,7 +227,7 @@ Chain rows render one line per atom with its own length, so a Head-off row showi
 **Cluster rows trim; tuple rows opt out.**
 A `'set'` cluster (Anagrams, Rhymes, Consonantcy in all-mode) is a set of **alternatives** — any member could go in the slot — so filtering its members by length is exactly what the filter means, and it trims per member and drops the cluster below two survivors, mirroring score.
 It does *not* gate on the cluster's anchor the way score does: the anchor is the seed the cluster was found from, not a candidate answer, so gating it would drop every cluster whenever the seed's own length missed — the same trap the bottom-line rule avoids for chains.
-A `'record'` tuple (Umiaq `AB;BA`, Weave) is the opposite case: its lanes are **simultaneous**, one solution needing all of them at once, so "is this row 7 letters" has no answer.
+A `'record'` tuple (Umiaq `AB;BA`, Weave, Double date) is the opposite case: its lanes are **simultaneous**, one solution needing all of them at once, so "is this row 7 letters" has no answer.
 Every candidate rule answers a different question, and trimming lanes would render a row below its arity — the one thing the tuple filter path refuses to do.
 So the filter is **disabled** there rather than guessed at: the control greys out (`chainSortTier(stack) === 'tuple'`, read off the stack so it greys the moment the tool is added, not a run later) with a tooltip saying why.
 
@@ -409,7 +409,7 @@ The producer is the first active stage at or after `from`, where a resumed run s
 Every stage prepares before the producer's scan.
 Each downstream stage keeps the rows it passed, and the executor adopts them as its output, so a stage runs once and the prefix tiles between stages match a buffered run's.
 A group tool anywhere in the stack stops streaming, and the tuple search is a producer of its own (below).
-So three tiers stream: a filter-only flat stack (the trailing search bar included), a tuple search (Umiaq, Weave), and any stack of filters and transforms with at least one transform.
+So three tiers stream: a filter-only flat stack (the trailing search bar included), a tuple search (Umiaq, Weave, Double date), and any stack of filters and transforms with at least one transform.
 A transform's catch is that the `unify` mirror-fold (§ Symmetric unification) is a whole-set barrier, so the worker folds **online** instead: as each mirror arrives it promotes the already-painted row's glyph to `↔` in place rather than appending a second row and collapsing later, so the painted count only ever grows.
 The fold keeps the survivor `unify` keeps, the lexicographically smaller norm-join direction, whichever direction arrives first: usually the smaller one does, since the corpus emits in norm order, but a lead (§ *Pipeline execution*) can send the other first, and then the kept row is swapped and the view rebuilt.
 So the stream is exact-final and completion **adopts** it (no re-derive, no end-of-stream word-order flip), byte-identical to a buffered run.

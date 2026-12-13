@@ -8,6 +8,7 @@ These features read entries through it:
 - **Space out**, which shows the readings themselves.
 - **Rhymes** and **Phone search**, which need words to look up pronunciations for.
 - **Initialisms**, which needs word starts.
+- **Double date**, which needs to know that an entry is two words and where they meet.
 - **Search** and **Regex** in a word-relative match mode (Whole word, Spans words), and **Hidden anagram** in Spans words.
 - **Optional letters**, which needs word ends to find plurals.
 - The entry panel's **Rename to …** hint and its **Related entries**, which looks for inflections buried in a run-together entry.
@@ -212,7 +213,7 @@ So the readings live in one per-wordlist table ([`engine/space-out.js`](../site/
 It has two tiers per norm.
 `best` is the top-ranked split, exactly what Space out's **One** shows, stored as the norm itself when the entry reads as one word, so a norm *absent* from `best` means unread, never one word.
 `compound` holds the compound reading for norms whose `best` has no usable reading, stored only where one was found.
-A `SpacingReader` answers from the table and reads a missing norm on the spot, writing it back: `best(norm)` for Initialisms and the match modes, `guess(norm)` for Rhymes, Phone search, and Stress shift (the best split unless it ends in a lone letter, else the compound).
+A `SpacingReader` answers from the table and reads a missing norm on the spot, writing it back: `best(norm)` for Initialisms, Double date, and the match modes, `guess(norm)` for Rhymes, Phone search, and Stress shift (the best split unless it ends in a lone letter, else the compound).
 Readings are stored joined and uncased, because part casing follows whichever spellings the wordlist carries today and no consumer reads it.
 
 `buildSpacingTable(ctx)` sweeps the run corpus once under `ctx.forEach`, as `SPACING_PASS` (a slice of the progress ring, [`pipeline.md`](pipeline.md) § *Passes and the progress ring*), and caches the result.
@@ -220,7 +221,7 @@ A build cut short by a newer run (every keystroke of a whole-word search on a co
 The table carries its accumulated build time for the cache's pricing, since the finishing run never missed.
 It is taken out rather than finished in place because an edit mid-build would patch the cached table and then refuse the re-put that prices it whole.
 Rhymes, Phone search, Stress shift, Initialisms all-mode, and Search and Regex in a word-relative mode build the table, since they touch every entry anyway.
-The Initialisms filter, Hidden anagram, and Optional letters only read through it, because they rule out most entries first and building would make the first keystroke the slowest.
+The Initialisms filter, Hidden anagram, Optional letters, and Double date only read through it, because they rule out most entries first and building would make the first keystroke the slowest.
 
 **An idle worker builds it ahead of time**, so turning on Whole word doesn't cost the five-second sweep.
 It does so only for a visitor whose IDB already caches the corpus, and unloads a corpus it loaded once no row needs it.

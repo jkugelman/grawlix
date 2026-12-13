@@ -33,6 +33,7 @@ import search from './tools/search.js';
 import regex from './tools/regex.js';
 import umiaq, { configureUmiaq } from './tools/umiaq.js';
 import initialisms from './tools/initialisms.js';
+import double_date from './tools/double_date.js';
 import head_off from './tools/head_off.js';
 import back_off from './tools/back_off.js';
 import dead_center from './tools/dead_center.js';
@@ -95,6 +96,7 @@ export const TOOLS = {
   regex,
   umiaq,
   initialisms,
+  double_date,
   head_off,
   back_off,
   dead_center,

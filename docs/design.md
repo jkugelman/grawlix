@@ -113,7 +113,7 @@ A comma-list range draws one bracket per run of adjacent matching bars, so the g
 The histogram sits *between* the counts and the score box: it's stats about the entries on one side and the filter's visual twin on the other, so the middle is where it belongs, with the exact control (the box) and the visual one (the histogram) adjacent.
 Left → right: `Entries N   Groups N` · `histogram + Scores [range] + Lengths [range]` · `Share ▾`.
 **Entries** counts what reached the end of the pipeline: chain rows on a flat pipeline, surviving member chains across every visible group with a tool in all-mode, where **Groups** rides alongside.
-A tuple search (Umiaq with a `;`, Weave) reads **Results** instead, with a trailing `+` and a *Results incomplete* tooltip when the tool hit its result cap.
+A tuple search (Umiaq with a `;`, Weave, Double date) reads **Results** instead, with a trailing `+` and a *Results incomplete* tooltip when the tool hit its result cap.
 Clicking a histogram bar sets the score range to that bar's bin, and dragging across bars sets the span they cover; clicking a bar already inside the current range clears the filter.
 The two filter boxes are load-bearing and always hold; when the bar would overflow the histogram collapses first, then the counts.
 Both share the `.range-filter` class, which is what the overflow guard measures — a filter box added without it silently overlaps the Share control instead of triggering the collapse.
@@ -345,6 +345,38 @@ Members are marked by the same rule, through `group.memberHighlights`, which re-
 It keeps only clusters whose initialism is itself a wordlist entry — the value of the cluster is the bidirectional pair (`TIS` ⇄ `the IRS`/`Tom Is Right`/…), not every prefix coincidence.
 Single-word entries are dropped because a one-letter "initialism" cluster is just a prefix bucket.
 Other rich-format tools (Initials, Has-accent, Word-count, …) ship later as the catalog grows.
+
+### Double date
+
+Double date ([`engine/tools/double_date.js`](../site/src/engine/tools/double_date.js)) is a tuple tool that finds two-word phrases where each word forms a compound with a partner the user types: `BALL` after the first word and `CHAIN` after the second find `FAST FOOD`, by way of `FASTBALL` and `FOOD CHAIN`.
+Each result is three lanes, the phrase and its two compounds, with each word in one color throughout.
+
+The row has two lines, one per word of the phrase, and each shows a 1st or 2nd label plus the partner's text box, then a ⇄ button.
+The button puts the partner on the other side of its word, and the line reads in the order of the compound: `1st + [ball]` or `[ball] + 1st`.
+The sides are independent because themes use all four arrangements, partners on the outside included (`HOUSE` before the first word and after the second finds `WORK LIGHT`).
+There is no "either side" setting: a constructor knows which arrangement the theme needs.
+
+A blank box borrows the other box's partner and shows it as its placeholder, so a theme with one shared partner is typed once.
+With both blank the tool is inert.
+
+- **Phrases** are entries of exactly two words.
+  An entry written without spaces counts when the segmenter reads it as two words ([`segmenter.md`](segmenter.md)); its compounds are looked up first, since reading every entry would cost seconds.
+  A phrase listed both spaced and unspaced is one result, shown with its space.
+- **Compounds** come from the selected wordlist, with or without a space (`FASTBALL`, `FAST BALL`), in their best-scoring spelling.
+  A spaced compound must break where the word meets its partner, so `NOW HERE` isn't `NO` + `WHERE`.
+  Tools above Double date narrow its phrases and leave its compounds alone: a filter for phrases ending in `LIGHT` would otherwise remove `GREENHOUSE`.
+- A phrase that is its own compound is dropped: with `FOOD` after the first word, every `… FOOD` phrase would otherwise qualify through itself.
+- A repeated word counts, though both its compounds are the same entry (`CHOP-CHOP` with `HOUSE`).
+- `S`, `ES`, `D`, `ED`, `ING`, `R`, `ER`, `ERS`, `Y`, `LY`, `NESS`, and `ABLE` after a word count only when the entry sets them off as their own word (`MODEL S`, `OP-ED`).
+  Joined on they are nearly always suffixes, and `S` alone would pair about 156,000 phrases of a full merge.
+  Before a word they work like any partner (`S-TIER`).
+- `RE` and `UN` before a word count only with a space (`UN DELEGATES`), since a hyphen still makes a prefix (`RE-ADD`, `UN-AMERICAN`).
+- `A` before a word doesn't count when it's the article, a lowercase `a` and a space (`a nose`); `anose` and `A drive` do.
+
+**The term-sides control.**
+A param of `type: 'side'` names the text param it positions (`of`) and its line's label, and `buildToolRowPartsHTML` renders each pair as a `.term-side` line.
+A flip only changes the line's `data-side`, which CSS mirrors, so it never rebuilds the row and a half-typed partner keeps its focus.
+Two lines leave each box about eight letters on a phone, where Before/After buttons beside the box would leave almost none.
 
 ### Space out
 
