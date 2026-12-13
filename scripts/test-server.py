@@ -48,6 +48,9 @@ def main(argv):
     )
 
     threading.Thread(target=exit_when_orphaned, daemon=True).start()
+    # The default backlog of 5 overflows when the unbundled site requests its modules
+    # all at once: the kernel resets a connection and the app never boots.
+    http.server.ThreadingHTTPServer.request_queue_size = 128
     http.server.test(HandlerClass=handler, port=port, bind="127.0.0.1")
     return 0
 
