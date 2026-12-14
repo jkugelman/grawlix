@@ -1060,7 +1060,7 @@ function expandTokens(tokens, assignment) {
 // A third strategy between the probe and bucket paths for chained-affix queries the
 // probe path can't cover (driver lacks a variable) yet the bucket path explodes on (a
 // free-affix binding matches the whole corpus in every split — `AandB;X;AX;XB`). It is
-// index-driven and exhaustive, so `truncated` stays false unless the driver overflows.
+// index-driven and exhaustive, so `truncated` is always false.
 // A free var grounds off a prefix (`AX`) or suffix (`XB`) range; with both, scanning the
 // more selective side (and verifying the other) is what bounds the otherwise-long tail.
 
@@ -1615,26 +1615,21 @@ export async function findTuples(parsed, pool, {
 
     // Best-first by score keeps high-value tuples inside the result cap: without it,
     // the answer (cock-and-bull) sits past a cap full of junk short-var tuples.
-    const driverMatches = [];
-    let truncated = false;
+    // Each entry's splits are searched and dropped, never collected: the full list runs
+    // to millions, and capping it cuts the search off partway through the alphabet.
+    const driverEntries = [...driver.pool].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     outer:
-    for (const entry of driver.pool) {
-      if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
-      for (const assignment of matchPattern(entry.norm, driver.p, constraints)) {
-        driverMatches.push({ entry, assignment });
-        if (driverMatches.length >= maxMatchesPerPattern) { truncated = true; break outer; }
-      }
-    }
-    driverMatches.sort((a, b) => (b.entry.score ?? 0) - (a.entry.score ?? 0));
-
-    for (const { entry, assignment } of driverMatches) {
-      if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+    for (const entry of driverEntries) {
       driverEntry = entry;
-      if (recurse(0, assignment)) break;
+      for (const assignment of matchPattern(entry.norm, driver.p, constraints)) {
+        if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+        if (recurse(0, assignment)) break outer;
+        if (y.due()) { await flush(); await y.yield(); }
+      }
       if (y.due()) { await flush(); await y.yield(); }
     }
     await flush();
-    return { tuples, truncated, capped: tuples.length >= numResults };
+    return { tuples, truncated: false, capped: tuples.length >= numResults };
   }
 
   // ── Bucket path ──────────────────────────────────────────────────────────────

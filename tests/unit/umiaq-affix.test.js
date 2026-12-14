@@ -179,3 +179,19 @@ test('affix: streamed batches equal the buffered result', async () => {
     tuples.map(t => t.map(l => l.entry.norm)),
   );
 });
+
+test('affix: the per-pattern match budget never cuts the driver off partway through the pool', async () => {
+  const pool = [
+    ...['aaaaaaaa', 'aaaaaaab', 'aaaaaaac'].map(n => entry(n, 10)),
+    entry('sunday', 50), entry('daybed', 50), entry('bedsun', 60),
+  ].sort((a, b) => (a.norm < b.norm ? -1 : 1));
+  const parsed = parseUmiaqQuery('AB;BC;CA;A!=B;A!=C;B!=C;|*|>=3');
+  const { tuples, truncated, capped } = await findTuples(parsed, pool, { numResults: 1e6, maxMatchesPerPattern: 2 });
+  assert.deepEqual(tuples.map(t => t.map(l => l.entry.norm).join(',')), [
+    'bedsun,sunday,daybed',
+    'daybed,bedsun,sunday',
+    'sunday,daybed,bedsun',
+  ]);
+  assert.equal(truncated, false);
+  assert.equal(capped, false);
+});
