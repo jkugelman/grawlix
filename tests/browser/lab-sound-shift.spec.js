@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(/large_en\.msgpack\.gz/, route => route.abort());
 });
 
-test('a Sound-param change reuses the cached pair list (real worker)', async ({ page }) => {
+test('a sweep marks the moved sound, and a Sound change reuses its pair list (real worker)', async ({ page }) => {
   await gotoApp(page, '/lab/sound-shift/', { labTools: ['sound_shift'] });
   await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
     name: 'Phon', entries: ['friar tuck', 'fire truck', 'dog'], scores: [50, 50, 50],
@@ -30,6 +30,7 @@ test('a Sound-param change reuses the cached pair list (real worker)', async ({ 
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
   let state = await page.evaluate(() => window.__grawlixTest.artifactCacheState());
   expect(state).toMatchObject({ misses: 1, hits: 0, size: 1 });
+  await expect(page.locator('.atom-entry .search-match-0')).toHaveText(['r', 'r']);
 
   // A different stack, so the finished and prefix caches miss and prepare runs again.
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'sound_shift', params: { sound: 'R' } }]));

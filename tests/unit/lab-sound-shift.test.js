@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setCmuDict } from '../../site/src/engine/phonetics.js';
 import { setUnigramCorpus, invalidateUnigramCorpus } from '../../site/src/engine/segmenter.js';
-import { executePipeline, plannedPasses } from '../../site/src/engine/executor.js';
+import { executePipeline, plannedPasses, rowAtoms } from '../../site/src/engine/executor.js';
 import { TOOLS, makeToolRow } from '../../site/src/engine/tools.js';
 import '../../site/lab/sound-shift/tools.js';
-import { movedPhoneme, sameStem, makeMorphFilter } from '../../site/lab/sound-shift/sound-shift.js';
-import { merged, run, rowWords, visible, sameVisible } from './tools/harness.js';
+import { movedSound, sameStem, makeMorphFilter } from '../../site/lab/sound-shift/sound-shift.js';
+import { atomWord, highlightTexts, merged, run, rowWords, visible, sameVisible } from './tools/harness.js';
 
 // Verbatim from cmudict, second pronunciations and all: "around" losing its D in
 // variant 2 is what makes "shuffle around"/"shuffled around" a real one-phoneme
@@ -23,19 +23,19 @@ const seed = () => setCmuDict({
 
 const toks = s => s.split(' ');
 
-test('movedPhoneme identifies the relocated sound', () => {
-  assert.equal(movedPhoneme(toks('F R AY ER T AH K'), toks('F AY ER T R AH K')), 'R');
-  assert.equal(movedPhoneme(toks('AA R K'), toks('K AA R')), 'K');
-  assert.equal(movedPhoneme(toks('T R AY'), toks('R AY T')), 'T', 'leftward move');
+test('movedSound locates the relocated sound', () => {
+  assert.deepEqual(movedSound(toks('F R AY ER T AH K'), toks('F AY ER T R AH K')), { from: 1, to: 4 });
+  assert.deepEqual(movedSound(toks('AA R K'), toks('K AA R')), { from: 2, to: 0 });
+  assert.deepEqual(movedSound(toks('T R AY'), toks('R AY T')), { from: 0, to: 2 }, 'rightward move');
 });
 
-test('movedPhoneme rejects non-moves', () => {
-  assert.equal(movedPhoneme(toks('K AE T'), toks('K AE T')), null, 'identical');
-  assert.equal(movedPhoneme(toks('K AE T'), toks('B AE T')), null, 'substitution');
-  assert.equal(movedPhoneme(toks('K AE T'), toks('K AE')), null, 'length differs');
+test('movedSound rejects non-moves', () => {
+  assert.equal(movedSound(toks('K AE T'), toks('K AE T')), null, 'identical');
+  assert.equal(movedSound(toks('K AE T'), toks('B AE T')), null, 'substitution');
+  assert.equal(movedSound(toks('K AE T'), toks('K AE')), null, 'length differs');
   // Same multiset, but no single phoneme can be moved to get there.
-  assert.equal(movedPhoneme(toks('A B C D'), toks('D C B A')), null);
-  assert.equal(movedPhoneme(toks('A B C D'), toks('B A D C')), null);
+  assert.equal(movedSound(toks('A B C D'), toks('D C B A')), null);
+  assert.equal(movedSound(toks('A B C D'), toks('B A D C')), null);
 });
 
 test('sameStem recognizes an inflected form', () => {
@@ -188,6 +188,36 @@ test('a move counts in the plain or the folded reading', async () => {
 test('an initialism CMU lacks is read by its letter names', async () => {
   setCmuDict({ MESSY: ['M EH1 S IY0'] });
   sameVisible(await visible(['MC', 'messy'], [{ tool: 'sound_shift', params: {} }]), [['MC', 'messy']]);
+});
+
+// ─── Highlights ──────────────────────────────────────────────────────────
+
+async function marked(specs, params = {}) {
+  const { rows } = await run(specs, [{ tool: 'sound_shift', params }]);
+  return rows.map(row => rowAtoms(row).map(atom => [atomWord(atom),
+    atom.highlights.map(r => `${r.start}-${r.end}`).join(), highlightTexts(atom).join()]));
+}
+
+test('each side marks the letters of the moved sound, in norm coordinates', async () => {
+  seed();
+  assert.deepEqual(await marked(['friar tuck', 'fire truck', 'dog']),
+    [[['fire truck', '5-6', 'r'], ['friar tuck', '1-2', 'r']]]);
+});
+
+test('a solid compound is marked through its split', async t => {
+  seedWithSegmenter(t);
+  assert.deepEqual(await marked(['firetruck', 'fire', 'truck', 'friar tuck']),
+    [[['firetruck', '5-6', 'r'], ['friar tuck', '1-2', 'r']]]);
+});
+
+test('a sound spelled with several letters marks them all', async () => {
+  setCmuDict({ PHONY: ['F OW1 N IY0'], OWN: ['OW1 N'], FEE: ['F IY1'] });
+  assert.deepEqual(await marked(['phony', 'own fee']), [[['own fee', '3-4', 'f'], ['phony', '0-2', 'ph']]]);
+});
+
+test('folded readings mark letters by the unfolded sounds', async () => {
+  setCmuDict({ OUGHT: ['AO1 T'], E: ['IY1'], TEA: ['T IY1'], AWE: ['AO1'] });
+  assert.deepEqual(await marked(['ought e', 'tea awe']), [[['ought e', '0-4', 'ough'], ['tea awe', '3-6', 'awe']]]);
 });
 
 // ─── The pair-list cache ─────────────────────────────────────────────────

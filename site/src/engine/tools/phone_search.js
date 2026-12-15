@@ -1,12 +1,13 @@
 'use strict';
 
 import { loadCmuDict, hasCmuDict, coalescedWithY } from '../phonetics.js';
-import { alignmentOf, lettersForPhones } from '../phone-align.js';
-import { itemsOf as readItems, tableSplits, soundsOrSpelled } from '../phone-reading.js';
+import {
+  itemsOf as readItems, tableSplits, soundsOrSpelled, lengthOf, rangesForHit, toNormRanges,
+} from '../phone-reading.js';
 import { buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from '../space-out.js';
 import { parsePhoneQuery, compileAlts, occurrencesIn, codeOf, codesOfName, sourceOf, HOLE, bucketKey, bucketsOfSet, wholeSource } from '../phone-dialect.js';
 import { translatePhoneQuery, queryWordReader, wordAtoms } from '../phone-query.js';
-import { toNorm, displayOf, buildNormToDisplay } from '../norm.js';
+import { toNorm, displayOf } from '../norm.js';
 import { SEARCH_KINDS } from '../search.js';
 import { candidates } from '../morphology.js';
 import { MATCH_PARAM, matchModeOf, isReplacing } from './shared.js';
@@ -59,8 +60,6 @@ function joinedWithY(reading, sound, word) {
   return { code: reading.code.slice(0, -before.code.length) + joinedBefore.code + rest.code, sounds };
 }
 
-const lengthOf = (reading, k) => reading.sounds[k]?.phones.length ?? 1;
-
 function breaksOf({ items, starts }, reading) {
   const breaks = [0];
   let off = 0;
@@ -72,22 +71,6 @@ function breaksOf({ items, starts }, reading) {
 }
 
 // ─── Highlighting ────────────────────────────────────────────────────────────
-
-function rangesForHit(items, reading, a, b) {
-  const out = [];
-  let off = 0;
-  for (let k = 0; k < items.length && off < b; k++) {
-    const item = items[k];
-    const len = lengthOf(reading, k);
-    const lo = Math.max(a, off) - off, hi = Math.min(b, off + len) - off;
-    if (item && lo < hi) {
-      const [s, e] = lettersForPhones(alignmentOf(item.letters, reading.sounds[k].phones), lo, hi, item.letters.length);
-      out.push({ start: item.at[s], end: item.at[e - 1] + 1 });
-    }
-    off += len;
-  }
-  return out;
-}
 
 function mergeRanges(ranges) {
   ranges.sort((x, y) => x.start - y.start || x.end - y.end);
@@ -272,16 +255,6 @@ function candidatesFor(index, sets) {
   if (choices.reduce((n, c) => n * c.length, 1) > MAX_KEYS) return index.byLength.get(sets.length) ?? [];
   const keys = choices.reduce((prefixes, c) => prefixes.flatMap(p => c.map(b => (p ? p + '|' + b : b))), ['']);
   return keys.flatMap(key => index.byKey.get(key) ?? []);
-}
-
-// Norm coordinates: the executor emits every spelling of the norm, and display
-// marks would land misplaced on a differently spaced one (THEIRS / THE IRS).
-function toNormRanges(display, ranges) {
-  const map = buildNormToDisplay(display);
-  const at = x => { let i = 0; while (i < map.length && map.charCodeAt(i) < x) i++; return i; };
-  return ranges
-    .map(r => ({ ...r, start: at(r.start), end: at(r.end), coord: 'norm' }))
-    .filter(r => r.start < r.end);
 }
 
 function outputMarks(display, code, spans, spacing) {

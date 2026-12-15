@@ -1,7 +1,8 @@
 'use strict';
 
 import { hasUnigramCorpus, rankedSplits, SPACE_OUT_WINDOWS } from './segmenter.js';
-import { isUnspaced, stripAccents, toNorm, WORD_BREAK_RE } from './norm.js';
+import { buildNormToDisplay, isUnspaced, stripAccents, toNorm, WORD_BREAK_RE } from './norm.js';
+import { alignmentOf, lettersForPhones } from './phone-align.js';
 import { hasPronunciation, soundsOf, spelledSoundsOf } from './phonetics.js';
 import { spaceOutSplits } from './space-out.js';
 import { wordKinds } from './rule-query.js';
@@ -153,4 +154,34 @@ export function itemsOf(display, splitsOf, lookup) {
     });
   }
   return { items, starts };
+}
+
+// ─── Marking letters ─────────────────────────────────────────────────────────
+
+export const lengthOf = (reading, k) => reading.sounds[k]?.phones.length ?? 1;
+
+export function rangesForHit(items, reading, a, b) {
+  const out = [];
+  let off = 0;
+  for (let k = 0; k < items.length && off < b; k++) {
+    const item = items[k];
+    const len = lengthOf(reading, k);
+    const lo = Math.max(a, off) - off, hi = Math.min(b, off + len) - off;
+    if (item && lo < hi) {
+      const [s, e] = lettersForPhones(alignmentOf(item.letters, reading.sounds[k].phones), lo, hi, item.letters.length);
+      out.push({ start: item.at[s], end: item.at[e - 1] + 1 });
+    }
+    off += len;
+  }
+  return out;
+}
+
+// Norm coordinates: the executor emits every spelling of the norm, and display
+// marks would land misplaced on a differently spaced one (THEIRS / THE IRS).
+export function toNormRanges(display, ranges) {
+  const map = buildNormToDisplay(display);
+  const at = x => { let i = 0; while (i < map.length && map.charCodeAt(i) < x) i++; return i; };
+  return ranges
+    .map(r => ({ ...r, start: at(r.start), end: at(r.end), coord: 'norm' }))
+    .filter(r => r.start < r.end);
 }

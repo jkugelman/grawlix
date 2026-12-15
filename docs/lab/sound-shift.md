@@ -2,7 +2,7 @@
 
 The Sound shift lab page, `/lab/sound-shift/` ([`design.md`](../design.md) § *Lab pages*), carries one tool, Sound shift ([`sound-shift.js`](../../site/lab/sound-shift/sound-shift.js)).
 It sweeps the wordlist for pairs whose pronunciations differ by one sound moving to a new spot: `FRIAR TUCK` and `FIRE TRUCK` are the same seven sounds in the same order, except the R jumps from second to fifth.
-Each pair shows as a chain row with `↔`.
+Each pair shows as a chain row with `↔`, with the letters that spell the moved sound highlighted in both entries.
 A **Sound** box narrows to moves of one sound, written as a CMU phoneme (`R`, `T`, `AY`); focusing it pops a cheat sheet of all 39 phonemes with example words, and a string that isn't a phoneme is an error rather than an empty result.
 
 **Word boundaries and stress are dropped before comparing.**
@@ -18,11 +18,16 @@ Only citation pronunciations are read ([`phonetics.md`](../phonetics.md) § *Pho
 
 **One pass per pair, behind a multiset bucket.**
 A move permutes phones, so entries are bucketed on their sorted phone multiset and only bucket-mates are compared.
-Two readings are one move apart exactly when the window where they differ is a rotation by one, so `movedPhoneme` settles it in one pass.
+Two readings are one move apart exactly when the window where they differ is a rotation by one, so `movedSound` settles it in one pass.
 Both directions emit and `unify` folds them ([`pipeline.md`](../pipeline.md) § *Symmetric unification*).
 The pair list is built without the Sound param and kept in the prepare-artifact cache, so changing Sound filters the cached list instead of re-sweeping, which takes nearly twice as long as building the spacing table.
 Its two passes, pronouncing and comparing, weigh 62 and 1 on the progress ring ([`pipeline.md`](../pipeline.md) § *Pipeline execution*).
 The list carries no `patch`: its pairs depend on which entries exist, so an edit that swaps rows purges it and the next run re-sweeps.
+
+**The moved sound is marked through the letter–sound alignment.**
+`movedSound` gives the sound's position in each reading, and the shared reader's `rangesForHit` maps it to letters as Phone search does ([`phonetics.md`](../phonetics.md) § *Phone search and letter–sound alignment*): PHONY / OWN FEE marks the `ph` and the `f`.
+The marks are worked out only for entries that pair, by reading them again, and are cached with the pair list.
+When two neighboring sounds trade places (EASTER / SEATER), either could be the one that moved; the same one is marked in both entries.
 
 **A word neither dictionary has is read by walking the ranked splits.**
 Its letters are split through `rankedSplits` ([`segmenter.md`](../segmenter.md)), and the first split whose every part can be read supplies the reading, so `FIRETRUCK` pairs by way of `FIRE TRUCK`; a lone letter other than A or I is never a part.

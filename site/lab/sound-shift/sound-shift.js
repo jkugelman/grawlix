@@ -1,7 +1,8 @@
 'use strict';
 
 import { loadCmuDict, shiftReadingsOf } from '../../src/engine/phonetics.js';
-import { itemsOf, soundsOrSpelled } from '../../src/engine/phone-reading.js';
+import { itemsOf, rangesForHit, soundsOrSpelled, toNormRanges } from '../../src/engine/phone-reading.js';
+import { SEARCH_KINDS } from '../../src/engine/search.js';
 import { displayOf, toNorm } from '../../src/engine/norm.js';
 import {
   loadUnigramCorpus, hasUnigramCorpus, rankedSplits, SPACE_OUT_WINDOWS,
@@ -68,7 +69,7 @@ const MAX_READINGS = 4;
 function readingsOf(display, splitsOf) {
   const { items } = itemsOf(display, splitsOf, soundsOrSpelled);
   if (!items.length || items.includes(null)) return [];
-  return ['plain', 'folded'].flatMap(kind => productOf(items, kind).map(phones => ({ kind, phones })));
+  return ['plain', 'folded'].flatMap(kind => productOf(items, kind).map(reading => ({ kind, items, ...reading })));
 }
 
 const shiftCache = new WeakMap();
@@ -77,7 +78,7 @@ function shiftReadings(sounds) {
   if (found) return found;
   const distinct = kind => [...new Map(sounds.map(s => {
     const phones = shiftReadingsOf(s.toks)[kind];
-    return [phones.join(' '), phones];
+    return [phones.join(' '), { phones, sound: s }];
   })).values()];
   found = { plain: distinct('plain'), folded: distinct('folded') };
   shiftCache.set(sounds, found);
@@ -85,29 +86,39 @@ function shiftReadings(sounds) {
 }
 
 function productOf(items, kind) {
-  let readings = [[]];
+  let readings = [{ phones: [], sounds: [] }];
   for (const item of items) {
     const next = [];
     outer:
     for (const sofar of readings) {
-      for (const phones of shiftReadings(item.sounds)[kind]) {
-        next.push(sofar.concat(phones));
+      for (const { phones, sound } of shiftReadings(item.sounds)[kind]) {
+        next.push({ phones: sofar.phones.concat(phones), sounds: [...sofar.sounds, sound] });
         if (next.length >= MAX_READINGS) break outer;
       }
     }
     readings = next;
   }
   const seen = new Set();
-  return readings.filter(phones => {
+  return readings.filter(({ phones }) => {
     const key = phones.join(' ');
     return !seen.has(key) && !!seen.add(key);
   });
 }
 
+// Re-reads the entry: keeping every reading's words through the sweep would cost
+// memory for 750k entries to mark the few thousand that pair. The letters are
+// aligned to the sounds as CMU has them, which the folds keep one for one.
+function marksFor({ display, kind, pron }, at, splitsOf) {
+  const key = pron.join(' ');
+  const reading = readingsOf(display, splitsOf).find(r => r.kind === kind && r.phones.join(' ') === key);
+  return toNormRanges(display, rangesForHit(reading.items, reading, at, at + 1))
+    .map(r => ({ ...r, kind: SEARCH_KINDS[0] }));
+}
+
 // Relocating a[i] to j leaves the window between them rotated by one and
 // everything outside untouched, so testing the two rotations of the differing
 // window settles the relation in one pass, rather than trying every (from, to).
-export function movedPhoneme(a, b) {
+export function movedSound(a, b) {
   if (a.length !== b.length) return null;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
@@ -116,10 +127,10 @@ export function movedPhoneme(a, b) {
   while (j >= 0 && a[j] === b[j]) j--;
   let ok = true;
   for (let k = i; k < j; k++) if (b[k] !== a[k + 1]) { ok = false; break; }
-  if (ok && b[j] === a[i]) return a[i];
+  if (ok && b[j] === a[i]) return { from: i, to: j };
   ok = b[i] === a[j];
   if (ok) for (let k = i + 1; k <= j; k++) if (b[k] !== a[k - 1]) { ok = false; break; }
-  return ok ? a[j] : null;
+  return ok ? { from: j, to: i } : null;
 }
 
 // ─── Morphological-variant filter ────────────────────────────────────────────
@@ -231,7 +242,7 @@ export function makeMorphFilter(vocab) {
 }
 
 const CACHE_KEY = 'sound_shift/pairs';
-const BYTES_PER_PAIR = 80;   // two shared display refs + a phoneme string + wrapper
+const BYTES_PER_PAIR = 240;   // two shared display refs + a phoneme string + two mark lists + wrapper
 const estimatePairsBytes = pairs => pairs.length * BYTES_PER_PAIR;
 const READ_PASS = { key: 'sound_shift/read', artifact: CACHE_KEY, weight: 62 };
 const PAIR_PASS = { key: 'sound_shift/pair', artifact: CACHE_KEY, weight: 1 };
@@ -249,7 +260,7 @@ async function computeAllPairs(ctx) {
       const key = kind + ':' + [...phones].sort().join(' ');
       let bucket = buckets.get(key);
       if (!bucket) buckets.set(key, bucket = []);
-      bucket.push({ display, pron: phones });
+      bucket.push({ display, kind, pron: phones });
     }
   }, READ_PASS);
 
@@ -267,15 +278,19 @@ async function computeAllPairs(ctx) {
     for (let y = x + 1; y < members.length; y++) {
       const a = members[x], b = members[y];
       if (a.display === b.display) continue;
-      const phoneme = movedPhoneme(a.pron, b.pron);
-      if (!phoneme) continue;
+      const move = movedSound(a.pron, b.pron);
+      if (!move) continue;
+      const phoneme = a.pron[move.from];
       if (isMorphVariant(a.display, b.display)) continue;
       const lo = a.display < b.display ? a.display : b.display;
       const hi = a.display < b.display ? b.display : a.display;
       const k = lo + '\0' + hi + '\0' + phoneme;
       if (seen.has(k)) continue;
       seen.add(k);
-      pairs.push({ a: a.display, b: b.display, phoneme });
+      pairs.push({
+        a: a.display, b: b.display, phoneme,
+        aMarks: marksFor(a, move.from, splitsOf), bMarks: marksFor(b, move.to, splitsOf),
+      });
     }
   }, PAIR_PASS);
   return pairs;
@@ -284,15 +299,15 @@ async function computeAllPairs(ctx) {
 // Both directions link (as Semordnilap) so `unify` folds each pair to one ↔ row.
 function partnersForSound(pairs, sound) {
   const partners = new Map();
-  const link = (from, to) => {
-    let set = partners.get(from);
-    if (!set) partners.set(from, set = new Set());
-    set.add(to);
+  const link = (from, to, inputHighlights, outputHighlights) => {
+    let outs = partners.get(from);
+    if (!outs) partners.set(from, outs = new Map());
+    if (!outs.has(to)) outs.set(to, { entry: to, inputHighlights, outputHighlights });
   };
-  for (const { a, b, phoneme } of pairs) {
+  for (const { a, b, phoneme, aMarks, bMarks } of pairs) {
     if (sound && phoneme !== sound) continue;
-    link(a, b);
-    link(b, a);
+    link(a, b, aMarks, bMarks);
+    link(b, a, bMarks, aMarks);
   }
   return partners;
 }
@@ -309,7 +324,7 @@ export default {
   // Emits both directions of each pair, as Semordnilap does, and leans on `unify`
   // to fold them into one ↔ row.
   kind: 'transform',
-  inputHighlights: false, outputHighlights: false,
+  input: 'highlight', output: 'highlight',
   matchOn: 'display',
   glyph: () => '→',
   error: params => {
@@ -326,7 +341,6 @@ export default {
     return { partners: partnersForSound(pairs, soundOf(params)) };
   },
   run(display, prepared) {
-    const found = prepared.partners.get(display);
-    return found ? [...found].map(entry => ({ entry })) : [];
+    return [...(prepared.partners.get(display)?.values() ?? [])];
   },
 };
