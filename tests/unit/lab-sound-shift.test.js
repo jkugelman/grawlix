@@ -5,7 +5,7 @@ import { setUnigramCorpus, invalidateUnigramCorpus } from '../../site/src/engine
 import { executePipeline, plannedPasses, rowAtoms } from '../../site/src/engine/executor.js';
 import { TOOLS, makeToolRow } from '../../site/src/engine/tools.js';
 import '../../site/lab/sound-shift/tools.js';
-import { movedSound, sameStem, makeMorphFilter } from '../../site/lab/sound-shift/sound-shift.js';
+import { soundMoves, sameStem, makeMorphFilter } from '../../site/lab/sound-shift/sound-shift.js';
 import { atomWord, highlightTexts, merged, run, rowWords, visible, sameVisible } from './tools/harness.js';
 
 // Verbatim from cmudict, second pronunciations and all: "around" losing its D in
@@ -23,19 +23,23 @@ const seed = () => setCmuDict({
 
 const toks = s => s.split(' ');
 
-test('movedSound locates the relocated sound', () => {
-  assert.deepEqual(movedSound(toks('F R AY ER T AH K'), toks('F AY ER T R AH K')), { from: 1, to: 4 });
-  assert.deepEqual(movedSound(toks('AA R K'), toks('K AA R')), { from: 2, to: 0 });
-  assert.deepEqual(movedSound(toks('T R AY'), toks('R AY T')), { from: 0, to: 2 }, 'rightward move');
+test('soundMoves locates the relocated sound', () => {
+  assert.deepEqual(soundMoves(toks('F R AY ER T AH K'), toks('F AY ER T R AH K')), [{ from: 1, to: 4 }]);
+  assert.deepEqual(soundMoves(toks('AA R K'), toks('K AA R')), [{ from: 2, to: 0 }]);
+  assert.deepEqual(soundMoves(toks('T R AY'), toks('R AY T')), [{ from: 0, to: 2 }], 'rightward move');
 });
 
-test('movedSound rejects non-moves', () => {
-  assert.equal(movedSound(toks('K AE T'), toks('K AE T')), null, 'identical');
-  assert.equal(movedSound(toks('K AE T'), toks('B AE T')), null, 'substitution');
-  assert.equal(movedSound(toks('K AE T'), toks('K AE')), null, 'length differs');
+test('soundMoves finds both moves when neighbors trade places', () => {
+  assert.deepEqual(soundMoves(toks('IY S T ER'), toks('S IY T ER')), [{ from: 0, to: 1 }, { from: 1, to: 0 }]);
+});
+
+test('soundMoves rejects non-moves', () => {
+  assert.deepEqual(soundMoves(toks('K AE T'), toks('K AE T')), [], 'identical');
+  assert.deepEqual(soundMoves(toks('K AE T'), toks('B AE T')), [], 'substitution');
+  assert.deepEqual(soundMoves(toks('K AE T'), toks('K AE')), [], 'length differs');
   // Same multiset, but no single phoneme can be moved to get there.
-  assert.equal(movedSound(toks('A B C D'), toks('D C B A')), null);
-  assert.equal(movedSound(toks('A B C D'), toks('B A D C')), null);
+  assert.deepEqual(soundMoves(toks('A B C D'), toks('D C B A')), []);
+  assert.deepEqual(soundMoves(toks('A B C D'), toks('B A D C')), []);
 });
 
 test('sameStem recognizes an inflected form', () => {
@@ -218,6 +222,13 @@ test('a sound spelled with several letters marks them all', async () => {
 test('folded readings mark letters by the unfolded sounds', async () => {
   setCmuDict({ OUGHT: ['AO1 T'], E: ['IY1'], TEA: ['T IY1'], AWE: ['AO1'] });
   assert.deepEqual(await marked(['ought e', 'tea awe']), [[['ought e', '0-4', 'ough'], ['tea awe', '3-6', 'awe']]]);
+});
+
+test('swapped neighbors are found and marked by either sound', async () => {
+  setCmuDict({ EASTER: ['IY1 S T ER0'], SEATER: ['S IY1 T ER0'] });
+  assert.deepEqual(await marked(['easter', 'seater'], { sound: 'S' }), [[['easter', '2-3', 's'], ['seater', '0-1', 's']]]);
+  assert.deepEqual(await marked(['easter', 'seater'], { sound: 'IY' }), [[['easter', '0-2', 'ea'], ['seater', '1-3', 'ea']]]);
+  assert.equal((await marked(['easter', 'seater'])).length, 1, 'still one row with Sound blank');
 });
 
 // ─── The pair-list cache ─────────────────────────────────────────────────

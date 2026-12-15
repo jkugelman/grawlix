@@ -118,19 +118,23 @@ function marksFor({ display, kind, pron }, at, splitsOf) {
 // Relocating a[i] to j leaves the window between them rotated by one and
 // everything outside untouched, so testing the two rotations of the differing
 // window settles the relation in one pass, rather than trying every (from, to).
-export function movedSound(a, b) {
-  if (a.length !== b.length) return null;
+// Both can hold: when neighbors trade places, either one could have moved, and
+// dropping one hides the pair from a Sound search for it.
+export function soundMoves(a, b) {
+  if (a.length !== b.length) return [];
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
-  if (i === a.length) return null;
+  if (i === a.length) return [];
   let j = a.length - 1;
   while (j >= 0 && a[j] === b[j]) j--;
-  let ok = true;
-  for (let k = i; k < j; k++) if (b[k] !== a[k + 1]) { ok = false; break; }
-  if (ok && b[j] === a[i]) return { from: i, to: j };
+  const moves = [];
+  let ok = b[j] === a[i];
+  for (let k = i; ok && k < j; k++) ok = b[k] === a[k + 1];
+  if (ok) moves.push({ from: i, to: j });
   ok = b[i] === a[j];
-  if (ok) for (let k = i + 1; k <= j; k++) if (b[k] !== a[k - 1]) { ok = false; break; }
-  return ok ? { from: j, to: i } : null;
+  for (let k = i + 1; ok && k <= j; k++) ok = b[k] === a[k - 1];
+  if (ok) moves.push({ from: j, to: i });
+  return moves;
 }
 
 // ─── Morphological-variant filter ────────────────────────────────────────────
@@ -247,10 +251,11 @@ const estimatePairsBytes = pairs => pairs.length * BYTES_PER_PAIR;
 const READ_PASS = { key: 'sound_shift/read', artifact: CACHE_KEY, weight: 62 };
 const PAIR_PASS = { key: 'sound_shift/pair', artifact: CACHE_KEY, weight: 1 };
 
-// Every pair one moved phoneme apart, tagged with that phoneme — pointedly NOT filtered
-// by the Sound param (partnersForSound does that after), so this full sweep depends
-// only on the corpus and caches across Sound changes. Bucketing on the sorted multiset
-// loses none (a move permutes phonemes) and makes it a few compares per bucket.
+// Every pair one moved phoneme apart, once per phoneme that could have moved —
+// pointedly NOT filtered by the Sound param (partnersForSound does that after), so
+// this full sweep depends only on the corpus and caches across Sound changes.
+// Bucketing on the sorted multiset loses none (a move permutes phonemes) and makes
+// it a few compares per bucket.
 async function computeAllPairs(ctx) {
   const buckets = new Map();
   const splitsOf = rankedSplitsIn(ctx.vocab);
@@ -278,19 +283,21 @@ async function computeAllPairs(ctx) {
     for (let y = x + 1; y < members.length; y++) {
       const a = members[x], b = members[y];
       if (a.display === b.display) continue;
-      const move = movedSound(a.pron, b.pron);
-      if (!move) continue;
-      const phoneme = a.pron[move.from];
+      const moves = soundMoves(a.pron, b.pron);
+      if (!moves.length) continue;
       if (isMorphVariant(a.display, b.display)) continue;
       const lo = a.display < b.display ? a.display : b.display;
       const hi = a.display < b.display ? b.display : a.display;
-      const k = lo + '\0' + hi + '\0' + phoneme;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      pairs.push({
-        a: a.display, b: b.display, phoneme,
-        aMarks: marksFor(a, move.from, splitsOf), bMarks: marksFor(b, move.to, splitsOf),
-      });
+      for (const { from, to } of moves) {
+        const phoneme = a.pron[from];
+        const k = lo + '\0' + hi + '\0' + phoneme;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        pairs.push({
+          a: a.display, b: b.display, phoneme,
+          aMarks: marksFor(a, from, splitsOf), bMarks: marksFor(b, to, splitsOf),
+        });
+      }
     }
   }, PAIR_PASS);
   return pairs;

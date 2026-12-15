@@ -18,16 +18,16 @@ Only citation pronunciations are read ([`phonetics.md`](../phonetics.md) § *Pho
 
 **One pass per pair, behind a multiset bucket.**
 A move permutes phones, so entries are bucketed on their sorted phone multiset and only bucket-mates are compared.
-Two readings are one move apart exactly when the window where they differ is a rotation by one, so `movedSound` settles it in one pass.
+Two readings are one move apart exactly when the window where they differ is a rotation by one, so `soundMoves` settles it in one pass.
 Both directions emit and `unify` folds them ([`pipeline.md`](../pipeline.md) § *Symmetric unification*).
 The pair list is built without the Sound param and kept in the prepare-artifact cache, so changing Sound filters the cached list instead of re-sweeping, which takes nearly twice as long as building the spacing table.
 Its two passes, pronouncing and comparing, weigh 62 and 1 on the progress ring ([`pipeline.md`](../pipeline.md) § *Pipeline execution*).
 The list carries no `patch`: its pairs depend on which entries exist, so an edit that swaps rows purges it and the next run re-sweeps.
 
 **The moved sound is marked through the letter–sound alignment.**
-`movedSound` gives the sound's position in each reading, and the shared reader's `rangesForHit` maps it to letters as Phone search does ([`phonetics.md`](../phonetics.md) § *Phone search and letter–sound alignment*): PHONY / OWN FEE marks the `ph` and the `f`.
+`soundMoves` gives the sound's position in each reading, and the shared reader's `rangesForHit` maps it to letters as Phone search does ([`phonetics.md`](../phonetics.md) § *Phone search and letter–sound alignment*): PHONY / OWN FEE marks the `ph` and the `f`.
 The marks are worked out only for entries that pair, by reading them again, and are cached with the pair list.
-When two neighboring sounds trade places (EASTER / SEATER), either could be the one that moved; the same one is marked in both entries.
+When two neighboring sounds trade places (EASTER / SEATER), either could be the one that moved, so the pair is listed under both: Sound finds it by S or IY and marks the one asked for, and a blank Sound marks one of them, the same in both entries.
 
 **A word neither dictionary has is read by walking the ranked splits.**
 Its letters are split through `rankedSplits` ([`segmenter.md`](../segmenter.md)), and the first split whose every part can be read supplies the reading, so `FIRETRUCK` pairs by way of `FIRE TRUCK`; a lone letter other than A or I is never a part.
