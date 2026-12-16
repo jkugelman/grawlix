@@ -19,7 +19,7 @@ import { displayOf, projectRangesToDisplay, toNorm, buildUserWlEntry } from '../
 import { parseRange, parseRanges } from '../engine/range.js';
 import { renderHighlightedText } from '../engine/search.js';
 import { FIND_MATCH_CAP } from '../engine/find.js';
-import { TOOLS } from '../engine/tools.js';
+import { TOOLS, normalizeParams } from '../engine/tools.js';
 import {
   isGroupChain, rowLastEntry, rowSetAtoms,
 } from '../engine/executor.js';
@@ -5054,7 +5054,7 @@ function applyToolColumnLayout() {
   toolColMeter = col?.meter ? { label: col.label, steps: col.meter } : null;
   target.classList.toggle('has-tool-col', !!col);
   if (!col) return;
-  const contentW = Math.ceil(col.width(col.row.params) * measureMonoChPx()) + 1;
+  const contentW = Math.ceil(col.width(normalizeParams(col.row.params, col.row.def.params)) * measureMonoChPx()) + 1;
   target.style.setProperty('--toolcol-w', `${Math.max(contentW, sortableHeaderPx(col.label))}px`);
 }
 

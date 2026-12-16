@@ -1,6 +1,5 @@
 'use strict';
 
-import { toNorm } from '../norm.js';
 import { bestRowForNorm } from '../corpus.js';
 
 // Step by 2: a centered core's length matches the word's parity, so stepping by
@@ -18,10 +17,10 @@ export default {
   name: 'Dead center', icon: '🎯', category: 'side',
   desc: 'Input sits at the exact center of a longer word',
   example: 'abe → alphabetize',
-  params: [{ placeholder: 'entry' }],
+  params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'highlight', output: 'plain',
-  isInert: params => !toNorm((params && params.entry) || ''),
-  prepare: params => toNorm(params.entry || ''),
+  isInert: params => !params.entry,
+  prepare: params => params.entry,
   run(entry, core, wordlist) {
     if (!core) return true;
     const pad = entry.length - core.length;

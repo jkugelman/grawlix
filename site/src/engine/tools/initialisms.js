@@ -3,12 +3,9 @@ import { bestRowForNorm } from '../corpus.js';
 import { toNorm, isUnspaced, splitWords } from '../norm.js';
 import { buildSpacingTable, spacingReader, loadSpacingCorpus, SPACING_PASS } from '../space-out.js';
 
-const spells = (words, target) =>
-  words.length === target.length && words.every((w, i) => w[0].toLowerCase() === target[i]);
-
-// Initials come off each part's norm: a guessed part can carry an override's leading
-// apostrophe or capital, which no target types.
-const initialsOf = parts => parts.map(p => toNorm(p)[0]).join('');
+// Initials come off each part's norm, since the target is a norm too: a leading
+// quote or accent is never in it, and neither is a word that is all symbols (rock & roll).
+const initialsOf = parts => parts.map(p => toNorm(p)[0] ?? '').join('');
 
 // Marks only a guessed reading, where nothing else on the row says where the words
 // are. Norm coordinates, because the parts are slices of the norm: the renderer maps
@@ -23,17 +20,17 @@ function initialRanges(parts) {
 }
 
 const prepareFilter = (params, ctx) =>
-  ({ target: (params['word'] || '').trim().toLowerCase(), spacing: spacingReader(ctx) });
+  ({ target: params.word, spacing: spacingReader(ctx) });
 
 export default {
   name: 'Initialisms', icon: '🔠', category: 'phrase',
   desc: 'Starting letters spell a word',
   example: 'hot → Helen of Troy',
   assets: ['unigrams'],
-  params: [{ placeholder: 'word' }],
+  params: [{ placeholder: 'word', norm: true }],
   kind: 'filter', input: 'highlight', output: 'plain',
   matchOn: 'display',
-  isInert: params => !((params && params['word'] || '').trim()),
+  isInert: params => !params.word,
   async prepare(params, ctx) {
     await loadSpacingCorpus();
     return prepareFilter(params, ctx);
@@ -41,7 +38,7 @@ export default {
   replay: prepareFilter,
   run(displayText, { target, spacing }) {
     if (!target) return true;
-    if (spells(splitWords(displayText), target)) return true;
+    if (initialsOf(splitWords(displayText)) === target) return true;
     if (target.length < 2 || !isUnspaced(displayText)) return false;
     // Reading an entry costs a segmenter pass, so rule it out on its letters first.
     const norm = toNorm(displayText);
@@ -56,8 +53,8 @@ export default {
       return { spacing: await buildSpacingTable(ctx) };
     },
     key: (displayText, { spacing }) => {
-      const words = splitWords(displayText);
-      if (words.length >= 2) return words.map(w => w[0].toLowerCase()).join('');
+      const initials = initialsOf(splitWords(displayText));
+      if (initials.length >= 2) return initials;
       const parts = isUnspaced(displayText) && spacing.best(toNorm(displayText));
       return parts ? initialsOf(parts) : null;
     },

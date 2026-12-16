@@ -1,7 +1,7 @@
 'use strict';
 
 import { escapeRegex, HL_COLORS } from '../search.js';
-import { displayOf, projectRangesToDisplay, toNorm } from '../norm.js';
+import { displayOf, projectRangesToDisplay } from '../norm.js';
 
 function asArray(v) {
   return Array.isArray(v) ? v : (v == null ? [] : [v]);
@@ -12,7 +12,7 @@ function activePairs(params) {
   const symbols = asArray(params.symbol);
   const pairs = [];
   for (let i = 0; i < strings.length; i++) {
-    const pat = toNorm(strings[i] || '');
+    const pat = strings[i];
     const symbol = symbols[i] || '';
     if (pat && symbol) pairs.push({ re: new RegExp(escapeRegex(pat), 'gi'), symbol, kind: `search:${pairs.length % HL_COLORS}` });
   }
@@ -23,7 +23,7 @@ function hasActivePair(params) {
   const strings = asArray(params.string);
   const symbols = asArray(params.symbol);
   for (let i = 0; i < strings.length; i++) {
-    if (toNorm(strings[i] || '') && symbols[i]) return true;
+    if (strings[i] && symbols[i]) return true;
   }
   return false;
 }
@@ -44,7 +44,7 @@ export default {
   desc: 'Squeeze a letter string into one rebus cell',
   example: 'I\'m busy → I\'m Ⓑy',
   params: [
-    { key: 'string', placeholder: 'letters', repeat: true },
+    { key: 'string', placeholder: 'letters', repeat: true, norm: true },
     { key: 'symbol', placeholder: 'symbol', repeat: true, raw: true },
   ],
   kind: 'transform',

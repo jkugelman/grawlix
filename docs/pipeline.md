@@ -65,7 +65,9 @@ It's a separate argument rather than a `ctx` field on purpose: a `prepare` that 
 Such a stage starts a flat or transform pipeline instead of joining one, and stops a tuple producer's stream.
 Caesar's `prepare` reads only `ctx.grouped` (a stable row property), so it streams after a tuple producer; a future input-reading `prepare` would not.
 
-Param strings get lowercased at the executor boundary (`normalizeParams`), so tools see canonical input on both sides without per-call ceremony.
+Param strings are normalized at the executor boundary (`normalizeParams`), so tools see canonical input on both sides without per-call ceremony; `isInert` and a column's `width` get the same normalized params.
+A param flagged `norm` in the tool's schema holds only letters and goes through `toNorm`, so `Marisa Tomei` typed into Anagrams is compared as `marisatomei`, the form entries are matched in.
+A param with no flag is lowercased and keeps its spaces and symbols, which mean something in a Search pattern or a phrase to rhyme.
 A param flagged `raw` in the tool's schema passes through untouched: Regex's pattern, whose `\D` classes and group names lowercasing would corrupt; Umiaq's query, which is case-sensitive because its capitals are variables; Search's and Regex's replacements; and Rebus's symbol.
 
 **Runtime input routing.**

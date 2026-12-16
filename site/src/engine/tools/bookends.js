@@ -1,7 +1,5 @@
 'use strict';
 
-import { toNorm } from '../norm.js';
-
 export function bookendSplits(entry, word) {
   const w = word.length;
   if (entry.length <= w) return null;
@@ -19,10 +17,10 @@ export default {
   name: 'Bookends', icon: '📚', category: 'side',
   desc: 'Word split across both ends',
   example: 'book → Babadook',
-  params: [{ placeholder: 'entry' }],
+  params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'highlight', output: 'plain',
-  isInert: params => toNorm((params && params.entry) || '').length < 2,
-  prepare: params => toNorm(params.entry || ''),
+  isInert: params => (params.entry || '').length < 2,
+  prepare: params => params.entry,
   run(entry, word, wordlist) {
     const split = bookendSplits(entry, word);
     if (!split) return false;
@@ -48,6 +46,6 @@ export default {
       return word.slice(0, hi) + '…' + word.slice(hi);
     },
     order: (entry, word) => bookendSplits(entry, word).hi,
-    width: params => toNorm((params && params.entry) || '').length + 1,
+    width: params => (params.entry || '').length + 1,
   },
 };

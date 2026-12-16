@@ -31,23 +31,21 @@ function fixedShift(params) {
   return m === 0 ? null : m;
 }
 
-const seedOf = params => (params.entry || '').trim();
-
 export default {
   name: 'Caesar shift', icon: '🥗', category: 'cipher',
   desc: 'Shift each letter by n',
   example: 'steeds → tuffet',
   params: [
-    { placeholder: 'entry' },
+    { placeholder: 'entry', norm: true },
     { label: 'Shift', type: 'number', placeholder: 'any' },
   ],
   kind: (params, all) => all ? (fixedShift(params) != null ? 'transform' : 'group') : 'filter',
   input: 'plain', output: 'plain',
   glyph: () => '→',
-  isInert: params => !seedOf(params),
+  isInert: params => !params.entry,
   prepare(params, ctx) {
     if (ctx.grouped) return { mode: 'rot', n: fixedShift(params) };
-    const seed = seedOf(params);
+    const seed = params.entry;
     const n = fixedShift(params);
     return n == null ? { mode: 'class', key: caesarKey(seed), seed }
                      : { mode: 'target', target: caesarShift(seed, n) };

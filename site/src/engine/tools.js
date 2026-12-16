@@ -3,6 +3,7 @@
 // ─── Tool catalog & tool helpers ─────────────────────────────────────────────
 
 import { SCORE_RANGE_HELP, TIER_RANGE_HELP, LENGTH_HELP } from './range.js';
+import { toNorm } from './norm.js';
 import { isReplacing } from './tools/shared.js';
 import anagrams from './tools/anagrams.js';
 import hidden_anagram from './tools/hidden_anagram.js';
@@ -150,18 +151,16 @@ PARAM_HELP['filter/score']  = SCORE_RANGE_HELP;
 PARAM_HELP['filter/length'] = LENGTH_HELP;
 PARAM_HELP['rule/score']    = TIER_RANGE_HELP;
 
-// Normalize tool param strings: lowercase only. Same rule as wlEntry.norm —
-// the executor runs this on every param before handing to `run`, so tools see
-// canonical-lowercase input on both sides without per-call ceremony. A param
-// flagged `raw` in the schema opts out — a regex pattern would have its `\D`
-// classes and group names corrupted by lowercasing.
+// Flag a param `norm` when only its letters matter: unflagged, a typed space or
+// accent matches no entry's norm and the tool silently finds nothing. `raw` opts out
+// altogether: lowercasing a regex pattern corrupts its `\D` classes and group names.
 export function normalizeParams(params, schema) {
-  const raw = new Set((schema || []).filter(p => p.raw).map(p => p.key));
-  const lower = v => (typeof v === 'string' ? v.toLowerCase() : v);
+  const flags = new Map((schema || []).map(p => [p.key, p]));
   const out = {};
   for (const [k, v] of Object.entries(params || {})) {
-    if (Array.isArray(v)) out[k] = raw.has(k) ? v.slice() : v.map(lower);
-    else out[k] = (typeof v === 'string' && !raw.has(k)) ? lower(v) : v;
+    const p = flags.get(k);
+    const clean = s => (typeof s !== 'string' || p?.raw ? s : p?.norm ? toNorm(s) : s.toLowerCase());
+    out[k] = Array.isArray(v) ? v.map(clean) : clean(v);
   }
   return out;
 }
@@ -219,7 +218,7 @@ export function makeToolRow(tool, params = {}, grouped = false, invert = false, 
     outputShown() { return row.outputSide() !== 'hidden'; },
     isInert() {
       if (row.grouped) return false;
-      return def.isInert ? def.isInert(row.params) : false;
+      return def.isInert ? def.isInert(normalizeParams(row.params, def.params)) : false;
     },
     // An input-showing transform needs a glyph even when it declares none: a glyph-less
     // output equal to its input folds into it (collapseRepeatAtoms), leaving the row an

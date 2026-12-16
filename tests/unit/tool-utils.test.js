@@ -155,6 +155,14 @@ test('normalizeParams: a null/absent schema means no param is raw (all lowercase
   assert.deepEqual(normalizeParams({ a: 'X', b: 'Y' }), { a: 'x', b: 'y' });
 });
 
+test('normalizeParams: a norm-flagged param reduces to its letters and digits', () => {
+  assert.deepEqual(
+    normalizeParams({ entry: ' Mötley-Crüe 2! ', from: ['A b', ''] },
+      [{ key: 'entry', norm: true }, { key: 'from', repeat: true, norm: true }]),
+    { entry: 'motleycrue2', from: ['ab', ''] },
+  );
+});
+
 test('normalizeParams: null params yields an empty object', () => {
   assert.deepEqual(normalizeParams(null, [{ key: 'word' }]), {});
 });

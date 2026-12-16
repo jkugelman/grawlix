@@ -12,10 +12,10 @@ const ARTICLE_RE = /^\P{L}*a\s/u;
 const sideOf = v => (v === 'before' ? 'before' : 'after');
 
 function parseDates(params) {
-  const first = toNorm(params?.first || ''), second = toNorm(params?.second || '');
+  const { first = '', second = '' } = params;
   return [
-    { term: first || second, before: sideOf(params?.['first-side']) === 'before' },
-    { term: second || first, before: sideOf(params?.['second-side']) === 'before' },
+    { term: first || second, before: sideOf(params['first-side']) === 'before' },
+    { term: second || first, before: sideOf(params['second-side']) === 'before' },
   ];
 }
 
@@ -77,13 +77,13 @@ export default {
   example: 'ball + chain → fast food',
   assets: ['unigrams'],
   params: [
-    { key: 'first', placeholder: 'partner' },
+    { key: 'first', placeholder: 'partner', norm: true },
     { key: 'first-side', type: 'side', of: 'first', label: '1st', default: 'after' },
-    { key: 'second', placeholder: 'partner' },
+    { key: 'second', placeholder: 'partner', norm: true },
     { key: 'second-side', type: 'side', of: 'second', label: '2nd', default: 'after' },
   ],
   kind: 'tuple',
-  isInert: params => !toNorm(params?.first || '') && !toNorm(params?.second || ''),
+  isInert: params => !params.first && !params.second,
   prepare: parseDates,
   async findTuples(pool, dates, ctx) {
     const { y, wordlist } = ctx;

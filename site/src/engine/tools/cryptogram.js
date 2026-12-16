@@ -19,7 +19,7 @@ export default {
   name: 'Cryptogram', icon: '🔐', category: 'cipher',
   desc: 'Same letter-pattern shape',
   example: 'level · rotor',
-  params: [{ placeholder: 'entry' }],
+  params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
   prepare(params) { return patternKey(params.entry); },
   run(entry, key, wordlist) {

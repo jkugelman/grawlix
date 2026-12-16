@@ -4,10 +4,10 @@ export default {
   name: 'Joeys', icon: '🍼', category: 'pairs',
   desc: 'Words contained in the input spread out',
   example: 'major key → joey',
-  params: [{ placeholder: 'entry' }],
+  params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
-  isInert: params => !((params && params.entry || '').trim()),
-  prepare(params) { return params.entry.trim(); },
+  isInert: params => !params.entry,
+  prepare: params => params.entry,
   run(entry, kangaroo, wordlist) {
     if (!kangaroo) return true;
     if (entry.length >= kangaroo.length) return false;

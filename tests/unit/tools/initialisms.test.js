@@ -30,6 +30,20 @@ test("apostrophes aren't word boundaries — DT doesn't match \"don't\"", async 
   sameVisible(await visible(LIB, [{ tool: 'initialisms', params: { word: 'DT' } }]), []);
 });
 
+test('a word that is all symbols has no initial, typed or listed', async () => {
+  for (const word of ['R&R', 'RR']) {
+    sameVisible(await visible(['rock & roll', 'rest and relaxation'], [{ tool: 'initialisms', params: { word } }]),
+      ['rock & roll']);
+  }
+});
+
+test('accents and leading quotes do not hide an initial', async () => {
+  sameVisible(await visible(['\u00c9lan vital', "'Tis true"], [{ tool: 'initialisms', params: { word: 'ev' } }]),
+    ['\u00c9lan vital']);
+  sameVisible(await visible(['\u00c9lan vital', "'Tis true"], [{ tool: 'initialisms', params: { word: 'tt' } }]),
+    ["'Tis true"]);
+});
+
 test('grouped: clusters multi-word entries by their initialism when the initialism is an entry', async () => {
   const gs = await groups(
     [{ entry: 'WTF', score: 60 }, 'what the fuck', 'where the front', 'who the fudge'],

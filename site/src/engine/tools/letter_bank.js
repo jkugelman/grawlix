@@ -4,10 +4,10 @@ export default {
   name: 'Letter bank', icon: '🏦', category: 'bank',
   desc: 'Only the given letters, each at least once',
   example: 'spot → stoops, tops, postop',
-  params: [{ placeholder: 'letters' }],
+  params: [{ placeholder: 'letters', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
-  isInert: params => !((params && params.letters || '').trim()),
-  prepare(params) { return new Set(params.letters.trim()); },
+  isInert: params => !params.letters,
+  prepare: params => new Set(params.letters),
   run(entry, alphabet, wordlist) {
     if (alphabet.size === 0) return true;
     const present = new Set();

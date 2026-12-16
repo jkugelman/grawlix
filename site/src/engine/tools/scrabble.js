@@ -4,12 +4,12 @@ export default {
   name: 'Scrabble', icon: '🧱', category: 'bank',
   desc: 'Can be spelled with the given tiles',
   example: 'parental → plane, rent',
-  params: [{ key: 'tiles', placeholder: 'tiles' }],
+  params: [{ key: 'tiles', placeholder: 'tiles', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
-  isInert: params => !((params && params.tiles || '').trim()),
+  isInert: params => !params.tiles,
   prepare(params) {
     const bank = new Map();
-    for (const ch of params.tiles.trim()) bank.set(ch, (bank.get(ch) || 0) + 1);
+    for (const ch of params.tiles) bank.set(ch, (bank.get(ch) || 0) + 1);
     return bank;
   },
   run(entry, bank, wordlist) {

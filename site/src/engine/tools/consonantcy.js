@@ -9,7 +9,7 @@ export default {
   name: 'Consonantcy', icon: '🅱️', category: 'letters',
   desc: 'Same consonants in order; vowels may differ',
   example: 'I said no → so done',
-  params: [{ placeholder: 'entry' }],
+  params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
   prepare(params) { return consonantSkeleton(params.entry); },
   run(entry, skeleton, wordlist) {

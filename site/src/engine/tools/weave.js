@@ -1,7 +1,6 @@
 'use strict';
 
 import { WEAVE_CAP_MOBILE } from '../../core/constants.js';
-import { toNorm } from '../norm.js';
 import { SEARCH_KINDS } from '../search.js';
 
 // Mobile is the safe default: a missed boot message has to under-retain, not
@@ -132,16 +131,16 @@ export default {
   desc: 'Two entries interwoven, each keeping its letter order',
   example: 'wallet + socks → wall sockets',
   params: [
-    { placeholder: 'entry' },
+    { placeholder: 'entry', norm: true },
     { key: 'runs', label: 'Runs', type: 'number', default: String(DEFAULT_RUNS),
       min: RUNS_FLOOR, placeholder: String(DEFAULT_RUNS) },
   ],
   kind: 'tuple',
   isInert: () => false,
   prepare(params) {
-    const n = parseInt(params?.runs, 10);
+    const n = parseInt(params.runs, 10);
     return {
-      fixed: toNorm((params?.entry || '').trim()) || null,
+      fixed: params.entry || null,
       minRuns: Number.isFinite(n) ? Math.max(RUNS_FLOOR, n) : DEFAULT_RUNS,
     };
   },

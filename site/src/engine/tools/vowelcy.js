@@ -9,7 +9,7 @@ export default {
   name: 'Vowelcy', icon: '🅰️', category: 'letters',
   desc: 'Same vowels in order; consonants may differ',
   example: 'outhouse → out of use',
-  params: [{ placeholder: 'entry' }],
+  params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
   prepare(params) { return vowelSkeleton(params.entry); },
   run(entry, skeleton, wordlist) {

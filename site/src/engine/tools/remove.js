@@ -1,7 +1,5 @@
 'use strict';
 
-import { toNorm } from '../norm.js';
-
 // stride 1 keeps overlapping occurrences, which cut to different strings —
 // `aba` sits at 0 and 2 in `ababa`, leaving `ba` or `ab`.
 function occurrences(word, pat, stride) {
@@ -39,7 +37,7 @@ export default {
   example: 'Xbox One → Boone',
   reverseName: 'Add string', reverseSlug: 'add',
   params: [
-    { key: 'pattern', placeholder: 'letters' },
+    { key: 'pattern', placeholder: 'letters', norm: true },
     { key: 'mode', type: 'segmented', default: 'all', alwaysEncode: true,
       label: 'Occurrences', title: 'Take out every occurrence at once, or one at a time',
       choices: [{ value: 'all', label: 'All' }, { value: 'one', label: 'One' }] },
@@ -47,9 +45,9 @@ export default {
   kind: 'transform', reversible: true,
   input: 'highlight', output: 'plain',   // forward = cut (marks the removed span); reversed() flips to grow
   glyph: () => '→',
-  isInert: params => !toNorm((params && params.pattern) || ''),
+  isInert: params => !params.pattern,
   async prepare(params, ctx) {
-    const pat = toNorm(params.pattern || '');
+    const pat = params.pattern;
     if (!pat) return null;
     const all = params.mode !== 'one';
     if (!(ctx && ctx.reversed)) return { pat, all, reversed: false };

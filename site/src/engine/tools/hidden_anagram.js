@@ -1,11 +1,11 @@
 'use strict';
 
-import { toNorm, wordBreaks, spansWords } from '../norm.js';
+import { wordBreaks, spansWords } from '../norm.js';
 import { loadSpacingCorpus } from '../space-out.js';
 import { SPAN_PARAM, matchModeOf, matchModeReadsWords, matchModeAssets, matchModeSpacingLazy } from './shared.js';
 
 function build(params, spacing) {
-  const needle = toNorm(params.entry || '');
+  const needle = params.entry;
   if (!needle) return null;
   const need = new Map();
   for (const ch of needle) need.set(ch, (need.get(ch) || 0) + 1);
@@ -16,10 +16,10 @@ export default {
   name: 'Hidden anagram', icon: '🫥', category: 'anagram',
   desc: 'Anagrams hidden inside longer words',
   example: 'inside → windiest',
-  params: [{ placeholder: 'entry' }, SPAN_PARAM],
+  params: [{ placeholder: 'entry', norm: true }, SPAN_PARAM],
   kind: 'filter', input: 'highlight', output: 'plain',
   matchOn: 'both',
-  isInert: params => !toNorm((params && params.entry) || ''),
+  isInert: params => !params.entry,
   assets: matchModeAssets,
   // Reads on demand rather than building the table: the anagram window leaves so
   // few candidates that building would make the first keystroke the slowest.

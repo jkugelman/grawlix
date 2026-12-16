@@ -6,7 +6,7 @@ export default {
   name: 'Anagrams', icon: '🔀', category: 'anagram',
   desc: 'Same letters, rearranged',
   example: 'elvis → lives',
-  params: [{ placeholder: 'entry' }],
+  params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
   prepare(params) { return sortLetters(params.entry); },
   run(entry, target, wordlist) {

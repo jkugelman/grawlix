@@ -329,9 +329,10 @@ Clearing the word hides the column too, and the Split sort returns with it once 
 ### Initialisms
 
 The first tool to operate on word structure rather than letter sequence.
-Pattern is a literal initialism; matches displays whose word-initial letters spell the pattern (case-insensitive).
+Pattern is a literal initialism; matches displays whose word-initial letters spell the pattern, ignoring case, accents, and punctuation.
+A word that is all symbols has no initial, so `RR` and `R&R` both match `rock & roll`.
 Words break where Search's do (§ *Match modes*): at whitespace, dashes and slashes, so `CO` matches `co-op` and `AD` matches `AC/DC`, but never at apostrophes or periods (`don't` is one word; `DT` does not match it).
-A display with no break is read through the spacing table's `best` reading ([`segmenter.md`](segmenter.md) § *The spacing table*), its initials taken from each part's norm because a guessed part can carry an override's apostrophe or capital.
+A display with no break is read through the spacing table's `best` reading ([`segmenter.md`](segmenter.md) § *The spacing table*), its initials taken from each part's norm as a spaced display's are.
 The filter rules an entry out on first letter and length before asking for its reading, which leaves a few percent of a merge to segment on a cold keystroke.
 So `HOT` also finds `HANGONTIGHT` and `HATSOFFTO`; an entry the reading leaves as one word stays one word, and offline, before the corpus has been fetched, run-together entries go unread.
 A match on a guessed reading **marks its initials**, in norm coordinates so the renderer projects them onto a display carrying punctuation.

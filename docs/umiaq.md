@@ -308,7 +308,7 @@ The query box colors each variable to match its result chunks and reads the quer
 Its lexer (`engine/assist-umiaq.js`) follows this dialect's clause shapes but never judges validity — `parseUmiaqQuery` does — so a syntax change here needs only the lexer's descriptions updated to keep the two telling the same story.
 
 **The query reaches the tool with its capitals.**
-The executor lowercases every tool param (`normalizeParams`, `engine/tools.js`) unless the schema flags it `raw`, and Umiaq's `query` param carries that flag (`engine/tools/umiaq.js`), because capitals are its variables.
+The executor normalizes every tool param (`normalizeParams`, `engine/tools.js`) unless the schema flags it `raw`, and Umiaq's `query` param carries that flag (`engine/tools/umiaq.js`), because capitals are its variables.
 Regex's pattern and the Search and Regex replace fields are flagged `raw` too.
 
 **Two arms, one per query.**
