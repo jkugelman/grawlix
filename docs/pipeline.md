@@ -135,8 +135,7 @@ Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter 
 
 **All-mode is a flag on the stack row, not a separate tool.**
 A flat tool declares groupability by adding a `group: { key, columns }` sub-object — `key(entry)` returns the equivalence's canonical string — or an array of them, when one entry reads several ways (Rhymes' pronunciations, Dead center's cores) — and `columns` declares the per-group attributes that surface in the row.
-Two controls drive it: **Show all groups** on the tool's card in the index (calls `ToolStack.add(key, { grouped: true })` to add the tool in all-mode in a single step), and a `✱` toggle anchored to the right of the row's input (flips `row.grouped` on an existing row in place).
-The two are wired to the same one-at-a-time rule, which `ToolStack.canAdd` answers for anything that adds a tool.
+A `✱` toggle anchored to the right of the row's input flips `row.grouped` in place.
 `✱` means *run over all inputs* — usually, but not always, *group*.
 For a static-`kind` tool `row.kind()` promotes the grouped row to `'group'` and its `params` are ignored (its input is the whole upstream row set); a tool with a function `kind` decides instead, reading `row.grouped` — Caesar's `✱` is a `'group'` with no shift but a rotate-every-entry `'transform'` with one, so its Shift param stays live in all-mode to switch between them (and its `prepare` branches on `ctx.grouped`).
 The one-at-a-time rule still keys off the `✱` flag, not the resolved kind, so a Caesar transform-in-all-mode counts against it like any group.
@@ -144,8 +143,8 @@ URL representation: `?letter_bank=SPOT` is the flat tool; `?letter_bank&all` is 
 `all` is a reserved positional keyword — the decoder treats it as a flag on the preceding row when that row's tool declares a `group:` sub-object.
 
 **Why the input-anchored toggle.**
-All-mode has two ways in: **Show all groups** on the tool's card in the index, which adds the tool already in all-mode, and a `✱` toggle anchored at the right edge of the tool row's input, which flips an existing row into all-mode or back and serves as the live state indicator.
-Both gate on the one-at-a-time rule and explain a refusal with the same tooltip (*Only one ✱ tool at a time*).
+The `✱` toggle at the right edge of the tool row's input flips the row into all-mode or back, and serves as the live state indicator.
+It gates on the one-at-a-time rule and explains a refusal with a tooltip (*Only one ✱ tool at a time*).
 When the row is in all-mode the `✱` toggle turns accent-colored, and the input clears, takes a `var(--surface)` disabled-style background, shows an accent-colored `all` placeholder, and `pointer-events` go to none — the field still reads as a text box but is clearly inert until toggled off.
 The user's typed value is preserved in `row.params` across the toggle and restored on exit.
 

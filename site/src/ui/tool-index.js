@@ -4,7 +4,7 @@
 
 import { esc } from '../core/util.js';
 import { hasShortcutMod, hoverCapable } from '../core/platform.js';
-import { TOOLS, TOOL_CATEGORIES, hasAllToggle } from '../engine/tools.js';
+import { TOOLS, TOOL_CATEGORIES } from '../engine/tools.js';
 import { renderExample, exampleArrow } from '../engine/tool-examples.js';
 import { findTools } from '../engine/tool-finder.js';
 import { favoriteTools, toggleFavorite } from '../data/favorites.js';
@@ -39,13 +39,12 @@ function buildExamplesHTML(tool) {
 
 function buildDetailHTML(slug, { favorite }) {
   const tool = TOOLS[slug];
-  const gate = opts => (ToolStack.canAdd(slug, opts) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`);
+  const blocked = ToolStack.canAdd(slug) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`;
   return `<h2>${buildToolLabelHTML(tool)}</h2>
     <p><span id="tool-detail-desc">${esc(tool.desc)}.</span> ${tool.details ? `<span class="tool-detail-more">${esc(tool.details)}</span>` : ''}</p>
     ${buildExamplesHTML(tool)}
     <div class="tool-detail-actions">
-      <button type="button" class="primary" data-add="one" aria-label="Add ${esc(tool.name)}"${gate()}>Add<span class="tool-detail-label">${esc(tool.name)}</span></button>
-      ${hasAllToggle(tool) ? `<button type="button" data-add="all" aria-label="Show all groups"${gate({ grouped: true })}><span class="tool-detail-glyph" aria-hidden="true">✱</span><span class="tool-detail-label">Show all groups</span></button>` : ''}
+      <button type="button" class="primary tool-detail-add" aria-label="Add ${esc(tool.name)}"${blocked}>Add<span class="tool-detail-label">${esc(tool.name)}</span></button>
       <button type="button" class="tool-detail-favorite" aria-label="Favorite" aria-pressed="${favorite}"><span class="tool-star" aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="tool-detail-label">Favorite</span></button>
     </div>`;
 }
@@ -140,12 +139,12 @@ export const ToolIndex = (() => {
     if (hoverCapable().matches) findInput.focus({ preventScroll: true });
   }
 
-  function add(slug, opts) {
+  function add(slug) {
     closeMenus();
-    ToolStack.add(slug, opts);
+    ToolStack.add(slug);
   }
 
-  const addShown = () => detail.querySelector('[data-add="one"]:not(:disabled)')?.click();
+  const addShown = () => detail.querySelector('.tool-detail-add:not(:disabled)')?.click();
 
   const dropKeyboard = () => { if (!hoverCapable().matches) findInput.blur(); };
 
@@ -258,8 +257,7 @@ export const ToolIndex = (() => {
     list.addEventListener('pointerleave', () => { if (selected && shown !== selected) show(selected); });
 
     detail.addEventListener('click', e => {
-      const addBtn = e.target.closest('[data-add]');
-      if (addBtn) { add(shown, { grouped: addBtn.dataset.add === 'all' }); return; }
+      if (e.target.closest('.tool-detail-add')) { add(shown); return; }
       if (!e.target.closest('.tool-detail-favorite')) return;
       toggleFavorite(shown);
       renderFavorites();

@@ -526,7 +526,7 @@ export const ToolStack = (() => {
   }
 
   const hasAllMode = () => stack.some(r => r.grouped);
-  const canAdd = (toolKey, { grouped = false } = {}) => !((grouped || isGroupOnly(TOOLS[toolKey])) && hasAllMode());
+  const canAdd = toolKey => !(isGroupOnly(TOOLS[toolKey]) && hasAllMode());
 
   function searchBarEl() { return panelEl()?.querySelector('.search-bar'); }
   function removeInsertCursor() { document.querySelector('.tool-stack-cursor')?.remove(); }
@@ -580,12 +580,11 @@ export const ToolStack = (() => {
     refreshRowMarks();
   }
 
-  function add(toolKey, { grouped = false } = {}) {
+  function add(toolKey) {
     if (!TOOLS[toolKey]) return;
-    if (grouped && !hasAllToggle(TOOLS[toolKey])) return;
-    if (!canAdd(toolKey, { grouped })) return;
+    if (!canAdd(toolKey)) return;
     const idx = stack.length - 1;            // insert just above the Search bar
-    const row = makeToolRow(toolKey, {}, grouped);
+    const row = makeToolRow(toolKey);
     stack.splice(idx, 0, row);
     for (const asset of toolAssets(row.def, row.params)) preloadWorkerAsset(asset);
     rerenderRows();

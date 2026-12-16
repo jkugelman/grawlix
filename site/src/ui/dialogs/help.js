@@ -272,7 +272,7 @@ const SECTIONS = [
         a: `
           <p>A lot of tools take an input string. Anagram takes a word to rearrange, Letter bank takes a set of letters, Rhymes takes a word to rhyme with. Normally you hand it one input and get back that input's results.</p>
           <p>The <strong>✱</strong> button runs the tool over every possible input at once and shows all the results together. Instead of the anagrams of one word, you get every set of anagrams in your list; instead of the rhymes for one word, every rhyme family. Each group comes back as its own row, with a count and its members.</p>
-          <p>Tools that can do this have a <strong>Show all groups</strong> button in the tool list. You can also click the ✱ on the tool's input in your stack to turn it on and off. Only one tool can be in all-mode at a time.</p>`,
+          <p>Tools that can do this have a ✱ on their input once you've added them. Click it to turn all-mode on and off. Only one tool can be in all-mode at a time.</p>`,
       },
       {
         slug: 'stacking-tools',

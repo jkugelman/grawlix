@@ -118,7 +118,7 @@ test('Tab goes from the find box to the card, then leaves and closes the popup',
   await gotoApp(page);
   await page.keyboard.press('Alt+KeyT');
   await page.keyboard.press('Tab');
-  await expect(detail(page).locator('[data-add="one"]')).toBeFocused();
+  await expect(detail(page).locator('.tool-detail-add')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(detail(page).locator('.tool-detail-favorite')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -224,8 +224,8 @@ test('a phone opens to the bare list, and a tap brings up a card with one exampl
   await toolName(page, 'anagrams').click();
   await expect(detail(page)).toContainText(TOOLS.anagrams.details);
   await expect(detail(page).locator('.tool-examples li:visible')).toHaveCount(1);
-  await detail(page).getByRole('button', { name: 'Show all groups' }).click();
-  await expect(page.locator('#tool-stack .tool-row-all-toggle.active')).toHaveCount(1);
+  await detail(page).getByRole('button', { name: 'Add Anagrams' }).click();
+  await expect(stack(page)).toHaveText(['Anagrams']);
 });
 
 test('screen readers get a listbox grouped by category, each tool described by its card', async ({ page }) => {
@@ -244,11 +244,11 @@ test('in a short, wide window the card scrolls its examples and keeps its button
   await fillTable(page);
   await openToolIndex(page);
   await toolName(page, 'twins').click();
-  await expect(detail(page).locator('[data-add="one"]')).toBeInViewport({ ratio: 1 });
+  await expect(detail(page).locator('.tool-detail-add')).toBeInViewport({ ratio: 1 });
   const last = detail(page).locator('.tool-examples li').last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 0.9 });
-  await expect(detail(page).locator('[data-add="one"]')).toBeInViewport({ ratio: 1 });
+  await expect(detail(page).locator('.tool-detail-add')).toBeInViewport({ ratio: 1 });
 });
 
 test('in a window too short for a pinned card, everything can still be scrolled to', async ({ page }) => {
@@ -259,7 +259,7 @@ test('in a window too short for a pinned card, everything can still be scrolled 
   await expect.poll(async () => { const b = await index(page).boundingBox(); return b.y + b.height; }).toBeLessThanOrEqual(256);
   await toolName(page, 'reverse_alphabetical').click();
   await expect(detail(page).locator('h2')).toBeInViewport();
-  await detail(page).locator('[data-add="one"]').click();
+  await detail(page).locator('.tool-detail-add').click();
   await expect(stack(page)).toHaveText(['Reverse alphabetical']);
 });
 
@@ -300,15 +300,13 @@ test('hovering the Tools button colors it like a favorite, open or not', async (
   expect(await background(tools)).toBe(hovered);
 });
 
-test('Show all groups adds the tool in all-mode, and a second one is refused', async ({ page }) => {
+test('a group-only tool is refused while another tool is in all-mode', async ({ page }) => {
   await gotoApp(page);
-  await openToolIndex(page);
-  await toolName(page, 'anagrams').click();
-  await detail(page).getByRole('button', { name: 'Show all groups' }).click();
+  await addTool(page, 'anagrams');
+  await page.locator('#tool-stack .tool-row-all-toggle').click();
   await expect(page.locator('#tool-stack .tool-row-all-toggle.active')).toHaveCount(1);
   await openToolIndex(page);
   await toolName(page, 'cryptogram').click();
-  await expect(detail(page).getByRole('button', { name: 'Show all groups' })).toBeDisabled();
   await expect(detail(page).getByRole('button', { name: 'Add Cryptogram' })).toBeEnabled();
   await toolName(page, 'stress_shift').click();
   await expect(detail(page).getByRole('button', { name: 'Add Stress shift' })).toBeDisabled();
@@ -378,7 +376,7 @@ for (const [name, viewport] of [['desktop', { width: 1280, height: 800 }], ['a p
     for (const slug of ['search', 'stress_shift', 'reverse_alphabetical']) {
       // Not locator.click(), which scrolls the page itself to reach the name.
       await toolName(page, slug).evaluate(el => el.click());
-      await expect(detail(page).locator('[data-add="one"]')).toBeInViewport({ ratio: 1 });
+      await expect(detail(page).locator('.tool-detail-add')).toBeInViewport({ ratio: 1 });
       expect(await toolName(page, slug).evaluate(el => {
         const r = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(r.left + 20, r.top + r.height / 2));

@@ -1338,7 +1338,6 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .tool-detail > .tool-examples { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .tool-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .tool-detail-actions button { gap: 4px; }
-.tool-detail-glyph { display: none; }
 .tool-detail-favorite[aria-pressed="false"] .tool-star { color: inherit; }
 
 .tool-examples { margin: 0 0 14px; padding: 0; border-top: 1px solid var(--border2); list-style: none; font-family: var(--font-mono); font-size: 13px; }
@@ -1374,7 +1373,6 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
   .tool-detail-actions { grid-area: 1 / 2; flex-wrap: nowrap; gap: 6px; }
   .tool-detail-actions button { min-width: 34px; height: 32px; }
   .tool-detail-label { display: none; }
-  .tool-detail-glyph { display: inline; }
   .tool-examples { border: none; }
   .tool-examples li { padding: 0; border: none; }
   .tool-examples li:nth-child(n+2) { display: none; }
