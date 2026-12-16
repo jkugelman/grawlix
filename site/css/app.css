@@ -350,9 +350,17 @@ mark.find-hit:last-child,
 /* No text selection in the rows: a drag is a row-select gesture (see _onRowMouseDown),
    not a text highlight. Copy/Export cover getting entry text out. */
 .entries-table-rows { position: relative; user-select: none; }
+/* Entry's track must be able to shrink, or a long entry pushes Score off the
+   side of a narrow phone. */
 .entry-row, .entry-headers {
+  --count-track: [count] var(--count-w, 2ch);
+  --tool-track: ;
+  --comment-track: ;
+  --source-track: ;
   display: grid;
-  grid-template-columns: var(--count-w, 2ch) var(--entry-w, 12ch) var(--len-w, 3ch) var(--score-w, calc(5ch + 12px));
+  grid-template-columns:
+    var(--count-track) [entry] minmax(0, var(--entry-w, 12ch)) [len] var(--len-w, 3ch)
+    [score] var(--score-w, calc(5ch + 12px)) var(--tool-track) var(--comment-track) var(--source-track);
   grid-auto-rows: var(--row-height, 24px);
   align-items: center;
   column-gap: 14px;
@@ -423,14 +431,14 @@ mark.find-hit:last-child,
    first wrap onto their own grid row while staying column-aligned with the
    atom above. */
 .atom { display: contents; }
-.entry-row .atom-count { grid-column: 1; grid-row: 1; text-align: right; color: var(--faint); font-family: var(--font-sans); font-size: 12px; }
-.entry-row .atom-entry { grid-column: 2; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; min-width: 0; cursor: pointer; }
-.entry-row .atom-len { grid-column: 3; text-align: right; font-family: var(--font-sans); font-size: 12px; }
-.entry-row .atom-score { grid-column: 4; cursor: pointer; justify-self: end; }
+.entry-row .atom-count { grid-column: count; grid-row: 1; text-align: right; color: var(--faint); font-family: var(--font-sans); font-size: 12px; }
+.entry-row .atom-entry { grid-column: entry; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; min-width: 0; cursor: pointer; }
+.entry-row .atom-len { grid-column: len; text-align: right; font-family: var(--font-sans); font-size: 12px; }
+.entry-row .atom-score { grid-column: score; cursor: pointer; justify-self: end; }
 .atom-score-raw { color: var(--muted); }
 .atom-score-arrow { color: var(--faint); padding: 0 4px; }
-.entry-row .atom-comment { grid-column: 5; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-family: var(--font-sans); font-size: 12px; }
-.entry-row .atom-source  { grid-column: 6; min-width: 0; align-self: stretch; align-items: stretch; gap: 5px; }
+.entry-row .atom-comment { grid-column: comment; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-family: var(--font-sans); font-size: 12px; }
+.entry-row .atom-source { grid-column: source; min-width: 0; align-self: stretch; align-items: stretch; gap: 5px; }
 .src-slot { flex: 0 0 16px; display: inline-flex; align-items: center; justify-content: center; }
 .src-slot--muted .wordlist-icon { filter: grayscale(1); opacity: 0.2; }
 .entry-row:hover .src-slot--muted .wordlist-icon { opacity: 1; }
@@ -443,12 +451,8 @@ mark.find-hit:last-child,
 .tool-meter i { width: 5px; height: 10px; border-radius: 1px; background: var(--border2); }
 .tool-meter i.on { background: var(--accent); }
 .tool-meter--special i { background: var(--meter-special); }
-#detail-panel.has-tool-col .entry-row .atom-tool { display: block; grid-column: 5; font-size: 12px; color: var(--muted); }
-#detail-panel.has-tool-col .entry-row .atom-comment { grid-column: 6; }
-#detail-panel.has-tool-col .entry-row .atom-source  { grid-column: 7; }
-#detail-panel.has-tool-col .entry-row, #detail-panel.has-tool-col .entry-headers {
-  grid-template-columns: var(--count-w, 2ch) var(--entry-w, 12ch) var(--len-w, 3ch) var(--score-w, calc(5ch + 12px)) var(--toolcol-w, 6ch);
-}
+#detail-panel.has-tool-col .entry-row .atom-tool { display: block; grid-column: tool; font-size: 12px; color: var(--muted); }
+#detail-panel.has-tool-col :is(.entry-row, .entry-headers) { --tool-track: [tool] var(--toolcol-w, 6ch); }
 
 /* Comment + source columns appear on every chain shape — a one-atom row and a
    stacked multi-atom row alike — when the viewport has room. They render
@@ -457,37 +461,18 @@ mark.find-hit:last-child,
    columns drop staggered as the viewport narrows: source goes first, leaving the
    more informative comment column longer. */
 @media (min-width: 760px) {
-  .entry-row, .entry-headers {
-    grid-template-columns: var(--count-w, 2ch) var(--entry-w, 12ch) var(--len-w, 3ch) var(--score-w, calc(5ch + 12px)) minmax(0, 1fr);
-  }
+  .entry-row, .entry-headers { --comment-track: [comment] minmax(0, 1fr); }
   .entry-row .atom-comment, .entry-headers .col-comment { display: block; }
-  #detail-panel.has-tool-col .entry-row, #detail-panel.has-tool-col .entry-headers {
-    grid-template-columns: var(--count-w, 2ch) var(--entry-w, 12ch) var(--len-w, 3ch) var(--score-w, calc(5ch + 12px)) var(--toolcol-w, 6ch) minmax(0, 1fr);
-  }
 }
 @media (min-width: 960px) {
-  .entry-row, .entry-headers {
-    grid-template-columns: var(--count-w, 2ch) var(--entry-w, 12ch) var(--len-w, 3ch) var(--score-w, calc(5ch + 12px)) minmax(0, 1fr) minmax(0, var(--source-max, 22ch));
-  }
+  .entry-row, .entry-headers { --source-track: [source] minmax(0, var(--source-max, 22ch)); }
   .entry-headers .col-source { display: block; }
   .entry-row .atom-source { display: flex; }
-  #detail-panel.has-tool-col .entry-row, #detail-panel.has-tool-col .entry-headers {
-    grid-template-columns: var(--count-w, 2ch) var(--entry-w, 12ch) var(--len-w, 3ch) var(--score-w, calc(5ch + 12px)) var(--toolcol-w, 6ch) minmax(0, 1fr) minmax(0, var(--source-max, 22ch));
-  }
 }
 
 @media (max-width: 480px) {
-  .entry-row, .entry-headers {
-    grid-template-columns: var(--entry-w, 12ch) var(--len-w, 3ch) var(--score-w, calc(5ch + 12px));
-  }
+  .entry-row, .entry-headers { --count-track: ; }
   .entry-row .atom-count, .entry-headers > *:nth-child(1) { display: none; }
-  .entry-row .atom-entry { grid-column: 1; }
-  .entry-row .atom-len   { grid-column: 2; }
-  .entry-row .atom-score { grid-column: 3; }
-  #detail-panel.has-tool-col .entry-row, #detail-panel.has-tool-col .entry-headers {
-    grid-template-columns: var(--entry-w, 12ch) var(--len-w, 3ch) var(--score-w, calc(5ch + 12px)) var(--toolcol-w, 6ch);
-  }
-  #detail-panel.has-tool-col .entry-row .atom-tool { grid-column: 4; }
   .group-rownum { display: none; }
 }
 

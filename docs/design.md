@@ -738,8 +738,10 @@ The count makes scanning a long list legible and lets a user keep their place wh
 Count and length use the sans-serif font; word and score-badge use monospace so columns of letters and digits visually align.
 
 **Pseudo-column alignment, fixed widths from data.**
-Each row is its own grid container with `grid-template-columns: var(--count-w) var(--entry-w) var(--len-w) var(--score-w)` and `grid-auto-rows` for stacked atoms.
-The four CSS variables are computed once per filter/sort pass from the entire result set: count digits, max entry length across every atom (capped at 21 chars; longer entries truncate with ellipsis + tooltip), max length-number digits, max score digits.
+Each row is its own grid container, with count, entry, length, and score tracks sized by `--count-w`, `--entry-w`, `--len-w`, and `--score-w`, and `grid-auto-rows` for stacked atoms.
+The four CSS variables are computed once per filter/sort pass from the entire result set: count digits, max entry length across every atom (capped at `ENTRY_SLOT_CAP`, 28 chars; longer entries truncate with ellipsis + tooltip), max length-number digits, max score digits.
+Rows and headers share one `grid-template-columns` at every screen size; a column that doesn't apply (count on a phone, comment and source on narrow screens, the tool column without a tool that has one) has an empty track variable.
+Where the tracks don't all fit, entry shrinks and the rest keep their width, so score stays on screen on a phone.
 They stay fixed across scroll.
 Picking widths from the visible rows would jitter under virtual scrolling; one outlier row would also blow out the layout for everyone else.
 Each row is independently grid-laid-out (because rows are absolute-positioned for virtual scrolling), so the variables must be uniform — `max-content` tracks would size per-row and break cross-row alignment.

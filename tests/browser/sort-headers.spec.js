@@ -322,3 +322,20 @@ test('the Length header fits its label before the first result lands', async ({ 
   });
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
 });
+
+test('long entries give way on a phone so every column stays on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await gotoApp(page);
+  await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
+    name: 'Long', entries: ['a man a plan a canal panama etc', 'listen', 'silent'], scores: [50, 60, 40],
+  }));
+  const rightmost = selector => page.locator(selector).evaluateAll(els =>
+    Math.max(...els.map(el => el.getBoundingClientRect().right)));
+
+  await expectVisible(page, ['a man a plan a canal panama etc', 'listen', 'silent']);
+  expect(await rightmost('.entry-headers .col-score, .entry-row .atom-score')).toBeLessThanOrEqual(360);
+
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'twins', params: { entry: 'listen' } }]));
+  await expect(page.locator('.entry-row .atom-tool').first()).toBeVisible();
+  expect(await rightmost('.entry-headers .col-tool, .entry-row .atom-tool')).toBeLessThanOrEqual(360);
+});
