@@ -20,7 +20,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Supersede an in-flight run when a newer commit lands: the 16-job test
+    # Supersede an in-flight run when a newer commit lands: the 18-job test
     # matrix would otherwise contend with the older run's for the account-wide
     # 20-concurrent-job ceiling and both would crawl. Scoped to build/test
     # rather than the whole workflow so a cancel can never interrupt a Pages
@@ -92,12 +92,14 @@ jobs:
     # Backstop only — the real gate is the step-level timeout on "Run tests".
     timeout-minutes: 20
     # WebKit flakes under parallel-worker load, so it alone stays --workers=1 and
-    # can only be sped up by sharding. That makes its per-shard time the matrix's
-    # long pole; chromium and firefox are sized to land under it even if 2 workers
-    # deliver well short of a 2x speedup, so the wall-clock doesn't hinge on how
-    # well workers happen to scale.
+    # can only be sped up by sharding.
     #
-    # 16 jobs against the account-wide ceiling of 20 concurrent (Free plan).
+    # Playwright splits by test count, not duration, and a `serial` file never
+    # splits. partial-cache.spec.js is both slow and serial, so whichever shard
+    # holds it runs longest, and adding shards only trims the tests around it.
+    #
+    # 18 jobs against the account-wide ceiling of 20 concurrent (Free plan); the
+    # spare two keep the Docs and link-check workflows from queueing.
     # Rebalance from measured per-shard times — the engine that looks slowest in
     # aggregate is not the one with the slowest shard.
     strategy:
@@ -107,20 +109,22 @@ jobs:
           - { browser: chromium, shard: 1, shards: 3, workers: 2 }
           - { browser: chromium, shard: 2, shards: 3, workers: 2 }
           - { browser: chromium, shard: 3, shards: 3, workers: 2 }
-          - { browser: firefox,  shard: 1, shards: 4, workers: 2 }
-          - { browser: firefox,  shard: 2, shards: 4, workers: 2 }
-          - { browser: firefox,  shard: 3, shards: 4, workers: 2 }
-          - { browser: firefox,  shard: 4, shards: 4, workers: 2 }
-          - { browser: webkit,   shard: 1, shards: 9, workers: 1 }
-          - { browser: webkit,   shard: 2, shards: 9, workers: 1 }
-          - { browser: webkit,   shard: 3, shards: 9, workers: 1 }
-          - { browser: webkit,   shard: 4, shards: 9, workers: 1 }
-          - { browser: webkit,   shard: 5, shards: 9, workers: 1 }
-          - { browser: webkit,   shard: 6, shards: 9, workers: 1 }
-          - { browser: webkit,   shard: 7, shards: 9, workers: 1 }
-          - { browser: webkit,   shard: 8, shards: 9, workers: 1 }
-          - { browser: webkit,   shard: 9, shards: 9, workers: 1 }
-    # Keyed per matrix cell — a bare group would make the 16 shards cancel each
+          - { browser: firefox,  shard: 1, shards: 5, workers: 2 }
+          - { browser: firefox,  shard: 2, shards: 5, workers: 2 }
+          - { browser: firefox,  shard: 3, shards: 5, workers: 2 }
+          - { browser: firefox,  shard: 4, shards: 5, workers: 2 }
+          - { browser: firefox,  shard: 5, shards: 5, workers: 2 }
+          - { browser: webkit,   shard: 1, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 2, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 3, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 4, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 5, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 6, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 7, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 8, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 9, shards: 10, workers: 1 }
+          - { browser: webkit,   shard: 10, shards: 10, workers: 1 }
+    # Keyed per matrix cell — a bare group would make the 18 shards cancel each
     # other instead of cancelling the superseded run's matching shard.
     concurrency:
       group: ci-test-${{ github.ref }}-${{ matrix.browser }}-${{ matrix.shard }}
