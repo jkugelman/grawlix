@@ -172,7 +172,7 @@ function buildTermSidesHTML(params, values, toolKey, wiringFn) {
     const input = buildTextInputHTML({ ...termP, placeholder: blankTermPlaceholder(termP, params, values) },
       values[termP.key], toolKey, `${wiringFn(termP)} aria-label="Partner for the ${esc(sideP.label)} word"`);
     return `<div class="term-side" data-side="${side}">`
-      + `<div class="term-side-sum"><span class="term-side-word">${esc(sideP.label)}</span>`
+      + `<div class="term-side-sum"><span class="term-side-word">${esc(sideP.label)}<span class="term-side-noun"> word</span></span>`
       + `<span class="term-side-plus" aria-hidden="true">+</span>`
       + `<span class="tool-row-param tool-row-param-text">${input}</span></div>`
       + `<button type="button" class="term-side-flip"${wiringFn(sideP)} title="${esc(title)}" aria-label="${esc(title)}">`

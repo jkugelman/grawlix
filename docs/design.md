@@ -365,8 +365,8 @@ Other rich-format tools (Initials, Has-accent, Word-count, …) ship later as th
 Double date ([`engine/tools/double_date.js`](../site/src/engine/tools/double_date.js)) is a tuple tool that finds two-word phrases where each word forms a compound with a partner the user types: `BALL` after the first word and `CHAIN` after the second find `FAST FOOD`, by way of `FASTBALL` and `FOOD CHAIN`.
 Each result is three lanes, the phrase and its two compounds, with each word in one color throughout.
 
-The row has two lines, one per word of the phrase, and each shows a 1st or 2nd label plus the partner's text box, then a ⇄ button.
-The button puts the partner on the other side of its word, and the line reads in the order of the compound: `1st + [ball]` or `[ball] + 1st`.
+The row has two lines, one per word of the phrase, and each shows a 1st word or 2nd word label plus the partner's text box, then a ⇄ button.
+The button puts the partner on the other side of its word, and the line reads in the order of the compound: `1st word + [ball]` or `[ball] + 1st word`.
 The sides are independent because themes use all four arrangements, partners on the outside included (`HOUSE` before the first word and after the second finds `WORK LIGHT`).
 There is no "either side" setting: a constructor knows which arrangement the theme needs.
 
@@ -390,7 +390,8 @@ With both blank the tool is inert.
 **The term-sides control.**
 A param of `type: 'side'` names the text param it positions (`of`) and its line's label, and `buildToolRowPartsHTML` renders each pair as a `.term-side` line.
 A flip only changes the line's `data-side`, which CSS mirrors, so it never rebuilds the row and a half-typed partner keeps its focus.
-Two lines leave each box about eight letters on a phone, where Before/After buttons beside the box would leave almost none.
+On a phone the labels shorten to 1st and 2nd.
+Two lines then leave each box about eight letters, where Before/After buttons beside the box would leave almost none.
 
 ### Space out
 
