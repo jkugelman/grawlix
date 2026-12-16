@@ -26,6 +26,21 @@ import time
 ORPHAN_POLL_SECONDS = 1.0
 
 
+class Handler(http.server.SimpleHTTPRequestHandler):
+    # HTTP/1.0 spends a connection per request. The unbundled site makes ~200 a page, so
+    # two runs back to back use up macOS's 16k ports and modules fail to load.
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionResetError:
+            pass   # a browser closing with its kept-alive connection open
+
+
 def exit_when_orphaned():
     # A reparented process gets ppid 1 (launchd/init), which is the only signal
     # available here -- the parent is gone, so there is nothing left to wait on.
@@ -42,10 +57,7 @@ def main(argv):
 
     directory, port = argv[1], int(argv[2])
 
-    http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
-    handler = functools.partial(
-        http.server.SimpleHTTPRequestHandler, directory=directory
-    )
+    handler = functools.partial(Handler, directory=directory)
 
     threading.Thread(target=exit_when_orphaned, daemon=True).start()
     # The default backlog of 5 overflows when the unbundled site requests its modules
