@@ -334,6 +334,19 @@ test('starring adds to the end of the bar and unstarring removes, across a reloa
   expect(await favoriteSlugs(page)).toEqual(expected);
 });
 
+test('starring a tool found by searching keeps the search results', async ({ page }) => {
+  await gotoApp(page);
+  await openToolIndex(page);
+  await page.locator('.tool-index input').fill('anagram');
+  const hits = page.locator('.tool-name.hit');
+  const found = await hits.evaluateAll(bs => bs.map(b => b.dataset.tool));
+  expect(found.length).toBeGreaterThan(0);
+  await detail(page).getByRole('button', { name: 'Favorite' }).click();
+  await expect(page.locator('.tool-name.selected .tool-star')).toHaveCount(1);
+  expect(await hits.evaluateAll(bs => bs.map(b => b.dataset.tool))).toEqual(found);
+  await expect(page.locator('.tool-index-list section.hit')).not.toHaveCount(0);
+});
+
 test('clearing every favorite leaves a hint, and unknown slugs are skipped but kept', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('grawlix_favoriteTools', '["a_lab_tool","rebus"]'));
   await gotoApp(page);

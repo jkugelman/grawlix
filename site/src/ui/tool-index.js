@@ -108,11 +108,16 @@ export const ToolIndex = (() => {
     name.scrollIntoView({ block: 'nearest' });
   }
 
-  function applyFind() {
+  function markHits() {
     const hits = findTools(findInput.value, favoriteTools());
     list.classList.toggle('searching', searching());
     for (const b of names()) b.classList.toggle('hit', hits.includes(b.dataset.tool));
     for (const s of list.querySelectorAll('section')) s.classList.toggle('hit', !!s.querySelector('.hit'));
+    return hits;
+  }
+
+  function applyFind() {
+    const hits = markHits();
     // Text swapped into a standing live region; one revealed with its text goes unread.
     noMatch.textContent = hits.length ? '' : 'No tool matches that.';
     if (!hits.length) findInput.removeAttribute('aria-activedescendant');
@@ -123,6 +128,7 @@ export const ToolIndex = (() => {
     const slugs = favoriteTools();
     favorites.innerHTML = buildFavoritesHTML(slugs);
     list.innerHTML = buildListHTML(slugs);
+    markHits();
     refresh();
   }
 
