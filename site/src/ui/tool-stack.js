@@ -47,6 +47,7 @@ import { runOnWorker, preloadWorkerAsset, fetchWorkerRandomEntry } from './pipel
 import { resetPipelineProgress } from './entries-table.js';
 import { takePrerolled, armDicePreroll } from './dice-preroll.js';
 import { ToolIndex } from './tool-index.js';
+import { ToolTip } from './tool-tip.js';
 import { buildEmojiIconHTML } from './icons.js';
 import { bumpPipelineVersion, setResultsStale } from '../data/state.js';
 import {
@@ -555,6 +556,7 @@ export const ToolStack = (() => {
     const e = stackEl();
     if (!e) return;
     removeInsertCursor();
+    ToolTip.hide();
     const bar = e.querySelector('.search-bar');
     e.querySelectorAll('.tool-row').forEach(r => r.remove());
     const userStack = getUserStack();
@@ -575,6 +577,7 @@ export const ToolStack = (() => {
     const e = stackEl();
     if (!e) return;
     removeInsertCursor();
+    ToolTip.hide();
     e.innerHTML = buildRowsHTML();
     _attachHelpPopups();
     refreshRowMarks();
@@ -953,5 +956,5 @@ export const ToolStack = (() => {
     });
   }
 
-  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
+  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, removeAt, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
 })();

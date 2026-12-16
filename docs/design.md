@@ -205,6 +205,20 @@ Clicking a favorite adds the tool with no further step.
 The bar starts with `FEATURED_TOOLS`, and nothing is stored until the user changes a star, so anyone who never has follows that list as it changes.
 From then on the `favoriteTools` localStorage key holds their whole list of slugs ([`data/favorites.js`](../site/src/data/favorites.js)); slugs the page doesn't know are skipped but kept, since lab pages share the key and have tools of their own.
 
+**Hovering a tool's name explains it.**
+A hover card ([`ui/tool-tip.js`](../site/src/ui/tool-tip.js)) with the tool's description and all its examples, the same ones its index card shows, pops up under the name of any stack row, the Search bar included, and under a favorite on the bar.
+It floats over the page, so nothing moves to make room.
+It's the index's card without the heading, since the name is right above it.
+**Remove** on a row's card takes that row out of the stack, **Add** on a favorite's card adds the tool, and both cards have the **Favorite** star.
+The Search bar's card has only the star, since the bar can't be removed.
+Unstarring from a favorite's own card takes the favorite off the bar, and the card goes with it.
+It waits a moment before appearing, then follows the mouse from one favorite to the next without waiting again.
+It stays while the mouse is on the name or the card, with a short grace period for crossing between them.
+A press elsewhere or any key puts it away, and it stays away until the mouse leaves the name.
+On a touch screen a tap on a row's name opens and closes it; a favorite's tap adds the tool, so its explanation is in the index.
+Tabbing to a favorite shows its card too, though its buttons are for the mouse and touch: Enter already adds the tool, and the index has the star.
+A favorite that can't be added right now keeps its plain tooltip saying why.
+
 **The search bar is always present; user tools sit above it.**
 `#tool-stack` always exists, holding at least the permanent Search bar as its last row.
 Before the user adds a tool the stack is just the bar — which looks exactly like a standalone search bar.

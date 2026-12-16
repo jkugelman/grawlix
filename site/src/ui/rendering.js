@@ -29,6 +29,7 @@ import {
 } from './entries-table.js';
 import { ToolStack, runPipeline } from './tool-stack.js';
 import { ToolIndex } from './tool-index.js';
+import { ToolTip } from './tool-tip.js';
 import { repositionAllHistogramRects } from './histogram-view.js';
 import { WordlistSelector } from './scope-selector.js';
 import { DiscoveryBanner } from './discovery-banner.js';
@@ -312,6 +313,7 @@ export function mountPanel(panel) {
     ${buildEntriesTablePanelHTML()}
   `;
   ToolIndex.refresh();
+  ToolTip.hide();
   ToolStack.refreshRowMarks();
   repositionAllHistogramRects();
   createScroller();

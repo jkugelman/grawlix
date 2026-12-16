@@ -71,6 +71,8 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   Never store the generated markup.
 - **Score badges** — [`model/score-display.js`](../site/src/model/score-display.js): `buildScoreBadgeHTML(score)` and `buildScoreCellHTML(wlEntry, showRaw)` — the cell builder draws `raw → rescored` when `showRaw` is set (the entry panel's provenance), and a faint em dash (`.score-none`) in place of the badge for a coined entry, the table's one "no value" placeholder.
 - **Toasts** — [`ui/toasts.js`](../site/src/ui/toasts.js): `showToast`, `showActionToast`, `showUndoToast`.
+- **Tool tips** — [`ui/tool-tip.js`](../site/src/ui/tool-tip.js): `ToolTip`, the hover card explaining a tool, on stack-row names and favorites, with Add or Remove and the Favorite star.
+  `buildToolInfoHTML(slug, { action, descId })` ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) fills both it and the index's card: description, examples, and buttons, styled by `.tool-info`.
 - **Text** — [`core/util.js`](../site/src/core/util.js): `esc` (escape for interpolation into HTML — use it on every interpolated value), `pluralize`, `plural`, `timeAgo`, `formatBytes`, `buildHelpHTML`.
 
 ## Shared CSS vocabulary

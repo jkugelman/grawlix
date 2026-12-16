@@ -37,14 +37,24 @@ function buildExamplesHTML(tool) {
   return `<ul class="tool-examples${paired ? ' paired' : ''}">${rows.join('')}</ul>`;
 }
 
-function buildDetailHTML(slug, { favorite }) {
+function buildActionHTML(slug, action) {
+  const { name } = TOOLS[slug];
+  const button = (verb, cls, attrs = '') =>
+    `<button type="button" class="${cls}" aria-label="${verb} ${esc(name)}"${attrs}>${verb}<span class="tool-detail-label">${esc(name)}</span></button>`;
+  if (action === 'remove') return button('Remove', 'tool-detail-remove');
+  if (action !== 'add') return '';
+  return button('Add', 'primary tool-detail-add',
+    ToolStack.canAdd(slug) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`);
+}
+
+// `action` is 'add', 'remove', or null for a tool that can be neither.
+export function buildToolInfoHTML(slug, { action, descId }) {
   const tool = TOOLS[slug];
-  const blocked = ToolStack.canAdd(slug) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`;
-  return `<h2>${buildToolLabelHTML(tool)}</h2>
-    <p><span id="tool-detail-desc">${esc(tool.desc)}.</span> ${tool.details ? `<span class="tool-detail-more">${esc(tool.details)}</span>` : ''}</p>
+  const favorite = favoriteTools().includes(slug);
+  return `<p><span id="${descId}">${esc(tool.desc)}.</span> ${tool.details ? `<span class="tool-detail-more">${esc(tool.details)}</span>` : ''}</p>
     ${buildExamplesHTML(tool)}
     <div class="tool-detail-actions">
-      <button type="button" class="primary tool-detail-add" aria-label="Add ${esc(tool.name)}"${blocked}>Add<span class="tool-detail-label">${esc(tool.name)}</span></button>
+      ${buildActionHTML(slug, action)}
       <button type="button" class="tool-detail-favorite" aria-label="Favorite" aria-pressed="${favorite}"><span class="tool-star" aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="tool-detail-label">Favorite</span></button>
     </div>`;
 }
@@ -76,7 +86,8 @@ export const ToolIndex = (() => {
 
   function show(slug) {
     shown = slug;
-    detail.innerHTML = buildDetailHTML(slug, { favorite: favoriteTools().includes(slug) });
+    detail.innerHTML = `<h2>${buildToolLabelHTML(TOOLS[slug])}</h2>
+      ${buildToolInfoHTML(slug, { action: 'add', descId: 'tool-detail-desc' })}`;
     detail.scrollTop = 0;
     reserveCardRoom();
   }
@@ -113,6 +124,11 @@ export const ToolIndex = (() => {
     favorites.innerHTML = buildFavoritesHTML(slugs);
     list.innerHTML = buildListHTML(slugs);
     refresh();
+  }
+
+  function toggleStar(slug) {
+    toggleFavorite(slug);
+    renderFavorites();
   }
 
   function refresh() {
@@ -204,7 +220,7 @@ export const ToolIndex = (() => {
         </div>
         <div class="tool-index-body">
           <div class="tool-index-list" id="tool-index-list" role="listbox" aria-label="Tools"></div>
-          <div class="tool-detail" role="region" aria-label="About this tool"></div>
+          <div class="tool-info tool-detail" role="region" aria-label="About this tool"></div>
         </div>
       </div>`;
     document.getElementById('detail-panel').before(bar);
@@ -259,8 +275,7 @@ export const ToolIndex = (() => {
     detail.addEventListener('click', e => {
       if (e.target.closest('.tool-detail-add')) { add(shown); return; }
       if (!e.target.closest('.tool-detail-favorite')) return;
-      toggleFavorite(shown);
-      renderFavorites();
+      toggleStar(shown);
       select(shown);
       detail.querySelector('.tool-detail-favorite').focus({ preventScroll: true });
     });
@@ -272,5 +287,5 @@ export const ToolIndex = (() => {
     });
   }
 
-  return { mount, open, refresh };
+  return { mount, open, add, toggleStar, refresh };
 })();

@@ -25,6 +25,7 @@ import { AppView, buildScoreRangeButtonHTML, mountScoreRangeControl, configureAp
 import { configureEntriesTable, GroupMorePopover, ErrorPopover } from './ui/entries-table.js';
 import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
 import { ToolIndex } from './ui/tool-index.js';
+import { ToolTip } from './ui/tool-tip.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
 import { mountHistogramPointer, onHistogramPointerDown } from './ui/histogram-view.js';
 import {
@@ -188,6 +189,7 @@ export function boot({ workerURL, siteRoot }) {
   WordlistSelector.mount();
   ManagePanel.mount();
   ToolIndex.mount();
+  ToolTip.mount();
   DiscoveryBanner.mount();
 
   // The signal hop (vs. disk-sync calling renderSyncIndicators directly) is what
