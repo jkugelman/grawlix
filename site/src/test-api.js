@@ -41,7 +41,7 @@ import { setDiceQuietMsForTest, dicePrerollViewForTest } from './ui/dice-preroll
 import {
   pingWorker, runOnWorker, installWorkerFixtureToolsForTest, releaseWorkerFixtureHoldForTest, workerAssetStateForTest,
   pipelineWorkerState, crashWorkerForTest, forceWorkerCrashForTest, failNextWorkerBuildForTest, stallNextWorkerBuildForTest, releaseWorkerBuildForTest,
-  setWorkerYieldIntervalForTest, stopRunAfterTotalForTest, setWorkerUnigramCorpusForTest, captureWorkerPartialsForTest, captureWorkerGroupPartialsForTest, captureWorkerChainPartialsForTest,
+  setWorkerYieldIntervalForTest, stopRunAfterTotalForTest, holdRunAtTotalForTest, releaseRunForTest, setWorkerUnigramCorpusForTest, captureWorkerPartialsForTest, captureWorkerGroupPartialsForTest, captureWorkerChainPartialsForTest,
   configureResultCacheForTest, resultCacheStateForTest, configurePrefixCacheForTest, prefixCacheStateForTest, configurePartialCacheForTest, partialCacheStateForTest, configureArtifactCacheForTest, artifactCacheStateForTest, colsCacheStateForTest, retainedResultInfoForTest,
   syncWorkerConfig, dumpWorkerCorpus, queryWorkerEntry, fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllGroups, fetchWorkerAllRows, fetchWorkerAllTransformRows, lastCompletedRunId,
   workerOwnsCorpus, sendEditEntry, sendDeleteEntry, holdPrerollForTest, releasePrerollForTest,
@@ -274,6 +274,8 @@ const __grawlixTest = {
   releaseWorkerBuildForTest,
   setWorkerYieldIntervalForTest,
   stopRunAfterTotalForTest,
+  holdRunAtTotalForTest,
+  releaseRunForTest,
   setDiceQuietMs: setDiceQuietMsForTest,
   dicePrerollView: dicePrerollViewForTest,
   holdPreroll: holdPrerollForTest,

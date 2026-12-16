@@ -9,10 +9,11 @@ import { stubPublisherFetches, gotoApp, readVisible, addTool } from './helpers.j
 //
 // The forced 1ms yield is load-bearing in the two streaming tests: at the shipped 30ms
 // budget this corpus finishes in one batch, so the interaction would land after the run
-// instead of during it and the test would quietly assert nothing. Both check they
-// really caught the run mid-flight rather than trusting the timing.
+// instead of during it and the test would quietly assert nothing. Both then hold the run
+// open at HOLD_AT rows until they've acted, since a busy machine can finish it first.
 
 const FILLER = 12000;
+const HOLD_AT = 600;
 const AFFIX = ['BAK', 'BAKE', 'BAKED'];
 
 test.beforeEach(async ({ page }) => {
@@ -59,19 +60,21 @@ test('a sort change landing mid-stream reprojects the run instead of restarting 
   await gotoApp(page);
   await seed(page);
 
-  const out = await page.evaluate(async () => {
+  const out = await page.evaluate(async HOLD_AT => {
     const T = window.__grawlixTest;
     T.setWorkerYieldIntervalForTest(1);
+    T.holdRunAtTotalForTest(HOLD_AT);
     const cap = T.captureWorkerPartialsForTest();
     const started = T.setStack([{ tool: 'search', params: { pattern: 'W*' } }]);
 
     let streamRunId = null;
-    for (let i = 0; i < 4000 && streamRunId == null; i++) {
-      const p = cap.peek();
-      if (p.length) streamRunId = p[0].runId; else await new Promise(r => setTimeout(r, 1));
+    while (streamRunId == null) {
+      const held = cap.peek().find(p => p.total >= HOLD_AT);
+      if (held) streamRunId = held.runId; else await new Promise(r => setTimeout(r, 1));
     }
     const streamingAtChange = !!document.querySelector('#entries-table-panel.pipeline-streaming');
     T.applySort('score', 'desc');
+    T.releaseRunForTest();
 
     await started;
     await T.pipelineIdle();
@@ -80,7 +83,7 @@ test('a sort change landing mid-stream reprojects the run instead of restarting 
     const finalRunId = T.lastCompletedRunId();
     const reply = await T.fetchWorkerRows(0, 12, finalRunId);
     return { streamRunId, finalRunId, streamingAtChange, partialRunIds, top: reply.rows.map(r => r.score) };
-  });
+  }, HOLD_AT);
 
   expect(out.streamRunId).not.toBeNull();
   expect(out.streamingAtChange).toBe(true);
@@ -93,7 +96,7 @@ test('scrolling mid-stream paints real rows, and the run still settles correctly
   await gotoApp(page);
   await seed(page);
 
-  const out = await page.evaluate(async () => {
+  const out = await page.evaluate(async HOLD_AT => {
     const T = window.__grawlixTest;
     // Read the DOM directly: getVisibleEntries awaits pipelineIdle, so mid-stream it
     // blocks until the run settles and hands back the SETTLED view -- this test would
@@ -103,15 +106,16 @@ test('scrolling mid-stream paints real rows, and the run still settles correctly
       .filter(Boolean);
 
     T.setWorkerYieldIntervalForTest(1);
+    T.holdRunAtTotalForTest(HOLD_AT);
     const run = (async () => {
       await T.setStack([{ tool: 'search', params: { pattern: 'W*' } }]);
       await T.pipelineIdle();
     })();
 
     let mid = null, countAtScroll = 0;
-    for (let i = 0; i < 8000 && !mid; i++) {
+    while (!mid) {
       const count = T.scrollerRowCount();
-      if (count > 600) {
+      if (count >= HOLD_AT) {
         countAtScroll = count;
         window.scrollTo(0, 300 * 24);
         await T.windowIdle();
@@ -122,10 +126,11 @@ test('scrolling mid-stream paints real rows, and the run still settles correctly
       if (!mid) await new Promise(r => setTimeout(r, 0));
     }
 
+    T.releaseRunForTest();
     await run;
     T.setWorkerYieldIntervalForTest(30);
     return { mid, countAtScroll, settled: T.scrollerRowCount() };
-  });
+  }, HOLD_AT);
 
   expect(out.mid).not.toBeNull();
   expect(out.countAtScroll).toBeLessThan(FILLER);

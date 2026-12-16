@@ -1107,6 +1107,12 @@ The client wrapper is `setWorkerYieldIntervalForTest`; the streaming specs drop 
 This lets the partial-run cache specs form a stash deterministically — with no abort-vs-completion race to lose under CPU contention — instead of racing an external supersession against the scan's completion.
 The client wrapper is `stopRunAfterTotalForTest`; the paint that `armPartialResume` posts on a resumed run is *not* on this path, so arming one past the stash length targets the first genuine post-crossover partial.
 
+#### `__testHoldRunAtTotal` / `__testReleaseRun` (test-only)
+`{ type: '__testHoldRunAtTotal', total }` — holds the next flat streamed run open once its total reaches `total`, until `{ type: '__testReleaseRun' }` lets it finish.
+A release that arrives before the hold engages cancels it.
+The worker keeps answering messages meanwhile, so a spec can sort or scroll while the run is provably in flight, where polling for a live stream misses it under load.
+The client wrappers are `holdRunAtTotalForTest` and `releaseRunForTest`.
+
 #### Other test hooks (test-only)
 Each posts a reply of its own `type` only where noted.
 - `__testReleaseBuild` — releases the build `configTools`' `stallBuild` is holding.

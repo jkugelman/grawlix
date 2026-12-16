@@ -466,7 +466,7 @@ Three ways one of these silently stops testing anything, all designed against he
   Poll (a real duplicate never clears) instead of reading once.
 
 [`interaction-sequences.spec.js`](../tests/browser/interaction-sequences.spec.js) is the sibling for interactions that aren't typing: a stack **built one tool at a time** landing where the same stack applied at once does (`tools.spec.js` asserts the stack's *order*, never the rows it produces), a **sort change arriving mid-stream** (the score-range analogue exists in `reproject.spec.js`; sort is the other view op and the one the anchor map backs), and **scrolling during a live stream** (`worker-partials.spec.js` covers a mid-stream `fetchRows` at the protocol level, but nothing scrolled the real scroller).
-Each asserts it genuinely caught the run mid-flight — `pipeline-streaming` on the panel, a row count still short of the final — rather than trusting the timing.
+The last two hold the run open with `holdRunAtTotalForTest` until they've acted, and assert it was still in flight: `pipeline-streaming` on the panel, a row count still short of the final.
 
 One trap specific to reading mid-stream: **`getVisibleEntries` awaits `pipelineIdle`**, so calling it during a stream blocks until the run settles and returns the *settled* view.
 A mid-stream assertion must read the DOM directly, or it silently tests the opposite of what it claims.

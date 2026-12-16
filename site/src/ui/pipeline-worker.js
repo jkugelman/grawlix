@@ -557,6 +557,14 @@ export function stopRunAfterTotalForTest(total) {
   getWorker().postMessage({ type: '__testStopRunAfterTotal', total });
 }
 
+export function holdRunAtTotalForTest(total) {
+  getWorker().postMessage({ type: '__testHoldRunAtTotal', total });
+}
+
+export function releaseRunForTest() {
+  getWorker().postMessage({ type: '__testReleaseRun' });
+}
+
 export function setWorkerUnigramCorpusForTest(freqs) {
   getWorker().postMessage({ type: '__testSetUnigramCorpus', freqs });
 }

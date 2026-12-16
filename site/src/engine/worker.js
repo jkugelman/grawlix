@@ -239,6 +239,13 @@ function maybeTestStopAfterTotal(total) {
   if (_testStopAfterTotal > 0 && total >= _testStopAfterTotal) { _testStopAfterTotal = 0; latestRunId++; }
 }
 
+let _testHoldAtTotal = 0, _releaseRun = null;
+function maybeTestHoldAtTotal(total) {
+  if (!_testHoldAtTotal || total < _testHoldAtTotal) return;
+  _testHoldAtTotal = 0;
+  return new Promise(r => { _releaseRun = r; });
+}
+
 function drainDeferredCorpusOps() {
   while (deferredCorpusOps.length) deferredCorpusOps.shift()();
 }
@@ -764,6 +771,7 @@ function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, r
 
     postFlatSnapshot('partial', runId);
     maybeTestStopAfterTotal(lastFlatResult.indices.length);
+    return maybeTestHoldAtTotal(lastFlatResult.indices.length);
   };
 }
 
@@ -3651,6 +3659,16 @@ onmessage = ({ data }) => {
 
     case '__testStopRunAfterTotal':
       _testStopAfterTotal = data.total;
+      break;
+
+    case '__testHoldRunAtTotal':
+      _testHoldAtTotal = data.total;
+      break;
+
+    case '__testReleaseRun':
+      _testHoldAtTotal = 0;
+      _releaseRun?.();
+      _releaseRun = null;
       break;
 
     // Test-only: a page-side hasCmuDict() reads main's realm (never loaded), not the
