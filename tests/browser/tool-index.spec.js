@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { TOOLS, TOOL_CATEGORIES, DEFAULT_FAVORITES } from '../../site/src/engine/tools.js';
-import { stubPublisherFetches, gotoApp, reloadApp, addTool, openToolIndex } from './helpers.js';
+import { stubPublisherFetches, gotoApp, reloadApp, addTool, openToolIndex, mod } from './helpers.js';
 
 const bar       = page => page.locator('#tool-bar');
 const index     = page => page.locator('.tool-index');
@@ -135,6 +135,33 @@ test('Escape closes the popup and returns to the Tools button', async ({ page })
   await page.keyboard.press('Escape');
   await expect(index(page)).toBeHidden();
   await expect(page.locator('.tool-bar-open')).toBeFocused();
+});
+
+test('no shortcut reaches the page behind a dialog or the entry panel', async ({ page }) => {
+  await gotoApp(page);
+  const entryPanel = page.locator('#entry-panel.open');
+  const pressAll = async () => {
+    for (const key of ['Alt+KeyT', `${await mod(page)}+KeyK`, 'Alt+KeyS', 'Alt+KeyC']) {
+      await page.keyboard.press(key);
+      await expect(index(page), key).toBeHidden();
+      expect(await page.evaluate(() => !!document.activeElement.closest('#app')), key).toBe(false);
+    }
+  };
+  await page.locator('#btn-settings').click();
+  await pressAll();
+  await page.keyboard.press('Alt+KeyA');
+  await expect(entryPanel).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.keyboard.press('Alt+KeyA');
+  await expect(entryPanel).toBeVisible();
+  await pressAll();
+});
+
+test('Ctrl/Cmd+K opens the index', async ({ page }) => {
+  await gotoApp(page);
+  await page.keyboard.press(`${await mod(page)}+KeyK`);
+  await expect(index(page)).toBeVisible();
 });
 
 test('on a phone, the popup fills the window below the bar however far the page is scrolled', async ({ page }) => {

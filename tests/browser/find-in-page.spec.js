@@ -2,7 +2,7 @@
 // find is a worker scan that navigates + highlights across the whole result.
 
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp } from './helpers.js';
+import { stubPublisherFetches, gotoApp, mod } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await stubPublisherFetches(page);
@@ -24,9 +24,6 @@ const input = page => page.locator('.find-input');
 const count = page => page.locator('.find-count');
 const rowFor = (page, entry) => page.locator(`.entry-row[data-entry="${entry}"]`);
 const listbox = page => page.locator('.entries-table-rows');
-// The page's shortcut modifier follows the emulated device, not the host, so
-// Playwright's host-based ControlOrMeta would press the wrong key.
-const mod = async page => (await page.evaluate(() => window.__grawlixTest.isMac())) ? 'Meta' : 'Control';
 const press = async (page, keys) => page.keyboard.press(`${await mod(page)}+${keys}`);
 const openFind = async page => { await press(page, 'f'); await expect(bar(page)).toBeVisible(); };
 

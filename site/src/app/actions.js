@@ -5,6 +5,7 @@ import {
 } from '../core/constants.js';
 import { esc, pluralize, revalidatesOnGet } from '../core/util.js';
 import { putFetchHandle, dropFetchHandle, bumpFetchStatus } from '../data/fetch-status.js';
+import { hasShortcutMod } from '../core/platform.js';
 import {
   toNorm, displayOf, parseWordlist,
 } from '../engine/norm.js';
@@ -1083,24 +1084,35 @@ export function bindEvents() {
 
   ToolStack.init();
 
-  document.addEventListener('keydown', e => {
-    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    let handled = true;
-    const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
-    if (digit) {
-      handled = handleScoreDigitShortcut(parseInt(digit[1], 10));
-    } else switch (e.code) {
-      case 'KeyM': cycleDarkMode();          break;
-      case 'KeyS': focusPermanentSearch();   break;
-      case 'KeyW': toggleMatchMode();        break;
-      case 'KeyC': focusScoreRange();        break;
-      case 'KeyL': focusLengthRange();       break;
-      case 'KeyA': openCreateEntry();        break;
-      case 'KeyT': ToolIndex.open();         break;
-      default: handled = false;
-    }
-    if (handled) e.preventDefault();
-  });
+  document.addEventListener('keydown', onShortcut);
+}
+
+const PAGE_SHORTCUTS = {
+  KeyS: focusPermanentSearch,
+  KeyW: toggleMatchMode,
+  KeyC: focusScoreRange,
+  KeyL: focusLengthRange,
+  KeyA: openCreateEntry,
+  KeyT: () => ToolIndex.open(),
+};
+
+function onShortcut(e) {
+  const dialogOpen = !!document.querySelector('dialog[open]');
+  const runOnPage = action => { if (!dialogOpen && !EntryPanel.isOpen()) action(); };
+
+  if (hasShortcutMod(e) && !e.altKey && e.key.toLowerCase() === 'k') {
+    runOnPage(() => ToolIndex.open());
+    e.preventDefault();
+    return;
+  }
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+  let handled = true;
+  if (digit) handled = !dialogOpen && handleScoreDigitShortcut(parseInt(digit[1], 10));
+  else if (e.code === 'KeyM') cycleDarkMode();
+  else if (PAGE_SHORTCUTS[e.code]) runOnPage(PAGE_SHORTCUTS[e.code]);
+  else handled = false;
+  if (handled) e.preventDefault();
 }
 
 function openCreateEntry() {

@@ -157,7 +157,8 @@ The global shortcuts, where Ctrl/Cmd means Cmd on Apple platforms and Ctrl elsew
 - **Alt-0 … Alt-9** — retier a score in All Wordlists or My Edits: the open tier picker's entry, else the selected rows; Alt-0 is the lowest tier.
   In the entry panel it fills the Score field without saving (§ *The score cell is a tier quick-pick*).
 
-The Alt shortcuts live in one document `keydown` handler in `bindEvents` (`app/actions.js`).
+The Alt shortcuts and Ctrl/Cmd+K live in one document `keydown` handler, `onShortcut` (`app/actions.js`).
+While a dialog or the entry panel is open, the ones that act on the page behind it do nothing; Alt-M always works, and Alt-digits still work in the entry panel.
 They match `e.code`, not `e.key`, because macOS Option turns `e.key` into a symbol (Option-S is `ß`).
 The entries table's own keys (arrows, Shift/Ctrl selection, Space, Enter, Esc, Delete) are in § *Keyboard navigation & multi-select*.
 

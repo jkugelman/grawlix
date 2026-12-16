@@ -3,7 +3,7 @@
 // ─── Tool index ───────────────────────────────────────────────────────────────
 
 import { esc } from '../core/util.js';
-import { hasShortcutMod, hoverCapable } from '../core/platform.js';
+import { hoverCapable } from '../core/platform.js';
 import { TOOLS, TOOL_CATEGORIES } from '../engine/tools.js';
 import { renderExample, exampleArrow } from '../engine/tool-examples.js';
 import { findTools } from '../engine/tool-finder.js';
@@ -284,12 +284,6 @@ export const ToolIndex = (() => {
       toggleStar(shown);
       select(shown);
       detail.querySelector('.tool-detail-favorite').focus({ preventScroll: true });
-    });
-
-    document.addEventListener('keydown', e => {
-      if (e.key.toLowerCase() !== 'k' || !hasShortcutMod(e) || e.altKey) return;
-      e.preventDefault();
-      open();
     });
   }
 

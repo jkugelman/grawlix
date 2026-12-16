@@ -185,6 +185,10 @@ async function barKebabAction(page, label) {
   await kebab.locator('.split-btn-menu button', { hasText: label }).click();
 }
 
+// The page's shortcut modifier follows the emulated device, not the host, so
+// Playwright's host-based ControlOrMeta would press the wrong key.
+const mod = async page => (await page.evaluate(() => window.__grawlixTest.isMac())) ? 'Meta' : 'Control';
+
 async function openToolIndex(page) {
   await page.locator('.tool-bar-open').click();
   await expect(page.locator('.tool-index')).toBeVisible();
@@ -252,6 +256,7 @@ export {
   setTrashScore,
   setEnabledViaPanel,
   barKebabAction,
+  mod,
   openToolIndex,
   addTool,
   runSearch,
