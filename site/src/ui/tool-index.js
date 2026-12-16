@@ -51,7 +51,7 @@ function buildActionHTML(slug, action) {
 export function buildToolInfoHTML(slug, { action, descId }) {
   const tool = TOOLS[slug];
   const favorite = favoriteTools().includes(slug);
-  return `<p><span id="${descId}">${esc(tool.desc)}.</span> ${esc(tool.details ?? '')}</p>
+  return `<p><span id="${descId}">${esc(tool.desc)}.</span> ${tool.details ?? ''}</p>
     ${buildExamplesHTML(tool)}
     <div class="tool-info-actions">
       ${buildActionHTML(slug, action)}

@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 async function expectTipFor(page, tool) {
   await expect(tip(page)).toBeVisible();
   await expect(tip(page)).toContainText(tool.desc);
-  if (tool.details) await expect(tip(page)).toContainText(tool.details);
+  if (tool.details) await expect(tip(page)).toContainText(tool.details.replace(/<[^>]+>/g, ''));
   await expect(tip(page).locator('.tool-examples li:visible')).toHaveCount(exampleRows(tool));
 }
 
@@ -30,6 +30,8 @@ test('hovering a tool row\'s name explains the tool, and leaving puts it away', 
   await expect(tip(page)).toBeHidden();
   await barLabel(page).hover();
   await expectTipFor(page, TOOLS.search);
+  await expect(tip(page).locator('code')).toHaveText(['?', '*', '#', '@']);
+  await expect(tip(page).getByRole('img', { name: 'Replace' })).toBeVisible();
 });
 
 test('the tip follows the mouse along the favorites, and a click adds the tool and puts it away', async ({ page }) => {

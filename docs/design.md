@@ -177,6 +177,7 @@ Tool output lands in the entries table (§ Entries table) as **chain rows** ([`p
 
 **Single catalog drives every surface.**
 Each tool is one record in `TOOLS` (`name`, `icon`, `category`, `desc`, optional `details`, `keywords`, `examples`, `params`, `kind`, `input`, `output`, a `run` for filter/transform tools or a `group` for group tools, optional `glyph` / `findReplace` / `replaceName` / `prepare`); categories come in the order of a parallel `TOOL_CATEGORIES` list, and each category's tools in the order of `TOOLS`.
+`details` is HTML, for code and inline icons.
 Index names, favorites, stack-row labels, and the search bar's `Search` label all render the inline icon-and-name pair through the shared `buildToolLabelHTML` helper.
 Adding a tool means adding one entry — every surface that names tools picks it up — and the helper guarantees the icon-and-name pair looks identical wherever it appears.
 

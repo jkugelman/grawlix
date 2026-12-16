@@ -1328,6 +1328,8 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 /* What a tool does, with its buttons: the index's card and the hover card. */
 .tool-info { display: flex; flex-direction: column; padding: 14px 18px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); line-height: 1.45; }
 .tool-info p { margin: 0 0 10px; }
+.tool-info p svg { vertical-align: -1px; }
+.tool-info p code { padding: 1px 4px; border-radius: 3px; background: var(--border2); font-family: var(--font-mono); font-size: 12px; }
 .tool-info > * { flex: none; }
 .tool-info > .tool-examples { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .tool-info-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }

@@ -24,7 +24,7 @@ function build(params, spacing) {
 export default {
   name: 'Search', icon: '<svg width="16" height="16" aria-hidden="true"><use href="#icon-search"/></svg>', category: 'patterns',
   desc: 'Search (and replace) with wildcards',
-  details: 'Type letters plus wildcards: ? is any letter, * is any run, # a consonant, @ a vowel. Open the replace box to rewrite what you matched.',
+  details: 'Type letters plus wildcards: <code>?</code> is any letter, <code>*</code> is any run, <code>#</code> a consonant, <code>@</code> a vowel. Click the <svg width="11" height="11" role="img" aria-label="Replace"><use href="#icon-chevron-right"/></svg> beside the search box to replace what you matched.',
   keywords: 'find wildcard contains pattern',
   examples: [
     { in: 'un*ed', out: ['r[un]s ragg[1:ed]', 'cr[un]ch th[1:e d]ata', 's[un]-dri[1:ed]'] },

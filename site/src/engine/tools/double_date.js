@@ -74,7 +74,7 @@ function toLanes(entry, at, dates, compounds) {
 export default {
   name: 'Double date', icon: '🥂', category: 'phrases',
   desc: 'Two-word phrases where each word pairs with a partner',
-  details: 'Type a partner for each word, or one for both. ⇄ puts it before or after its word.',
+  details: 'Type a partner for each word, or one for both. <svg width="14" height="14" role="img" aria-label="The swap button"><use href="#icon-swap"/></svg> puts it before or after its word.',
   keywords: 'compound partner shared word before after common',
   examples: [
     { in: '…ball + …chain', out: ['[fast] [1:food]'] },

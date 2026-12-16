@@ -39,7 +39,7 @@ function build(params, spacing) {
 export default {
   name: 'Regex', icon: '🔮', category: 'patterns',
   desc: 'Search (and replace) with regular expressions',
-  details: 'For when wildcards run out. Any JavaScript regular expression works, and the replace box accepts $1-style references.',
+  details: 'For when wildcards run out. Any JavaScript regular expression works, and the replace box accepts <code>$1</code>-style references.',
   keywords: 'regular expression pattern advanced',
   examples: [
     { in: 'un.+ed', out: ['r[un] ragg[1:ed]', 'cr[un]ch th[1:e d]ata', '[un]encrypt[1:ed]'] },
