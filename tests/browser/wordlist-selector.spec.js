@@ -19,7 +19,7 @@ async function kebabItems(page) {
 
 async function openMenu(page) {
   await page.locator('#wordlist-bar .wls-trigger').click();
-  await expect(page.locator('#wordlist-bar .wls')).toHaveClass(/open/);
+  await expect(page.locator('#wordlist-bar .wls-menu')).toBeVisible();
 }
 
 function optionLabels(page) {
@@ -58,6 +58,22 @@ test('the dropdown lists All Wordlists plus each added source as icon+name+count
   for (const meta of await cards.locator('.card-meta').allTextContents()) {
     expect(meta.trim()).not.toBe('');
   }
+});
+
+test('opening the tool index closes the menu, and Escape or a click outside does too', async ({ page }) => {
+  await gotoApp(page);
+  const menu = page.locator('#wordlist-bar .wls-menu');
+  await openMenu(page);
+  await page.keyboard.press('Alt+KeyT');
+  await expect(page.locator('.tool-index')).toBeVisible();
+  await expect(menu).toBeHidden();
+  await openMenu(page);
+  await expect(page.locator('.tool-index')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await openMenu(page);
+  await page.locator('#stats').click({ position: { x: 5, y: 5 } });
+  await expect(menu).toBeHidden();
 });
 
 test('a menu row shows contribution-aware meta when its entries partly lose to a higher-priority list', async ({ page }) => {

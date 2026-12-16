@@ -12,6 +12,7 @@ import { mergedEntryCount, getSourceCounts, sourceTotal } from '../data/merge.js
 import { getWordlistIcon, getMergedIcon } from './icons.js';
 import {
   buildMenuCaretHTML, buildBadgeHTML, buildDragHandleHTML, buildSplitBtn, buildMoreMenuHTML,
+  openMenu, closeMenus, isMenuOpen,
 } from './components.js';
 import {
   syncSignHTML, syncBusyKey, setSyncBusy, applySyncBusy,
@@ -258,26 +259,17 @@ export const WordlistSelector = (() => {
 
   function open() {
     renderMenu();
-    root.classList.add('open');
-    trigger.setAttribute('aria-expanded', 'true');
-    document.addEventListener('click', onOutsideClick);
+    openMenu(menu, trigger, { align: 'left', offset: 4, stayOpen: true });
   }
-  function close() {
-    if (!root.classList.contains('open')) return;
-    root.classList.remove('open');
-    trigger.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('click', onOutsideClick);
-  }
-  function onOutsideClick(e) { if (!e.target.closest('.wls')) close(); }
 
   function refresh() {
     renderTrigger();
     fitActions(true);
-    if (root.classList.contains('open')) renderMenu();
+    if (isMenuOpen(menu)) renderMenu();
   }
 
   function refreshMeta() {
-    if (root.classList.contains('open')) renderMenu();
+    if (isMenuOpen(menu)) renderMenu();
   }
 
   function mount() {
@@ -292,7 +284,7 @@ export const WordlistSelector = (() => {
             <span class="wls-trigger-badge"></span>
             ${buildMenuCaretHTML()}
           </button>
-          <div class="wls-menu" role="listbox" tabindex="-1"></div>
+          <div class="wls-menu" role="listbox" tabindex="-1" popover="manual"></div>
         </div>
         <div class="wls-actions">
           <span class="wls-dl-slot"></span>
@@ -310,19 +302,18 @@ export const WordlistSelector = (() => {
     dlSlot    = bar.querySelector('.wls-dl-slot');
     kebabSlot = bar.querySelector('.wls-kebab-slot');
 
-    trigger.addEventListener('click', () => root.classList.contains('open') ? close() : open());
+    trigger.addEventListener('click', () => (isMenuOpen(menu) ? closeMenus() : open()));
     menu.addEventListener('click', e => {
       if (e.target.closest('.wls-configure-footer')) {
-        close();
+        closeMenus();
         ManagePanel.open();
         return;
       }
       const opt = e.target.closest('.wordlist-card');
       if (!opt) return;
-      close();
+      closeMenus();
       setScope(opt._scope);
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     new ResizeObserver(() => fitActions()).observe(appEl);
 
     renderTrigger();

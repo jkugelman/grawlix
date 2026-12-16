@@ -45,11 +45,9 @@ header h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-hei
 #add-fab:active { transform: translateY(0); box-shadow: 0 3px 10px rgba(0,0,0,0.3); }
 
 /* ─── Wordlist bar ──────────────────────────────────────────────────────────── */
-/* z-index above #tool-bar (60): the open menu drops over the bar, which
-   establishes its own stacking context. */
-#wordlist-bar { position: relative; z-index: 61; display: flex; flex-direction: column; padding: 6px 16px 6px 6px; background: var(--surface); border-bottom: 1px solid var(--border2); }
+#wordlist-bar { display: flex; flex-direction: column; padding: 6px 16px 6px 6px; background: var(--surface); border-bottom: 1px solid var(--border2); }
 .wls-bar-top { display: flex; align-items: center; gap: 12px; }
-.wls { position: relative; min-width: 0; display: flex; }
+.wls { min-width: 0; display: flex; }
 .wls-trigger { min-width: 0; max-width: 380px; font-weight: 600; }
 .wls-trigger .wordlist-icon { width: 16px; height: 16px; }
 .wls-trigger-icon { display: flex; align-items: center; flex-shrink: 0; }
@@ -57,8 +55,7 @@ header h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-hei
 .wls-trigger-badge { display: flex; align-items: center; flex-shrink: 0; }
 .wls-trigger-badge:empty { display: none; }
 
-.wls-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; min-width: 240px; max-width: 360px; max-height: 60vh; overflow-y: auto; padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
-.wls:not(.open) .wls-menu { display: none; }
+.wls-menu { min-width: 240px; max-width: 360px; max-height: min(60vh, var(--popover-room, 60vh)); overflow-y: auto; padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); }
 .wls-menu .wordlist-card { border-bottom: none; border-radius: 5px; }
 .wls-menu .wordlist-card.selected { border-left: none; padding-left: 14px; }
 .wls-menu-section { padding: 6px 10px 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); user-select: none; }
