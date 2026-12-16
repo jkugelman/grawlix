@@ -74,10 +74,10 @@ export const ToolTip = (() => {
     if (!btn) return;
     const a = anchor;
     const slug = slugOf(a);
-    if (btn.matches('.tool-detail-add')) {
+    if (btn.matches('.tool-info-add')) {
       hide();
       ToolIndex.add(slug);
-    } else if (btn.matches('.tool-detail-remove')) {
+    } else if (btn.matches('.tool-info-remove')) {
       const rows = [...document.querySelectorAll('#tool-stack .tool-row')];
       ToolStack.removeAt(rows.indexOf(a.parentElement));
     } else {

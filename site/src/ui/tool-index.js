@@ -40,10 +40,10 @@ function buildExamplesHTML(tool) {
 function buildActionHTML(slug, action) {
   const { name } = TOOLS[slug];
   const button = (verb, cls, attrs = '') =>
-    `<button type="button" class="${cls}" aria-label="${verb} ${esc(name)}"${attrs}>${verb}<span class="tool-detail-label">${esc(name)}</span></button>`;
-  if (action === 'remove') return button('Remove', 'tool-detail-remove');
+    `<button type="button" class="${cls}" aria-label="${verb} ${esc(name)}"${attrs}>${verb}<span class="tool-info-label">${esc(name)}</span></button>`;
+  if (action === 'remove') return button('Remove', 'tool-info-remove');
   if (action !== 'add') return '';
-  return button('Add', 'primary tool-detail-add',
+  return button('Add', 'primary tool-info-add',
     ToolStack.canAdd(slug) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`);
 }
 
@@ -51,11 +51,11 @@ function buildActionHTML(slug, action) {
 export function buildToolInfoHTML(slug, { action, descId }) {
   const tool = TOOLS[slug];
   const favorite = favoriteTools().includes(slug);
-  return `<p><span id="${descId}">${esc(tool.desc)}.</span> ${tool.details ? `<span class="tool-detail-more">${esc(tool.details)}</span>` : ''}</p>
+  return `<p><span id="${descId}">${esc(tool.desc)}.</span> ${esc(tool.details ?? '')}</p>
     ${buildExamplesHTML(tool)}
-    <div class="tool-detail-actions">
+    <div class="tool-info-actions">
       ${buildActionHTML(slug, action)}
-      <button type="button" class="tool-detail-favorite" aria-label="Favorite" aria-pressed="${favorite}"><span class="tool-star" aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="tool-detail-label">Favorite</span></button>
+      <button type="button" class="tool-info-favorite" aria-label="Favorite" aria-pressed="${favorite}"><span class="tool-star" aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="tool-info-label">Favorite</span></button>
     </div>`;
 }
 
@@ -166,7 +166,7 @@ export const ToolIndex = (() => {
     ToolStack.add(slug);
   }
 
-  const addShown = () => detail.querySelector('.tool-detail-add:not(:disabled)')?.click();
+  const addShown = () => detail.querySelector('.tool-info-add:not(:disabled)')?.click();
 
   const dropKeyboard = () => { if (!hoverCapable().matches) findInput.blur(); };
 
@@ -279,11 +279,11 @@ export const ToolIndex = (() => {
     list.addEventListener('pointerleave', () => { if (selected && shown !== selected) show(selected); });
 
     detail.addEventListener('click', e => {
-      if (e.target.closest('.tool-detail-add')) { add(shown); return; }
-      if (!e.target.closest('.tool-detail-favorite')) return;
+      if (e.target.closest('.tool-info-add')) { add(shown); return; }
+      if (!e.target.closest('.tool-info-favorite')) return;
       toggleStar(shown);
       select(shown);
-      detail.querySelector('.tool-detail-favorite').focus({ preventScroll: true });
+      detail.querySelector('.tool-info-favorite').focus({ preventScroll: true });
     });
   }
 

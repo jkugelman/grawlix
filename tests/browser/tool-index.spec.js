@@ -118,11 +118,11 @@ test('Tab goes from the find box to the card, then leaves and closes the popup',
   await gotoApp(page);
   await page.keyboard.press('Alt+KeyT');
   await page.keyboard.press('Tab');
-  await expect(detail(page).locator('.tool-detail-add')).toBeFocused();
+  await expect(detail(page).locator('.tool-info-add')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(detail(page).locator('.tool-detail-favorite')).toBeFocused();
+  await expect(detail(page).locator('.tool-info-favorite')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(detail(page).locator('.tool-detail-favorite')).toBeFocused();
+  await expect(detail(page).locator('.tool-info-favorite')).toBeFocused();
   await expect(index(page)).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(index(page)).toBeHidden();
@@ -271,11 +271,11 @@ test('in a short, wide window the card scrolls its examples and keeps its button
   await fillTable(page);
   await openToolIndex(page);
   await toolName(page, 'twins').click();
-  await expect(detail(page).locator('.tool-detail-add')).toBeInViewport({ ratio: 1 });
+  await expect(detail(page).locator('.tool-info-add')).toBeInViewport({ ratio: 1 });
   const last = detail(page).locator('.tool-examples li').last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 0.9 });
-  await expect(detail(page).locator('.tool-detail-add')).toBeInViewport({ ratio: 1 });
+  await expect(detail(page).locator('.tool-info-add')).toBeInViewport({ ratio: 1 });
 });
 
 test('in a window too short for a pinned card, everything can still be scrolled to', async ({ page }) => {
@@ -286,7 +286,7 @@ test('in a window too short for a pinned card, everything can still be scrolled 
   await expect.poll(async () => { const b = await index(page).boundingBox(); return b.y + b.height; }).toBeLessThanOrEqual(256);
   await toolName(page, 'reverse_alphabetical').click();
   await expect(detail(page).locator('h2')).toBeInViewport();
-  await detail(page).locator('.tool-detail-add').click();
+  await detail(page).locator('.tool-info-add').click();
   await expect(stack(page)).toHaveText(['Reverse alphabetical']);
 });
 
@@ -351,10 +351,10 @@ test('starring adds to the end of the bar and unstarring removes, across a reloa
   await gotoApp(page);
   await openToolIndex(page);
   await toolName(page, 'weave').click();
-  await detail(page).locator('.tool-detail-favorite').click();
+  await detail(page).locator('.tool-info-favorite').click();
   await expect(toolName(page, 'weave').locator('.tool-star')).toBeVisible();
   await toolName(page, 'regex').click();
-  await detail(page).locator('.tool-detail-favorite').click();
+  await detail(page).locator('.tool-info-favorite').click();
   const expected = [...DEFAULT_FAVORITES.filter(t => t !== 'regex'), 'weave'];
   expect(await favoriteSlugs(page)).toEqual(expected);
   await reloadApp(page);
@@ -380,7 +380,7 @@ test('clearing every favorite leaves a hint, and unknown slugs are skipped but k
   expect(await favoriteSlugs(page)).toEqual(['rebus']);
   await openToolIndex(page);
   await toolName(page, 'rebus').click();
-  await detail(page).locator('.tool-detail-favorite').click();
+  await detail(page).locator('.tool-info-favorite').click();
   await expect(bar(page).locator('.tool-bar-hint')).toBeVisible();
   expect(await stored(page)).toEqual(['a_lab_tool']);
 });
@@ -416,7 +416,7 @@ for (const [name, viewport] of [['desktop', { width: 1280, height: 800 }], ['a p
     for (const slug of ['search', 'stress_shift', 'reverse_alphabetical']) {
       // Not locator.click(), which scrolls the page itself to reach the name.
       await toolName(page, slug).evaluate(el => el.click());
-      await expect(detail(page).locator('.tool-detail-add')).toBeInViewport({ ratio: 1 });
+      await expect(detail(page).locator('.tool-info-add')).toBeInViewport({ ratio: 1 });
       expect(await toolName(page, slug).evaluate(el => {
         const r = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(r.left + 20, r.top + r.height / 2));

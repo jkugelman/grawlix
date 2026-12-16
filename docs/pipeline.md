@@ -142,8 +142,7 @@ The one-at-a-time rule still keys off the `✱` flag, not the resolved kind, so 
 URL representation: `?letter_bank=SPOT` is the flat tool; `?letter_bank&all` is the grouped row.
 `all` is a reserved positional keyword — the decoder treats it as a flag on the preceding row when that row's tool declares a `group:` sub-object.
 
-**Why the input-anchored toggle.**
-The `✱` toggle at the right edge of the tool row's input flips the row into all-mode or back, and serves as the live state indicator.
+**The toggle shows the row's state.**
 It gates on the one-at-a-time rule and explains a refusal with a tooltip (*Only one ✱ tool at a time*).
 When the row is in all-mode the `✱` toggle turns accent-colored, and the input clears, takes a `var(--surface)` disabled-style background, shows an accent-colored `all` placeholder, and `pointer-events` go to none — the field still reads as a text box but is clearly inert until toggled off.
 The user's typed value is preserved in `row.params` across the toggle and restored on exit.

@@ -197,7 +197,7 @@ async function openToolIndex(page) {
 async function addTool(page, toolKey) {
   await openToolIndex(page);
   await page.locator(`.tool-name[data-tool="${toolKey}"]`).click();
-  await page.locator('.tool-detail-add').click();
+  await page.locator('.tool-info-add').click();
   await expect(page.locator('.tool-index')).toBeHidden();
 }
 

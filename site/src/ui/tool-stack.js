@@ -515,11 +515,7 @@ export const ToolStack = (() => {
   }
 
   function focusRowInput(idx) {
-    const el = rowEls()[idx];
-    if (!el) return;
-    const allBtn = el.querySelector('.tool-row-all-toggle.active');
-    if (allBtn) { allBtn.focus(); return; }
-    el.querySelector('input[type="text"], input[type="number"]')?.focus();
+    rowEls()[idx]?.querySelector('input[type="text"], input[type="number"]')?.focus();
   }
 
   function flashRow(idx) {

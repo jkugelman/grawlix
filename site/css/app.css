@@ -1330,14 +1330,14 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .tool-info p { margin: 0 0 10px; }
 .tool-info > * { flex: none; }
 .tool-info > .tool-examples { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.tool-info-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.tool-info-actions button { gap: 4px; }
+.tool-info-favorite[aria-pressed="false"] .tool-star { color: inherit; }
 
 .tool-detail { position: sticky; top: 0; --card-room: calc(var(--popover-room, 65dvh) - 76px); min-height: min(372px, var(--card-room)); max-height: max(var(--card-room), 160px); }
 .tool-detail[hidden] { display: none; }
 .tool-detail h2 { margin: 0 0 4px; font-size: 19px; line-height: 1.25; }
 .tool-detail h2 svg { width: 20px; height: 20px; }
-.tool-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
-.tool-detail-actions button { gap: 4px; }
-.tool-detail-favorite[aria-pressed="false"] .tool-star { color: inherit; }
 
 .tool-examples { margin: 0 0 14px; padding: 0; border-top: 1px solid var(--border2); list-style: none; font-family: var(--font-mono); font-size: 13px; }
 .tool-examples li { padding: 4px 0; border-bottom: 1px solid var(--border2); overflow-wrap: anywhere; }
@@ -1345,11 +1345,11 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .tool-examples.paired li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
 .tool-examples small { margin-left: 4px; color: var(--muted); font-family: var(--font-sans); font-size: 12px; white-space: nowrap; }
 .example-sep { color: var(--faint); }
+.tool-example-out .example-sep, .tool-example-in .example-sep { padding: 0 5px; }
 
-.tool-tip { position: fixed; width: 360px; max-width: calc(100vw - 16px); max-height: var(--popover-room, 65dvh); margin: 0; box-shadow: var(--shadow); }
+.tool-tip { width: 360px; max-width: calc(100vw - 16px); max-height: var(--popover-room, 65dvh); box-shadow: var(--shadow); }
 .tool-tip:not(:popover-open) { display: none; }
 :is(.tool-row, .search-bar) > .tool-label { cursor: default; }
-.tool-example-out .example-sep, .tool-example-in .example-sep { padding: 0 5px; }
 
 @media (max-width: 999px) {
   .tool-index-body { grid-template-columns: minmax(0, 1fr) 290px; gap: 20px; }
@@ -1373,9 +1373,9 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
   .tool-detail > * { grid-column: 1 / -1; margin: 0; }
   .tool-detail h2 { grid-area: 1 / 1; margin: 0; }
   .tool-detail p { margin: 0; line-height: 1.4; }
-  .tool-detail-actions { grid-area: 1 / 2; flex-wrap: nowrap; gap: 6px; }
-  .tool-detail-actions button { min-width: 34px; height: 32px; }
-  .tool-detail-label { display: none; }
+  .tool-info-actions { grid-area: 1 / 2; flex-wrap: nowrap; gap: 6px; }
+  .tool-info-actions button { min-width: 34px; height: 32px; }
+  .tool-info-label { display: none; }
   .tool-detail > .tool-examples { border: none; }
   .tool-detail > .tool-examples li { padding: 0; border: none; }
   .tool-detail > .tool-examples li:nth-child(n+2) { display: none; }
