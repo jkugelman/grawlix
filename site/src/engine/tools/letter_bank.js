@@ -1,9 +1,14 @@
 'use strict';
 
 export default {
-  name: 'Letter bank', icon: '🏦', category: 'bank',
+  name: 'Letter bank', icon: '🏦', category: 'letters',
   desc: 'Only the given letters, each at least once',
-  example: 'spot → stoops, tops, postop',
+  details: 'Every letter you give must appear, and any of them can repeat. No other letters are allowed.',
+  keywords: 'repeat letters bank reuse',
+  examples: [
+    { in: 'hardest', out: ['Death Star', 'hard reset', 'hate-reads'] },
+    { in: 'goddess', out: ['good eggs', 'does good'] },
+  ],
   params: [{ placeholder: 'letters', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
   isInert: params => !params.letters,

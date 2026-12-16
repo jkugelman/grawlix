@@ -1,9 +1,13 @@
 'use strict';
 
 export default {
-  name: 'Alphabetical', icon: '📈', category: 'letters',
+  name: 'Alphabetical', icon: '📈', category: 'curiosities',
   desc: 'Letters in alphabetical order',
-  example: 'chintz · knotty',
+  details: 'Repeated letters are fine.',
+  keywords: 'sorted order abecedarian ascending',
+  examples: [
+    { out: ['chintz', 'knotty', 'Flopsy', 'Beetz', 'add in', 'ghost'] },
+  ],
   params: [],
   kind: 'filter', input: 'plain', output: 'plain',
   run(entry) {

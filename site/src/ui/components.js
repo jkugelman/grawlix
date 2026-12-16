@@ -160,7 +160,7 @@ export function visibleRect() {
   return { top: vv.offsetTop, left: vv.offsetLeft, bottom: vv.offsetTop + vv.height, right: vv.offsetLeft + vv.width };
 }
 
-function popoverGeometry(el, anchor, offset) {
+function popoverGeometry(el, anchor, offset, margin = POPOVER_MARGIN) {
   // Fixed coordinates and client rects can disagree: iOS WebKit with the
   // keyboard up measures rects from the visual viewport, so trusting them
   // double-counts the pan and the popover drifts off the anchor as you scroll.
@@ -171,24 +171,25 @@ function popoverGeometry(el, anchor, offset) {
   const view = { top: fixed.top + origin.top, bottom: fixed.bottom + origin.top, left: fixed.left + origin.left, right: fixed.right + origin.left };
   const a = anchor.getBoundingClientRect();
   const room = {
-    above: a.top - offset - view.top - POPOVER_MARGIN,
-    below: view.bottom - POPOVER_MARGIN - a.bottom - offset,
+    above: a.top - offset - view.top - margin,
+    below: view.bottom - margin - a.bottom - offset,
   };
-  return { view, origin, a, e: origin, room };
+  return { view, origin, a, e: origin, room, margin };
 }
 
-function placePopover(el, { view, origin, a, e }, side, offset, align) {
+function placePopover(el, { view, origin, a, e, room, margin }, side, offset, align) {
+  el.style.setProperty('--popover-room', `${Math.floor(room[side])}px`);
   const top = side === 'above' ? a.top - e.height - offset : a.bottom + offset;
   const rawLeft = align === 'right' ? a.right - e.width : a.left;
-  const left = Math.max(view.left + POPOVER_MARGIN, Math.min(rawLeft, view.right - e.width - POPOVER_MARGIN));
+  const left = Math.max(view.left + margin, Math.min(rawLeft, view.right - e.width - margin));
   el.style.top  = (top - origin.top) + 'px';
   el.style.left = (left - origin.left) + 'px';
 }
 
 const otherSide = side => (side === 'above' ? 'below' : 'above');
 
-export function positionPopover(el, anchor, { placement = 'above', offset = 6, align = 'left' } = {}) {
-  const g = popoverGeometry(el, anchor, offset);
+export function positionPopover(el, anchor, { placement = 'above', offset = 6, align = 'left', margin } = {}) {
+  const g = popoverGeometry(el, anchor, offset, margin);
   let side = placement;
   if (g.e.height > g.room[side] && g.room[otherSide(side)] > g.room[side]) side = otherSide(side);
   placePopover(el, g, side, offset, align);
@@ -303,6 +304,10 @@ export function buildSplitBtn(mainLabel, mainOnclick, menuItems, { primary = fal
     `</div>`;
 }
 
+export function buildMenuCaretHTML() {
+  return '<svg class="more-menu-caret" aria-hidden="true" viewBox="0 0 8 5"><use href="#icon-arrow"/></svg>';
+}
+
 export function buildMoreMenuHTML(menuItems, { className = '', header = '', icon = '', label = '', title = 'More options' } = {}) {
   const items = menuItems.map(([lbl, fn, opts = {}]) => {
     const onclick   = fn ? ` onclick="${fn}"` : '';
@@ -313,8 +318,7 @@ export function buildMoreMenuHTML(menuItems, { className = '', header = '', icon
     return `<button type="button" role="menuitem"${cls}${onclick}${dis}${itemTitle}>${itemIcon}${lbl}</button>`;
   }).join('');
   const headerHTML = header ? `<div class="split-btn-menu-header">${esc(header)}</div>` : '';
-  const caret = `<svg class="more-menu-caret" aria-hidden="true" viewBox="0 0 8 5"><use href="#icon-arrow"/></svg>`;
-  const trigger = label ? `${esc(label)}${caret}` : (icon ? `<svg aria-hidden="true"><use href="#icon-${icon}"/></svg>` : '⋮');
+  const trigger = label ? `${esc(label)}${buildMenuCaretHTML()}` : (icon ? `<svg aria-hidden="true"><use href="#icon-${icon}"/></svg>` : '⋮');
   const btnClass = label ? 'more-menu-btn more-menu-labeled' : 'more-menu-btn';
   return `<div class="split-btn${className ? ' ' + className : ''}">` +
     `<button type="button" class="${btnClass}" onclick="toggleSplitMenu(event)" title="${esc(title)}" aria-haspopup="menu" aria-expanded="false">${trigger}</button>` +
@@ -334,11 +338,11 @@ export function toggleSplitMenu(event) {
 // in-flow menu gets clipped by any scrolling or overflow-hidden ancestor (a
 // dialog, the Manage list, a tool row), and only on the rows near its edge.
 
-let _openMenu = null;   // { menu, trigger, anchor, placement, align, offset, onClose }
+let _openMenu = null;   // { menu, trigger, anchor, placement, align, offset, margin, stayOpen, onClose }
 
 function placeOpenMenu() {
-  const { menu, anchor, placement, align, offset } = _openMenu;
-  positionPopover(menu, anchor, { placement, align, offset });
+  const { menu, anchor, placement, align, offset, margin } = _openMenu;
+  positionPopover(menu, anchor, { placement, align, offset, margin });
 }
 
 // ─── Choice menu ─────────────────────────────────────────────────────────────
@@ -346,7 +350,7 @@ function placeOpenMenu() {
 export function buildChoiceArrowHTML(title) {
   return `<button type="button" class="choice-arrow" title="${esc(title)}"`
     + ` aria-haspopup="menu" aria-expanded="false" aria-label="${esc(title)}">`
-    + `<svg class="more-menu-caret" aria-hidden="true" viewBox="0 0 8 5"><use href="#icon-arrow"/></svg></button>`;
+    + `${buildMenuCaretHTML()}</button>`;
 }
 
 let _choiceMenu = null, _choicePick = null;
@@ -375,9 +379,9 @@ export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, 
   openMenu(_choiceMenu, trigger, { anchor, align: 'left', offset: 4 });
 }
 
-export function openMenu(menu, trigger, { anchor = trigger, placement = 'below', align = 'right', offset = 3, onClose = null } = {}) {
+export function openMenu(menu, trigger, { anchor = trigger, placement = 'below', align = 'right', offset = 3, margin, stayOpen = false, onClose = null } = {}) {
   closeMenus();
-  _openMenu = { menu, trigger, anchor, placement, align, offset, onClose };
+  _openMenu = { menu, trigger, anchor, placement, align, offset, margin, stayOpen, onClose };
   menu.showPopover();
   trigger.setAttribute('aria-expanded', 'true');
   trigger.closest('.split-btn')?.classList.add('open');
@@ -406,7 +410,11 @@ export function closeMenus() {
 
 export function mountMenus() {
   document.addEventListener('click', e => {
-    if (_openMenu && !_openMenu.trigger.contains(e.target)) closeMenus();
+    if (!_openMenu || _openMenu.trigger.contains(e.target)) return;
+    // composedPath, not contains: the menu's own click handler may have re-rendered
+    // the target out of it by now.
+    if (_openMenu.stayOpen && e.composedPath().includes(_openMenu.menu)) return;
+    closeMenus();
   });
   // Capture phase, and preventDefault: inside a modal dialog, Escape must
   // close only the menu, not the dialog under it.
@@ -420,6 +428,9 @@ export function mountMenus() {
   };
   window.addEventListener('resize', reflow);
   window.addEventListener('scroll', reflow, true);
+  // iOS resizes only the visual viewport for its keyboard, with no window resize.
+  window.visualViewport?.addEventListener('resize', reflow);
+  window.visualViewport?.addEventListener('scroll', reflow);
 }
 
 export function buildUrlInputHTML(id, placeholder) {

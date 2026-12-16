@@ -1,8 +1,8 @@
 'use strict';
 
 // ─── Tool stack ───────────────────────────────────────────────────────────────
-// Tools are catalog records ({ name, icon, category, desc, example, params,
-// kind, input, output, glyph?, run?, group?, isInert?, error? }).
+// Tools are catalog records ({ name, icon, category, desc, details, keywords,
+// examples, params, kind, input, output, glyph?, run?, group?, isInert?, error? }).
 // A filter or transform tool carries a `run`; a group tool carries a `group`.
 //
 // `isInert(params)` is an optional transparency gate: a tool that is a no-op
@@ -38,15 +38,16 @@
 // string or `[string, score]` for a tool-synthesized entry not in the wordlist.
 
 import { esc } from '../core/util.js';
-import { hasShortcutMod } from '../core/platform.js';
-import { HL_COLORS } from '../engine/search.js';
+import { hoverCapable } from '../core/platform.js';
 import {
-  TOOL_CATEGORIES, FEATURED_TOOLS, TOOLS, groupColumnCSS, makeToolRow, toolAssets, isGroupOnly, hasAllToggle,
+  TOOLS, groupColumnCSS, makeToolRow, toolAssets, isGroupOnly, hasAllToggle,
 } from '../engine/tools.js';
 import { MATCH_PARAM, isReplacing } from '../engine/tools/shared.js';
 import { runOnWorker, preloadWorkerAsset, fetchWorkerRandomEntry } from './pipeline-worker.js';
 import { resetPipelineProgress } from './entries-table.js';
 import { takePrerolled, armDicePreroll } from './dice-preroll.js';
+import { ToolIndex } from './tool-index.js';
+import { buildEmojiIconHTML } from './icons.js';
 import { bumpPipelineVersion, setResultsStale } from '../data/state.js';
 import {
   buildTextInputHTML, buildParamHTML, syncClearButton, setSegCtrlActive,
@@ -324,10 +325,10 @@ export function buildSearchBarHTML() {
     </div>`;
 }
 
-// Inline icon + name pair used by tool rows, the search bar, and gallery cards.
+// Inline icon + name pair used everywhere a tool is named.
 export function buildToolLabelHTML({ icon, name }, suffix) {
   const suf = suffix ? `<span class="tool-row-name-suffix"> · ${esc(suffix)}</span>` : '';
-  return `<span class="tool-label"><span class="icon tool-row-icon"><span class="tool-row-icon-glyph">${icon}</span></span> `
+  return `<span class="tool-label"><span class="icon tool-row-icon"><span class="tool-row-icon-glyph">${icon.startsWith('<svg') ? icon : buildEmojiIconHTML(icon)}</span></span> `
     + `<span class="tool-row-name">${esc(name)}${suf}</span></span>`;
 }
 
@@ -365,24 +366,10 @@ function buildReverseButtonHTML(reverse) {
     + `<svg width="14" height="14" aria-hidden="true"><use href="#icon-swap"/></svg></button>`;
 }
 
-export function allModeTooltip({ blocked, active, kind }) {
-  if (active) return kind === 'corner' ? 'Already showing all' : 'Show one';
+export function allModeTooltip({ blocked, active }) {
+  if (active) return 'Show one';
   if (blocked) return 'Only one ✱ tool at a time';
   return 'Show all';
-}
-
-export function buildToolCardHTML(toolKey, tool, { allButton = true } = {}) {
-  let allBtn = '';
-  if (allButton && hasAllToggle(tool)) {
-    const title = allModeTooltip({ blocked: false, active: false, kind: 'corner' });
-    allBtn = `<button type="button" class="tool-card-all-btn" data-all-tool="${esc(toolKey)}" title="${esc(title)}" aria-label="${esc(title)}">✱</button>`;
-  }
-  return `<div class="tool-card" data-tool="${esc(toolKey)}">
-    ${allBtn}
-    <div class="tool-card-name">${buildToolLabelHTML(tool)}</div>
-    <div class="tool-card-desc">${esc(tool.desc)}${tool.tagline ? `<br><em>${esc(tool.tagline)}</em>` : ''}</div>
-    <div class="tool-card-example">${esc(tool.example)}</div>
-  </div>`;
 }
 
 export const ToolStack = (() => {
@@ -486,74 +473,23 @@ export const ToolStack = (() => {
     _navigate();
   }
 
-  function applyAllModeButtonState(btn, { blocked, active, kind }) {
+  function applyAllModeButtonState(btn, { blocked, active }) {
     btn.classList.toggle('active', !!active);
     btn.classList.toggle('disabled', !!blocked);
-    const title = allModeTooltip({ blocked, active, kind });
+    const title = allModeTooltip({ blocked, active });
     btn.title = title;
     btn.setAttribute('aria-label', title);
-    if (kind === 'toggle') btn.setAttribute('aria-pressed', String(!!active));
+    btn.setAttribute('aria-pressed', String(!!active));
   }
 
   function buildAllToggleHTML(rowIdx, active, blocked) {
     const cls = ['tool-row-all-toggle'];
     if (active) cls.push('active');
     if (blocked) cls.push('disabled');
-    const title = allModeTooltip({ blocked, active, kind: 'toggle' });
+    const title = allModeTooltip({ blocked, active });
     return `<button type="button" class="${cls.join(' ')}" data-all-toggle="${rowIdx}"`
       + ` title="${esc(title)}" aria-pressed="${active}" aria-label="${esc(title)}">`
       + `<span class="ast-glyph" aria-hidden="true">✱</span></button>`;
-  }
-
-  function buildGalleryHTML() {
-    const byCategory = new Map(TOOL_CATEGORIES.map(c => [c.id, []]));
-    Object.entries(TOOLS).forEach(([key, tool]) => {
-      byCategory.get(tool.category)?.push([key, tool]);
-    });
-    return TOOL_CATEGORIES.map((cat, i) => {
-      const cards = byCategory.get(cat.id) || [];
-      if (!cards.length) return '';
-      const chip = `<div class="gallery-cat-chip hl-cat-${i % HL_COLORS}">${esc(cat.label)}</div>`;
-      const [first, ...rest] = cards;
-      // Bind the chip to its first card as one flex item — otherwise a wrap can
-      // strand the chip alone at a row's end while its card starts the next row.
-      return `<div class="gallery-cat-group">${chip}${buildToolCardHTML(first[0], first[1])}</div>`
-           + rest.map(([key, tool]) => buildToolCardHTML(key, tool)).join('');
-    }).join('');
-  }
-
-  function buildFeaturedRowHTML() {
-    const cards = FEATURED_TOOLS.map(key => {
-      const tool = TOOLS[key];
-      return tool ? buildToolCardHTML(key, tool) : '';
-    }).join('');
-    const moreCount = Object.keys(TOOLS).length - FEATURED_TOOLS.length;
-    const moreTile = `<button type="button" class="featured-more-tile" aria-label="Browse all tools">
-      <span class="featured-more-tile-count">+${moreCount}</span>
-      <span class="featured-more-tile-label">more</span>
-      <svg class="featured-more-tile-chevron" width="10" height="6" aria-hidden="true"><use href="#icon-arrow"/></svg>
-    </button>`;
-    return cards + moreTile;
-  }
-
-  function relayoutFeaturedRow(container) {
-    const CARD_MIN = 140, CARD_MAX = 200, GAP = 8;
-    const cards = container.querySelectorAll('.tool-card');
-    const moreCountEl = container.querySelector('.featured-more-tile-count');
-    const totalTools = Object.keys(TOOLS).length;
-    if (window.matchMedia('(max-width: 759px)').matches) {
-      cards.forEach(c => { c.hidden = false; });
-      container.style.gridTemplateColumns = '';
-      moreCountEl.textContent = `+${totalTools - FEATURED_TOOLS.length}`;
-      return;
-    }
-    const w = container.clientWidth;
-    let maxN = Math.max(1, Math.floor((w - CARD_MIN) / (CARD_MIN + GAP)));
-    maxN = Math.min(maxN, FEATURED_TOOLS.length);
-    cards.forEach((c, i) => { c.hidden = i >= maxN; });
-    moreCountEl.textContent = `+${totalTools - maxN}`;
-    const template = `repeat(${maxN + 1}, minmax(${CARD_MIN}px, ${CARD_MAX}px))`;
-    container.style.gridTemplateColumns = template;
   }
 
   // Used by mountPanel for the initial render. Mutations after that
@@ -589,33 +525,13 @@ export const ToolStack = (() => {
     rowEls()[idx]?.classList.add('flash');
   }
 
-  function refreshGalleryActive() {
-    // The permanent Search bar isn't a "tool the user added" — gallery-active
-    // marks only the user tools above it.
-    const userStack = getUserStack();
-    const inStack = new Set(userStack.map(r => r.tool));
-    const inAllMode = new Set(userStack.filter(r => r.grouped).map(r => r.tool));
-    const allTaken = inAllMode.size > 0;
-    document.querySelectorAll('.tool-card[data-tool]').forEach(card => {
-      card.classList.toggle('active', inStack.has(card.dataset.tool));
-      const blocked = allTaken && isGroupOnly(TOOLS[card.dataset.tool]);
-      card.classList.toggle('disabled', blocked);
-      if (blocked) card.title = allModeTooltip({ blocked: true, active: false, kind: 'corner' });
-      else card.removeAttribute('title');
-    });
-    document.querySelectorAll('.tool-card-all-btn[data-all-tool]').forEach(btn => {
-      applyAllModeButtonState(btn, {
-        blocked: allTaken,
-        active: inAllMode.has(btn.dataset.allTool),
-        kind: 'corner',
-      });
-    });
-  }
+  const hasAllMode = () => stack.some(r => r.grouped);
+  const canAdd = (toolKey, { grouped = false } = {}) => !((grouped || isGroupOnly(TOOLS[toolKey])) && hasAllMode());
 
   function searchBarEl() { return panelEl()?.querySelector('.search-bar'); }
-  function removeCursor() { document.querySelector('.tool-stack-cursor')?.remove(); }
+  function removeInsertCursor() { document.querySelector('.tool-stack-cursor')?.remove(); }
 
-  // Hovering a gallery card shows a .tool-stack-cursor — an insertion caret
+  // Hovering a favorite shows a .tool-stack-cursor — an insertion caret
   // at the seam where the click will drop the tool: between the last user
   // tool row and the permanent Search bar, or the top of the stack when no
   // user tools exist yet. Parented in .search-bar, absolutely positioned so
@@ -638,7 +554,7 @@ export const ToolStack = (() => {
   function rerenderRows() {
     const e = stackEl();
     if (!e) return;
-    removeCursor();
+    removeInsertCursor();
     const bar = e.querySelector('.search-bar');
     e.querySelectorAll('.tool-row').forEach(r => r.remove());
     const userStack = getUserStack();
@@ -658,7 +574,7 @@ export const ToolStack = (() => {
   function rerenderAll() {
     const e = stackEl();
     if (!e) return;
-    removeCursor();
+    removeInsertCursor();
     e.innerHTML = buildRowsHTML();
     _attachHelpPopups();
     refreshRowMarks();
@@ -667,7 +583,7 @@ export const ToolStack = (() => {
   function add(toolKey, { grouped = false } = {}) {
     if (!TOOLS[toolKey]) return;
     if (grouped && !hasAllToggle(TOOLS[toolKey])) return;
-    if ((grouped || isGroupOnly(TOOLS[toolKey])) && stack.some(r => r.grouped)) return;
+    if (!canAdd(toolKey, { grouped })) return;
     const idx = stack.length - 1;            // insert just above the Search bar
     const row = makeToolRow(toolKey, {}, grouped);
     stack.splice(idx, 0, row);
@@ -675,7 +591,7 @@ export const ToolStack = (() => {
     rerenderRows();
     focusRowInput(idx);
     flashRow(idx);
-    refreshGalleryActive();
+    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -699,7 +615,7 @@ export const ToolStack = (() => {
     rerenderRows();
     focusRowInput(idx);
     flashRow(idx);
-    refreshGalleryActive();
+    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -708,7 +624,7 @@ export const ToolStack = (() => {
     if (idx < 0 || idx >= stack.length - 1) return;
     stack.splice(idx, 1);
     rerenderRows();
-    refreshGalleryActive();
+    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -722,7 +638,7 @@ export const ToolStack = (() => {
     const wrap = rowEl?.querySelector('.clearable-input.has-all-toggle');
     const btn = rowEl?.querySelector('.tool-row-all-toggle');
     if (wrap && btn) {
-      applyAllModeButtonState(btn, { blocked: false, active: turningOn, kind: 'toggle' });
+      applyAllModeButtonState(btn, { blocked: false, active: turningOn });
       wrap.classList.toggle('all-on', turningOn);
       const input = wrap.querySelector('input');
       const firstParam = row.def.params[0];
@@ -739,7 +655,7 @@ export const ToolStack = (() => {
     }
     syncInvertState(rowEl, row);
     refreshOtherAllToggles(idx);
-    refreshGalleryActive();
+    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -781,7 +697,7 @@ export const ToolStack = (() => {
   }
 
   function refreshOtherAllToggles(skipIdx) {
-    const groupTaken = stack.some(r => r.grouped);
+    const groupTaken = hasAllMode();
     rowEls().forEach((el, i) => {
       if (i === skipIdx) return;
       const otherBtn = el.querySelector('.tool-row-all-toggle');
@@ -790,7 +706,6 @@ export const ToolStack = (() => {
       applyAllModeButtonState(otherBtn, {
         blocked: !otherRow.grouped && groupTaken,
         active: !!otherRow.grouped,
-        kind: 'toggle',
       });
     });
   }
@@ -815,42 +730,11 @@ export const ToolStack = (() => {
     stack.splice(fromIdx, 1);
     stack.push(row);
     rerenderAll();
-    refreshGalleryActive();
+    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
   function init() {
-    const featuredCards = document.querySelector('#featured-row .featured-cards');
-    if (featuredCards) {
-      featuredCards.innerHTML = buildFeaturedRowHTML();
-      featuredCards.addEventListener('click', (e) => {
-        if (e.target.closest('.featured-more-tile')) {
-          ToolPicker.toggle();
-          return;
-        }
-        const allBtn = e.target.closest('.tool-card-all-btn[data-all-tool]');
-        if (allBtn) {
-          if (!allBtn.classList.contains('disabled') && TOOLS[allBtn.dataset.allTool]) {
-            ToolPicker.pick(allBtn.dataset.allTool, { grouped: true });
-          }
-          return;
-        }
-        const card = e.target.closest('.tool-card[data-tool]');
-        if (!card || card.classList.contains('disabled')) return;
-        const toolKey = card.dataset.tool;
-        if (!TOOLS[toolKey]) return;
-        ToolPicker.pick(toolKey);
-      });
-      featuredCards.querySelectorAll('.tool-card').forEach(card => {
-        card.addEventListener('mouseenter', () => {
-          if (!card.classList.contains('disabled')) showInsertCursor();
-        });
-        card.addEventListener('mouseleave', () => removeCursor());
-      });
-      relayoutFeaturedRow(featuredCards);
-      new ResizeObserver(() => relayoutFeaturedRow(featuredCards)).observe(featuredCards);
-    }
-
     const p = panelEl();
     p?.addEventListener('click', (e) => {
       const modeBtn = e.target.closest('.tool-row-match .choice-arrow');
@@ -862,7 +746,7 @@ export const ToolStack = (() => {
       const errBtn = e.target.closest('.tool-row-error-btn[data-error-row]');
       if (errBtn) {
         e.stopPropagation();
-        if (window.matchMedia('(hover: hover)').matches) return;
+        if (hoverCapable().matches) return;
         const idx = parseInt(errBtn.dataset.errorRow, 10);
         const msg = stack[idx]?._error || '';
         _showRowError(errBtn, msg);
@@ -1038,7 +922,7 @@ export const ToolStack = (() => {
       },
     });
 
-    refreshGalleryActive();
+    ToolIndex.refresh();
   }
 
   // setStack replaces the internal stack without animation or URL roundtrip —
@@ -1070,145 +954,5 @@ export const ToolStack = (() => {
     });
   }
 
-  return { buildHTML, buildGalleryHTML, refreshGalleryActive, init, add, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
-})();
-
-export const ToolPicker = (() => {
-  let host, searchInput, closeBtn, gallery, galleryInner;
-
-  let _isOpen          = false;
-  let _addedDuringOpen = false;
-
-  function applyFilter() {
-    const q = searchInput.value.trim().toLowerCase();
-    let visibleCount = 0;
-    gallery.querySelectorAll('.tool-card[data-tool]').forEach(card => {
-      const tool = TOOLS[card.dataset.tool];
-      if (!tool) { card.hidden = true; return; }
-      const match = !q || (tool.name + ' ' + (tool.desc || '')).toLowerCase().includes(q);
-      card.hidden = !match;
-      if (match) visibleCount++;
-    });
-    gallery.querySelectorAll('.gallery-cat-group').forEach(group => {
-      let any = !!group.querySelector('.tool-card[data-tool]:not([hidden])');
-      let next = group.nextElementSibling;
-      while (!any && next && !next.classList.contains('gallery-cat-group')) {
-        if (next.classList.contains('tool-card') && !next.hidden) any = true;
-        next = next.nextElementSibling;
-      }
-      group.hidden = !any;
-    });
-    let empty = galleryInner.querySelector('.gallery-empty');
-    if (visibleCount === 0) {
-      if (!empty) {
-        empty = document.createElement('div');
-        empty.className = 'gallery-empty';
-        empty.innerHTML = '<p>No tools match.</p>';
-        galleryInner.appendChild(empty);
-      }
-      empty.hidden = false;
-    } else if (empty) {
-      empty.hidden = true;
-    }
-  }
-
-  function open() {
-    if (_isOpen) return;
-    _isOpen = true;
-    _addedDuringOpen = false;
-    searchInput.value = '';
-    applyFilter();
-    ToolStack.refreshGalleryActive();
-    closeBtn.hidden = false;
-    host.classList.add('expanded');
-    document.body.classList.add('picker-expanded');
-    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
-    requestAnimationFrame(() => searchInput.focus());
-    document.addEventListener('mousedown', onOutsideMouseDown, true);
-  }
-
-  function close() {
-    if (!_isOpen) return;
-    _isOpen = false;
-    document.removeEventListener('mousedown', onOutsideMouseDown, true);
-    host.classList.remove('expanded');
-    document.body.classList.remove('picker-expanded');
-    closeBtn.hidden = true;
-    searchInput.blur();
-    if (_addedDuringOpen) {
-      const rows = document.querySelectorAll('#tool-stack .tool-row');
-      const lastRow = rows[rows.length - 1];
-      const allBtn = lastRow?.querySelector('.tool-row-all-toggle.active');
-      if (allBtn) allBtn.focus();
-      else lastRow?.querySelector('input[type="text"], input[type="number"]')?.focus();
-    }
-  }
-
-  function pick(toolKey, opts) {
-    ToolStack.add(toolKey, opts);
-    _addedDuringOpen = true;
-    close();
-  }
-
-  function onOutsideMouseDown(e) {
-    if (!_isOpen) return;
-    if (host.contains(e.target)) return;
-    close();
-  }
-
-  function toggle() { _isOpen ? close() : open(); }
-
-  function mount() {
-    host        = document.getElementById('featured-row');
-    searchInput = document.getElementById('tool-picker-search');
-    closeBtn    = host.querySelector('.picker-close');
-    gallery     = host.querySelector('.picker-gallery');
-    gallery.innerHTML = `<div class="picker-gallery-inner">${ToolStack.buildGalleryHTML()}</div>`;
-    galleryInner = gallery.querySelector('.picker-gallery-inner');
-
-    searchInput.addEventListener('click', () => open());
-    searchInput.addEventListener('input', () => { if (!_isOpen) open(); applyFilter(); });
-
-    searchInput.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      const first = gallery.querySelector('.tool-card[data-tool]:not([hidden]):not(.disabled)');
-      if (!first) return;
-      pick(first.dataset.tool);
-    });
-
-    closeBtn.addEventListener('click', () => close());
-
-    gallery.addEventListener('click', (e) => {
-      const allBtn = e.target.closest('.tool-card-all-btn[data-all-tool]');
-      if (allBtn) {
-        e.stopPropagation();
-        if (allBtn.classList.contains('disabled')) return;
-        const key = allBtn.dataset.allTool;
-        if (!TOOLS[key]) return;
-        pick(key, { grouped: true });
-        return;
-      }
-      const card = e.target.closest('.tool-card[data-tool]');
-      if (!card || card.classList.contains('disabled')) return;
-      const key = card.dataset.tool;
-      if (!TOOLS[key]) return;
-      pick(key);
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (_isOpen) {
-        if (e.key === 'Escape') { e.preventDefault(); close(); }
-        return;
-      }
-      const isAltT = e.altKey && e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.shiftKey;
-      const isCmdK = (e.key === 'k' || e.key === 'K') && hasShortcutMod(e) && !e.altKey;
-      if (isAltT || isCmdK) {
-        e.preventDefault();
-        open();
-      }
-    });
-  }
-
-  return { mount, open, close, toggle, pick };
+  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
 })();

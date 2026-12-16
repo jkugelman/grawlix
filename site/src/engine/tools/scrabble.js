@@ -1,9 +1,13 @@
 'use strict';
 
 export default {
-  name: 'Scrabble', icon: '🧱', category: 'bank',
+  name: 'Scrabble', icon: '🧱', category: 'letters',
   desc: 'Can be spelled with the given tiles',
-  example: 'parental → plane, rent',
+  details: 'Each letter you type is one tile, used at most once.',
+  keywords: 'tiles rack subset spell words with friends',
+  examples: [
+    { in: 'Scrabble', out: ['clabber', 'braces', 'blares', 'cables', 'blabs'] },
+  ],
   params: [{ key: 'tiles', placeholder: 'tiles', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
   isInert: params => !params.tiles,

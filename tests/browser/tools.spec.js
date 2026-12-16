@@ -243,7 +243,7 @@ test('a downstream transform keeps the two semordnilap directions separate', asy
 // ─── Search as a pipeline tool ──────────────────────────────────────────────
 //
 // Search is a filter tool — a permanent final row driven by the search bar,
-// and also addable from the gallery. Because it runs *before* unification,
+// and also addable from the index. Because it runs *before* unification,
 // the two directions of a semordnilap pair are searched independently: when
 // both survive, unification collapses them into one ↔ row that keeps the
 // survivor's highlight; when only one survives, the row degrades to a directed →.

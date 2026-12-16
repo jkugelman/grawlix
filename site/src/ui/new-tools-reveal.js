@@ -3,10 +3,21 @@
 // ─── New-tools reveal ─────────────────────────────────────────────────────────
 
 import { lootRowSizes } from '../engine/new-tools.js';
-import { buildToolCardHTML } from './tool-stack.js';
+import { esc } from '../core/util.js';
+import { renderExample, exampleArrow } from '../engine/tool-examples.js';
+import { buildToolLabelHTML } from './tool-stack.js';
 import { setToastsSuppressed } from './toasts.js';
 
 const MAX_PER_ROW = 4;
+
+function buildToolCardHTML(slug, tool) {
+  const { in: input, out } = tool.examples[0];
+  return `<div class="tool-card" data-tool="${esc(slug)}">
+    <div class="tool-card-name">${buildToolLabelHTML(tool)}</div>
+    <div class="tool-card-desc">${esc(tool.desc)}</div>
+    <div class="tool-card-example">${input ? `${renderExample(input)} ${exampleArrow(tool)} ` : ''}${renderExample(out[0])}</div>
+  </div>`;
+}
 
 export const NewToolsReveal = (() => {
   let overlay, scene, chest, flash, banner, loot, dismissBtn;
@@ -126,7 +137,7 @@ export const NewToolsReveal = (() => {
       const line = document.createElement('div');
       line.className = 'nt-line';
       line.innerHTML = tools.slice(idx, idx + size)
-        .map(([key, tool]) => buildToolCardHTML(key, tool, { allButton: false }))
+        .map(([key, tool]) => buildToolCardHTML(key, tool))
         .join('');
       idx += size;
       loot.appendChild(line);
@@ -185,7 +196,7 @@ export const NewToolsReveal = (() => {
     dismissBtn.classList.remove('show');
     if (reduced()) { reset(); return; }
     overlay.classList.add('dismissing');
-    const target = (document.querySelector('.featured-more-tile') || document.getElementById('featured-row'))?.getBoundingClientRect();
+    const target = document.querySelector('#tool-bar .tool-bar-open')?.getBoundingClientRect();
     const tx = target ? target.left + target.width / 2 : window.innerWidth / 2;
     const ty = target ? target.top + target.height / 2 : 0;
     const cards = loot.querySelectorAll('.tool-card');

@@ -201,10 +201,21 @@ const LEVELS = [0.07, 0.14, 0.2, 0.25, 0.3, 0.35, 0.38];
 const similarityLevel = loose => (loose == null ? 0 : 8 - LEVELS.filter(t => loose >= t).length);
 
 export default {
-  name: 'Twins', icon: '👯', category: 'pairs',
+  name: 'Twins', icon: '👯', category: 'lookalikes',
   desc: 'Curiously similar entries',
-  tagline: 'Come and play with us',
-  example: 'jacuzzi → j\'accuse',
+  details: 'Mixes many tricks into one: sound-alikes, swaps, spoonerisms, rhymes and more. Built for exploring, not for finding something you already have in mind. Press 🎲 and let fate pick an entry.',
+  keywords: 'similar lookalike near almost confuse',
+  examples: [
+    { in: 'jacuzzi', out: ["j'accuse"], note: 'sound-alike' },
+    { in: "there's a way", out: ['Theresa May'], note: 'letter swap' },
+    { in: 'hard to take', out: ['take to heart'], note: 'word swap' },
+    { in: 'bass tracks', out: ['brass tacks'], note: 'moved letter' },
+    { in: 'fire truck', out: ['Friar Tuck'], note: 'moved sound' },
+    { in: 'tree pose', out: ['Pete Rose'], note: 'spoonerism' },
+    { in: 'Crazy Train', out: ['daisy chain'], note: 'rhyme' },
+    { in: 'Grace Kelly', out: ['grape jelly'], note: 'near rhyme' },
+    { in: 'psilocybin', out: ['P.S. I Love You'], note: 'shared letters' },
+  ],
   assets: ['cmudict', 'cmuSupplement', 'unigrams', 'twinsWordnet'],
   passes: [SPACING_PASS, MODEL_PASS, INDEX_PASS],
   dice: 'entry',

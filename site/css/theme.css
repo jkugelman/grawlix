@@ -11,8 +11,10 @@
      fixed. */
   --stats-bar-h: 57px;
   --tool-stack-h: 53px;
-  --sticky-stack-h: 138px;
+  --tool-bar-h: 41px;
+  --pinned-h: 179px;
   --entry-panel-w: 500px;
+  --star-on-accent: #ffd54f;
 }
 html.dark-mode {
   color-scheme: dark;
@@ -39,8 +41,6 @@ html.dark-mode {
   --score-3-bg: #615b0d; --score-3-fg: #fef7c0;
   --score-4-bg: #2a6b42; --score-4-fg: #d4f9e5;
   --score-5-bg: #1e4a8f; --score-5-fg: #cce4ff;
-  /* Feeds both search-match marks and the gallery category pills — retuning a
-     hue here silently shifts the other surface too. */
   --hl0: #4a1d96; --hl0-fg: #e9d5ff;
   --hl1: #065f46; --hl1-fg: #a7f3d0;
   --hl2: #78350f; --hl2-fg: #fef3c7;
@@ -59,6 +59,7 @@ html.dark-mode {
   --ok-fg: #6ee89a; --warn-fg: #b09840; --err-fg: #f07070;
   --q-field: #b9acf5; --q-value: #72d6c3; --q-op: #f2a866; --q-punct: #8e8b98; --q-err: #ff7f76;
   --meter-special: #b9acf5;
+  --star: #ffc83d;
 }
 html.light-mode {
   color-scheme: light;
@@ -103,4 +104,5 @@ html.light-mode {
   --ok-fg: #2d7a3f; --warn-fg: #856404; --err-fg: #b71c1c;
   --q-field: #5b49b8; --q-value: #0b6f61; --q-op: #b0520b; --q-punct: #8a8796; --q-err: #cf2f27;
   --meter-special: #463a8c;
+  --star: #eeab00;
 }

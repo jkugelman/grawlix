@@ -53,7 +53,7 @@ import {
 } from '../data/disk-sync.js';
 import { propagateDefaults } from '../model/scoring.js';
 import { showToast, showActionToast, showUndoToast } from '../ui/toasts.js';
-import { positionPopover, afterTransition, closeMenus } from '../ui/components.js';
+import { positionPopover, afterTransition, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
 import { showConfirm, showAlert, showMergeConflict } from '../ui/dialogs/confirm.js';
 import { openUpdateSummaryDialog } from '../ui/dialogs/update-summary.js';
 import { SettingsDialog, cycleDarkMode } from '../ui/dialogs/settings.js';
@@ -63,7 +63,8 @@ import { isMultiLaneTier, activeToolColumn } from '../engine/sort.js';
 import {
   activeGroupColumns, EntryPanel, handleScoreDigitShortcut,
 } from '../ui/entries-table.js';
-import { ToolStack, ToolPicker } from '../ui/tool-stack.js';
+import { ToolStack } from '../ui/tool-stack.js';
+import { ToolIndex } from '../ui/tool-index.js';
 import { WordlistSelector, buildWordlistNameHTML } from '../ui/scope-selector.js';
 import {
   getEntriesScroller, setScope, renderAll, renderSources, renderMergedDetail,
@@ -1058,7 +1059,7 @@ function syncHelp() {
 // Deliberately partial: scope and score range are localStorage, not URL state, so
 // a reload keeps them and so does this.
 function resetView() {
-  ToolPicker.close();
+  closeMenus();
   if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
   if (!location.search) return;   // every resettable bit round-trips the URL, so a bare one is already reset
   history.replaceState(history.state, '', location.pathname);
@@ -1095,6 +1096,7 @@ export function bindEvents() {
       case 'KeyC': focusScoreRange();        break;
       case 'KeyL': focusLengthRange();       break;
       case 'KeyA': openCreateEntry();        break;
+      case 'KeyT': ToolIndex.open();         break;
       default: handled = false;
     }
     if (handled) e.preventDefault();
@@ -1214,9 +1216,8 @@ export async function downloadOriginalWordlist(wordlist) {
 // See docs/design.md § Entries-table export.
 
 export function buildShareControlHTML() {
-  const caret = `<svg class="more-menu-caret" aria-hidden="true" viewBox="0 0 8 5"><use href="#icon-arrow"/></svg>`;
   return `<div class="split-btn">` +
-    `<button class="more-menu-btn more-menu-labeled" onclick="openCopyPopover(event)" title="Share results" aria-haspopup="dialog">Share${caret}</button>` +
+    `<button class="more-menu-btn more-menu-labeled" onclick="openCopyPopover(event)" title="Share results" aria-haspopup="dialog">Share${buildMenuCaretHTML()}</button>` +
     `</div>`;
 }
 

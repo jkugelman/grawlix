@@ -23,7 +23,8 @@ import { AddWordlistDialog, configureAddWordlist } from './ui/dialogs/add-wordli
 import { ImportGuideDialog, configureImportGuide } from './ui/dialogs/import-guide.js';
 import { AppView, buildScoreRangeButtonHTML, mountScoreRangeControl, configureAppView, lengthFilterDisabled } from './ui/app-view.js';
 import { configureEntriesTable, GroupMorePopover, ErrorPopover } from './ui/entries-table.js';
-import { ToolStack, ToolPicker, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
+import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
+import { ToolIndex } from './ui/tool-index.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
 import { mountHistogramPointer, onHistogramPointerDown } from './ui/histogram-view.js';
 import {
@@ -186,8 +187,8 @@ export function boot({ workerURL, siteRoot }) {
   // effect's first run calls WordlistSelector.refresh() + DiscoveryBanner.refresh().
   WordlistSelector.mount();
   ManagePanel.mount();
+  ToolIndex.mount();
   DiscoveryBanner.mount();
-  ToolPicker.mount();
 
   // The signal hop (vs. disk-sync calling renderSyncIndicators directly) is what
   // keeps data/ off ui/; without this effect, sync-status changes never repaint.

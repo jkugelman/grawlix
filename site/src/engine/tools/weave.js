@@ -127,9 +127,18 @@ export function findWeaves(word, index, search, fixed = null, minRuns = DEFAULT_
 // ─── Tool ────────────────────────────────────────────────────────────────────
 
 export default {
-  name: 'Weave', icon: '🧬', category: 'pairs',
+  name: 'Weave', icon: '🧬', category: 'hidden',
   desc: 'Two entries interwoven, each keeping its letter order',
-  example: 'wallet + socks → wall sockets',
+  details: 'Finds a partner for your entry so that the two shuffle together, in order, into a third.',
+  keywords: 'interleave combine two shuffle zip',
+  examples: [
+    { in: 'wallet + socks', out: ['[wall] [1:sock][et][1:s]'] },
+    { in: 'Satan + nana', out: ['[Sa][1:n][ta] [1:A][n][1:na]'] },
+    { in: 'tart + heist', out: ['[T][1:he] [Art][1:ist]'] },
+    { in: 'manure + less', out: ['[ma][1:le] [nur][1:s][e][1:s]'] },
+    { in: 'perish + tides', out: ['[Pe][1:t][r][1:i d][ish][1:es]'] },
+    { in: 'Xanax + dyes', out: ['[x an][1:d y] [ax][1:es]'] },
+  ],
   params: [
     { placeholder: 'entry', norm: true },
     { key: 'runs', label: 'Runs', type: 'number', default: String(DEFAULT_RUNS),

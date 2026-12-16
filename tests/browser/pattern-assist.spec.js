@@ -199,7 +199,7 @@ test('the panel sits whole on screen and never over the box, at any height', asy
 
 test('the panel opens above with hints nearest the box, then drops the cheat sheet, then hides', async ({ page }) => {
   await gotoApp(page);
-  await addTool(page, 'regex');
+  for (const tool of ['isograms', 'neckouts', 'repeaters', 'palindromes', 'regex']) await addTool(page, tool);
   await regexBox(page).fill('un*ed');
   await expect(panel(page).locator('.assist-error, .assist-hint')).toBeVisible();
   expect(await panelLayout(page)).toMatchObject({ above: true, cheatShown: true, hintBelowCheat: true });

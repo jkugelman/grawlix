@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { setCmuDict, parseCmuDict } from '../../../site/src/engine/phonetics.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { makeScorer, prep, prepServices, normOf, configureRunModel, configureSwapTable } from '../../../site/src/engine/twins.js';
@@ -294,60 +295,13 @@ test('the tool keeps a shared run the letter filter rejects', async () => {
   sameVisible(out, ['Je suis Charlie']);
 });
 
-// A copy of the Twins list in ui/dialogs/help.js: change the two together, or
-// the Help dialog can show a pair the tool no longer finds.
-const HELP_PAIRS = [
-  ['Jacuzzi', "j'accuse"], ["there's a way", 'Theresa May'], ['hard to take', 'take to heart'],
-  ['bass tracks', 'brass tacks'], ['fire truck', 'Friar Tuck'], ['tree pose', 'Pete Rose'],
-  ['Crazy Train', 'daisy chain'], ['Grace Kelly', 'grape jelly'], ['psilocybin', 'P.S. I Love You'],
-];
-const HELP_DICT = `jacuzzi JH AH0 K UW1 Z IY0
-there's DH EH1 R Z
-a AH0
-a(2) EY1
-way W EY1
-theresa T ER0 IY1 S AH0
-theresa(2) T ER0 EY1 S AH0
-may M EY1
-hard HH AA1 R D
-to T UW1
-to(2) T IH0
-to(3) T AH0
-take T EY1 K
-heart HH AA1 R T
-bass B AE1 S
-bass(2) B EY1 S
-tracks T R AE1 K S
-brass B R AE1 S
-tacks T AE1 K S
-fire F AY1 ER0
-fire(2) F AY1 R
-truck T R AH1 K
-friar F R AY1 ER0
-tuck T AH1 K
-tree T R IY1
-pose P OW1 Z
-pete P IY1 T
-rose R OW1 Z
-crazy K R EY1 Z IY0
-train T R EY1 N
-daisy D EY1 Z IY0
-chain CH EY1 N
-grace G R EY1 S
-kelly K EH1 L IY0
-grape G R EY1 P
-jelly JH EH1 L IY0
-psilocybin S AY2 L AH0 S AY1 B AH0 N
-p P IY1
-s EH1 S
-i AY1
-love L AH1 V
-you Y UW1`;
+const EXAMPLE_PAIRS = TOOLS.twins.examples.flatMap(e => e.out.map(out => [e.in, out]));
+const EXAMPLE_DICT = readFileSync(new URL('../fixtures/example-words.dict', import.meta.url), 'utf8');
 
-test("the Help dialog's examples are twins with at least three bars, the same typed from either side", async () => {
+test("the tool's examples are twins with at least three bars, the same typed from either side", async () => {
   invalidateUnigramCorpus();
-  setCmuDict(parseCmuDict(HELP_DICT), parseCmuDict('jaccuse ZH AA0 K Y UW1 Z'));
-  const corpus = [...HELP_PAIRS.flat(), 'zebra crossing', 'interval'];
+  setCmuDict(parseCmuDict(EXAMPLE_DICT), parseCmuDict('jaccuse ZH AA0 K Y UW1 Z'));
+  const corpus = [...EXAMPLE_PAIRS.flat(), 'zebra crossing', 'interval'];
   const def = TOOLS.twins, prepare = def.prepare;
   let prepared;
   def.prepare = async (...args) => (prepared = await prepare.apply(def, args));
@@ -358,7 +312,7 @@ test("the Help dialog's examples are twins with at least three bars, the same ty
       assert.ok(row, `${typed} finds ${twin}`);
       return def.column.value(row, prepared);
     };
-    for (const [a, b] of HELP_PAIRS) {
+    for (const [a, b] of EXAMPLE_PAIRS) {
       const there = await bars(a, b), back = await bars(b, a);
       assert.ok(there >= 3, `${a} / ${b}: ${there} bars`);
       assert.equal(back, there, `${b} / ${a}: ${back} bars, ${there} the other way`);

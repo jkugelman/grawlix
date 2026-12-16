@@ -1,9 +1,13 @@
 'use strict';
 
 export default {
-  name: 'Repeaters', icon: '🔂', category: 'halves',
+  name: 'Repeaters', icon: '🔂', category: 'curiosities',
   desc: 'Left and right halves are the same',
-  example: 'tartar · hotshots',
+  details: 'The halves split by letter count, so the break can fall mid-word.',
+  keywords: 'tautonym double twice halves',
+  examples: [
+    { out: ['hotshots', 'tartar', 'mirror, mirror', 'one of us! one of us!', 'shame, shame', 'murmur'] },
+  ],
   params: [],
   kind: 'filter', input: 'plain', output: 'plain',
   run(entry) {

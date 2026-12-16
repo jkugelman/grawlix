@@ -30,9 +30,13 @@ function pluralWordEnds(wlEntry, spacing) {
 }
 
 export default {
-  name: 'Optional letters', icon: '🎈', category: 'optional',
+  name: 'Optional letters', icon: '🎈', category: 'transforms',
   desc: 'Letters that can be dropped to leave another entry',
-  example: 'hard ⓟass',
+  details: 'It finds entries that stay entries when a letter goes missing.',
+  keywords: 'drop delete parentheses schrodinger',
+  examples: [
+    { out: ['hard ⓟass', 'big baⓝd', "c'ⓜon man", 'dog ⓕood', "I'm sⓞ old", 'wingsⓤit'] },
+  ],
   params: [
     { key: 'plurals', type: 'checkbox', label: 'Include plurals',
       title: 'Also offer a trailing S that leaves the singular' },

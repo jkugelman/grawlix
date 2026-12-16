@@ -185,13 +185,16 @@ async function barKebabAction(page, label) {
   await kebab.locator('.split-btn-menu button', { hasText: label }).click();
 }
 
+async function openToolIndex(page) {
+  await page.locator('.tool-bar-open').click();
+  await expect(page.locator('.tool-index')).toBeVisible();
+}
+
 async function addTool(page, toolKey) {
-  await page.locator('#tool-picker-search').click();
-  await expect(page.locator('#featured-row')).toHaveClass(/expanded/);
-  await page.evaluate((key) => {
-    document.querySelector(`#featured-row .picker-gallery .tool-card[data-tool="${key}"]`)?.click();
-  }, toolKey);
-  await expect(page.locator('#featured-row')).not.toHaveClass(/expanded/);
+  await openToolIndex(page);
+  await page.locator(`.tool-name[data-tool="${toolKey}"]`).click();
+  await page.locator('.tool-detail [data-add="one"]').click();
+  await expect(page.locator('.tool-index')).toBeHidden();
 }
 
 async function runSearch(page, pattern) {
@@ -249,6 +252,7 @@ export {
   setTrashScore,
   setEnabledViaPanel,
   barKebabAction,
+  openToolIndex,
   addTool,
   runSearch,
   settleWindow,

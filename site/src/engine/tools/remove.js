@@ -32,9 +32,17 @@ function push(map, key, val) {
 }
 
 export default {
-  name: 'Remove string', icon: '✂️', category: 'transform',
+  name: 'Remove string', icon: '✂️', category: 'transforms',
   desc: 'Remove a string from anywhere in an entry',
-  example: 'Xbox One → Boone',
+  details: 'Takes out every occurrence, or one at a time. Flip it to Add string to go the other way.',
+  keywords: 'delete drop cut take out add string',
+  examples: [
+    { in: '[-:X]bo[-:x] One', out: ['Boone'] },
+    { in: 'Tampa[-:x]', out: ['Tampa'] },
+    { in: 'T. re[-:x]es', out: ['trees'] },
+    { in: 'e[-:x]-spouse', out: ['espouse'] },
+    { in: 'commi[-:x]es', out: ['commies'] },
+  ],
   reverseName: 'Add string', reverseSlug: 'add',
   params: [
     { key: 'pattern', placeholder: 'letters', norm: true },

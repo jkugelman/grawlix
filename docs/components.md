@@ -34,20 +34,21 @@ This table is exhaustive — [`tests/unit/components-doc.test.js`](../tests/unit
 | `readOutputFormatControls(container)` | Reads those controls back into a `fmt` object. |
 | `wireOutputFormatControls(container, onChange)` | Fires `onChange` whenever those controls change. |
 | `buildBadgeHTML(severity, { title })` | The small colored status dot, `.badge[data-severity]`, with an optional tooltip and matching `aria-label`. |
-| `buildClearableInputHTML(inputHTML, hasValue, { className, before })` | Wraps an `<input>` you've already built with an ✕ clear button. `className` adds a class to the wrapper and `before` puts markup ahead of the input (the pattern-assist mirror). |
+| `buildClearableInputHTML(inputHTML, hasValue, { className, before })` | Wraps an `<input>` you've already built with an ✕ clear button. `className` adds a class to the wrapper and `before` puts markup ahead of the input (the pattern-assist mirror). The wrapper pads the input to clear the ✕. |
 | `syncClearButton(input)` | Shows or hides one clear button. Call after setting `input.value` from code, which fires no `input` event. |
 | `mountClearableInputs()` | Installs the delegated input/click listeners that drive every clear button. Called once from `boot()`. |
 | `buildTextInputHTML(param, value, toolKey, wiring)` | A clearable monospace text input for a tool param, with placeholder and help wiring. A param with `assist` gets the syntax-colored mirror and, for every dialect but `regex-replace`, the helper panel; a param with `help` gets a `PopupHelp` ([`design.md`](design.md) § *Pattern assist*). |
 | `buildParamHTML(param, value, toolKey, wiring)` | Renders one tool-row param, dispatching on `param.type`: `checkbox`, `match`, `segmented`, `number`, `range`, or text. **Add new control types here** rather than in a tool. |
-| `positionPopover(el, anchor, opts)` | Places a fixed-position element beside an anchor, flipping above/below when the other side has more room and clamping to the visible viewport. |
+| `positionPopover(el, anchor, opts)` | Places a fixed-position element beside an anchor, flipping above/below when the other side has more room and clamping to the visible viewport. It leaves the height free on the chosen side in `--popover-room`, for a popover whose `max-height` should fill it. `opts.margin` is the gap kept from the window's edges (8px); 0 lets it sit flush. |
 | `fitPopover(el, anchor, opts)` | Like `positionPopover`, but only on a side where the element fits whole; returns `'above'`/`'below'`, or `null` (element untouched) when neither fits. |
 | `visibleRect()` | The on-screen part of the layout viewport (`visualViewport`, so an on-screen keyboard is excluded), in `position: fixed` coordinates. Both placement helpers convert it to client-rect coordinates by measuring where `el` lands at `0,0`, since iOS WebKit's client rects can be offset from fixed coordinates. |
 | `afterTransition(el, done, opts)` | Runs `done` when the element's transition ends, or after `opts.timeout` (default 1000ms) if it never fires — a backgrounded tab or a coalesced style change runs no transition at all. **Every teardown hung on a `transitionend` goes through this**; unbounded, a missed event strands an already-transparent node that still takes pointer events or focus. Pass `opts.property` when more than one property transitions. |
 | `PopupHelp` | Class. A help popover bound to an anchor's focus, dismissed on blur or Escape and suppressed on narrow viewports. `show()` / `hide()` / `destroy()`. |
 | `buildSplitBtn(mainLabel, mainOnclick, menuItems, opts)` | A primary action button with an attached ▾ menu of secondary actions. |
 | `buildMoreMenuHTML(menuItems, opts)` | A menu with no primary action — trigger is a ⋮, a named icon, or a text label with a caret. Each item is `[label, onclick, opts]`; `opts.icon` prepends an icon, and an empty `onclick` plus `opts.className` leaves the item to a delegated listener. |
+| `buildMenuCaretHTML()` | The ▾ on anything that opens a menu or panel. |
 | `toggleSplitMenu(event)` | The open/close handler both of the above wire up. |
-| `openMenu(menu, trigger, opts)`, `toggleMenu(…)`, `closeMenus()`, `isMenuOpen(menu)` | **Every dropdown menu floats through these.** The menu is a `popover="manual"` element in the top layer, so no scrolling or overflow-clipped ancestor (a dialog, a list, a tool row) can cut it off; it's positioned under `opts.anchor` (default: the trigger) and repositioned on scroll/resize. One menu is open at a time. A menu built outside the two builders above (e.g. the tool stack's match-mode menu) calls these directly instead of rolling its own open/dismiss logic. |
+| `openMenu(menu, trigger, opts)`, `toggleMenu(…)`, `closeMenus()`, `isMenuOpen(menu)` | **Every dropdown menu floats through these.** The menu is a `popover="manual"` element in the top layer, so no scrolling or overflow-clipped ancestor (a dialog, a list, a tool row) can cut it off; it's positioned under `opts.anchor` (default: the trigger) and repositioned on scroll/resize. One menu is open at a time. `opts.stayOpen` keeps it open through clicks inside it, for a panel with controls of its own (the tool index). A menu built outside the two builders above (e.g. the tool stack's match-mode menu) calls these directly instead of rolling its own open/dismiss logic. |
 | `buildChoiceArrowHTML(title)`, `toggleChoiceMenu(trigger, { choices, current, anchor, onPick })` | **A dropdown of mutually exclusive choices**, ✓ on the current one: Search's match mode and Manage's merge mode. The caret button opens one shared menu under `anchor`; a pick closes it and calls `onPick(value)`. The menu moves into the trigger's `<dialog>` when there is one, since a modal dialog makes everything outside it inert. |
 | `mountMenus()` | Installs the document-level dismissal: any click outside the trigger, or Escape (which closes only the menu, never a dialog under it). Called once from `boot()`. |
 | `buildUrlInputHTML(id, placeholder)` | A URL field with a leading globe icon. Pass a null `id` where two copies can coexist (the wordlist form). |
@@ -66,6 +67,7 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   Never hand-wire backdrop close, `tabIndex`, or post-`showModal()` focus.
   The full contract, including promise-returning dialogs, is in [`CLAUDE.md`](../CLAUDE.md) § *Component architecture*.
 - **Icons** — [`ui/icons.js`](../site/src/ui/icons.js): `buildIconHTML(descriptor, name, seed)` renders a wordlist/publisher icon from its stored descriptor; `getWordlistIcon(wordlist)` is the usual call site.
+  `buildEmojiIconHTML(emoji)` fits an emoji to a 16px box, the size of the SVG icons beside it; `buildToolLabelHTML` draws tool icons through it.
   Never store the generated markup.
 - **Score badges** — [`model/score-display.js`](../site/src/model/score-display.js): `buildScoreBadgeHTML(score)` and `buildScoreCellHTML(wlEntry, showRaw)` — the cell builder draws `raw → rescored` when `showRaw` is set (the entry panel's provenance), and a faint em dash (`.score-none`) in place of the badge for a coined entry, the table's one "no value" placeholder.
 - **Toasts** — [`ui/toasts.js`](../site/src/ui/toasts.js): `showToast`, `showActionToast`, `showUndoToast`.
@@ -81,6 +83,7 @@ If you're styling one of these, the rule already exists — extend it rather tha
 | `.seg-ctrl`, `.seg-btn` | `buildSegCtrlHTML` |
 | `.split-btn`, `.split-btn-main`, `.split-btn-arrow`, `.split-btn-menu`, `.split-btn-menu-header` | `buildSplitBtn`, `buildMoreMenuHTML` |
 | `.more-menu-btn`, `.more-menu-caret` | `buildMoreMenuHTML` |
+| `.bar-btn` | Nothing: put it on a `<button>` that sits on a toolbar. Borderless, fills on hover and while `aria-expanded="true"`. The wordlist selector, the Tools button, and the favorites use it. |
 | `.choice-arrow`, `.choice-menu` | `buildChoiceArrowHTML`, `toggleChoiceMenu` |
 | `.badge` | `buildBadgeHTML` |
 | `.clearable-input`, `.clear-btn` | `buildClearableInputHTML` |

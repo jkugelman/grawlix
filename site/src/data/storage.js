@@ -9,6 +9,12 @@ export function lsSave(key, value) {
   catch { return false; }
 }
 export function lsLoad(key) { return localStorage.getItem(LS_PREFIX + key); }
+export function lsLoadArray(key) {
+  try {
+    const v = JSON.parse(lsLoad(key));
+    return Array.isArray(v) ? v : null;
+  } catch { return null; }
+}
 export function lsDel(key)  { localStorage.removeItem(LS_PREFIX + key); }
 
 // IndexedDB for large wordlist data (localStorage has ~5MB limit)

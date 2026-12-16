@@ -22,9 +22,14 @@ function build(params, spacing) {
 }
 
 export default {
-  name: 'Search', icon: '<svg width="16" height="16" aria-hidden="true"><use href="#icon-search"/></svg>', category: 'search',
+  name: 'Search', icon: '<svg width="16" height="16" aria-hidden="true"><use href="#icon-search"/></svg>', category: 'patterns',
   desc: 'Search (and replace) with wildcards',
-  example: 'un*ed · c?t',
+  details: 'Type letters plus wildcards: ? is any letter, * is any run, # a consonant, @ a vowel. Open the replace box to rewrite what you matched.',
+  keywords: 'find wildcard contains pattern',
+  examples: [
+    { in: 'un*ed', out: ['r[un]s ragg[1:ed]', 'cr[un]ch th[1:e d]ata', 's[un]-dri[1:ed]'] },
+    { in: 'c?t', out: ['mi[c] s[1:t]and', 'spee[c]h [1:t]o text', 'Cho[c]o [1:T]acos'] },
+  ],
   findReplace: true, replaceName: 'Replace',
   params: [
     { placeholder: 'pattern', assist: 'search' },

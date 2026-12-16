@@ -1,0 +1,278 @@
+'use strict';
+
+// ─── Tool index ───────────────────────────────────────────────────────────────
+
+import { esc } from '../core/util.js';
+import { hasShortcutMod, hoverCapable } from '../core/platform.js';
+import { TOOLS, TOOL_CATEGORIES, hasAllToggle } from '../engine/tools.js';
+import { renderExample, exampleArrow } from '../engine/tool-examples.js';
+import { findTools } from '../engine/tool-finder.js';
+import { favoriteTools, toggleFavorite } from '../data/favorites.js';
+import { buildMenuCaretHTML, buildClearableInputHTML, syncClearButton, openMenu, closeMenus, isMenuOpen } from './components.js';
+import { ToolStack, buildToolLabelHTML, allModeTooltip } from './tool-stack.js';
+
+function buildOpenButtonHTML() {
+  return `<button type="button" class="bar-btn tool-bar-open" aria-haspopup="dialog" aria-expanded="false" title="Tools (Alt-T)">
+      ${buildToolLabelHTML({ icon: '<svg width="16" height="16" aria-hidden="true"><use href="#icon-wrench"/></svg>', name: 'Tools' })}
+      ${buildMenuCaretHTML()}
+    </button>`;
+}
+
+function buildFavoritesHTML(slugs) {
+  if (!slugs.length) return '<span class="tool-bar-hint">Star a tool and it stays here.</span>';
+  return slugs.map(slug =>
+    `<button type="button" class="bar-btn tool-bar-favorite" data-tool="${esc(slug)}">${buildToolLabelHTML(TOOLS[slug])}</button>`).join('');
+}
+
+export function buildToolBarHTML(slugs) {
+  return `${buildOpenButtonHTML()}<div class="tool-bar-favorites">${buildFavoritesHTML(slugs)}</div>`;
+}
+
+function buildExamplesHTML(tool) {
+  const rows = (tool.examples ?? []).flatMap(({ in: input, out, note }) => out.map((o, i) => `<li>
+      ${input ? `<span class="tool-example-in">${i ? '' : renderExample(input)}</span><span class="example-sep">${i ? '' : exampleArrow(tool)}</span>` : ''}
+      <span class="tool-example-out">${renderExample(o)}${note ? ` <small>${esc(note)}</small>` : ''}</span>
+    </li>`));
+  const paired = tool.examples?.some(e => e.in);
+  return `<ul class="tool-examples${paired ? ' paired' : ''}">${rows.join('')}</ul>`;
+}
+
+function buildDetailHTML(slug, { favorite }) {
+  const tool = TOOLS[slug];
+  const gate = opts => (ToolStack.canAdd(slug, opts) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`);
+  return `<h2>${buildToolLabelHTML(tool)}</h2>
+    <p><span id="tool-detail-desc">${esc(tool.desc)}.</span> ${tool.details ? `<span class="tool-detail-more">${esc(tool.details)}</span>` : ''}</p>
+    ${buildExamplesHTML(tool)}
+    <div class="tool-detail-actions">
+      <button type="button" class="primary" data-add="one" aria-label="Add ${esc(tool.name)}"${gate()}>Add<span class="tool-detail-label">${esc(tool.name)}</span></button>
+      ${hasAllToggle(tool) ? `<button type="button" data-add="all" aria-label="Show all groups"${gate({ grouped: true })}><span class="tool-detail-glyph" aria-hidden="true">✱</span><span class="tool-detail-label">Show all groups</span></button>` : ''}
+      <button type="button" class="tool-detail-favorite" aria-label="Favorite" aria-pressed="${favorite}"><span class="tool-star" aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="tool-detail-label">Favorite</span></button>
+    </div>`;
+}
+
+function buildListHTML(favorites) {
+  return TOOL_CATEGORIES.map(cat => {
+    const slugs = Object.keys(TOOLS).filter(slug => TOOLS[slug].category === cat.id);
+    if (!slugs.length) return '';
+    const names = slugs.map(slug => `<button type="button" class="tool-name" id="tool-name-${esc(slug)}" role="option" aria-selected="false" tabindex="-1" data-tool="${esc(slug)}">
+        ${buildToolLabelHTML(TOOLS[slug])}${favorites.includes(slug) ? '<span class="tool-star" role="img" aria-label="favorite">★</span>' : ''}
+      </button>`).join('');
+    return `<section role="group" aria-label="${esc(cat.label)}"><div class="tool-index-heading" aria-hidden="true">${esc(cat.label)}</div>${names}</section>`;
+  }).join('');
+}
+
+export const ToolIndex = (() => {
+  let bar, openBtn, favorites, panel, findInput, noMatch, list, detail;
+  // `shown` follows the mouse over the names; `selected` is where it returns.
+  let selected = null;
+  let shown = Object.keys(TOOLS)[0];
+
+  const names = () => [...list.querySelectorAll('.tool-name')];
+  const nameOf = slug => list.querySelector(`.tool-name[data-tool="${CSS.escape(slug)}"]`);
+  const onPhone = () => window.matchMedia('(max-width: 759px)').matches;
+  const searching = () => !!findInput.value.trim();
+
+  // On phones the card floats over the list, which needs room to scroll clear of it.
+  const reserveCardRoom = () => panel.style.setProperty('--tool-card-h', `${detail.offsetHeight}px`);
+
+  function show(slug) {
+    shown = slug;
+    detail.innerHTML = buildDetailHTML(slug, { favorite: favoriteTools().includes(slug) });
+    detail.scrollTop = 0;
+    reserveCardRoom();
+  }
+
+  function select(slug) {
+    selected = slug;
+    const name = slug && nameOf(slug);
+    for (const b of names()) {
+      b.classList.toggle('selected', b === name);
+      b.setAttribute('aria-selected', String(b === name));
+      b.removeAttribute('aria-describedby');
+    }
+    detail.hidden = !slug;
+    if (!slug) { reserveCardRoom(); findInput.removeAttribute('aria-activedescendant'); return; }
+    show(slug);
+    name.setAttribute('aria-describedby', 'tool-detail-desc');
+    findInput.setAttribute('aria-activedescendant', name.id);
+    name.scrollIntoView({ block: 'nearest' });
+  }
+
+  function applyFind() {
+    const hits = findTools(findInput.value, favoriteTools());
+    list.classList.toggle('searching', searching());
+    for (const b of names()) b.classList.toggle('hit', hits.includes(b.dataset.tool));
+    for (const s of list.querySelectorAll('section')) s.classList.toggle('hit', !!s.querySelector('.hit'));
+    // Text swapped into a standing live region; one revealed with its text goes unread.
+    noMatch.textContent = hits.length ? '' : 'No tool matches that.';
+    if (!hits.length) findInput.removeAttribute('aria-activedescendant');
+    if (hits.length) select(onPhone() ? null : searching() ? hits[0] : selected ?? shown);
+  }
+
+  function renderFavorites() {
+    const slugs = favoriteTools();
+    favorites.innerHTML = buildFavoritesHTML(slugs);
+    list.innerHTML = buildListHTML(slugs);
+    refresh();
+  }
+
+  function refresh() {
+    for (const b of favorites.querySelectorAll('.tool-bar-favorite')) {
+      b.disabled = !ToolStack.canAdd(b.dataset.tool);
+      b.title = b.disabled ? allModeTooltip({ blocked: true }) : '';
+    }
+    if (isMenuOpen(panel)) show(shown);
+  }
+
+  function open() {
+    if (isMenuOpen(panel)) { findInput.focus({ preventScroll: true }); return; }
+    const shortWindow = window.matchMedia('(max-height: 500px)').matches;
+    if (shortWindow) bar.scrollIntoView();   // the header above it would take half the room
+    openMenu(panel, openBtn, {
+      anchor: bar, align: 'left', stayOpen: true, ...(onPhone() && { offset: 0, margin: 0 }),
+      onClose: () => { if (panel.contains(document.activeElement)) openBtn.focus({ preventScroll: true }); },
+    });
+    findInput.value = '';
+    syncClearButton(findInput);
+    applyFind();
+    panel.scrollTop = 0;
+    // On touch, focusing would raise the keyboard over the index.
+    if (hoverCapable().matches) findInput.focus({ preventScroll: true });
+  }
+
+  function add(slug, opts) {
+    closeMenus();
+    ToolStack.add(slug, opts);
+  }
+
+  const addShown = () => detail.querySelector('[data-add="one"]:not(:disabled)')?.click();
+
+  const dropKeyboard = () => { if (!hoverCapable().matches) findInput.blur(); };
+
+  function step(delta) {
+    const reachable = names().filter(b => !searching() || b.classList.contains('hit'));
+    if (!reachable.length) return null;
+    if (!selected) return reachable.at(delta > 0 ? 0 : -1);
+    return reachable[(reachable.indexOf(nameOf(selected)) + delta + reachable.length) % reachable.length];
+  }
+
+  function across(dir) {
+    if (!selected) return names()[0];
+    const mid = r => r.top + r.height / 2;
+    const from = nameOf(selected).getBoundingClientRect();
+    const beyond = names().map(b => ({ b, r: b.getBoundingClientRect() })).filter(({ r }) => (r.left - from.left) * dir > 1);
+    if (!beyond.length) return null;
+    const column = Math.min(...beyond.map(({ r }) => Math.abs(r.left - from.left)));
+    return beyond.filter(({ r }) => Math.abs(r.left - from.left) < column + 1)
+      .sort((x, y) => Math.abs(mid(x.r) - mid(from)) - Math.abs(mid(y.r) - mid(from)))[0].b;
+  }
+
+  function onFindKey(e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (noMatch.textContent) return;
+      if (selected) addShown();
+      else { select(step(1).dataset.tool); dropKeyboard(); }
+      return;
+    }
+    let to;
+    if (e.key === 'ArrowDown') to = step(1);
+    else if (e.key === 'ArrowUp') to = step(-1);
+    // With text in the box these belong to its caret.
+    else if (searching()) return;
+    else if (e.key === 'ArrowRight') to = across(1);
+    else if (e.key === 'ArrowLeft') to = across(-1);
+    else if (e.key === 'Home') to = names()[0];
+    else if (e.key === 'End') to = names().at(-1);
+    else return;
+    e.preventDefault();
+    if (to) select(to.dataset.tool);
+  }
+
+  function mount() {
+    bar = document.createElement('div');
+    bar.id = 'tool-bar';
+    bar.className = 'tool-bar-row';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Tools');
+    bar.innerHTML = `${buildToolBarHTML([])}
+      <div class="tool-index" role="dialog" aria-label="All tools" popover="manual">
+        <div class="tool-index-find">
+          ${buildClearableInputHTML('<input class="tool-index-input" type="text" role="combobox" aria-expanded="true" aria-controls="tool-index-list" aria-autocomplete="list" aria-label="Find a tool" placeholder="Find a tool" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">', false)}
+          <span role="status"></span>
+          <button type="button" class="dialog-close-btn" aria-label="Close">✕</button>
+        </div>
+        <div class="tool-index-body">
+          <div class="tool-index-list" id="tool-index-list" role="listbox" aria-label="Tools"></div>
+          <div class="tool-detail" role="region" aria-label="About this tool"></div>
+        </div>
+      </div>`;
+    document.getElementById('detail-panel').before(bar);
+
+    openBtn   = bar.querySelector('.tool-bar-open');
+    favorites = bar.querySelector('.tool-bar-favorites');
+    panel     = bar.querySelector('.tool-index');
+    findInput = panel.querySelector('input');
+    noMatch   = panel.querySelector('[role="status"]');
+    list      = panel.querySelector('.tool-index-list');
+    detail    = panel.querySelector('.tool-detail');
+    renderFavorites();
+
+    openBtn.addEventListener('click', () => (isMenuOpen(panel) ? closeMenus() : open()));
+    favorites.addEventListener('click', e => {
+      const b = e.target.closest('.tool-bar-favorite');
+      if (b) add(b.dataset.tool);
+    });
+    favorites.addEventListener('mouseover', e => {
+      if (e.target.closest('.tool-bar-favorite:not(:disabled)')) ToolStack.showInsertCursor();
+      else ToolStack.removeInsertCursor();
+    });
+    favorites.addEventListener('mouseleave', () => ToolStack.removeInsertCursor());
+
+    findInput.addEventListener('input', applyFind);
+    // An on-screen keyboard leaves room for the card or the names, not both.
+    findInput.addEventListener('focus', () => { if (onPhone()) select(null); });
+    panel.querySelector('.dialog-close-btn').addEventListener('click', closeMenus);
+    findInput.addEventListener('keydown', onFindKey);
+    // relatedTarget is null when a re-render drops the focused button, which isn't leaving.
+    panel.addEventListener('focusout', e => {
+      if (e.relatedTarget && !panel.contains(e.relatedTarget) && e.relatedTarget !== openBtn) closeMenus();
+    });
+    // Keeps focus in the find box, where the arrow keys are read.
+    list.addEventListener('mousedown', e => e.preventDefault());
+    list.addEventListener('click', e => {
+      const b = e.target.closest('.tool-name');
+      if (!b) return;
+      dropKeyboard();
+      select(b.dataset.tool);
+      if (getComputedStyle(detail).position === 'static') detail.scrollIntoView({ block: 'nearest' });
+    });
+    list.addEventListener('dblclick', e => {
+      if (e.target.closest('.tool-name')) addShown();
+    });
+    list.addEventListener('pointerover', e => {
+      const slug = e.target.closest('.tool-name')?.dataset.tool;
+      if (slug && slug !== shown && e.pointerType === 'mouse' && !searching() && !detail.hidden) show(slug);
+    });
+    list.addEventListener('pointerleave', () => { if (selected && shown !== selected) show(selected); });
+
+    detail.addEventListener('click', e => {
+      const addBtn = e.target.closest('[data-add]');
+      if (addBtn) { add(shown, { grouped: addBtn.dataset.add === 'all' }); return; }
+      if (!e.target.closest('.tool-detail-favorite')) return;
+      toggleFavorite(shown);
+      renderFavorites();
+      select(shown);
+      detail.querySelector('.tool-detail-favorite').focus({ preventScroll: true });
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key.toLowerCase() !== 'k' || !hasShortcutMod(e) || e.altKey) return;
+      e.preventDefault();
+      open();
+    });
+  }
+
+  return { mount, open, refresh };
+})();

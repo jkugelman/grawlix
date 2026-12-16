@@ -6,10 +6,10 @@ import { WORDLIST_PUBLISHERS, MERGED_NAME } from '../../core/constants.js';
 import { esc, pluralize } from '../../core/util.js';
 import { getBrowser } from '../../core/platform.js';
 import { siteURL } from '../../core/site.js';
-import { FEATURED_TOOLS, TOOLS } from '../../engine/tools.js';
+import { FEATURED_TOOLS } from '../../engine/tools.js';
 import { mergedEntryCount } from '../../data/merge.js';
 import { buildIconHTML, colorSeed, getMergedIcon } from '../icons.js';
-import { buildToolCardHTML } from '../tool-stack.js';
+import { buildToolBarHTML } from '../tool-index.js';
 import { buildScoreOptions } from '../entries-table.js';
 import { queryHTML } from '../query-editor.js';
 import { createDialog, showDialog } from './dialog.js';
@@ -38,8 +38,7 @@ function syncDiagram() {
 }
 
 function toolsDiagram() {
-  const cards = FEATURED_TOOLS.map(k => TOOLS[k] ? buildToolCardHTML(k, TOOLS[k], { allButton: false }) : '').join('');
-  return `<div class="faq-diagram faq-diagram--tools" inert><div class="faq-tools-strip">${cards}</div></div>`;
+  return `<div class="faq-diagram faq-diagram--tools" inert><div class="faq-tools-strip tool-bar-row">${buildToolBarHTML(FEATURED_TOOLS)}</div></div>`;
 }
 
 function screenshot({ file, alt, caption, width, height }) {
@@ -273,13 +272,13 @@ const SECTIONS = [
         a: `
           <p>A lot of tools take an input string. Anagram takes a word to rearrange, Letter bank takes a set of letters, Rhymes takes a word to rhyme with. Normally you hand it one input and get back that input's results.</p>
           <p>The <strong>✱</strong> button runs the tool over every possible input at once and shows all the results together. Instead of the anagrams of one word, you get every set of anagrams in your list; instead of the rhymes for one word, every rhyme family. Each group comes back as its own row, with a count and its members.</p>
-          <p>Tools that can do this wear a small ✱ in the corner of their gallery card. Click the ✱ on the tool's input in your stack to toggle it on. Only one tool can be in all-mode at a time.</p>`,
+          <p>Tools that can do this have a <strong>Show all groups</strong> button in the tool list. You can also click the ✱ on the tool's input in your stack to turn it on and off. Only one tool can be in all-mode at a time.</p>`,
       },
       {
         slug: 'stacking-tools',
         q: `What's the deal with stacking tools?`,
         a: () => `
-          <p>Tools chain. The gallery sits at the top of the screen; click a tool's card and it drops onto a <strong>stack</strong>. Click another and it stacks below. The stack runs top to bottom like a pipeline: the first tool reads whatever you're looking at (usually All Wordlists), and each tool after it works on the output of the one above. Search is always pinned as the last step.</p>
+          <p>Tools chain. Click <strong>Tools</strong> to see them all, pick one, and it drops onto a <strong>stack</strong>. Add another and it stacks below. Star the ones you use most and they stay beside the button, one click away. The stack runs top to bottom like a pipeline: the first tool reads whatever you're looking at (usually All Wordlists), and each tool after it works on the output of the one above. Search is always pinned as the last step.</p>
           ${toolsDiagram()}
           <p>So you can type a set of letters into <strong>Anagram</strong>, then type a few known crossing letters in the search bar to narrow the anagrams down, live, to the ones that actually fit. The search filters Anagram's output as you type. Drag a row by its handle to reorder the pipeline, or hit the ✕ to drop a tool. Stacking is what turns a pile of one-trick tools into combinations.</p>
           <p>What's that good for? Heck if I know. Try it, let me know what you come up with.</p>`,
@@ -300,24 +299,6 @@ const SECTIONS = [
           <p>Phone search finds entries by how they sound, not how they're spelled. Type a word and it finds that sound anywhere: <code>knee</code> finds HONEY and NEON. Fill in the replace box to swap one sound for another and see which results are real entries, so <code>no</code> → <code>S no</code> turns KNOW BALL into SNOWBALL.</p>
           <p>Capital letters are individual sounds, written in <a href="https://en.wikipedia.org/wiki/ARPABET" target="_blank" rel="noopener">ARPABET</a>, the spelling the CMU Pronouncing Dictionary uses. <code>S</code> is the S sound, <code>NG</code> is the end of SING, <code>AY</code> is the vowel in BUY. Lowercase words are turned into sounds for you, and the box's helper panel shows exactly what it's searching for. Click that line to copy it, then tweak it.</p>
           <p>Sounds give you control that spelling can't. <code>@</code> is any vowel and <code>#</code> any consonant, <code>[S Z]</code> is either one, and a comma searches for several things at once. A digit pins the stress, so <code>AA1</code> is only a stressed AH. The helper panel lists every sound with an example word.</p>`,
-      },
-      {
-        slug: 'twins',
-        q: 'What does Twins do? "Curiously similar entries" is so vague.',
-        a: `
-          <p>Twins mixes many tools into one. Give it an entry and it searches out others that look or sound like it, by any trick it knows. It's built for exploring, not for finding something you already have in mind. Type something and see where it takes you. Some favorites:</p>
-          <ul>
-            <li>Jacuzzi / j'accuse (sound-alike)</li>
-            <li>there's a way / Theresa May (letter swap)</li>
-            <li>hard to take / take to heart (word swap)</li>
-            <li>bass tracks / brass tacks (moved letter)</li>
-            <li>fire truck / Friar Tuck (moved sound)</li>
-            <li>tree pose / Pete Rose (spoonerism)</li>
-            <li>Crazy Train / daisy chain (rhyme)</li>
-            <li>Grace Kelly / grape jelly (near rhyme)</li>
-            <li>psilocybin / P.S. I Love You (shared letters)</li>
-          </ul>
-          <p>Looking for inspiration? Press 🎲 and let fate pick.</p>`,
       },
     ],
   },

@@ -57,7 +57,7 @@ Neither scope nor the score range rides in the URL ([`design.md`](design.md) § 
 
 ## The wordlist bar
 
-The bar sits between the brand header and the tool gallery.
+The bar sits between the brand header and the tool bar.
 Its left is the selector (which doubles as the screen title); its right is the scoped list's actions.
 The default state stays calm (selector, Download, a `⋮` kebab), and setup lives one step away in Manage wordlists.
 
@@ -66,7 +66,7 @@ It lists All Wordlists (top) then the sources as icon+label rows — no checkbox
 Rendered via the shared `buildIconHTML` / `getWordlistIcon` (never stored HTML), it is the one control on every viewport.
 A click sets scope.
 A disabled wordlist renders grayed out (a disabled-select-option look, a modifier class — *not* `aria-disabled`/`disabled`, which would block the click) but stays selectable: disabling means "exclude from the All Wordlists merge," not "can't look at it," and the disabled state reads straight off the control with no separate note.
-The closed trigger is a borderless title (the selector doubles as the screen's title); the open menu lists the same rows plus two signals — each row's **"X of Y entries used"** contribution count (`wordlistCardMeta` — how many of a list's entries win in the merge (dedup and the merge mode), not its raw count), and an update dot per row, with an aggregate update dot on the collapsed trigger so a folded selector still flags it.
+The closed trigger is a borderless label, the same size as the Tools button below it; the open menu lists the same rows plus two signals — each row's **"X of Y entries used"** contribution count (`wordlistCardMeta` — how many of a list's entries win in the merge (dedup and the merge mode), not its raw count), and an update dot per row, with an aggregate update dot on the collapsed trigger so a folded selector still flags it.
 
 **Per-scope actions.**
 The bar's right cluster is **Download + a slim `⋮` kebab**:
@@ -217,10 +217,10 @@ The internal name is still `neutralize*`; the user-facing label is "Disable resc
 Two self-targeting banners surface a couple of discoveries, each visible only to someone already in the relevant context — never a global nag.
 A **My Edits-import** banner shows when scoped to My Edits; an **XWI-subscriber import** banner shows when scoped to XWI while it is still present-but-unpopulated (the highest-value, naturally self-targeting discovery — Grawlix ships only XWI's default scores, not the paywalled list, so a subscriber importing their real copy is a real upgrade).
 Both are desktop-only — gated on `isMobile()`, the same detection that hides the disk-sync controls — since mobile users rarely import and the full-width text crowds a phone.
-The banner mounts directly under the wordlist bar, above the tool gallery, so the alert rides next to the scope it's about — a full-bleed strip attached to the bar rather than a detached card, so it reads as part of the bar's region.
+The banner mounts directly under the wordlist bar, above the tool bar, so the alert rides next to the scope it's about — a full-bleed strip attached to the bar rather than a detached card, so it reads as part of the bar's region.
 Each carries an **Import** button, which drives the same import action as the bar, and a ✕ that dismisses it for good (`banner_myedits_dismissed` / `banner_xwi_dismissed`).
 
-A self-targeting banner is the right shape because a wizard that pages everyone through setup, or a banner that nags the tool-gallery-only majority, is the wrong default — the value is showing a feature exactly where it matters.
+A self-targeting banner is the right shape because a wizard that pages everyone through setup, or a banner that nags the tools-only majority, is the wrong default — the value is showing a feature exactly where it matters.
 The same reasoning rules out a one-click "remove all defaults" affordance: clearing default wordlists is per-list deletion via the manage panel (few bother), and tier labels are decorative since the score-badge tooltip is the legend, so the only piece worth keeping is Disable rescoring (above), which is source-scoped.
 
 ## Wordlist file format

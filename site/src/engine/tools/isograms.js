@@ -1,9 +1,13 @@
 'use strict';
 
 export default {
-  name: 'Isograms', icon: '1️⃣', category: 'letters',
+  name: 'Isograms', icon: '1️⃣', category: 'curiosities',
   desc: 'No repeated letters',
-  example: 'cyberpunk · juxtapose',
+  details: 'Sort by length to see the showpieces.',
+  keywords: 'unique distinct letters once heterogram',
+  examples: [
+    { out: ['cyberpunk', 'juxtapose', 'dopamine rush', 'Superbad', 'in dog years', 'bask in the glory'] },
+  ],
   params: [],
   kind: 'filter', input: 'plain', output: 'plain',
   run(entry) {

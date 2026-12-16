@@ -70,7 +70,7 @@ Only URL state resets; scope and score filter are localStorage, so they survive 
 The `href` stays real so ⌘-click and middle-click still open a clean app, and modified clicks are passed through untouched.
 
 **One screen — the selected wordlist is the corpus.**
-A single screen: wordlist bar, tool gallery, then the sticky region (tool stack → stats bar → entry headers) over the entries table.
+A single screen: wordlist bar, then the sticky region (tool bar → tool stack → stats bar → entry headers) over the entries table.
 `state.selected` — either `MERGED_ID` (the merged `All Wordlists` view) or one source wordlist — names *what the user is looking at*, and the entries table, the tool pipeline, the stats bar, and the histogram all reflect it.
 Selecting `All Wordlists` is the merged view and the 95% case; selecting a source scopes everything to that source.
 The data model underneath is untouched (merge, rescore, pipeline, caches, disk sync) — the screen is a composition of the view layer plus one new capability, scoping.
@@ -79,10 +79,9 @@ The keystone — *scope, not filter* — and the editing model that follows from
 Per-wordlist scope is the organizing idea, and it's the load-bearing reason the wordlist picker is just a dropdown on the bar: scope is a selection, not a place to navigate to, so the picker needs no UI region of its own.
 Filtering tools by wordlist, sorting and editing a single wordlist's entries, and viewing the merge are then all the same screen with a different selection.
 
-**Tool gallery** sits as a top section of the screen.
-At rest it's a compact strip of featured tools; the full catalog expands into a drawer on demand (see *Tool gallery & stack* below for its layout).
-Discoverability is preserved — tools are one click from every entry — without the whole catalog eating vertical space every session.
-Tool catalog and chaining are owned by [`planned/tools.md`](planned/tools.md).
+**The tool bar pins above the tool stack.**
+It holds a Tools button, which drops down the index of every tool, and the user's favorite tools, one click each (§ *Tool index & stack*).
+Every tool stays in reach however far the table is scrolled, for 41px of height.
 
 **Stats bar always renders, even for empty wordlists** — a zero entries count and a flat histogram baseline.
 Uniformity over an "empty placeholder" treatment.
@@ -102,9 +101,10 @@ Smart-default landings (recent edits, top-scoring, etc.) were considered and rej
 The four publisher wordlists fetch automatically in the background, so the app has data to query right away and a new user can start doing wordlist tricks immediately without thinking about wordlist management.
 `state.selected` is sticky ([`wordlists.md`](wordlists.md) § *Scope: the selected wordlist is the corpus*) — a returning user reopens to whatever they were last looking at; only a fresh user, or one whose last scope has vanished, lands on `All Wordlists`.
 
-**Sticky region: tool stack → stats bar → entry headers.**
-Three pinned bands, in pipeline-output order: the stack the user is editing, the readout describing its output, and the column headers labelling the rows.
-The tool stack always ends with the permanent search bar as its last row, and shows just that bar before the user adds a tool, so Grawlix with no tools looks like a plain search box — see *Tool gallery & stack* below.
+**Sticky region: tool bar → tool stack → stats bar → entry headers.**
+Four pinned bands: the tools to pick from, then in pipeline-output order the stack the user is editing, the readout describing its output, and the column headers labelling the rows.
+Each band's `top` is the summed heights of those above it, which `publishBarHeights` measures into `--tool-bar-h`, `--tool-stack-h`, and `--stats-bar-h`; `--pinned-h` is the whole region, for anything that scrolls a row into view.
+The tool stack always ends with the permanent search bar as its last row, and shows just that bar before the user adds a tool, so Grawlix with no tools looks like a plain search box — see *Tool index & stack* below.
 
 **One bar, one story.**
 The stats bar carries the counts, the score-range control paired with its histogram, the length filter, and the Share control.
@@ -122,7 +122,7 @@ No exact figure is recorded here on purpose: it shifts with any padding or box-w
 Sorting lives on the column headers below, not in this bar — see [`pipeline.md`](pipeline.md) § *Sort axes per tier*.
 
 **No side panel.**
-The tool gallery sits as a top section of the screen, and disk sync's signals live where the scoped list lives — the sync button in the wordlist bar (see [`wordlists.md`](wordlists.md) § *Disk sync* below) — rather than in the global chrome.
+The tools drop down from the pinned tool bar, and disk sync's signals live where the scoped list lives — the sync button in the wordlist bar (see [`wordlists.md`](wordlists.md) § *Disk sync* below) — rather than in the global chrome.
 A collapsible side panel was considered and rejected: it would pull these surfaces off the main vertical flow into a persistent secondary region, working against the single-screen layout.
 
 **Installable as a PWA.**
@@ -145,7 +145,7 @@ The global shortcuts, where Ctrl/Cmd means Cmd on Apple platforms and Ctrl elsew
 
 - **Ctrl/Cmd+F** — find in the entries table (§ *Find in page*).
 - **Ctrl/Cmd+G** or **F3**, plus **Shift** — find next or previous match.
-- **Alt-T**, or **Ctrl/Cmd+K** — open the tool picker.
+- **Alt-T**, or **Ctrl/Cmd+K** — open the tool index.
 - **Alt-S** — focus the permanent search bar's pattern.
 - **Alt-W** — toggle the match-mode checkbox of the focused Search, Regex, or Phone search row, else the permanent search bar's (§ *Match modes*).
 - **Alt-C** — focus the score-range box.
@@ -165,33 +165,46 @@ The entries table's own keys (arrows, Shift/Ctrl selection, Space, Enter, Esc, D
 Wordlist data and its management — scope, the wordlist bar, the manage panel and its rescore editor, rich entries, disk sync, output format, fetching and updates, and rescore rules — have their own doc, [`wordlists.md`](wordlists.md).
 The entry panel, which edits single entries across wordlists, is in [`entry-panel.md`](entry-panel.md).
 
-## Tool gallery & stack
+## Tool index & stack
 
-Tools live in two places: a persistent **gallery** as a top section of the screen, and a **tool stack** inside the sticky region that pins to the top of the viewport.
-The gallery is browseable; the stack is the user's current pipeline.
-The chrome and the pipeline runtime are shipped; the tool catalog — which tools are shipped, which are planned, with their cards' icon, name, description, and example — lives in [`tools.md`](tools.md).
-Chaining extensions and other planned gallery work are tracked in [`planned/tools.md`](planned/tools.md).
+Tools live in two places: an **index** that drops down from the pinned tool bar, and the **tool stack** beneath that bar.
+The index is browseable; the stack is the user's current pipeline.
+The chrome and the pipeline runtime are shipped; the tool catalog — which tools are shipped, which are planned, with their icon, name, description, and example — lives in [`tools.md`](tools.md).
+Chaining extensions and other planned tool work are tracked in [`planned/tools.md`](planned/tools.md).
 Tool output lands in the entries table (§ Entries table) as **chain rows** ([`pipeline.md`](pipeline.md) § *The chain-row model*) — or, with a group tool in the stack, as **group rows** ([`pipeline.md`](pipeline.md) § *The group-row model*).
 
 **Single catalog drives every surface.**
-Each tool is one record in `TOOLS` (`name`, `icon`, `category`, `desc`, `example`, `params`, `kind`, `input`, `output`, a `run` for filter/transform tools or a `group` for group tools, optional `tagline` (an italic second line on the card) / `glyph` / `findReplace` / `replaceName` / `prepare`); gallery section ordering comes from a parallel `TOOL_CATEGORIES` list.
-Gallery cards, stack-row labels, and the search bar's `Search` label all render the inline icon-and-name pair through the shared `buildToolLabelHTML` helper.
+Each tool is one record in `TOOLS` (`name`, `icon`, `category`, `desc`, optional `details`, `keywords`, `examples`, `params`, `kind`, `input`, `output`, a `run` for filter/transform tools or a `group` for group tools, optional `glyph` / `findReplace` / `replaceName` / `prepare`); categories come in the order of a parallel `TOOL_CATEGORIES` list, and each category's tools in the order of `TOOLS`.
+Index names, favorites, stack-row labels, and the search bar's `Search` label all render the inline icon-and-name pair through the shared `buildToolLabelHTML` helper.
 Adding a tool means adding one entry — every surface that names tools picks it up — and the helper guarantees the icon-and-name pair looks identical wherever it appears.
 
-**Clicking a gallery card appends that tool** to the end of the user stack — one click target, the whole card.
-The first click on an empty stack starts a one-tool pipeline; each later click chains another tool onto the end.
-To swap tools, remove a row via its `✕` and click a fresh card.
+**The index is a list of names with one card.**
+Every tool's name sits under its category in columns, all visible at once on a desktop, and a detail card beside them describes one tool: what it does, examples, and buttons to add it.
+Names alone keep a catalog of dozens scannable, and a single card has room to explain a tool properly.
+Hovering a name previews its card, clicking selects it, and leaving the names returns to the selection.
+**Add** appends the tool to the end of the user stack and closes the index; double-clicking a name does the same.
+**Show all groups** adds it already in all-mode ([`pipeline.md`](pipeline.md) § *The group-row model*).
+On a phone the index fills the window below the tool bar, edge to edge; its names run in two columns and it opens without a card; tapping a name brings one up along the bottom edge, slimmed to one line of buttons, the description, and one example.
+The card is fixed to the window, so it holds still while the names or the page scroll; in an iOS rubber-band bounce Safari moves even fixed elements, so it travels with the page.
 
-**Gallery layout — a packed flow of category spines.**
-The full catalog lives in a drawer that expands from the featured strip (at rest: a handful of featured tools plus a `+N more` tile; the tile, the tool search, or `Alt-T` opens it).
-Inside, cards pack wall-to-wall as a wrapping flex flow rather than a grid of full-width category sections — the old layout spent a label row plus a half-empty card row on every category, waste that only compounds as the catalog grows toward ~50 tools.
-Each category's run opens with a vertical **spine** (`.gallery-cat-chip`): a color pill standing a card tall, its name reading bottom-to-top (`writing-mode: vertical-rl` plus a 180° turn — the universally-supported way to get upward-reading text, where `sideways-lr` is Firefox-only).
-Cards stay neutral; an earlier pass tinting every card by category read as a rainbow, so the color lives on the spine alone.
-Spine colors are the **shared highlight palette** (`--hl0..8`), the same nine the search-match marks cycle through (retuning a hue moves both surfaces).
-A category takes its color by position — `hl-cat-${i % HL_COLORS}` over `TOOL_CATEGORIES`, so reordering or adding a category reassigns colors with no per-category CSS — and because the palette isn't in spectral order, neighbors hop disjointly around the wheel like cycling search hits instead of blending into a gradient.
-Each spine is bound to its first card inside a `.gallery-cat-group` so a wrap can never strand it alone at a row's end.
-Cards are **fixed-width**, not flex-grown: grow-to-fill only earns a flush right edge in the narrow band where the per-card width beats the cap, which it rarely does, so fixed width gives the same look with perfectly uniform widths.
-Categories are separated by a *trailing* margin on whatever precedes a group (`:has(+ .gallery-cat-group)`) — a seam that widens mid-row and collapses to harmless slack when a category wraps to a row's start, where a leading margin would instead indent the wrapped group.
+The index ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) opens from the Tools button, `Alt-T`, or `Ctrl/Cmd+K`, in place, without scrolling the page.
+Its find box filters by dimming rather than removing, so the names never move.
+A phone lists only the matches instead, and puts the card away while the find box has focus, since an on-screen keyboard leaves room for a few names at most; tapping a match drops the keyboard and brings its card back.
+Focus stays in that box, a combobox over a listbox of names, and the arrow keys move the selection: up and down through the names, left and right between columns, Home and End to the ends.
+Once there's text in the box, left, right, Home, and End go back to moving its caret, and up and down visit only the matches.
+Enter adds the selected tool, Tab moves on to the card's buttons, and tabbing past them closes the index.
+`findTools` ([`engine/tool-finder.js`](../site/src/engine/tool-finder.js)) matches names first; when none match it reads the query as a description, against each tool's `keywords`, `desc`, and category, so `acronym` finds Initialisms.
+
+**Examples are hand-picked data.**
+A tool's `examples` are literal text with the highlights written in ([`engine/tool-examples.js`](../site/src/engine/tool-examples.js) has the notation).
+Computing them live from the user's list would compete for the one pipeline worker and its caches, with the phonetic tools waiting on their dictionaries, and would pick duller ones.
+A unit test runs every example through its tool, so one can't drift from what the tool does.
+
+**Favorites live on the tool bar.**
+A star on the detail card adds the tool to the bar, in the order starred, and marks its name in the index without moving it.
+Clicking a favorite adds the tool with no further step.
+The bar starts with `FEATURED_TOOLS`, and nothing is stored until the user changes a star, so anyone who never has follows that list as it changes.
+From then on the `favoriteTools` localStorage key holds their whole list of slugs ([`data/favorites.js`](../site/src/data/favorites.js)); slugs the page doesn't know are skipped but kept, since lab pages share the key and have tools of their own.
 
 **The search bar is always present; user tools sit above it.**
 `#tool-stack` always exists, holding at least the permanent Search bar as its last row.
@@ -205,8 +218,8 @@ Both `.tool-row` and `.search-bar` are flat CSS grids with the same shape — dr
 The search bar holds nothing but the search inputs: pattern, the match-mode control, and (when expanded) the replace input.
 Score range and sort are view-config and live in the stats bar below, not on the search row.
 The pattern, replace, and match-mode state live in that row's `params`, like any tool row.
-`search` is also a normal gallery card, so a user can add extra Search rows above the bar.
-Search has no special-case input builder: every Search surface — the permanent bar and gallery-added Search rows — draws its inputs through `buildToolRowPartsHTML` / `buildParamHTML`, the one generic renderer every tool's params use, wired by delegated `data-row`/`data-key`.
+`search` is also in the index, so a user can add extra Search rows above the bar.
+Search has no special-case input builder: every Search surface — the permanent bar and added Search rows — draws its inputs through `buildToolRowPartsHTML` / `buildParamHTML`, the one generic renderer every tool's params use, wired by delegated `data-row`/`data-key`.
 Search carries a `replace` param like Regex (see *The find/replace widget*), so a Search row expands from a filter into a search-and-replace transform.
 Folding search into the pipeline — rather than running it as a scroller-side filter outside the stack — makes it compose like any tool and lets the unification pass see search highlights ([`pipeline.md`](pipeline.md) § *Symmetric unification*).
 
@@ -298,13 +311,13 @@ The rescore editor isn't reached by `mountPanel`/`rerenderRows`, so its `renderD
 Each input keeps a short `title` — a field label, or the filter's `Alt-C` shortcut — and leaves the syntax to the cheat sheet, exactly as the search bar pairs its cheat sheet with a `Search (Alt-S)` title.
 The popover is interactive — a `mousedown`-preventDefault keeps the anchored input focused — so a click on the footer link lands instead of blurring the input and dismissing the popover first.
 
-**Hovering a gallery card shows an insertion cursor.**
+**Hovering a favorite shows an insertion cursor.**
 A `.tool-stack-cursor` — an accent caret-and-line — appears at the seam where the click will drop the new tool: between the last user tool row and the permanent Search bar, or at the top of the stack when there are no user tools yet.
 It's parented in the Search bar, absolutely positioned so it adds no height, and removed on mouseleave.
 A freshly added row gets a one-shot `.flash` accent pulse; `rerenderRows` rebuilds the user rows on every mutation, so the new row's element is always fresh.
 
 **The new-tools reveal.**
-When a boot finds tools the visitor hasn't seen, a full-screen overlay (`NewToolsReveal`, [`ui/new-tools-reveal.js`](../site/src/ui/new-tools-reveal.js)) opens a treasure chest and flies their gallery cards out, then into the featured strip on dismiss.
+When a boot finds tools the visitor hasn't seen, a full-screen overlay (`NewToolsReveal`, [`ui/new-tools-reveal.js`](../site/src/ui/new-tools-reveal.js)) opens a treasure chest and flies a card for each one out, then into the Tools button on dismiss.
 The seen set is the `seenTools` localStorage key, a list of tool slugs ([`data/new-tools.js`](../site/src/data/new-tools.js)); `pendingNewTools` returns the catalog slugs missing from it and the reveal marks them seen.
 A first boot seeds the key: a brand-new visitor with the whole catalog, so nothing is revealed, and a returning visitor from before the reveal shipped (one with the `returningVisitor` key) with `RETURNING_BASELINE`.
 That baseline is a frozen, hand-written slug list — the catalog as of the release before the reveal — not `Object.keys(TOOLS)`, which would fold every tool added since into the baseline and never reveal it.
@@ -662,6 +675,7 @@ Inserting a sound adds a space when it would otherwise run into the sound before
 
 **The panel never covers the box.**
 It sits flush against the box's top or bottom edge, preferring the top, since below it would sit over the results and the entries table's sort headers.
+The first few tool rows sit too near the window's top for a whole cheat sheet, so there it goes below.
 It's placed only where it fits whole on screen (`fitPopover`), measured against the visual viewport so an on-screen keyboard counts as off screen.
 When the whole panel fits on neither side, it drops the cheat sheet; when that still doesn't fit, or there's nothing but the cheat sheet to show, it hides until there's room again.
 It's never capped to a height with a scrollbar: a scrolled sliver is hard to use on a touch screen, and errors and fixes matter more than the cheat sheet.
@@ -1032,12 +1046,12 @@ The header `?` button opens the **Help** dialog (`FaqDialog`) directly — there
 It is one scrollable dialog that gathers everything help-shaped:
 
 - An **FAQ** of collapsible (`<details>`) questions grouped into sections, content authored inline in the module (it can't be sourced from `docs/`: dev serves the raw module graph and `docs/` sits outside `site/`).
-- A couple of small **diagrams** embedded in the relevant answers — the source wordlists merging into All Wordlists (with the live merged count), and the browser ⇄ file ⇄ construction-software sync bridge — plus a featured-tools strip, all rendered at open time from the live catalog.
+- A couple of small **diagrams** embedded in the relevant answers — the source wordlists merging into All Wordlists (with the live merged count), and the browser ⇄ file ⇄ construction-software sync bridge — plus the tool bar, all rendered at open time from the live catalog.
 - A **screenshot walkthrough** for wiring the two synced files into Ingrid, the far half of disk sync that Grawlix can't do for the user: the Grawlix-side syncs, then Ingrid's Word Lists pane, Personal List, and its diacritics/punctuation options.
   Its two PNGs under `site/img/` are the only screenshots in the app.
   Ingrid is covered because it reloads a changed file on its own, which is what makes the round trip feel live; Crossfire and Crossword Compiler read the same files behind a manual refresh and get a closing sentence, not their own walkthrough.
   Stripping accents and punctuation is advised **in Ingrid** rather than via Grawlix's Output format, so the files on disk stay rich — and because the two-way My Edits file is written as-is regardless ([`wordlists.md`](wordlists.md) § *Output format*), leaving no other place to do it.
-- An **Acknowledgements** question (folded into the first section) crediting the third-party wordlist authors (rendered from the publisher catalog, minus John's own list) and Wordlisted, whose search catalog charted much of the tool gallery.
+- An **Acknowledgements** question (folded into the first section) crediting the third-party wordlist authors (rendered from the publisher catalog, minus John's own list) and Wordlisted, whose search catalog charted much of the tool catalog.
   The fuller, maintainer-facing license inventory (third-party deps, wordlist terms, verbatim MIT texts for the bundled icons) lives in [`THIRD-PARTY-NOTICES`](../THIRD-PARTY-NOTICES) at the repo root, kept there deliberately and not shipped with the deployed site.
 
 Help is **deep-linkable at the `#/help` hash**, and every individual answer at `#/help/<slug>`: the `?` button sets the bare hash, a boot/hashchange sync (in `actions`) opens or closes the dialog to match, a slug expands that one `<details>` and scrolls it into view, and closing strips the hash (`history.replaceState`).
@@ -1397,7 +1411,7 @@ Existing users notice nothing.
 A lab page is an unlisted copy of the app at `/lab/<name>/` that adds its own tools, for sharing an experiment with a few people.
 Each lab is a directory `site/lab/<name>/`:
 
-- `tools.js` registers the lab's tools with `registerTools` and adds a Lab category to the gallery.
+- `tools.js` registers the lab's tools with `registerTools` and adds a Lab category to the index.
 - `main.js` imports `tools.js`, then calls `boot()` with the lab's own worker and the site root.
 - `worker.js` imports `tools.js`, then `src/engine/worker.js`, so the worker's catalog holds the tools too.
 - The tool modules.

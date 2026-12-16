@@ -2,7 +2,7 @@
 
 // ─── Test-only tools ─────────────────────────────────────────────────────────
 //
-// Installed by test hooks only: listing them in tools.js would put them in the gallery.
+// Installed by test hooks only: listing them in tools.js would put them in the tool index.
 
 import { registerTools } from './tools.js';
 import { bestRowForNorm } from './corpus.js';
@@ -11,8 +11,8 @@ import { bestRowForNorm } from './corpus.js';
 // mid-stream (the seed `zzX` yields `X` under Z; `X` itself yields nothing, so it
 // appears once). Make it norm-ordered and the anchor-repair spec tests nothing.
 const late_twin = {
-  name: 'Late twin', icon: '🧪', category: 'transform',
-  desc: 'Test fixture', example: 'zzapple → apple',
+  name: 'Late twin', icon: '🧪', category: 'transforms',
+  desc: 'Test fixture',
   params: [{ key: 'mark' }],
   kind: 'transform', input: 'hidden',
   output: params => (params.mark ? 'highlight' : 'plain'),
@@ -31,8 +31,8 @@ const late_twin = {
 // glyph-less, which no shipped input-showing transform is, or the atom-count spec
 // tests nothing.
 const echo = {
-  name: 'Echo', icon: '🧪', category: 'transform',
-  desc: 'Test fixture', example: 'stop → stop, pots',
+  name: 'Echo', icon: '🧪', category: 'transforms',
+  desc: 'Test fixture',
   params: [],
   kind: 'transform', input: 'plain', output: 'plain',
   run(entry, params, wordlist) {
@@ -47,8 +47,8 @@ const echo = {
 const groupKey = entry => /\d$/.test(entry) ? entry.replace(/\d+$/, '') : null;
 
 const prefix_group = {
-  name: 'Prefix group', icon: '🧪', category: 'transform',
-  desc: 'Test fixture', example: 'ab001, ab002 → ab',
+  name: 'Prefix group', icon: '🧪', category: 'transforms',
+  desc: 'Test fixture',
   params: [],
   kind: 'filter', input: 'plain', output: 'plain',
   run: entry => groupKey(entry) !== null,
@@ -76,8 +76,8 @@ const parsePairs = text => {
 };
 
 const pair_map = {
-  name: 'Pair map', icon: '🧪', category: 'transform',
-  desc: 'Test fixture', example: 'spark>park',
+  name: 'Pair map', icon: '🧪', category: 'transforms',
+  desc: 'Test fixture',
   params: [{ key: 'pairs' }, { key: 'input' }],
   kind: 'transform', glyph: () => '→',
   input: params => params.input || 'plain', output: 'plain',
@@ -94,8 +94,8 @@ const pair_map = {
 // entry, which needs the pronunciation assets. Each row costs a little work, or a
 // scan fits in one yield and never streams more than one batch.
 const leading = {
-  name: 'Leading', icon: '🧪', category: 'transform',
-  desc: 'Test fixture', example: 'lead: houses',
+  name: 'Leading', icon: '🧪', category: 'transforms',
+  desc: 'Test fixture',
   params: [{ key: 'lead' }],
   kind: 'filter', input: 'plain', output: 'plain',
   run(entry) {
@@ -110,8 +110,8 @@ const leading = {
 // everything otherwise, so a spec "fixes" it by clearing the param.
 const THROWS_MESSAGE = 'deliberate test failure';
 const throws = {
-  name: 'Throws', icon: '🧪', category: 'transform',
-  desc: 'Test fixture', example: 'at: run',
+  name: 'Throws', icon: '🧪', category: 'transforms',
+  desc: 'Test fixture',
   params: [{ key: 'at' }],
   kind: 'filter', input: 'plain', output: 'plain',
   prepare(params) {
@@ -133,8 +133,8 @@ let holdOpen = true;
 export function releaseFixtureHold() { holdOpen = true; }
 
 const held_pairs = {
-  name: 'Held pairs', icon: '🧪', category: 'pairs',
-  desc: 'Test fixture', example: 'stop + pots',
+  name: 'Held pairs', icon: '🧪', category: 'lookalikes',
+  desc: 'Test fixture',
   params: [{ key: 'hold' }],
   kind: 'tuple',
   isInert: () => false,

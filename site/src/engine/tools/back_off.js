@@ -3,9 +3,18 @@
 import { makeAffixTool } from './affix.js';
 
 export default makeAffixTool({
-  name: 'Back off', icon: '🍑', category: 'side',
+  name: 'Back off', icon: '🍑', category: 'transforms',
   desc: 'Remove letters from the back',
-  example: 'party → part',
+  details: 'Give a suffix, or ??? for any three letters. Flip it to Back on to add letters.',
+  keywords: 'curtail suffix last remove end back',
+  examples: [
+    { in: 'death star[-:e]', out: ['Death Star'] },
+    { in: 'Fear Factor[-:y]', out: ['Fear Factor'] },
+    { in: 'weather van[-:e]', out: ['weather van'] },
+    { in: 'open-heart[-:h]', out: ['open-heart'] },
+    { in: 'patter son[-:g]', out: ['Patterson'] },
+    { in: 'big ten[-:t]', out: ['Big Ten'] },
+  ],
   reverseName: 'Back on', reverseSlug: 'back_on',
   side: 'back',
 });

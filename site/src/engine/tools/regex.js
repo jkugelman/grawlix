@@ -37,9 +37,14 @@ function build(params, spacing) {
 }
 
 export default {
-  name: 'Regex', icon: '🔮', category: 'search',
+  name: 'Regex', icon: '🔮', category: 'patterns',
   desc: 'Search (and replace) with regular expressions',
-  example: 'un.+ed · c.{2,4}t',
+  details: 'For when wildcards run out. Any JavaScript regular expression works, and the replace box accepts $1-style references.',
+  keywords: 'regular expression pattern advanced',
+  examples: [
+    { in: 'un.+ed', out: ['r[un] ragg[1:ed]', 'cr[un]ch th[1:e d]ata', '[un]encrypt[1:ed]'] },
+    { in: 'c.{2,4}t', out: ['cou[c]h for[1:t]', 'De[c]k [1:t]he Halls', 'ba[c]k ta[1:t]'] },
+  ],
   findReplace: true,
   params: [
     { key: 'pattern', raw: true, placeholder: 'pattern', assist: 'regex' },

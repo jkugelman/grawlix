@@ -19,7 +19,7 @@ async function addRebusFixture(page) {
 
 const rebusRow = page => page.locator('.tool-row', { has: page.locator('.rebus-pairs') });
 
-test('adding Rebus from the gallery shows one empty pair', async ({ page }) => {
+test('adding Rebus from the index shows one empty pair', async ({ page }) => {
   await gotoApp(page);
   await addRebusFixture(page);
   await addTool(page, 'rebus');

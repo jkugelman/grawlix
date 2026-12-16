@@ -40,9 +40,17 @@ function matchSpans(globalRe, text) {
 }
 
 export default {
-  name: 'Rebus', icon: '🚌', category: 'rebus',
+  name: 'Rebus', icon: '🚌', category: 'transforms',
   desc: 'Squeeze a letter string into one rebus cell',
-  example: 'I\'m busy → I\'m Ⓑy',
+  details: 'Give a string and a symbol. Add more pairs to swap several strings at once.',
+  keywords: 'symbol square circled cram',
+  examples: [
+    { in: "I'm [bus]y", out: ["I'm [Ⓑ]y"] },
+    { in: '[bus]y signal', out: ['[Ⓑ]y signal'] },
+    { in: 'has no [bus]iness', out: ['has no [Ⓑ]iness'] },
+    { in: 'Ghost[bus]ter', out: ['Ghost[Ⓑ]ter'] },
+    { in: 'door[bus]ter deals', out: ['door[Ⓑ]ter deals'] },
+  ],
   params: [
     { key: 'string', placeholder: 'letters', repeat: true, norm: true },
     { key: 'symbol', placeholder: 'symbol', repeat: true, raw: true },

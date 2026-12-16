@@ -2,7 +2,7 @@
 
 import { TOOLS } from '../engine/tools.js';
 import { unseenToolSlugs } from '../engine/new-tools.js';
-import { lsLoad, lsSave } from './storage.js';
+import { lsLoadArray, lsSave } from './storage.js';
 
 const KEY = 'seenTools';
 
@@ -18,16 +18,9 @@ export const RETURNING_BASELINE = [
   'space_out', 'search', 'regex', 'initialisms', 'head_off', 'back_off', 'rebus',
 ];
 
-function readSeen() {
-  try {
-    const v = JSON.parse(lsLoad(KEY));
-    return Array.isArray(v) ? v : null;
-  } catch { return null; }
-}
-
 export function pendingNewTools(isReturning) {
   const all = Object.keys(TOOLS);
-  const seen = readSeen();
+  const seen = lsLoadArray(KEY);
   // Seed on first boot; without it a brand-new visitor gets the whole catalog
   // dumped on them — a regression only first-time visitors would ever hit.
   if (seen === null) {
@@ -39,6 +32,6 @@ export function pendingNewTools(isReturning) {
 }
 
 export function markToolsSeen(slugs) {
-  const seen = readSeen() ?? [];
+  const seen = lsLoadArray(KEY) ?? [];
   lsSave(KEY, JSON.stringify([...new Set([...seen, ...slugs])]));
 }

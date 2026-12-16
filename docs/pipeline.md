@@ -1,7 +1,7 @@
 # Pipeline
 
 The pipeline turns the tool stack into the rows the entries table shows.
-The user builds a stack of tools in the gallery ([`design.md`](design.md) § *Tool gallery & stack*); the worker runs it over the selected corpus, streaming chain rows (one entry and the atoms each transform appended to it) or group rows (entries a group tool clustered under one key) back to main as they're found.
+The user builds a stack of tools from the index ([`design.md`](design.md) § *Tool index & stack*); the worker runs it over the selected corpus, streaming chain rows (one entry and the atoms each transform appended to it) or group rows (entries a group tool clustered under one key) back to main as they're found.
 This doc covers how a run executes, how it yields and is superseded, how results stream, how rows sort, and how matches are highlighted.
 The message contract between main and the worker is [`worker-protocol.md`](worker-protocol.md); the tool catalog is [`tools.md`](tools.md).
 
@@ -135,8 +135,8 @@ Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter 
 
 **All-mode is a flag on the stack row, not a separate tool.**
 A flat tool declares groupability by adding a `group: { key, columns }` sub-object — `key(entry)` returns the equivalence's canonical string — or an array of them, when one entry reads several ways (Rhymes' pronunciations, Dead center's cores) — and `columns` declares the per-group attributes that surface in the row.
-Two `✱` affordances drive it: a one-click button in each groupable card's top-right corner (calls `pick(key, { grouped: true })` to add the tool in all-mode in a single step), and a toggle anchored to the right of the row's input (flips `row.grouped` on an existing row in place).
-The two are wired to the same one-at-a-time rule, the same tooltip vocabulary, and the same state via `refreshGalleryActive` / `refreshOtherAllToggles`.
+Two controls drive it: **Show all groups** on the tool's card in the index (calls `ToolStack.add(key, { grouped: true })` to add the tool in all-mode in a single step), and a `✱` toggle anchored to the right of the row's input (flips `row.grouped` on an existing row in place).
+The two are wired to the same one-at-a-time rule, which `ToolStack.canAdd` answers for anything that adds a tool.
 `✱` means *run over all inputs* — usually, but not always, *group*.
 For a static-`kind` tool `row.kind()` promotes the grouped row to `'group'` and its `params` are ignored (its input is the whole upstream row set); a tool with a function `kind` decides instead, reading `row.grouped` — Caesar's `✱` is a `'group'` with no shift but a rotate-every-entry `'transform'` with one, so its Shift param stays live in all-mode to switch between them (and its `prepare` branches on `ctx.grouped`).
 The one-at-a-time rule still keys off the `✱` flag, not the resolved kind, so a Caesar transform-in-all-mode counts against it like any group.
@@ -144,10 +144,8 @@ URL representation: `?letter_bank=SPOT` is the flat tool; `?letter_bank&all` is 
 `all` is a reserved positional keyword — the decoder treats it as a flag on the preceding row when that row's tool declares a `group:` sub-object.
 
 **Why the input-anchored toggle.**
-A labeled "Grouped" button on the gallery card itself, deciding flat-vs-grouped at add time, would conflate *picking a tool* with *picking its operating mode*, and its absolute positioning overlaps long tool names on narrow cards.
-Instead there are two `✱` affordances pointing at the same concept: a small button in each groupable card's top-right corner (one-click "add this tool already in all-mode") and a toggle anchored at the right edge of the tool row's input (flip an existing flat row into all-mode, or back).
-Both wear the same `✱` symbol, both use the same tooltip vocabulary (*Show all values* / *Show one value* / *Already showing all values* / *Only one ✱ tool at a time*), and both gate on the one-at-a-time rule.
-The corner button gives the gallery that one-shot affordance without the alignment problem of a labeled button, while the in-row toggle handles the "I added this flat, now I want all values" path and serves as the live state indicator.
+All-mode has two ways in: **Show all groups** on the tool's card in the index, which adds the tool already in all-mode, and a `✱` toggle anchored at the right edge of the tool row's input, which flips an existing row into all-mode or back and serves as the live state indicator.
+Both gate on the one-at-a-time rule and explain a refusal with the same tooltip (*Only one ✱ tool at a time*).
 When the row is in all-mode the `✱` toggle turns accent-colored, and the input clears, takes a `var(--surface)` disabled-style background, shows an accent-colored `all` placeholder, and `pointer-events` go to none — the field still reads as a text box but is clearly inert until toggled off.
 The user's typed value is preserved in `row.params` across the toggle and restored on exit.
 
@@ -205,7 +203,7 @@ This is the one spot flat and grouped diverge — a filter trims per *chain* whe
 
 **Group-only tools.**
 A tool whose static `kind` is `'group'` (Stress shift) has no flat mode, so it shows no `✱` affordance (`hasAllToggle`) and takes no typed input; its params, if any, configure the grouping.
-`makeToolRow` marks its rows `grouped` unconditionally, which keeps every one-at-a-time gate that reads `row.grouped` working unchanged: the gallery greys its card while another `✱` row is active, adding it is refused, and the URL decoder drops it past the first group row.
+`makeToolRow` marks its rows `grouped` unconditionally, which keeps every one-at-a-time gate that reads `row.grouped` working unchanged: the index and tool bar grey it out while another `✱` row is active, adding it is refused, and the URL decoder drops it past the first group row.
 Its URL carries no `all`, since the slug alone means grouped (`?stress_shift=homophones`).
 
 **At most one group tool per pipeline.**
@@ -296,7 +294,7 @@ A second bar: the input has to be a direction-independent *parameter* (the affix
 A count is just N `?`s, so "remove N letters" and "remove the string *can*" are one operation over a `buildSearchPattern` argument — `can`, `???`, `c??`, `*`, `[bpt]`, `@`.
 Cut matches the pattern against the front (or back) segment, removes it, and keeps the remainder if it is an entry; a `*` makes cut multivalued (several prefix lengths match).
 The reverse — growing the word — builds a reverse index over the corpus once in `prepare`, each word keyed by the entry it would grow *from*, so `run` is an O(1) lookup, with `*` the heavy path (every split, not one fixed length).
-So counts and affixes, cut or grown, fit in **two** cards (Head off ⇄ Head on, Back off ⇄ Back on), the reduce-the-gallery goal.
+So counts and affixes, cut or grown, fit in **two** cards (Head off ⇄ Head on, Back off ⇄ Back on), which keeps the index short.
 Back off keeps the plural→singular skip for a wildcard cut but not a literal `s` (the user asked for that character).
 There is no default pattern — an empty Head off is inert, like Search.
 
@@ -310,7 +308,7 @@ The retired pre-rename slugs live on as decode aliases — the count keys `behea
 ## Cooperative runtime — supersession and yielding
 
 `runPipeline(stack, sort)` ([`ui/tool-stack.js`](../site/src/ui/tool-stack.js)) hands the stack to the worker client (`runOnWorker`, [`ui/pipeline-worker.js`](../site/src/ui/pipeline-worker.js)), which posts a `run` message, and drives the slow-run indicator around it.
-Refresh sites (keystroke in a tool input or the search bar, view entry, gallery click) call it fire-and-forget.
+Refresh sites (keystroke in a tool input or the search bar, view entry, adding a tool) call it fire-and-forget.
 The promise resolves to the materialized result, to `{ aborted: true }` when a newer run superseded it, or to `{ errored: true, rows: [] }` on a tool error; a caller that sees `aborted` drops the result silently.
 
 **Supersession.**
@@ -703,7 +701,7 @@ A slot atom whose tool matched without producing any ranges holds `[]`, not `nul
 Each highlighting tool annotates its *own* atom — a search its same-word atom, a transform its input-mark atom (Head off's struck-through `removed` letters, Regex-replace's matched capture groups) or its output atom — so highlights from different tools never share an atom and never need merging.
 Tools emit those atoms unconditionally; `unify`'s `collapseRepeatAtoms` then folds adjacent same-word atoms together, **unless both are highlight slots** — that's the rule that collapses the originator into the first search yet leaves three searches as three distinct atoms.
 Keying the fold on slot-ness (`highlights !== null`) rather than on a non-empty array is what keeps a row's atom count equal to `currentAtomCount`'s static prediction even when a tool highlights only conditionally — a wildcard-only search matches every entry but produces no ranges, and its `[]`-holding atom must still count.
-Search is a tool, so its hits are baked into the chain like any tool's — `buildSearchPattern` exposes a `searchRanges(text)` function returning `search:N` records (one per matched literal run of the query — see *Literal-run highlighting* — the `N` cycling through the shared highlight palette — the same `--hl*` colors the tool gallery's category spines use); transforms like Head off emit `removed` ranges.
+Search is a tool, so its hits are baked into the chain like any tool's — `buildSearchPattern` exposes a `searchRanges(text)` function returning `search:N` records (one per matched literal run of the query — see *Literal-run highlighting* — the `N` cycling through the shared highlight palette); transforms like Head off emit `removed` ranges.
 `renderHighlightedText(text, ranges)` walks an atom's merged-and-sorted ranges once, emitting `<mark class="search-match search-match-N">` for `search:N` kinds and `<span class="hl-<kind>">` for tool kinds.
 
 **Literal-run highlighting.**

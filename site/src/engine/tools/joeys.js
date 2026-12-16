@@ -1,9 +1,14 @@
 'use strict';
 
 export default {
-  name: 'Joeys', icon: '🍼', category: 'pairs',
+  name: 'Joeys', icon: '🍼', category: 'hidden',
   desc: 'Words contained in the input spread out',
-  example: 'major key → joey',
+  details: 'The reverse of Kangaroos: start with the long entry and see what it carries.',
+  keywords: 'contained subsequence kangaroo inside',
+  examples: [
+    { in: 'major key', out: ['joey', 'Mork', 'Mary'] },
+    { in: "joke's on you", out: ['joey', 'Jen', 'Ken'] },
+  ],
   params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
   isInert: params => !params.entry,

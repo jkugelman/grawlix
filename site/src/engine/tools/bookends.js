@@ -14,9 +14,13 @@ export function bookendSplits(entry, word) {
 }
 
 export default {
-  name: 'Bookends', icon: '📚', category: 'side',
+  name: 'Bookends', icon: '📚', category: 'hidden',
   desc: 'Word split across both ends',
-  example: 'book → Babadook',
+  details: 'The first part of your word opens the entry and the rest closes it.',
+  keywords: 'split outside edges ends wrap',
+  examples: [
+    { in: 'book', out: ['[B]abad[ook]', '[b]abbling br[ook]', '[boo]tlic[k]', '[b][?:o]at h[?:o][ok]', '[boo]ster pac[k]'] },
+  ],
   params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'highlight', output: 'plain',
   isInert: params => (params.entry || '').length < 2,

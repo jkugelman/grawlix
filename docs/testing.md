@@ -312,11 +312,12 @@ Keep a literal `'Control'` only where a test deliberately enumerates one modifie
 
 ### Per-tool specs live in the unit tier
 
-Every gallery tool gets its own spec under `tests/unit/tools/`, named for the tool's key in `TOOLS` — `tests/unit/tools/<tool>.test.js`.
+Every tool gets its own spec under `tests/unit/tools/`, named for the tool's key in `TOOLS` — `tests/unit/tools/<tool>.test.js`.
 The shared [`harness.js`](../tests/unit/tools/harness.js) builds a merged wordlist from a compact fixture (a string is the entry; an object carries `score`/`comment`/`display`) and runs the tool through the real exported `executePipeline`, so the spec asserts that tool's *own* contract — params, filter / transform / group behavior, the inert cases, and highlight ranges — exactly as the app produces them, no browser.
 `visible(fixture, stack)` returns the words per row (mirroring `getVisibleEntries` — a lone word is a string, a chain an array), `groups(...)` the grouped projection (seeds, count, anchor), and `highlightTexts(atom)` the marked substrings.
 The existing files (`anagrams.test.js`, `head_off.test.js`, `search.test.js`) are the template.
 **When you add a tool to `TOOLS`, add its unit spec.**
+[`tool-examples.test.js`](../tests/unit/tool-examples.test.js) also runs each tool on its own index examples; a phonetic example needs its words' pronunciations in [`fixtures/example-words.dict`](../tests/unit/fixtures/example-words.dict).
 
 Keep each file to the tool's own contract.
 Cross-tool *pipeline* mechanics — unification across tools, sort tiers, URL round-trips, the permanent search bar, atom truncation, popovers — stay in the browser-tier [`tests/browser/tools.spec.js`](../tests/browser/tools.spec.js), which drives the rendered DOM.
@@ -374,7 +375,7 @@ If you need to reproduce a webkit-shard failure locally, run CI's own image — 
 
 ## Fixture tools
 
-[`engine/fixture-tools.js`](../site/src/engine/fixture-tools.js) holds test-only tools, kept out of the catalog so they never reach the gallery or a URL.
+[`engine/fixture-tools.js`](../site/src/engine/fixture-tools.js) holds test-only tools, kept out of the catalog so they never reach the index or a URL.
 A browser spec installs them on main and in the worker with `__grawlixTest.installFixtureTools()`; a unit test imports `installFixtureTools` and calls it once at the top of its file.
 
 | Tool | Shape | For |

@@ -1,9 +1,13 @@
 'use strict';
 
 export default {
-  name: 'Supervocalics', icon: '🌈', category: 'letters',
+  name: 'Supervocalics', icon: '🌈', category: 'curiosities',
   desc: 'Each of A E I O U exactly once',
-  example: 'air quote · euphoria',
+  details: 'Tick And Y to ask for Y as well.',
+  keywords: 'vowels aeiou all five',
+  examples: [
+    { out: ['air quote', 'euphoria', "you're darn right", 'Puerto Ricans', 'oh, a wise guy', 'I dare you'] },
+  ],
   params: [
     { key: 'y', type: 'checkbox', label: 'And Y',
       title: 'Also require exactly one Y' },

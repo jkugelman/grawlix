@@ -28,6 +28,7 @@ import {
   buildEntriesTablePanelHTML, buildEntryHeadersHTML, onSortHeaderActivate,
 } from './entries-table.js';
 import { ToolStack, runPipeline } from './tool-stack.js';
+import { ToolIndex } from './tool-index.js';
 import { repositionAllHistogramRects } from './histogram-view.js';
 import { WordlistSelector } from './scope-selector.js';
 import { DiscoveryBanner } from './discovery-banner.js';
@@ -310,7 +311,7 @@ export function mountPanel(panel) {
     </div>
     ${buildEntriesTablePanelHTML()}
   `;
-  ToolStack.refreshGalleryActive();
+  ToolIndex.refresh();
   ToolStack.refreshRowMarks();
   repositionAllHistogramRects();
   createScroller();
@@ -324,6 +325,7 @@ export function mountPanel(panel) {
   const obs = stickyObserver();
   obs.disconnect();
   obs.observe(stickyStack);
+  obs.observe(document.getElementById('tool-bar'));
   // Delegate rather than bind the header cells directly: rebuildEntryHeaders
   // replaces them via outerHTML on every sort change, which would orphan a
   // direct listener after the first sort.
@@ -457,12 +459,14 @@ function syncStreamDots(bar, streaming) {
 }
 
 export function publishBarHeights() {
+  const bar = document.getElementById('tool-bar');
+  if (bar) document.documentElement.style.setProperty('--tool-bar-h', bar.offsetHeight + 'px');
   const stack = document.getElementById('tool-stack');
   if (stack) document.documentElement.style.setProperty('--tool-stack-h', stack.offsetHeight + 'px');
   const stats = document.getElementById('stats');
   if (stats) document.documentElement.style.setProperty('--stats-bar-h', stats.offsetHeight + 'px');
   const stickyStack = document.querySelector('#app .sticky-stack');
-  if (stickyStack) document.documentElement.style.setProperty('--sticky-stack-h', stickyStack.offsetHeight + 'px');
+  if (stickyStack) document.documentElement.style.setProperty('--pinned-h', (bar?.offsetHeight ?? 0) + stickyStack.offsetHeight + 'px');
 }
 // Lazily constructed: a sibling ui module (entries-table) imports this one, and
 // its node unit tests evaluate the module where ResizeObserver doesn't exist.

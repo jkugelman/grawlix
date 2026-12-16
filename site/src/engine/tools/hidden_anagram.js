@@ -13,9 +13,13 @@ function build(params, spacing) {
 }
 
 export default {
-  name: 'Hidden anagram', icon: '🫥', category: 'anagram',
+  name: 'Hidden anagram', icon: '🫥', category: 'hidden',
   desc: 'Anagrams hidden inside longer words',
-  example: 'inside → windiest',
+  details: 'Finds your letters in a solid run, in any order. Tick Spans words to require the run to cross a word break.',
+  keywords: 'contains scrambled inside',
+  examples: [
+    { in: 'inside', out: ['w[indies]t', 'call[ed in si]ck', 'road[side in]ns', 'sl[ides in]to', '[InDesi]gn', 'h[ides in] the shadows'] },
+  ],
   params: [{ placeholder: 'entry', norm: true }, SPAN_PARAM],
   kind: 'filter', input: 'highlight', output: 'plain',
   matchOn: 'both',

@@ -275,9 +275,13 @@ function shows(show, a, b) {
 }
 
 export default {
-  name: 'Stress shift', icon: '😅', category: 'phonetic',
+  name: 'Stress shift', icon: '😅', category: 'phonetics',
   desc: 'Same sounds, stress on another syllable',
-  example: 'into it · intuit',
+  details: 'It sweeps the list for groups that sound alike apart from where the stress falls.',
+  keywords: 'heteronym accent syllable pronunciation homophone',
+  examples: [
+    { out: ['[in]to [it] · in[tu]it', 'in a [sense] · [inn]ocence', "[turr]ets · Tour[ette's]", '[thor]ough · Thor[eau]'] },
+  ],
   assets: ['cmudict', 'cmuSupplement', 'unigrams'],
   params: [
     { key: 'show', type: 'segmented', default: 'homophones', label: 'Show',

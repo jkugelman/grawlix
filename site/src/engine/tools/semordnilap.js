@@ -3,9 +3,19 @@
 import { reverseString } from './shared.js';
 
 export default {
-  name: 'Semordnilap', icon: '⬅️', category: 'palindrome',
+  name: 'Semordnilap', icon: '⬅️', category: 'curiosities',
   desc: 'Reverse to get a different word',
-  example: 'stressed → desserts',
+  details: 'Every row pairs an entry with its reversal.',
+  keywords: 'reverse backwards mirror flip',
+  exampleArrow: '↔',
+  examples: [
+    { in: 'stressed', out: ['desserts'] },
+    { in: 'palindromes', out: ['semordnilap'] },
+    { in: 'Alucard', out: ['Dracula'] },
+    { in: 'Manet', out: ['ten a.m.'] },
+    { in: 'Obecalp', out: ['placebo'] },
+    { in: 'loots', out: ['stool'] },
+  ],
   params: [],
   kind: 'transform', input: 'plain', output: 'plain',
   glyph: () => '→',

@@ -23,9 +23,13 @@ const prepareFilter = (params, ctx) =>
   ({ target: params.word, spacing: spacingReader(ctx) });
 
 export default {
-  name: 'Initialisms', icon: '🔠', category: 'phrase',
+  name: 'Initialisms', icon: '🔠', category: 'phrases',
   desc: 'Starting letters spell a word',
-  example: 'hot → Helen of Troy',
+  details: 'Reads the first letter of each word. Show all groups every phrase by its initials.',
+  keywords: 'acronym first letters initials abbreviation',
+  examples: [
+    { in: 'hot', out: ['Helen of Troy', 'hang on tight', "hold one's tongue"] },
+  ],
   assets: ['unigrams'],
   params: [{ placeholder: 'word', norm: true }],
   kind: 'filter', input: 'highlight', output: 'plain',

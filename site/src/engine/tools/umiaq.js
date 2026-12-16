@@ -16,9 +16,14 @@ export function configureUmiaq({ maxResults } = {}) {
 }
 
 export default {
-  name: 'Umiaq', icon: '🛶', category: 'search',
+  name: 'Umiaq', icon: '🛶', category: 'patterns',
   desc: 'Advanced search with variables and constraints',
-  example: 'ABBA · AB;BA',
+  details: 'Capital letters stand for any run of letters, and the same capital always stands for the same run. A semicolon searches for two entries that share their variables.',
+  keywords: 'variables qat pairs swap constraints equation',
+  examples: [
+    { in: 'AB;BA', out: ['[A:age] [B:out] · [B:out][A:age]', '[A:dead] [B:drop] · [B:drop] [A:dead]', '[B:low]-[A:cal] · [A:cal][B:low]'] },
+    { in: 'ABBA', out: ['[A:de][B:mo] [B:mo][A:de]', '[A:you] [B:do], [B:do] [A:you]?', '[A:sh][B:e][B:e][A:sh]'] },
+  ],
   params: [
     { key: 'query', placeholder: 'AB;BA', assist: 'umiaq', raw: true },
   ],

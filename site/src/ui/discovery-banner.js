@@ -71,7 +71,7 @@ export const DiscoveryBanner = (() => {
     el = document.createElement('div');
     el.id = 'discovery-banner';
     el.hidden = true;
-    document.getElementById('featured-row').before(el);
+    document.getElementById('tool-bar').before(el);
 
     el.addEventListener('click', e => {
       if (e.target.closest('.discovery-banner-close')) {

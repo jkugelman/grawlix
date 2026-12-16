@@ -14,9 +14,14 @@ export function centeredCores(s) {
 }
 
 export default {
-  name: 'Dead center', icon: '🎯', category: 'side',
+  name: 'Dead center', icon: '🎯', category: 'hidden',
   desc: 'Input sits at the exact center of a longer word',
-  example: 'abe → alphabetize',
+  details: 'The same number of letters on each side of your word.',
+  keywords: 'middle heart core',
+  examples: [
+    { in: 'dead', out: ['Mau[de Ad]ams'] },
+    { in: 'abe', out: ['alph[abe]tize', 'gets [a be]ad on', 'pap[a be]ars'] },
+  ],
   params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'highlight', output: 'plain',
   isInert: params => !params.entry,

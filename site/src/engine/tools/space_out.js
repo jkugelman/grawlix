@@ -13,9 +13,15 @@ async function ensureCorpus() {
 }
 
 export default {
-  name: 'Space out', icon: '🌌', category: 'phrase',
+  name: 'Space out', icon: '🌌', category: 'phrases',
   desc: 'Guess at where spaces go in multi-word entries',
-  example: 'spaceout → space out',
+  details: 'One, Few and Many set how many readings each entry gets.',
+  keywords: 'spaces split segment words run together',
+  examples: [
+    { in: 'spaceout', out: ['space out'] },
+    { in: 'whatarip', out: ['what a rip'] },
+    { in: 'gotthestinkeye', out: ['got the stink eye'] },
+  ],
   assets: ['unigrams'],
   params: [
     { key: 'splits', label: 'Splits', type: 'range', default: 'few',

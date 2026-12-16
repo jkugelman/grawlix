@@ -1168,7 +1168,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   repaintActiveRow() { this._render(); }
 
   _stickyOffsetPx() {
-    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-stack-h')) || 0;
+    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pinned-h')) || 0;
   }
 
   _pageRows() {

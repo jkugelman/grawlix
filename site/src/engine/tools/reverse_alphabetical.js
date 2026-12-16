@@ -1,9 +1,13 @@
 'use strict';
 
 export default {
-  name: 'Reverse alphabetical', icon: '📉', category: 'letters',
+  name: 'Reverse alphabetical', icon: '📉', category: 'curiosities',
   desc: 'Letters in reverse alphabetical order',
-  example: 'spoofed · yuppie',
+  details: 'Repeated letters are fine.',
+  keywords: 'sorted descending backwards order',
+  examples: [
+    { out: ['spoofed', 'yuppie', 'spoon-feed', 'Wookiee', 'trolled', 'uff da'] },
+  ],
   params: [],
   kind: 'filter', input: 'plain', output: 'plain',
   run(entry) {

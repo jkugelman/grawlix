@@ -1,8 +1,8 @@
-# Tools (gallery & mining)
+# Tools (catalog & mining)
 
 ## Catalog
 
-The list of shipped and planned tools — with their cards' icon, name, description, and example — lives in [`../tools.md`](../tools.md).
+The list of shipped and planned tools — with their icon, name, description, and example — lives in [`../tools.md`](../tools.md).
 
 ## Capability families
 
@@ -64,12 +64,12 @@ And it's a coverage map: the family is a tidy grid with one planned tool sitting
 - **Custom JS tools.**
   Two paths:
   - *(a) Ephemeral.*
-    A "Custom" gallery card opens a code editor in its stack-row params; the run is the user's code.
+    A "Custom" tool opens a code editor in its stack-row params; the run is the user's code.
     No persistence beyond URL state — closing the tab loses it.
   - *(b) Registered.*
-    User-named custom tools show up as gallery cards alongside builtins, persisted to localStorage, optionally exportable as a JSON file.
+    User-named custom tools show up in the index alongside builtins, persisted to localStorage, optionally exportable as a JSON file.
     Heavier — needs naming, conflict handling, deletion, possibly versioning.
-    Sandboxing concerns (no rogue `fetch` to `localhost`, clear "user-loaded" badging in the gallery) belong here too.
+    Sandboxing concerns (no rogue `fetch` to `localhost`, clear "user-loaded" badging in the index) belong here too.
 
   Start with (a); it proves the API against real user code without committing to the registry surface.
   Move to (b) only if users surface "I keep retyping this."

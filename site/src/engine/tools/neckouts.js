@@ -3,9 +3,12 @@
 import { sortLetters } from './shared.js';
 
 export default {
-  name: 'Neckouts', icon: '🦒', category: 'halves',
+  name: 'Neckouts', icon: '🦒', category: 'curiosities',
   desc: 'Left and right halves are anagrams',
-  example: 'stuck one\'s neck out',
+  keywords: 'anagram halves balanced',
+  examples: [
+    { out: ["stuck one's neck out", 'demo mode', 'let it lie', 'intestines', 'legal age', 'teammate'] },
+  ],
   params: [],
   kind: 'filter', input: 'plain', output: 'plain',
   run(entry) {

@@ -49,7 +49,7 @@ Transforms, groups and tuples are not predicates; they produce chains, clusters 
 - **Overlaps.**
   `starts with` / `ends with` / quoted `" up"` duplicate Search's match modes, and `pattern:` competes with Umiaq's single-binding syntax.
 - **Discoverability.**
-  The gallery shows every tool with an icon and example; a text box shows nothing until typed into.
+  The index shows every tool with an icon and examples; a text box shows nothing until typed into.
 - **Complexity.**
   Grawlix already reads as complex next to Wordlisted, and some users have bounced off it.
   A query box could be gentler (one box) or harsher (syntax).
@@ -65,7 +65,7 @@ Transforms, groups and tuples are not predicates; they produce chains, clusters 
 - **C. One engine, separate surfaces.**
   A shared predicate library behind rescore rules and tools, with no UI change.
 - **D. A new tool** beside Search, Regex and Umiaq.
-  Lowest risk and one gallery card, as Umiaq arrived, but a fourth search dialect.
+  Lowest risk and one tool, as Umiaq arrived, but a fourth search dialect.
   It could prove the idea out before A.
 
 **Leaning A, on one condition: it must remove UI, not add it.**

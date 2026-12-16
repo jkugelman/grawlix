@@ -37,6 +37,7 @@ import { WordlistSelector } from './ui/scope-selector.js';
 import { HelpDialog } from './ui/dialogs/help.js';
 import { openUpdateSummaryDialog } from './ui/dialogs/update-summary.js';
 import { ToolStack, pipelineIdle } from './ui/tool-stack.js';
+import { ToolIndex } from './ui/tool-index.js';
 import { setDiceQuietMsForTest, dicePrerollViewForTest } from './ui/dice-preroll.js';
 import {
   pingWorker, runOnWorker, installWorkerFixtureToolsForTest, releaseWorkerFixtureHoldForTest, workerAssetStateForTest,
@@ -418,7 +419,7 @@ const __grawlixTest = {
 
   setUnigramCorpus: segmenterSetCorpus,
 
-  // Set the tool stack directly, bypassing gallery clicks. Routes
+  // Set the tool stack directly, bypassing the tool index. Routes
   // through the same path the URL parser uses (`ToolStack.setStack` +
   // `renderMergedDetail`), so tests exercise the executor with the
   // same plumbing the user does. Pass an array of `{tool, params, grouped?, invert?, reverse?}`.
@@ -428,7 +429,7 @@ const __grawlixTest = {
   async setStack(stack) {
     ToolStack.setStack(stack.filter(r => TOOLS[r.tool]).map(r => makeToolRow(r.tool, r.params || {}, !!r.grouped, !!r.invert, !!r.reverse)));
     const p = renderMergedDetail();
-    ToolStack.refreshGalleryActive();
+    ToolIndex.refresh();
     await p;
   },
 

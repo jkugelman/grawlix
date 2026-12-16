@@ -13,9 +13,13 @@ async function ensureDict() {
 }
 
 export default {
-  name: 'Rhymes', icon: '🎵', category: 'phonetic',
+  name: 'Rhymes', icon: '🎵', category: 'phonetics',
   desc: 'Rhyming words and phrases',
-  example: 'rhyme → climb, key lime',
+  details: 'Compares sounds, not spelling. Whole, Strict and Loose set how much has to match.',
+  keywords: 'sound poem ending phonetic',
+  examples: [
+    { in: 'rhyme', out: ['climb', 'key lime', 'wasted no time', 'cybercrime', 'street mime', 'naptime'] },
+  ],
   assets: ['cmudict', 'cmuSupplement', 'unigrams'],
   passes: [SPACING_PASS],
   params: [

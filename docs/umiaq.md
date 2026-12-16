@@ -300,7 +300,7 @@ What's left:
 
 **One polymorphic tool, escalating on the semicolon.**
 A query with no `;` is a per-word filter; a query with one or more `;` is a multi-word **tuple search**.
-The tool reads its own kind off the query's *structure* — `;` presence and pattern count — not a flag or toggle param, so one box escalates from filter to tuple search on its own rather than splitting the language across two gallery cards the user has to choose between.
+The tool reads its own kind off the query's *structure* — `;` presence and pattern count — not a flag or toggle param, so one box escalates from filter to tuple search on its own rather than splitting the language across two tools the user has to choose between.
 A single-binding query lands in the ordinary flat tier, indistinguishable from a search (for free); only the tuples need a new tier.
 
 **The box explains the query.**

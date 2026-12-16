@@ -3,9 +3,13 @@
 import { reverseString } from './shared.js';
 
 export default {
-  name: 'Palindromes', icon: '🪞', category: 'palindrome',
+  name: 'Palindromes', icon: '🪞', category: 'curiosities',
   desc: 'Read the same forwards and back',
-  example: 'racecar · kayak',
+  details: "Spaces and punctuation don't count.",
+  keywords: 'mirror reverse backwards symmetric',
+  examples: [
+    { out: ['racecar', 'kayak', 'I did, did I?', 'Aoxomoxoa', 'deified'] },
+  ],
   params: [],
   kind: 'filter', input: 'plain', output: 'plain',
   run(entry) { return entry === reverseString(entry); },

@@ -72,9 +72,15 @@ function toLanes(entry, at, dates, compounds) {
 }
 
 export default {
-  name: 'Double date', icon: '🥂', category: 'phrase',
+  name: 'Double date', icon: '🥂', category: 'phrases',
   desc: 'Two-word phrases where each word pairs with a partner',
-  example: 'ball + chain → fast food',
+  details: 'Type a partner for each word, or one for both. ⇄ puts it before or after its word.',
+  keywords: 'compound partner shared word before after common',
+  examples: [
+    { in: '…ball + …chain', out: ['[fast] [1:food]'] },
+    { in: 'blue… + blue…', out: ['[blood] [1:moon]'] },
+    { in: '…house', out: ['[green] [1:light]'] },
+  ],
   assets: ['unigrams'],
   params: [
     { key: 'first', placeholder: 'partner', norm: true },

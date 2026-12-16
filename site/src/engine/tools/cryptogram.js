@@ -16,9 +16,14 @@ export function patternKey(s) {
 }
 
 export default {
-  name: 'Cryptogram', icon: '🔐', category: 'cipher',
+  name: 'Cryptogram', icon: '🔐', category: 'lookalikes',
   desc: 'Same letter-pattern shape',
-  example: 'level · rotor',
+  details: 'Each entry could be the other under a simple substitution code.',
+  keywords: 'cipher substitution shape pattern code',
+  examples: [
+    { in: 'level', out: ['rotor', 'Xanax'] },
+    { in: 'Hong Kong', out: ['Tush Push', 'nope rope', 'roly-poly', 'real deal'] },
+  ],
   params: [{ placeholder: 'entry', norm: true }],
   kind: 'filter', input: 'plain', output: 'plain',
   prepare(params) { return patternKey(params.entry); },

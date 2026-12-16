@@ -36,7 +36,7 @@ For any feature work, redesign, brainstorming, or structural change — **not** 
 Adjacent docs may share screen real estate or constrain the answer; treat the topical index below as a checklist, not a suggestion.
 
 Design (each doc holds both the user-visible behavior of its area and the whys behind it; when shipping a user-facing change, update the doc that owns the area):
-- [`docs/design.md`](docs/design.md) — present-tense design + whys: shell, the single-screen app view, the tool gallery and the per-tool designs, entries table, URL state, code structure (the ES-module layering + dev/prod build), caches & reactivity, non-features.
+- [`docs/design.md`](docs/design.md) — present-tense design + whys: shell, the single-screen app view, the tool index and the per-tool designs, entries table, URL state, code structure (the ES-module layering + dev/prod build), caches & reactivity, non-features.
 - [`docs/pipeline.md`](docs/pipeline.md) — how a tool stack runs: the executor and per-row tool API, the chain-row and group-row models, the length filter, inversion, the cooperative runtime (supersession, yielding), streaming results and the prefix/result caches, symmetric unification, row display, sort axes per tier (including the family key), and the highlights pipeline.
   Read before touching the executor or a tool's `run`/`prepare`.
 - [`docs/wordlists.md`](docs/wordlists.md) — wordlist data and its management: scope (the selected wordlist is the corpus), the wordlist bar, the manage panel and its rescore/scoring editor, rich entries (`norm`/`display`) and merge semantics, disk sync, output format, fetching & updates, fetch status, rescore rules.
@@ -50,7 +50,7 @@ Design (each doc holds both the user-visible behavior of its area and the whys b
   Read before touching the worker boundary; keep it current in the same commit as any protocol change.
   The streaming invariant it enforces has its own section, *Streaming is authoritative*, below.
 - [`docs/migration.md`](docs/migration.md) — storage migration policy: every `SCHEMA_VERSION` bump registers a `MIGRATIONS` step that carries data forward; the reset prompt is the last-resort floor.
-- [`docs/tools.md`](docs/tools.md) — **single source of truth for the tool catalog**: every shipped and planned tool, with its card's icon, name, description, example, and implementation status.
+- [`docs/tools.md`](docs/tools.md) — **single source of truth for the tool catalog**: every shipped and planned tool, with its icon, name, description, example, and implementation status.
   `design.md` and `planned/tools.md` defer to it.
   Read before adding, renaming, or recategorizing any tool.
 - [`docs/umiaq.md`](docs/umiaq.md) — **single source of truth for the Umiaq dialect**: elements, variables, the *term* concept, constraints, the deliberate divergences from Qat/Umiaq, the Umiaq roadmap (implemented + planned, kept together on purpose), and how the tool runs (the tuple tier, its three search strategies, the memory ceiling).
@@ -64,11 +64,11 @@ Design (each doc holds both the user-visible behavior of its area and the whys b
   Read before editing `site/data/cmu-supplement.dict`.
 - [`docs/entry-panel.md`](docs/entry-panel.md) — the entry panel: opening and closing, the cross-wordlist provenance view, raw editing and the create-vs-rename planner, the Score combobox, the canonical-form rename hint, tiered loading, Related entries, and the Prev/Next walk.
   Read before touching `EntryPanel` or the edit planner.
-- [`docs/wordlisted.md`](docs/wordlisted.md) — reference catalogue of Wordlisted's search modes; source material for the tool gallery.
+- [`docs/wordlisted.md`](docs/wordlisted.md) — reference catalogue of Wordlisted's search modes; source material for the tool catalog.
 
 Plans (forward-looking, not yet shipped).
 `docs/planned/` is for plans that stay in version control for a while and aren't about to be implemented — it's the long-lived home for a standalone plan doc.
-- [`docs/planned/tools.md`](docs/planned/tools.md) — runtime support sequencing, gallery polish (category picker, search), result download, tool API extensions (indexed lookups, annotations, escape hatches), open questions.
+- [`docs/planned/tools.md`](docs/planned/tools.md) — runtime support sequencing, result download, tool API extensions (indexed lookups, annotations, escape hatches), open questions.
   The chain-row pipeline (executor, per-row tool API, symmetric unification, search-as-tool, per-atom-count sort, highlights) and the group-row model (group tools, group rows, the +N-more reveal) are shipped — see `pipeline.md`.
   The tool catalog itself lives in `docs/tools.md`.
 - [`docs/planned/editing.md`](docs/planned/editing.md) — entries-table editing, **forward-looking remainder only** (Phase 1 and the panel walk shipped → `design.md` § *Keyboard navigation & multi-select*).

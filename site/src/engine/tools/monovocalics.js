@@ -1,9 +1,12 @@
 'use strict';
 
 export default {
-  name: 'Monovocalics', icon: '👩‍🎤', category: 'letters',
+  name: 'Monovocalics', icon: '👩‍🎤', category: 'curiosities',
   desc: 'Only one distinct vowel',
-  example: 'too cool for school',
+  keywords: 'vowels single univocalic',
+  examples: [
+    { out: ["and that's a wrap", 'rendered speechless', 'fighting spirit', 'down to clown', 'Hulu Plus'] },
+  ],
   params: [],
   kind: 'filter', input: 'plain', output: 'plain',
   run(entry) {

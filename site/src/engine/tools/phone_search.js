@@ -297,9 +297,13 @@ function runReplace(display, prepared) {
 const build = (params, spacing) => ({ query: queryOf(params.entry || '', spacing), mode: matchModeOf(params), spacing });
 
 export default {
-  name: 'Phone search', icon: '📱', category: 'phonetic',
+  name: 'Phone search', icon: '📱', category: 'phonetics',
   desc: 'Search (and replace) by sound',
-  example: 'knee → honey, neon',
+  details: 'Type a word and find entries that contain its sound, however they spell it.',
+  keywords: 'sound phonetic pronunciation homophone audio',
+  examples: [
+    { in: 'knee', out: ['ho[ney]', '[ne]on', 'Anto[n] [E]go', 'o[n] [Ea]sy Street', 'ho[ney] bu[nny]', 'black swa[n] [e]vent'] },
+  ],
   assets: ['cmudict', 'cmuSupplement', 'unigrams'],
   passes: params => (isReplacing(params) ? [SPACING_PASS, INDEX_PASS] : [SPACING_PASS]),
   findReplace: true, replaceName: 'Phone replace',

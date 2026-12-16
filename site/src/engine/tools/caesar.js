@@ -32,9 +32,15 @@ function fixedShift(params) {
 }
 
 export default {
-  name: 'Caesar shift', icon: '🥗', category: 'cipher',
+  name: 'Caesar shift', icon: '🥗', category: 'transforms',
   desc: 'Shift each letter by n',
-  example: 'steeds → tuffet',
+  details: 'Slides every letter the same distance along the alphabet. Leave Shift blank to try all 25.',
+  keywords: 'cipher rotate rot13 code alphabet',
+  examples: [
+    { in: 'steeds', out: ['tuffet'], note: '+1' },
+    { in: 'rizz', out: ['dull'], note: '+12' },
+    { in: 'Cheryl', out: ['purely'], note: '+13' },
+  ],
   params: [
     { placeholder: 'entry', norm: true },
     { label: 'Shift', type: 'number', placeholder: 'any' },

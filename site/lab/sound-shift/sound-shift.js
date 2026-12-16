@@ -322,7 +322,7 @@ function partnersForSound(pairs, sound) {
 export default {
   name: 'Sound shift', icon: '🎶', category: 'lab',
   desc: 'Move one sound to a new spot',
-  example: 'friar tuck ↔ fire truck',
+  examples: [{ in: 'friar tuck', out: ['fire truck'] }],
   assets: ['cmudict', 'cmuSupplement', 'unigrams'],
   passes: [READ_PASS, PAIR_PASS],
   params: [

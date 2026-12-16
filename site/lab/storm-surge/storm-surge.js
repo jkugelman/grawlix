@@ -137,7 +137,7 @@ export { parseThesaurus };
 export default {
   name: 'Storm surge', icon: '🌊', category: 'lab',
   desc: 'X OR Y Z, where filling a clue’s blank with X or Y gives two synonyms of Z',
-  example: 'storm surge → boost / boom = surge',
+  examples: [{ in: 'storm surge', out: ['boost / boom = surge'] }],
   params: [
     { key: 'blank', type: 'segmented', default: 'end', label: 'Blank',
       title: 'Where the blank sits in the clue',

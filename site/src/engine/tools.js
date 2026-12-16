@@ -48,32 +48,58 @@ import { reverseString, sortLetters } from './tools/shared.js';
 export { reverseString, sortLetters, consonantSkeleton, vowelSkeleton, caesarKey, caesarShift, patternKey, configureUmiaq, configureWeave };
 
 export const TOOL_CATEGORIES = [
-  { id: 'anagram',    label: 'Anagram' },
-  { id: 'bank',       label: 'Bank' },
-  { id: 'cipher',     label: 'Cipher' },
-  { id: 'halves',     label: 'Halves' },
-  { id: 'letters',    label: 'Letters' },
-  { id: 'optional',   label: 'Optional' },
-  { id: 'pairs',      label: 'Pairs' },
-  { id: 'palindrome', label: 'Palindrome' },
-  { id: 'phonetic',   label: 'Phonetic' },
-  { id: 'phrase',     label: 'Phrase' },
-  { id: 'rebus',      label: 'Rebus' },
-  { id: 'search',     label: 'Search' },
-  { id: 'side',       label: 'Side' },
-  { id: 'transform',  label: 'Transform' },
+  { id: 'patterns',    label: 'Patterns' },
+  { id: 'phonetics',   label: 'Phonetics' },
+  { id: 'letters',     label: 'Same letters' },
+  { id: 'hidden',      label: 'Hidden words' },
+  { id: 'phrases',     label: 'Phrases' },
+  { id: 'lookalikes',  label: 'Lookalikes' },
+  { id: 'transforms',  label: 'Transforms' },
+  { id: 'curiosities', label: 'Curiosities' },
 ];
 
-export const FEATURED_TOOLS = ['regex', 'umiaq', 'phone_search', 'rebus', 'twins', 'initialisms'];
+export const FEATURED_TOOLS = ['regex', 'umiaq', 'phone_search', 'twins'];
 
+// In display order: the tool index lists each category's tools as they come here.
 export const TOOLS = {
+  search,
+  regex,
+  umiaq,
+
+  phone_search,
+  rhymes,
+  stress_shift,
+
   anagrams,
-  hidden_anagram,
   letter_bank,
   restricted_alphabet,
   scrabble,
-  caesar,
+
+  hidden_anagram,
+  kangaroos,
+  joeys,
+  bookends,
+  dead_center,
+  weave,
+
+  initialisms,
+  space_out,
+  double_date,
+
+  twins,
+  consonantcy,
+  vowelcy,
   cryptogram,
+
+  rebus,
+  head_off,
+  back_off,
+  remove,
+  optional_letters,
+  caesar,
+
+  palindromes,
+  semordnilap,
   repeaters,
   neckouts,
   isograms,
@@ -81,30 +107,6 @@ export const TOOLS = {
   monovocalics,
   alphabetical,
   reverse_alphabetical,
-  consonantcy,
-  vowelcy,
-  kangaroos,
-  joeys,
-  weave,
-  twins,
-  palindromes,
-  semordnilap,
-  phone_search,
-  rhymes,
-  stress_shift,
-  space_out,
-  search,
-  regex,
-  umiaq,
-  initialisms,
-  double_date,
-  head_off,
-  back_off,
-  dead_center,
-  bookends,
-  rebus,
-  remove,
-  optional_letters,
 };
 
 // Pure: gather the group-column keys across the catalog and build the CSS that

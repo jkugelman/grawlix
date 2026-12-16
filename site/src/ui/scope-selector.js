@@ -11,7 +11,7 @@ import { state } from '../data/state.js';
 import { mergedEntryCount, getSourceCounts, sourceTotal } from '../data/merge.js';
 import { getWordlistIcon, getMergedIcon } from './icons.js';
 import {
-  buildBadgeHTML, buildDragHandleHTML, buildSplitBtn, buildMoreMenuHTML, afterTransition,
+  buildMenuCaretHTML, buildBadgeHTML, buildDragHandleHTML, buildSplitBtn, buildMoreMenuHTML, afterTransition,
 } from './components.js';
 import {
   syncSignHTML, syncBusyKey, setSyncBusy, applySyncBusy,
@@ -286,11 +286,11 @@ export const WordlistSelector = (() => {
     bar.innerHTML = `
       <div class="wls-bar-top">
         <div class="wls">
-          <button type="button" class="wls-trigger bar-headline" aria-haspopup="listbox" aria-expanded="false">
+          <button type="button" class="bar-btn wls-trigger" aria-haspopup="listbox" aria-expanded="false">
             <span class="wls-trigger-icon"></span>
             <span class="wls-trigger-label"></span>
             <span class="wls-trigger-badge"></span>
-            <svg class="wls-trigger-chevron" width="10" height="6" aria-hidden="true"><use href="#icon-arrow"/></svg>
+            ${buildMenuCaretHTML()}
           </button>
           <div class="wls-menu" role="listbox" tabindex="-1"></div>
         </div>
