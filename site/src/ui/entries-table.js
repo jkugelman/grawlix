@@ -38,7 +38,7 @@ import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { buildWordlistNameIconHTML } from './scope-selector.js';
 import { getWordlistIcon } from './icons.js';
-import { buildTrashIconHTML, positionPopover } from './components.js';
+import { buildTrashIconHTML, positionPopover, onViewportMove } from './components.js';
 import { LookupSection, STALE_GRACE_MS } from './lookup.js';
 import { resolveEntryCanonical } from './canonical.js';
 import { isRicher } from '../engine/canonical.js';
@@ -469,7 +469,7 @@ function buildGroupChainHTML(chain, ci, memberFind = null) {
 }
 
 export const ErrorPopover = (() => {
-  let el = null, anchor = null;
+  let el = null, anchor = null, stopFollowing = null;
   function ensure() {
     if (el) return;
     el = document.createElement('div');
@@ -477,15 +477,9 @@ export const ErrorPopover = (() => {
     el.hidden = true;
     document.body.appendChild(el);
   }
-  function position() {
-    if (!el || !anchor) return;
-    const r = anchor.getBoundingClientRect();
-    const top = r.bottom + 6;
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8));
-    el.style.top = top + 'px';
-    el.style.left = left + 'px';
-  }
+  const position = () => positionPopover(el, anchor, { placement: 'below' });
   function open(btn, message) {
+    close();
     ensure();
     el.textContent = message;
     el.hidden = false;
@@ -493,17 +487,15 @@ export const ErrorPopover = (() => {
     position();
     document.addEventListener('click', onDocClick, true);
     document.addEventListener('keydown', onKey);
-    window.addEventListener('resize', position);
-    window.addEventListener('scroll', position, true);
+    stopFollowing = onViewportMove(el, position);
   }
   function close() {
-    if (!el) return;
+    if (!anchor) return;
     el.hidden = true;
     anchor = null;
+    stopFollowing();
     document.removeEventListener('click', onDocClick, true);
     document.removeEventListener('keydown', onKey);
-    window.removeEventListener('resize', position);
-    window.removeEventListener('scroll', position, true);
   }
   function onDocClick(e) {
     if (anchor && (e.target === anchor || anchor.contains(e.target))) return;
@@ -512,8 +504,8 @@ export const ErrorPopover = (() => {
   }
   function onKey(e) { if (e.key === 'Escape') close(); }
   function toggle(btn, message) {
-    if (anchor === btn && el && !el.hidden) { close(); return; }
-    open(btn, message);
+    if (anchor === btn) close();
+    else open(btn, message);
   }
   return { open, close, toggle };
 })();

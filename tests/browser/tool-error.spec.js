@@ -57,6 +57,27 @@ test('on a touch device, clicking the ⚠ icon reveals the error popover', async
   await expect(page.locator('.tool-row-error-popover')).toContainText('deliberate test failure');
 });
 
+test('the error popover follows its icon when only the visual viewport changes', async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = window.matchMedia.bind(window);
+    window.matchMedia = q => (q === '(hover: hover)' ? { matches: false, media: q } : orig(q));
+  });
+  await gotoApp(page);
+  await addLoaderFixture(page);
+  await page.evaluate(s => window.__grawlixTest.setStack(s), [THROWING]);
+  const icon = page.locator('.tool-row-error-btn');
+  const popover = page.locator('.tool-row-error-popover');
+  await icon.click();
+  await expect(popover).toBeVisible();
+  const gap = async () => Math.round((await popover.boundingBox()).y - await icon.evaluate(el => el.getBoundingClientRect().bottom));
+  expect(await gap()).toBe(6);
+
+  await page.evaluate(() => { document.getElementById('tool-stack').style.paddingTop = '40px'; });
+  expect(await gap()).toBe(-34);
+  await page.evaluate(() => visualViewport.dispatchEvent(new Event('resize')));
+  expect(await gap()).toBe(6);
+});
+
 test('only the failing row carries the ⚠ icon', async ({ page }) => {
   await gotoApp(page);
   await addLoaderFixture(page);

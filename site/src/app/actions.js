@@ -54,7 +54,7 @@ import {
 } from '../data/disk-sync.js';
 import { propagateDefaults } from '../model/scoring.js';
 import { showToast, showActionToast, showUndoToast } from '../ui/toasts.js';
-import { positionPopover, afterTransition, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
+import { positionPopover, onViewportMove, afterTransition, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
 import { showConfirm, showAlert, showMergeConflict } from '../ui/dialogs/confirm.js';
 import { openUpdateSummaryDialog } from '../ui/dialogs/update-summary.js';
 import { SettingsDialog, cycleDarkMode } from '../ui/dialogs/settings.js';
@@ -1482,7 +1482,7 @@ function buildCopyPopoverHTML() {
 }
 
 export const openCopyPopover = (() => {
-  let el, anchor, isOpen = false, seq = 0;
+  let el, anchor, stopFollowing, isOpen = false, seq = 0;
 
   function ensure() {
     if (el) return;
@@ -1530,8 +1530,7 @@ export const openCopyPopover = (() => {
     // bubble-phase dismiss would silently miss it and leave this popover open.
     document.addEventListener('click', onDocClick, true);
     document.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('resize', reposition);
-    window.addEventListener('scroll', reposition, true);
+    stopFollowing = onViewportMove(el, reposition);
     el.classList.add('open');
   }
 
@@ -1539,8 +1538,7 @@ export const openCopyPopover = (() => {
     isOpen = false;
     document.removeEventListener('click', onDocClick, true);
     document.removeEventListener('keydown', onKeyDown, true);
-    window.removeEventListener('resize', reposition);
-    window.removeEventListener('scroll', reposition, true);
+    stopFollowing();
     el.classList.remove('open');
   }
 

@@ -8,7 +8,7 @@
 import { esc } from '../core/util.js';
 import { analyzeQuery, formatQuery } from '../engine/rule-query.js';
 import { visibleErrors, describeAt } from '../engine/rule-suggest.js';
-import { positionPopover } from './components.js';
+import { positionPopover, onViewportMove } from './components.js';
 
 // ─── Suggestion list ──────────────────────────────────────────────────────────
 
@@ -35,9 +35,7 @@ const SuggestList = (() => {
       const li = e.target.closest('.score-picker-opt');
       if (li && +li.dataset.i !== active) setActive(+li.dataset.i, false);
     });
-    const reflow = () => { if (owner) place(); };
-    window.addEventListener('resize', reflow);
-    window.addEventListener('scroll', reflow, true);
+    onViewportMove(el, () => { if (owner) place(); });
     return el;
   }
 

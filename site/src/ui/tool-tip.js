@@ -3,7 +3,7 @@
 // ─── Tool tip ─────────────────────────────────────────────────────────────────
 
 import { TOOLS } from '../engine/tools.js';
-import { positionPopover } from './components.js';
+import { positionPopover, onViewportMove } from './components.js';
 import { ToolIndex, buildToolInfoHTML } from './tool-index.js';
 import { ToolStack } from './tool-stack.js';
 
@@ -120,10 +120,7 @@ export const ToolTip = (() => {
     });
     document.addEventListener('focusout', e => { if (e.target === anchor) hide(); });
     document.addEventListener('keydown', hide, true);
-    window.addEventListener('scroll', e => { if (!el.contains(e.target)) reflow(); }, true);
-    window.addEventListener('resize', reflow);
-    window.visualViewport?.addEventListener('resize', reflow);
-    window.visualViewport?.addEventListener('scroll', reflow);
+    onViewportMove(el, reflow);
   }
 
   return { mount, hide };

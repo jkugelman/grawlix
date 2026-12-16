@@ -52,7 +52,7 @@ import { buildEmojiIconHTML } from './icons.js';
 import { bumpPipelineVersion, setResultsStale } from '../data/state.js';
 import {
   buildTextInputHTML, buildParamHTML, syncClearButton, setSegCtrlActive,
-  buildDragHandleHTML, makeReorderable, toggleChoiceMenu, positionPopover,
+  buildDragHandleHTML, makeReorderable, toggleChoiceMenu, positionPopover, onViewportMove,
 } from './components.js';
 
 // Router (URL persistence), the tool-row error popover, and help-popup
@@ -246,7 +246,7 @@ export const SymbolSuggest = (() => {
   ];
   const SYMBOLS = ['@', '#', '$', '%', '&', '*', '+', '=', '~', '^', '!', '?', '/', '|', '<', '>', '(', ')'];
 
-  const reflow = () => { if (el?.classList.contains('open') && activeInput) positionPopover(el, activeInput, { placement: 'below' }); };
+  const place = () => positionPopover(el, activeInput, { placement: 'below' });
 
   function ensure() {
     if (el) return el;
@@ -266,8 +266,7 @@ export const SymbolSuggest = (() => {
       activeInput.dispatchEvent(new Event('input', { bubbles: true }));
     });
     document.body.appendChild(el);
-    window.addEventListener('resize', reflow);
-    window.addEventListener('scroll', reflow, true);
+    onViewportMove(el, () => { if (activeInput) place(); });
     return el;
   }
 
@@ -275,7 +274,7 @@ export const SymbolSuggest = (() => {
     open(input) {
       activeInput = input;
       ensure().classList.add('open');
-      positionPopover(el, input, { placement: 'below' });
+      place();
     },
     close() {
       el?.classList.remove('open');

@@ -14,7 +14,7 @@ import { analyzeRegex, analyzeReplacement, REGEX_CHEAT, REGEX_CHEAT_LINK } from 
 import { analyzeSearch, SEARCH_CHEAT } from '../engine/assist-search.js';
 import { analyzePhone, PHONE_CHEAT } from '../engine/assist-phone.js';
 import { fetchWorkerPhoneQuery } from './pipeline-worker.js';
-import { fitPopover, visibleRect } from './components.js';
+import { fitPopover, onViewportMove, visibleRect } from './components.js';
 import { ToolStack } from './tool-stack.js';
 import { showToast } from './toasts.js';
 
@@ -139,11 +139,7 @@ const Panel = (() => {
     el.addEventListener('mousedown', e => e.preventDefault());
     el.addEventListener('click', onClick);
     document.body.append(el);
-    const reflow = () => { if (owner && !dismissed) place(); };
-    window.addEventListener('resize', reflow);
-    window.addEventListener('scroll', reflow, true);
-    window.visualViewport?.addEventListener('resize', reflow);
-    window.visualViewport?.addEventListener('scroll', reflow);
+    onViewportMove(el, () => { if (owner && !dismissed) place(); });
     return el;
   }
 

@@ -210,6 +210,18 @@ export function fitPopover(el, anchor, { placement = 'above', offset = 6, align 
   return side;
 }
 
+export function onViewportMove(el, fn) {
+  const ctl = new AbortController();
+  const { signal } = ctl;
+  const moved = () => fn();
+  window.addEventListener('resize', moved, { signal });
+  window.addEventListener('scroll', e => { if (!e.composedPath().includes(el)) fn(); }, { capture: true, signal });
+  // iOS resizes only the visual viewport for its keyboard, with no window resize.
+  window.visualViewport?.addEventListener('resize', moved, { signal });
+  window.visualViewport?.addEventListener('scroll', moved, { signal });
+  return () => ctl.abort();
+}
+
 export class PopupHelp {
   constructor(anchor, contentHTML, opts = {}) {
     this.anchor = anchor;
@@ -226,7 +238,6 @@ export class PopupHelp {
 
     this._onFocus = () => this.show();
     this._onBlur  = () => this.hide();
-    this._reflow  = () => { if (this._open) this._position(); };
     this._onKeyDown = (e) => {
       if (e.key === 'Escape' && this._open) {
         this.hide();
@@ -236,8 +247,7 @@ export class PopupHelp {
     anchor.addEventListener('focus', this._onFocus);
     anchor.addEventListener('blur',  this._onBlur);
     anchor.addEventListener('keydown', this._onKeyDown);
-    window.addEventListener('resize', this._reflow);
-    window.addEventListener('scroll', this._reflow, true);
+    this._stopFollowing = onViewportMove(this.el, () => { if (this._open) this._position(); });
 
     if (anchor === document.activeElement) this.show();
   }
@@ -262,8 +272,7 @@ export class PopupHelp {
     this.anchor.removeEventListener('focus', this._onFocus);
     this.anchor.removeEventListener('blur',  this._onBlur);
     this.anchor.removeEventListener('keydown', this._onKeyDown);
-    window.removeEventListener('resize', this._reflow);
-    window.removeEventListener('scroll', this._reflow, true);
+    this._stopFollowing();
     this.el.remove();
   }
 }
@@ -381,7 +390,8 @@ export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, 
 
 export function openMenu(menu, trigger, { anchor = trigger, placement = 'below', align = 'right', offset = 3, margin, stayOpen = false, onClose = null } = {}) {
   closeMenus();
-  _openMenu = { menu, trigger, anchor, placement, align, offset, margin, stayOpen, onClose };
+  const stopFollowing = onViewportMove(menu, () => (trigger.isConnected ? placeOpenMenu() : closeMenus()));
+  _openMenu = { menu, trigger, anchor, placement, align, offset, margin, stayOpen, onClose, stopFollowing };
   menu.showPopover();
   trigger.setAttribute('aria-expanded', 'true');
   trigger.closest('.split-btn')?.classList.add('open');
@@ -399,8 +409,9 @@ export function isMenuOpen(menu) {
 
 export function closeMenus() {
   if (!_openMenu) return false;
-  const { menu, trigger, onClose } = _openMenu;
+  const { menu, trigger, onClose, stopFollowing } = _openMenu;
   _openMenu = null;
+  stopFollowing();
   if (menu.matches(':popover-open')) menu.hidePopover();
   trigger.setAttribute('aria-expanded', 'false');
   trigger.closest('.split-btn')?.classList.remove('open');
@@ -421,16 +432,6 @@ export function mountMenus() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && closeMenus()) { e.preventDefault(); e.stopPropagation(); }
   }, true);
-  const reflow = () => {
-    if (!_openMenu) return;
-    if (_openMenu.trigger.isConnected) placeOpenMenu();
-    else closeMenus();
-  };
-  window.addEventListener('resize', reflow);
-  window.addEventListener('scroll', reflow, true);
-  // iOS resizes only the visual viewport for its keyboard, with no window resize.
-  window.visualViewport?.addEventListener('resize', reflow);
-  window.visualViewport?.addEventListener('scroll', reflow);
 }
 
 export function buildUrlInputHTML(id, placeholder) {
