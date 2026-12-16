@@ -1,13 +1,13 @@
 'use strict';
 
-import { TOOLS, FEATURED_TOOLS } from '../engine/tools.js';
+import { TOOLS, DEFAULT_FAVORITES } from '../engine/tools.js';
 import { lsLoadArray, lsSave } from './storage.js';
 
 const KEY = 'favoriteTools';
 
 // Nothing is stored until the user changes a star, so everyone who never has follows
-// FEATURED_TOOLS as it changes.
-const current = () => lsLoadArray(KEY) ?? FEATURED_TOOLS;
+// DEFAULT_FAVORITES as it changes.
+const current = () => lsLoadArray(KEY) ?? DEFAULT_FAVORITES;
 
 export const favoriteTools = () => current().filter(slug => TOOLS[slug]);
 

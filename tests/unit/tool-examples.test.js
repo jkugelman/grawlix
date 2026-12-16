@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TOOLS, TOOL_CATEGORIES, FEATURED_TOOLS } from '../../site/src/engine/tools.js';
+import { TOOLS, TOOL_CATEGORIES, DEFAULT_FAVORITES } from '../../site/src/engine/tools.js';
 import { parseExample, renderExample } from '../../site/src/engine/tool-examples.js';
 import { displayOf, toNorm, projectRangesToDisplay } from '../../site/src/engine/norm.js';
 import { renderHighlightedText } from '../../site/src/engine/search.js';
@@ -101,7 +101,7 @@ test('every tool has a category, a description, and keywords', () => {
     assert.ok(ids.has(def.category), `${tool}: category ${def.category}`);
     assert.ok(def.desc && def.keywords, tool);
   }
-  for (const tool of FEATURED_TOOLS) assert.ok(TOOLS[tool], tool);
+  for (const tool of DEFAULT_FAVORITES) assert.ok(TOOLS[tool], tool);
 });
 
 test('renderExample separates the entries of one result', () => {

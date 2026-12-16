@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { TOOLS, TOOL_CATEGORIES, FEATURED_TOOLS } from '../../site/src/engine/tools.js';
+import { TOOLS, TOOL_CATEGORIES, DEFAULT_FAVORITES } from '../../site/src/engine/tools.js';
 import { stubPublisherFetches, gotoApp, reloadApp, addTool, openToolIndex } from './helpers.js';
 
 const bar       = page => page.locator('#tool-bar');
@@ -314,9 +314,9 @@ test('a group-only tool is refused while another tool is in all-mode', async ({ 
 
 test('a favorite adds its tool from the bar in one click', async ({ page }) => {
   await gotoApp(page);
-  expect(await favoriteSlugs(page)).toEqual(FEATURED_TOOLS);
+  expect(await favoriteSlugs(page)).toEqual(DEFAULT_FAVORITES);
   await favorites(page).first().click();
-  await expect(stack(page)).toHaveText([TOOLS[FEATURED_TOOLS[0]].name]);
+  await expect(stack(page)).toHaveText([TOOLS[DEFAULT_FAVORITES[0]].name]);
   expect(await stored(page)).toBeNull();
 });
 
@@ -328,7 +328,7 @@ test('starring adds to the end of the bar and unstarring removes, across a reloa
   await expect(toolName(page, 'weave').locator('.tool-star')).toBeVisible();
   await toolName(page, 'regex').click();
   await detail(page).locator('.tool-detail-favorite').click();
-  const expected = [...FEATURED_TOOLS.filter(t => t !== 'regex'), 'weave'];
+  const expected = [...DEFAULT_FAVORITES.filter(t => t !== 'regex'), 'weave'];
   expect(await favoriteSlugs(page)).toEqual(expected);
   await reloadApp(page);
   expect(await favoriteSlugs(page)).toEqual(expected);

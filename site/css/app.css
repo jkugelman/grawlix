@@ -18,7 +18,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; }
 main { flex: 1 0 auto; display: flex; flex-direction: column; }
 
 /* ─── Header ────────────────────────────────────────────────────────────────── */
-header { position: relative; z-index: 100; background: var(--hdr-bg); color: white; padding: 6px 20px; display: flex; flex-direction: column; }
+header { background: var(--hdr-bg); color: white; padding: 6px 20px; display: flex; flex-direction: column; }
 .header-row-main { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 44px; }
 header h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.1; flex-shrink: 1; min-width: 0; }
 .header-logo-link { color: inherit; text-decoration: none; }
@@ -108,9 +108,9 @@ header h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-hei
 .card-actions { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
 
 /* ─── Buttons, inputs & menus ───────────────────────────────────────────────── */
-/* Buttons */
 :where([popover]) { inset: auto; color: var(--text); }
 
+/* Buttons */
 button { font-size: 13px; padding: 7px 11px; border-radius: 4px; border: 1px solid var(--border); background: var(--btn-bg); color: var(--text); cursor: pointer; font-family: inherit; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
 button:hover:not(:disabled) { background: var(--hover); }
 button.primary { background: var(--accent); color: white; border-color: var(--accent); }
@@ -138,7 +138,7 @@ input:disabled, select:disabled { opacity: 0.5; cursor: not-allowed; }
 .split-btn.primary .split-btn-arrow { background: var(--accent); color: white; border-color: var(--accent); border-left: 1px solid rgba(255,255,255,0.35); }
 .split-btn.primary .split-btn-arrow:hover:not(:disabled) { background: var(--accent-hover); }
 .split-btn-menu, .copy-popover { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); z-index: 200; }
-.split-btn-menu { padding: 4px 0; overflow: visible; white-space: nowrap; color: var(--text); }
+.split-btn-menu { padding: 4px 0; overflow: visible; white-space: nowrap; }
 .split-btn-menu button { display: flex; align-items: center; justify-content: flex-start; width: 100%; text-align: left; border: none; background: none; border-radius: 0; padding: 6px 13px; color: var(--text); }
 .split-btn-menu button > svg { width: 14px; height: 14px; flex-shrink: 0; margin-right: 8px; }
 .split-btn-menu-header { padding: 4px 13px 5px; margin-bottom: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--faint); border-bottom: 1px solid var(--border2); }
@@ -194,15 +194,14 @@ input.copy-field { overflow-x: auto; }
 .stats-bar.stats-no-entries .stat-entries { display: none; }
 
 .sticky-stack { position: sticky; top: var(--tool-bar-h); z-index: 50; background: var(--surface); }
-.sticky-stack > #tool-stack { position: sticky; top: var(--tool-bar-h); z-index: 53; background: var(--surface); border-bottom: 1px solid var(--border2); }
-.sticky-stack > #stats { position: sticky; top: calc(var(--tool-bar-h) + var(--tool-stack-h)); z-index: 52; background: var(--surface); }
+.sticky-stack > #tool-stack { position: relative; z-index: 53; background: var(--surface); border-bottom: 1px solid var(--border2); }
+.sticky-stack > #stats { position: relative; z-index: 52; background: var(--surface); }
 .sticky-stack > .entry-headers,
-.sticky-stack > .group-headers { position: sticky; top: calc(var(--tool-bar-h) + var(--tool-stack-h) + var(--stats-bar-h)); z-index: 51; background: var(--bg); border-bottom: 1px solid var(--border2); }
+.sticky-stack > .group-headers { position: relative; z-index: 51; background: var(--bg); border-bottom: 1px solid var(--border2); }
 .sticky-stack .search-bar { border-bottom: none; }
 .stat { display: flex; flex-direction: column; gap: 2px; }
 .stat-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-.stat-value { line-height: 1; margin-top: 3px; }
-.bar-headline { font-size: 16px; font-weight: 600; }
+.stat-value { font-size: 16px; font-weight: 600; line-height: 1; margin-top: 3px; }
 .stat-entries .stat-value { display: inline-block; min-width: calc(var(--entries-ch, 0) * 1ch); }
 .histogram { display: flex; gap: 3px; align-items: stretch; height: 36px; position: relative; cursor: pointer; user-select: none; touch-action: none; flex-shrink: 1; min-width: 80px; }
 .histogram-col { width: 7px; display: flex; align-items: flex-end; flex-shrink: 0; }
@@ -1129,7 +1128,7 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .icon-picker-trigger:hover { background: var(--hover); }
 .icon-picker-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .icon-preview-box { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.icon-picker-popup { padding: 0; width: 280px; color: var(--text); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 4px 20px rgba(0,0,0,0.18); overflow: hidden; }
+.icon-picker-popup { padding: 0; width: 280px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: 0 4px 20px rgba(0,0,0,0.18); overflow: hidden; }
 .icon-picker-tabs { display: flex; border-bottom: 1px solid var(--border); }
 .icon-picker-tab { flex: 1; border: none; border-radius: 0; padding: 6px; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface); cursor: pointer; font-family: inherit; }
 .icon-picker-tab.active { color: var(--accent); background: var(--sel); }
@@ -1314,7 +1313,7 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 
 :is(.tool-bar-open, .tool-bar-favorite, .tool-index) .tool-row-name { font-size: inherit; font-weight: inherit; color: inherit; }
 .tool-name.selected .tool-row-icon { color: inherit; }
-.tool-index { width: calc(100% - 16px); max-height: max(var(--popover-room, 65dvh), min(240px, 100dvh - 60px)); padding: 12px 20px 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
+.tool-index { width: calc(100% - 16px); max-height: max(var(--popover-room, 65dvh), min(240px, 100dvh - 60px)); padding: 12px 20px 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain; }
 .tool-index-find { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--muted); }
 .tool-index-find > .clearable-input { width: min(430px, 100%); }
 .tool-index-find > [role="status"]:empty { margin-left: -12px; }
@@ -1446,7 +1445,6 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .tool-row-icon .wordlist-icon { cursor: inherit; }
 .tool-row-icon-glyph { display: inline-flex; transition: filter 0.12s, opacity 0.12s; }
 .tool-row-name { font-size: 13px; font-weight: 600; color: var(--text); }
-.tool-row-name-suffix { font-weight: 400; color: var(--muted); }
 .tool-row-asides { display: flex; align-items: center; gap: 6px; }
 /* contents, not a flex box: the replace input must be a grid item in the
    pattern's own column so their widths track together — a wrapper sizes it
@@ -1681,7 +1679,7 @@ html.dark-mode #discovery-banner { background: color-mix(in srgb, var(--accent) 
 .assist-bad { color: var(--q-err); }
 .assist-pair { outline: 1px solid var(--accent); border-radius: 2px; }
 .assist-target { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 2px; }
-.assist-panel { padding: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.2); font-size: 12px; line-height: 1.5; color: var(--text); }
+.assist-panel { padding: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.2); font-size: 12px; line-height: 1.5; }
 .assist-panel button, .assist-panel a { pointer-events: auto; }
 .assist-panel:popover-open { display: flex; flex-direction: column; }
 .assist-panel.above { flex-direction: column-reverse; }
@@ -1946,18 +1944,13 @@ html.light-mode .nt-banner { background: #63606a; }
 
 .nt-loot { position: relative; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 30px; padding: 0 16px; }
 .nt-line { display: flex; gap: 12px; justify-content: center; }
-.tool-card { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; background: var(--surface); user-select: none; display: flex; flex-direction: column; min-width: 0; }
+.tool-card { flex: 0 0 200px; pointer-events: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow) 40%, transparent), 0 0 22px color-mix(in srgb, var(--glow) 35%, transparent); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; background: var(--surface); user-select: none; display: flex; flex-direction: column; min-width: 0; }
 .tool-card-name { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tool-card-desc { font-size: 11px; color: var(--muted); margin-top: 4px; height: 2.6em; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 .tool-card-example { font-family: var(--font-mono); font-size: 11px; color: var(--faint); margin-top: auto; padding-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nt-overlay .tool-card {
-  flex: 0 0 200px;
-  pointer-events: none;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--glow) 40%, transparent), 0 0 22px color-mix(in srgb, var(--glow) 35%, transparent);
-}
 /* Narrower on phones so two fit per row (matches CARD_W in buildLoot). */
 @media (max-width: 759px) {
-  .nt-overlay .tool-card { flex: 0 0 160px; }
+  .tool-card { flex: 0 0 160px; }
   /* Override the desktop centering: on short phone viewports it drops the loot
      and dismiss button below the fold. Pin the scene high and trim its height. */
   .nt-scroll { padding-top: 80px; }

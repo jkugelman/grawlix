@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { TOOLS, FEATURED_TOOLS } from '../../site/src/engine/tools.js';
+import { TOOLS, DEFAULT_FAVORITES } from '../../site/src/engine/tools.js';
 import { stubPublisherFetches, gotoApp, addTool } from './helpers.js';
 
 const tip       = page => page.locator('.tool-tip');
@@ -34,9 +34,9 @@ test('hovering a tool row\'s name explains the tool, and leaving puts it away', 
 
 test('the tip follows the mouse along the favorites, and a click adds the tool and puts it away', async ({ page }) => {
   await favorites(page).nth(0).hover();
-  await expectTipFor(page, TOOLS[FEATURED_TOOLS[0]]);
+  await expectTipFor(page, TOOLS[DEFAULT_FAVORITES[0]]);
   await favorites(page).nth(1).hover();
-  await expectTipFor(page, TOOLS[FEATURED_TOOLS[1]]);
+  await expectTipFor(page, TOOLS[DEFAULT_FAVORITES[1]]);
   await favorites(page).nth(1).click();
   await expect(tip(page)).toBeHidden();
   await expect(rowLabel(page)).toHaveCount(1);
@@ -73,10 +73,10 @@ test('a favorite\'s card adds the tool, and its star takes the favorite off the 
   await favorites(page).first().hover();
   await button(page, 'Add').click();
   await expect(tip(page)).toBeHidden();
-  await expect(rowLabel(page)).toHaveText([new RegExp(TOOLS[FEATURED_TOOLS[0]].name)]);
+  await expect(rowLabel(page)).toHaveText([new RegExp(TOOLS[DEFAULT_FAVORITES[0]].name)]);
   await favorites(page).nth(1).hover();
   await button(page, 'Favorite').click();
-  await expect(page.locator(`.tool-bar-favorite[data-tool="${FEATURED_TOOLS[1]}"]`)).toHaveCount(0);
+  await expect(page.locator(`.tool-bar-favorite[data-tool="${DEFAULT_FAVORITES[1]}"]`)).toHaveCount(0);
   await expect(tip(page)).toBeHidden();
 });
 
@@ -99,7 +99,7 @@ test('tabbing to a favorite shows its tip, and Escape puts it away', async ({ pa
   await page.locator('.tool-bar-open').focus();
   await page.keyboard.press('Tab');
   await expect(favorites(page).first()).toBeFocused();
-  await expectTipFor(page, TOOLS[FEATURED_TOOLS[0]]);
+  await expectTipFor(page, TOOLS[DEFAULT_FAVORITES[0]]);
   await page.keyboard.press('Escape');
   await expect(tip(page)).toBeHidden();
 });

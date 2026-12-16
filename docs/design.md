@@ -103,7 +103,8 @@ The four publisher wordlists fetch automatically in the background, so the app h
 
 **Sticky region: tool bar → tool stack → stats bar → entry headers.**
 Four pinned bands: the tools to pick from, then in pipeline-output order the stack the user is editing, the readout describing its output, and the column headers labelling the rows.
-Each band's `top` is the summed heights of those above it, which `publishBarHeights` measures into `--tool-bar-h`, `--tool-stack-h`, and `--stats-bar-h`; `--pinned-h` is the whole region, for anything that scrolls a row into view.
+The tool bar sticks to the top of the window, and the other three stick below it as one block, `.sticky-stack`.
+`publishBarHeights` measures the bar into `--tool-bar-h`, the block's `top`, and the whole region into `--pinned-h`, for anything that scrolls a row into view.
 The tool stack always ends with the permanent search bar as its last row, and shows just that bar before the user adds a tool, so Grawlix with no tools looks like a plain search box — see *Tool index & stack* below.
 
 **One bar, one story.**
@@ -134,7 +135,7 @@ No service worker: Grawlix is online-only by choice, which trades offline suppor
 - The screen uses `overflow: clip`, not `overflow: hidden`.
   The latter establishes a scroll container that breaks `position: sticky` for descendants, trapping the sticky region.
   `overflow: clip` contains stray child overflow without that side effect.
-- The sticky region's layers offset from each other by published heights (`--tool-stack-h`, `--stats-bar-h`, and the whole stack's `--sticky-stack-h`, re-measured by a ResizeObserver), which the entries table also uses to keep a keyboard-scrolled row out from under the stack.
+- The sticky region's heights (`--tool-bar-h` and `--pinned-h`) are re-measured by a ResizeObserver; the entries table uses `--pinned-h` to keep a keyboard-scrolled row out from under the region.
 - The virtual scroller listens for `scroll` events in **capture mode** on `window`, computes its visible slice from the host's `getBoundingClientRect()` against `window.innerHeight`, and slices a window of rows out of a full-height sizer.
   Capture is required because scroll events don't bubble.
   The math is viewport-relative and works directly against the document scroll.
@@ -156,7 +157,7 @@ The global shortcuts, where Ctrl/Cmd means Cmd on Apple platforms and Ctrl elsew
 - **Alt-0 … Alt-9** — retier a score in All Wordlists or My Edits: the open tier picker's entry, else the selected rows; Alt-0 is the lowest tier.
   In the entry panel it fills the Score field without saving (§ *The score cell is a tier quick-pick*).
 
-The Alt shortcuts live in one document `keydown` handler in `bindEvents` (`app/actions.js`), except Alt-T, which `ToolStack` owns.
+The Alt shortcuts live in one document `keydown` handler in `bindEvents` (`app/actions.js`).
 They match `e.code`, not `e.key`, because macOS Option turns `e.key` into a symbol (Option-S is `ß`).
 The entries table's own keys (arrows, Shift/Ctrl selection, Space, Enter, Esc, Delete) are in § *Keyboard navigation & multi-select*.
 
@@ -202,7 +203,7 @@ A unit test runs every example through its tool, so one can't drift from what th
 **Favorites live on the tool bar.**
 A star on the detail card adds the tool to the bar, in the order starred, and marks its name in the index without moving it.
 Clicking a favorite adds the tool with no further step.
-The bar starts with `FEATURED_TOOLS`, and nothing is stored until the user changes a star, so anyone who never has follows that list as it changes.
+The bar starts with `DEFAULT_FAVORITES`, and nothing is stored until the user changes a star, so anyone who never has follows that list as it changes.
 From then on the `favoriteTools` localStorage key holds their whole list of slugs ([`data/favorites.js`](../site/src/data/favorites.js)); slugs the page doesn't know are skipped but kept, since lab pages share the key and have tools of their own.
 
 **Hovering a tool's name explains it.**
@@ -851,7 +852,7 @@ It also makes the multi-atom tiers *additive* rather than a rewrite: a flat row 
 The cursor carries a cached index alongside its identity — the index drives nav / scroll-into-view / `aria-activedescendant`, the identity re-anchors it when the result changes.
 The cursor and the selection set are deliberately **distinct**: Ctrl/Cmd+arrow advances the cursor while leaving the set intact, and Space toggles the cursor's membership — the non-contiguous keyboard path, which the unspaced-family case needs (a family Grawlix can't detect until it's spaced sorts *apart*, so its rows aren't adjacent).
 A press-and-drag across rows selects the dragged range: the rows carry `user-select: none`, so a drag is a clean row gesture rather than a native text highlight (Copy/Export handle getting text out), and the trailing `click` a drag emits is swallowed so it can't collapse the range back to one row.
-Scroll-into-view brings the cursor below the sticky stack via `scroll-margin-top: var(--sticky-stack-h)` and a manual document scroll (the list windows against the page, so `scrollIntoView` on an unmounted off-window row would no-op).
+Scroll-into-view brings the cursor below the sticky stack via `scroll-margin-top: var(--pinned-h)` and a manual document scroll (the list windows against the page, so `scrollIntoView` on an unmounted off-window row would no-op).
 
 **Survival across re-render, reset when what's shown changes.**
 A live result re-orders under the selection — a sort flips, a stream repaints, an edit re-runs the pipeline — and because membership is identity-keyed, the set survives every such *mechanical* re-render untouched, each rendered row re-checking the set by identity.
@@ -1404,7 +1405,7 @@ The corpus *mutators* — `setUnigramCorpus` / `invalidateUnigramCorpus` — are
 ### Per-tool files
 
 Each tool is its own `engine/tools/<slug>.js` that `export default`s its definition and imports only down-layer modules plus `engine/tools/shared.js` (cross-tool helpers).
-`engine/tools.js` is a thin **assembler**: it imports all the per-tool definitions, builds the ordered `TOOLS` catalog and its metadata (`TOOL_CATEGORIES`, `FEATURED_TOOLS`), registers it through `registerTools` (the param/column key-backfill; lab pages and test fixtures register their extra tools the same way), and exposes `makeToolRow` / `normalizeParams` / the pure `groupColumnCSS()`.
+`engine/tools.js` is a thin **assembler**: it imports all the per-tool definitions, builds the ordered `TOOLS` catalog and its metadata (`TOOL_CATEGORIES`, `DEFAULT_FAVORITES`), registers it through `registerTools` (the param/column key-backfill; lab pages and test fixtures register their extra tools the same way), and exposes `makeToolRow` / `normalizeParams` / the pure `groupColumnCSS()`.
 Per-tool files never import the assembler, so there's no cycle.
 (The catalog *content* — every tool's icon, name, description, status — is owned by [`tools.md`](tools.md), not the code.)
 

@@ -67,7 +67,7 @@ function buildStatItemHTML(label, value, title, extraClass) {
   const cls = 'stat' + (extraClass ? ' ' + extraClass : '');
   return `<div class="${cls}"${title ? ` title="${title}"` : ''}>
     <span class="stat-label">${label}</span>
-    <span class="stat-value bar-headline">${value}</span>
+    <span class="stat-value">${value}</span>
   </div>`;
 }
 
@@ -463,10 +463,6 @@ function syncStreamDots(bar, streaming) {
 export function publishBarHeights() {
   const bar = document.getElementById('tool-bar');
   if (bar) document.documentElement.style.setProperty('--tool-bar-h', bar.offsetHeight + 'px');
-  const stack = document.getElementById('tool-stack');
-  if (stack) document.documentElement.style.setProperty('--tool-stack-h', stack.offsetHeight + 'px');
-  const stats = document.getElementById('stats');
-  if (stats) document.documentElement.style.setProperty('--stats-bar-h', stats.offsetHeight + 'px');
   const stickyStack = document.querySelector('#app .sticky-stack');
   if (stickyStack) document.documentElement.style.setProperty('--pinned-h', (bar?.offsetHeight ?? 0) + stickyStack.offsetHeight + 'px');
 }

@@ -19,7 +19,7 @@ import { displayOf, projectRangesToDisplay, toNorm, buildUserWlEntry } from '../
 import { parseRange, parseRanges } from '../engine/range.js';
 import { renderHighlightedText } from '../engine/search.js';
 import { FIND_MATCH_CAP } from '../engine/find.js';
-import { TOOLS, normalizeParams } from '../engine/tools.js';
+import { normalizeParams } from '../engine/tools.js';
 import {
   isGroupChain, rowLastEntry, rowSetAtoms,
 } from '../engine/executor.js';

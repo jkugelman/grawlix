@@ -72,7 +72,7 @@ test('typing in the row input live-filters the entries table', async ({ page }) 
   await expectVisible(page, ['lindsey', 'snidely']);
 });
 
-test('adding tools from the picker appends them to the stack in order', async ({ page }) => {
+test('adding tools from the index appends them to the stack in order', async ({ page }) => {
   await gotoApp(page);
   await addAnagramFixture(page);
 
@@ -325,7 +325,7 @@ test('a wildcard-only search holds its atom even though it highlights nothing', 
   await expect(row.locator('.atom').nth(1).locator('mark')).toHaveCount(0);
 });
 
-test('Search is a tool addable from the picker and can be chained into the stack', async ({ page }) => {
+test('Search is a tool addable from the index and can be chained into the stack', async ({ page }) => {
   await gotoApp(page);
   await addAnagramFixture(page);
 

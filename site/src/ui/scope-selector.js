@@ -11,7 +11,7 @@ import { state } from '../data/state.js';
 import { mergedEntryCount, getSourceCounts, sourceTotal } from '../data/merge.js';
 import { getWordlistIcon, getMergedIcon } from './icons.js';
 import {
-  buildMenuCaretHTML, buildBadgeHTML, buildDragHandleHTML, buildSplitBtn, buildMoreMenuHTML, afterTransition,
+  buildMenuCaretHTML, buildBadgeHTML, buildDragHandleHTML, buildSplitBtn, buildMoreMenuHTML,
 } from './components.js';
 import {
   syncSignHTML, syncBusyKey, setSyncBusy, applySyncBusy,

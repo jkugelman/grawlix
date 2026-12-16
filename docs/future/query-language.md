@@ -58,7 +58,7 @@ Transforms, groups and tuples are not predicates; they produce chains, clusters 
 
 - **A. The Search bar speaks the language.**
   Bare text stays a wildcard pattern, so `c?t` still works.
-  Filter tools become fields, and clicking a filter card inserts its clause instead of adding a row, teaching the syntax by example.
+  Filter tools become fields, and clicking a filter in the index inserts its clause instead of adding a row, teaching the syntax by example.
   The stack keeps transforms, groups and tuples.
 - **B. The language is the pipeline,** with stages such as `rhymes with: time | head off: s | group by: anagram`.
   Most unified, but it replaces the tool UI and heads toward a programming language.

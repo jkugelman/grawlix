@@ -293,7 +293,7 @@ A second bar: the input has to be a direction-independent *parameter* (the affix
 A count is just N `?`s, so "remove N letters" and "remove the string *can*" are one operation over a `buildSearchPattern` argument — `can`, `???`, `c??`, `*`, `[bpt]`, `@`.
 Cut matches the pattern against the front (or back) segment, removes it, and keeps the remainder if it is an entry; a `*` makes cut multivalued (several prefix lengths match).
 The reverse — growing the word — builds a reverse index over the corpus once in `prepare`, each word keyed by the entry it would grow *from*, so `run` is an O(1) lookup, with `*` the heavy path (every split, not one fixed length).
-So counts and affixes, cut or grown, fit in **two** cards (Head off ⇄ Head on, Back off ⇄ Back on), which keeps the index short.
+So counts and affixes, cut or grown, fit in **two** tools (Head off ⇄ Head on, Back off ⇄ Back on), which keeps the index short.
 Back off keeps the plural→singular skip for a wildcard cut but not a literal `s` (the user asked for that character).
 There is no default pattern — an empty Head off is inert, like Search.
 

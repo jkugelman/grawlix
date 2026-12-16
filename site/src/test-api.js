@@ -37,7 +37,6 @@ import { WordlistSelector } from './ui/scope-selector.js';
 import { HelpDialog } from './ui/dialogs/help.js';
 import { openUpdateSummaryDialog } from './ui/dialogs/update-summary.js';
 import { ToolStack, pipelineIdle } from './ui/tool-stack.js';
-import { ToolIndex } from './ui/tool-index.js';
 import { setDiceQuietMsForTest, dicePrerollViewForTest } from './ui/dice-preroll.js';
 import {
   pingWorker, runOnWorker, installWorkerFixtureToolsForTest, releaseWorkerFixtureHoldForTest, workerAssetStateForTest,
@@ -428,9 +427,7 @@ const __grawlixTest = {
 
   async setStack(stack) {
     ToolStack.setStack(stack.filter(r => TOOLS[r.tool]).map(r => makeToolRow(r.tool, r.params || {}, !!r.grouped, !!r.invert, !!r.reverse)));
-    const p = renderMergedDetail();
-    ToolIndex.refresh();
-    await p;
+    await renderMergedDetail();
   },
 
   // Drive a sort axis/direction change through the real scroller path — the

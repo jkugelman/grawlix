@@ -6,7 +6,7 @@ import { WORDLIST_PUBLISHERS, MERGED_NAME } from '../../core/constants.js';
 import { esc, pluralize } from '../../core/util.js';
 import { getBrowser } from '../../core/platform.js';
 import { siteURL } from '../../core/site.js';
-import { FEATURED_TOOLS } from '../../engine/tools.js';
+import { DEFAULT_FAVORITES } from '../../engine/tools.js';
 import { mergedEntryCount } from '../../data/merge.js';
 import { buildIconHTML, colorSeed, getMergedIcon } from '../icons.js';
 import { buildToolBarHTML } from '../tool-index.js';
@@ -38,7 +38,7 @@ function syncDiagram() {
 }
 
 function toolsDiagram() {
-  return `<div class="faq-diagram faq-diagram--tools" inert><div class="faq-tools-strip tool-bar-row">${buildToolBarHTML(FEATURED_TOOLS)}</div></div>`;
+  return `<div class="faq-diagram faq-diagram--tools" inert><div class="faq-tools-strip tool-bar-row">${buildToolBarHTML(DEFAULT_FAVORITES)}</div></div>`;
 }
 
 function screenshot({ file, alt, caption, width, height }) {

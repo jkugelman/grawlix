@@ -73,6 +73,7 @@ export function configureToolStack({ navigate, showRowError, attachHelpPopups })
 // the merged corpus. Going through the signal keeps this view off the rendering
 // layer.
 function repaintAfterStackChange() {
+  ToolIndex.refresh();
   bumpPipelineVersion();
   _navigate();
 }
@@ -327,10 +328,9 @@ export function buildSearchBarHTML() {
 }
 
 // Inline icon + name pair used everywhere a tool is named.
-export function buildToolLabelHTML({ icon, name }, suffix) {
-  const suf = suffix ? `<span class="tool-row-name-suffix"> · ${esc(suffix)}</span>` : '';
+export function buildToolLabelHTML({ icon, name }) {
   return `<span class="tool-label"><span class="icon tool-row-icon"><span class="tool-row-icon-glyph">${icon.startsWith('<svg') ? icon : buildEmojiIconHTML(icon)}</span></span> `
-    + `<span class="tool-row-name">${esc(name)}${suf}</span></span>`;
+    + `<span class="tool-row-name">${esc(name)}</span></span>`;
 }
 
 export function invertTooltip({ canInvert }) {
@@ -593,7 +593,6 @@ export const ToolStack = (() => {
     rerenderRows();
     focusRowInput(idx);
     flashRow(idx);
-    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -617,7 +616,6 @@ export const ToolStack = (() => {
     rerenderRows();
     focusRowInput(idx);
     flashRow(idx);
-    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -626,7 +624,6 @@ export const ToolStack = (() => {
     if (idx < 0 || idx >= stack.length - 1) return;
     stack.splice(idx, 1);
     rerenderRows();
-    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -657,7 +654,6 @@ export const ToolStack = (() => {
     }
     syncInvertState(rowEl, row);
     refreshOtherAllToggles(idx);
-    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -732,7 +728,6 @@ export const ToolStack = (() => {
     stack.splice(fromIdx, 1);
     stack.push(row);
     rerenderAll();
-    ToolIndex.refresh();
     repaintAfterStackChange();
   }
 
@@ -923,8 +918,6 @@ export const ToolStack = (() => {
         reorderAt(fromIdx, toIdx);
       },
     });
-
-    ToolIndex.refresh();
   }
 
   // setStack replaces the internal stack without animation or URL roundtrip —

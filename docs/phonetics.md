@@ -2,7 +2,7 @@
 
 The sound-based tools, Rhymes, Phone search and Stress shift, and the pronunciation core they share: the CMU Pronouncing Dictionary, how a word gets read, Phone search's sound dialect and the translation of words into it, and the letter–sound alignment that highlights matches.
 The segmenter that reads unspaced entries for them is in [`segmenter.md`](segmenter.md); Grawlix's own pronunciation dictionary is in [`cmu-supplement.md`](cmu-supplement.md); planned sound tools are in [`planned/phonetics.md`](planned/phonetics.md).
-The tool cards are in [`tools.md`](tools.md), and the Phone search box's helper panel in [`design.md`](design.md) § *Pattern assist*.
+The tools are listed in [`tools.md`](tools.md), and the Phone search box's helper panel in [`design.md`](design.md) § *Pattern assist*.
 
 ## Pronunciations
 

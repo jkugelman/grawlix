@@ -58,7 +58,7 @@ export const TOOL_CATEGORIES = [
   { id: 'curiosities', label: 'Curiosities' },
 ];
 
-export const FEATURED_TOOLS = ['regex', 'umiaq', 'phone_search', 'twins'];
+export const DEFAULT_FAVORITES = ['regex', 'umiaq', 'phone_search', 'twins'];
 
 // In display order: the tool index lists each category's tools as they come here.
 export const TOOLS = {
