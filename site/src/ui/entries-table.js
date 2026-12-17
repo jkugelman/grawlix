@@ -25,7 +25,7 @@ import {
 } from '../engine/executor.js';
 import {
   compareItems, compareValues, activeGroupColumns, activeGroupAnchorLabel, activeToolColumn,
-  sortAxes, chainSortTier, DEFAULT_SORT_BY_TIER, defaultSortFor, isValidSortAxis,
+  sortAxes, chainSortTier, DEFAULT_SORT_BY_TIER, defaultSortFor, firstSortDir, isValidSortAxis,
   isMultiLaneTier, rowMinScore, rowMaxScore, rowMinLength, rowMaxLength,
 } from '../engine/sort.js';
 import { state, getEditsWordlist } from '../data/state.js';
@@ -199,7 +199,7 @@ export function columnSortAxes(colKind, tierAxes) {
 }
 export function nextSortForColumn(ownedAxes, curKey, curDir) {
   if (ownedAxes.includes(curKey)) return { key: curKey, dir: curDir === 'asc' ? 'desc' : 'asc' };
-  return { key: ownedAxes[0], dir: 'asc' };
+  return { key: ownedAxes[0], dir: firstSortDir(ownedAxes[0]) };
 }
 
 export function extendSortList(sortList, key, siblingAxes) {
@@ -209,8 +209,8 @@ export function extendSortList(sortList, key, siblingAxes) {
   // Swap, not stack, a sibling axis of the same column: a column shows one arrow,
   // so two of its axes active at once would render an ambiguous sort state.
   const sib = list.findIndex(s => siblingAxes.includes(s.key));
-  if (sib >= 0) list[sib] = { key, dir: 'asc' };
-  else list.push({ key, dir: 'asc' });
+  if (sib >= 0) list[sib] = { key, dir: firstSortDir(key) };
+  else list.push({ key, dir: firstSortDir(key) });
   return list;
 }
 
@@ -4878,8 +4878,8 @@ export const SortMenu = (() => {
     if (extend) {
       scroller?.applySortList(extendSortList(AppView.sortList, key, siblings));
     } else {
-      const dir = key === AppView.sortKey ? (AppView.sortDir === 'asc' ? 'desc' : 'asc') : 'asc';
-      scroller?.applySort(key, dir);
+      const next = nextSortForColumn([key], AppView.sortKey, AppView.sortDir);
+      scroller?.applySort(next.key, next.dir);
     }
     // applySort rebuilds the header, replacing the trigger — refocus the new one
     // so keyboard focus isn't dropped to <body>.

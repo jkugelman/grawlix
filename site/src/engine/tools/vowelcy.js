@@ -24,7 +24,7 @@ export default {
   group: {
     key: entry => vowelSkeleton(entry),
     columns: [
-      { label: 'Vowels', value: g => g.key.length },
+      { label: 'Vowels', value: g => g.key.length, firstSort: 'desc' },
     ],
   },
 };

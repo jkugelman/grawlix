@@ -183,9 +183,10 @@ The slot also drives **three derived sort axes** keyed off the anchor: `entry` (
 For unanchored group tools (Anagrams, Letter bank, Consonantcy, Vowelcy) nothing changes — the slot is omitted and the standard group axes apply.
 
 **Group columns appear as row attributes and sort axes.**
-Each entry in `group.columns` carries `{ label, value(g), sort?, tiebreaker?, tiebreakers? }`.
+Each entry in `group.columns` carries `{ label, value(g), sort?, firstSort?, tiebreaker?, tiebreakers? }`.
 The label becomes a column header alongside Count; `value(g)` (called with the group object — `key` and `chains` available) renders once per row, aligned to the first atom-row of the row's chains.
 Each column also registers a sort axis under its own label (`Letters`, etc.) unless `sort: false`.
+`firstSort: 'desc'` starts that axis descending on the first click; without it the axis starts ascending.
 When that column is the primary sort, its `tiebreakers` (an explicit `[{ project, dir }, ...]` matching the static axis shape) drives the cascade; if omitted, the fallback is count desc, min score desc, max score desc, then chain seeds alphabetical — equal-on-the-column groups surface bigger clusters first, then order by the quality of their worst member, then their best member.
 The `tiebreaker: false` flag separately opts a column out of contributing to *other* axes' cascades.
 
@@ -589,13 +590,19 @@ Because the worker keys every source by `dbKey` and nothing sorts by name, it ne
 
 **Column headers are the sort control** — there is no separate Sort-by control; the headers carry the whole story.
 Each header column owns an ordered set of axes (canonical first), filtered at render time to the axes the current tier actually has.
-A **single-axis column** sorts on a direct click: it flips direction when its axis is already active, else jumps to that axis ascending (`nextSortForColumn` over a `data-sort-axes` attribute `buildEntryHeadersHTML` stamps onto each cell, dispatched by a delegated listener on `.sticky-stack`).
-A **multi-axis column** instead opens `SortMenu` on click — an anchored listbox naming each of its axes (the active one marked with its direction arrow), with `aria-haspopup` advertising the popup; picking an axis switches to it ascending, or flips direction when it's already active.
+A **single-axis column** sorts on a direct click: it flips direction when its axis is already active, else jumps to that axis in its starting direction (`nextSortForColumn` over a `data-sort-axes` attribute `buildEntryHeadersHTML` stamps onto each cell, dispatched by a delegated listener on `.sticky-stack`).
+A **multi-axis column** instead opens `SortMenu` on click — an anchored listbox naming each of its axes (the active one marked with its direction arrow), with `aria-haspopup` advertising the popup; picking an axis switches to it in its starting direction, or flips direction when it's already active.
 The bindings: Entry/Length/Score map to `entry`/`length`/`score`; once a transform promotes the tier the Length column also owns `min-length`/`max-length` and the Score column `max-score`, so their menus offer Length plus Min/Max length, and Min/Max score.
 In a grouped pipeline Count owns `count`, each group column owns its own key, the anchor header (Initialisms) owns `entry`/`length`/`score`, and the **Entries column owns `min-score`/`max-score`/`min-length`/`max-length`** — group rows carry no score or length column, so the cluster's aggregate scores and lengths live there (it also owns `entry` when no anchor has claimed that axis).
 **Every axis a tier has is reachable from some column.**
 Naming the menu rows by axis (not the column label) is what makes *which* sub-axis is active legible — the header arrow only marks *that* the column is the active sort.
-First-click direction is always ascending, uniform across columns, for predictability.
+An axis starts in the direction that puts the rows people want on top (`firstSortDir`, `engine/sort.js`).
+Score, Min/Max score, Max length, Count, and an anchor's score start descending.
+A group tool's column starts descending when it declares `firstSort: 'desc'`, as Letters, Vowels, and Consonants do.
+A flat or transform tool's column starts in its `defaultSort` direction, so clicking back to Twins' Similarity puts the closest first again.
+Everything else starts ascending: Entry, Comment, Length, Min length, Split.
+The starting direction belongs to the click alone.
+In a URL a level with no `:dir` is ascending on every axis, so a link's order can be read without knowing any axis's starting direction.
 The shared `applySortList` rebuilds the headers on every sort change so the header arrow and the menu's active mark never disagree.
 Headers are keyboard-focusable; Enter/Space sorts, or opens the menu, with focus restored across the rebuild.
 The single-vs-multi split is the deliberate gesture difference: a column with one way to sort acts immediately, a column with a choice asks which — surfacing the alternatives (Max score, the grouped Min/Max) on first click rather than behind a separate affordance, at the cost of one extra click to flip a multi-axis column's direction.

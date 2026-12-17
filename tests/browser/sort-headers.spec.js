@@ -30,15 +30,15 @@ test('filter-only: a single-axis header sorts on click and flips direction', asy
   await expect(page.locator('.col-score .col-sort')).not.toHaveAttribute('aria-haspopup', 'listbox');
 
   await page.locator('.col-score .col-sort').click();
-  expect(await sortState(page)).toEqual({ key: 'score', dir: 'asc' });
-  await expect(page.locator('.col-score .col-sort')).toHaveAttribute('aria-label', 'Sort by Score, ascending');
-  await expect(page.locator('.col-score .col-sort')).toContainText('↑');
-  await expectVisible(page, ['delta', 'charlie', 'bravo', 'alpha'], { ordered: true });
-
-  await page.locator('.col-score .col-sort').click();
   expect(await sortState(page)).toEqual({ key: 'score', dir: 'desc' });
+  await expect(page.locator('.col-score .col-sort')).toHaveAttribute('aria-label', 'Sort by Score, descending');
   await expect(page.locator('.col-score .col-sort')).toContainText('↓');
   await expectVisible(page, ['alpha', 'bravo', 'charlie', 'delta'], { ordered: true });
+
+  await page.locator('.col-score .col-sort').click();
+  expect(await sortState(page)).toEqual({ key: 'score', dir: 'asc' });
+  await expect(page.locator('.col-score .col-sort')).toContainText('↑');
+  await expectVisible(page, ['delta', 'charlie', 'bravo', 'alpha'], { ordered: true });
 
   await page.locator('.col-len .col-sort').click();
   expect(await sortState(page)).toEqual({ key: 'length', dir: 'asc' });
@@ -54,14 +54,14 @@ test('transform tier: clicking Score opens a menu reaching Min and Max score', a
   await expect(page.locator('#sort-menu .sort-menu-label')).toHaveText(['Min score', 'Max score']);
 
   await page.locator('#sort-menu .sort-menu-opt[data-key="max-score"]').click();
-  expect(await sortState(page)).toEqual({ key: 'max-score', dir: 'asc' });
+  expect(await sortState(page)).toEqual({ key: 'max-score', dir: 'desc' });
   await expect(page.locator('#sort-menu')).toBeHidden();
-  await expect(page.locator('.col-score .col-sort')).toContainText('↑');
+  await expect(page.locator('.col-score .col-sort')).toContainText('↓');
 
   await openColMenu(page, '.col-score');
   await expect(page.locator('#sort-menu .sort-menu-opt[aria-selected="true"] .sort-menu-label')).toHaveText('Max score');
   await page.locator('#sort-menu .sort-menu-opt[data-key="max-score"]').click();
-  expect(await sortState(page)).toEqual({ key: 'max-score', dir: 'desc' });
+  expect(await sortState(page)).toEqual({ key: 'max-score', dir: 'asc' });
 });
 
 test('transform tier: the Len column keeps Length and adds the Min/Max length spread', async ({ page }) => {
@@ -76,6 +76,17 @@ test('transform tier: the Len column keeps Length and adds the Min/Max length sp
   await page.locator('#sort-menu .sort-menu-opt[data-key="min-length"]').click();
   expect(await sortState(page)).toEqual({ key: 'min-length', dir: 'asc' });
   await expect(page.locator('.col-len .col-sort')).toContainText('↑');
+
+  await openColMenu(page, '.col-len');
+  await page.locator('#sort-menu .sort-menu-opt[data-key="max-length"]').click();
+  expect(await sortState(page)).toEqual({ key: 'max-length', dir: 'desc' });
+  await expect(page.locator('.col-len .col-sort')).toContainText('↓');
+  await expect(page).toHaveURL(/sort=max-length:desc/);
+
+  await openColMenu(page, '.col-len');
+  await page.locator('#sort-menu .sort-menu-opt[data-key="max-length"]').click();
+  expect(await sortState(page)).toEqual({ key: 'max-length', dir: 'asc' });
+  await expect(page).toHaveURL(/sort=max-length(&|$)/);
 });
 
 test('hidden-input tier: Len and Score drop their spreads -- one atom, one number', async ({ page }) => {
@@ -93,7 +104,7 @@ test('hidden-input tier: Len and Score drop their spreads -- one atom, one numbe
   await page.locator('.col-len .col-sort').click();
   expect(await sortState(page)).toEqual({ key: 'length', dir: 'asc' });
   await page.locator('.col-score .col-sort').click();
-  expect(await sortState(page)).toEqual({ key: 'score', dir: 'asc' });
+  expect(await sortState(page)).toEqual({ key: 'score', dir: 'desc' });
 });
 
 test('group tier: Min/Max score live on the Entries menu; Count sorts on click', async ({ page }) => {
@@ -110,7 +121,7 @@ test('group tier: Min/Max score live on the Entries menu; Count sorts on click',
   await expect(page.locator('.group-headers .col-score')).toHaveCount(0);
 
   await page.locator('.group-headers .group-count .col-sort').click();
-  expect((await sortState(page)).key).toBe('count');
+  expect(await sortState(page)).toEqual({ key: 'count', dir: 'desc' });
 
   // The group tier has no score/length column, so those aggregate axes live on the
   // Entries menu — guards that every axis the tier has stays reachable from a column.
@@ -118,11 +129,11 @@ test('group tier: Min/Max score live on the Entries menu; Count sorts on click',
   await expect(page.locator('#sort-menu .sort-menu-label'))
     .toHaveText(['Entry', 'Min score', 'Max score', 'Min length', 'Max length']);
   await page.locator('#sort-menu .sort-menu-opt[data-key="min-score"]').click();
-  expect((await sortState(page)).key).toBe('min-score');
+  expect(await sortState(page)).toEqual({ key: 'min-score', dir: 'desc' });
 
   await openColMenu(page, '.group-entries-label');
   await page.locator('#sort-menu .sort-menu-opt[data-key="max-length"]').click();
-  expect((await sortState(page)).key).toBe('max-length');
+  expect(await sortState(page)).toEqual({ key: 'max-length', dir: 'desc' });
 });
 
 test('tier remap: a Length sort becomes Min length across the group boundary, then back', async ({ page }) => {
@@ -215,6 +226,7 @@ test('a modifier-click adds a secondary sort axis with numbered rank badges', as
 
   await page.locator('.col-len .col-sort').click();
   await page.locator('.col-score .col-sort').click({ modifiers: ['Shift'] });
+  await page.locator('.col-score .col-sort').click({ modifiers: ['Shift'] });   // Score asc
 
   expect(await sortState(page)).toEqual({ key: 'length', dir: 'asc' });
   expect(await page.evaluate(() => AppView.sortList))
@@ -240,7 +252,7 @@ for (const mod of ['Control', 'Alt', 'Meta']) {
     await page.locator('.col-score .col-sort').click({ modifiers: [mod] });
 
     expect(await page.evaluate(() => AppView.sortList))
-      .toEqual([{ key: 'length', dir: 'asc' }, { key: 'score', dir: 'asc' }]);
+      .toEqual([{ key: 'length', dir: 'asc' }, { key: 'score', dir: 'desc' }]);
   });
 }
 
@@ -252,10 +264,10 @@ test('re-extending a level flips its direction; a plain click collapses to a sin
   await page.locator('.col-score .col-sort').click({ modifiers: ['Shift'] });
   await page.locator('.col-score .col-sort').click({ modifiers: ['Shift'] });
   expect(await page.evaluate(() => AppView.sortList))
-    .toEqual([{ key: 'length', dir: 'asc' }, { key: 'score', dir: 'desc' }]);
+    .toEqual([{ key: 'length', dir: 'asc' }, { key: 'score', dir: 'asc' }]);
 
   await page.locator('.col-score .col-sort').click();
-  expect(await page.evaluate(() => AppView.sortList)).toEqual([{ key: 'score', dir: 'asc' }]);
+  expect(await page.evaluate(() => AppView.sortList)).toEqual([{ key: 'score', dir: 'desc' }]);
   await expect(page.locator('.sort-rank')).toHaveCount(0);
 });
 
@@ -263,8 +275,7 @@ test('a multi-sort round-trips through the URL', async ({ page }) => {
   await gotoApp(page);
   await addFixture(page);
 
-  await page.locator('.col-score .col-sort').click();
-  await page.locator('.col-score .col-sort').click();              // Score desc
+  await page.locator('.col-score .col-sort').click();                       // Score desc
   await page.locator('.col-len .col-sort').click({ modifiers: ['Alt'] });   // + Length asc
   await expect(page).toHaveURL(/sort=score/);
 

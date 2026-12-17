@@ -72,7 +72,7 @@ export default {
   group: {
     key: entry => caesarKey(entry),
     columns: [
-      { label: 'Letters', value: g => g.key.length },
+      { label: 'Letters', value: g => g.key.length, firstSort: 'desc' },
     ],
   },
 };

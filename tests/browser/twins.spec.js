@@ -40,6 +40,10 @@ test('an Entry pick holds against the default and lands in the URL', async ({ pa
   await expectVisible(page, ['ball marker', 'bulwarked', 'submarket'], { ordered: true });
   await page.locator('.col-entry .col-sort').click();
   await expectVisible(page, ['submarket', 'bulwarked', 'ball marker'], { ordered: true });
+
+  await page.locator('.col-tool .col-sort').click();
+  await expect(page.locator('.col-tool .col-sort')).toContainText('↓');
+  await expectVisible(page, ['ball marker', 'bulwarked', 'submarket'], { ordered: true });
 });
 
 test('🎲 fills the entry with a random entry and shows its twins', async ({ page }) => {

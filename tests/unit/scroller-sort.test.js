@@ -4,6 +4,7 @@ import {
   compareValues, compareItems, columnSortAxes, nextSortForColumn, extendSortList,
   rowMinScore, rowMaxScore, rowMinLength, rowMaxLength,
 } from '../../site/src/ui/entries-table.js';
+import { firstSortDir } from '../../site/src/engine/sort.js';
 
 test('compareValues: numbers compare numerically (ascending), not lexically', () => {
   assert.ok(compareValues(2, 10) < 0);   // lexical would put "10" before "2"
@@ -175,10 +176,25 @@ test('nextSortForColumn: a multi-axis column toggles whichever owned axis is cur
   );
 });
 
-test('nextSortForColumn: clicking a DIFFERENT column resets to its first owned axis, ascending', () => {
-  // curKey not owned here => jump to ownedAxes[0] at asc, discarding curDir.
+test('nextSortForColumn: clicking a DIFFERENT column resets to its first owned axis, in its starting direction', () => {
   assert.deepEqual(nextSortForColumn(['entry'], 'score', 'desc'), { key: 'entry', dir: 'asc' });
-  assert.deepEqual(nextSortForColumn(['score', 'min-score'], 'length', 'desc'), { key: 'score', dir: 'asc' });
+  assert.deepEqual(nextSortForColumn(['score', 'min-score'], 'length', 'asc'), { key: 'score', dir: 'desc' });
+});
+
+test('firstSortDir: scores, counts and similarity start descending; text and plain lengths ascending', () => {
+  for (const key of ['score', 'min-score', 'max-score', 'max-length', 'count',
+    'letters', 'vowels', 'consonants', 'similarity']) assert.equal(firstSortDir(key), 'desc', key);
+  for (const key of ['entry', 'comment', 'length', 'min-length', 'split']) assert.equal(firstSortDir(key), 'asc', key);
+});
+
+test('a newly picked Max length starts descending, longest first', () => {
+  const desc = { key: 'max-length', dir: 'desc' };
+  const count = { key: 'count', dir: 'asc' };
+  const siblings = ['length', 'min-length', 'max-length'];
+  assert.deepEqual(nextSortForColumn(['max-length'], 'entry', 'asc'), desc);
+  assert.deepEqual(nextSortForColumn(['max-length'], 'max-length', 'desc'), { key: 'max-length', dir: 'asc' });
+  assert.deepEqual(extendSortList([count], 'max-length', siblings), [count, desc]);
+  assert.deepEqual(extendSortList([count, { key: 'min-length', dir: 'asc' }], 'max-length', siblings), [count, desc]);
 });
 
 test('extendSortList: a new axis appends as the next level, ascending', () => {
@@ -202,7 +218,7 @@ test('extendSortList: a sibling axis of the same column swaps in place (one axis
       'max-score',
       ['score', 'min-score', 'max-score'],
     ),
-    [{ key: 'count', dir: 'desc' }, { key: 'max-score', dir: 'asc' }],
+    [{ key: 'count', dir: 'desc' }, { key: 'max-score', dir: 'desc' }],
   );
 });
 

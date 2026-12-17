@@ -22,7 +22,7 @@ export default {
   group: {
     key: entry => sortLetters(entry),
     columns: [
-      { label: 'Letters', value: g => g.key.length },
+      { label: 'Letters', value: g => g.key.length, firstSort: 'desc' },
     ],
   },
 };

@@ -199,6 +199,19 @@ export function defaultSortFor(stack) {
   return col?.defaultSort ? { key: col.key, dir: col.defaultSort } : { key: DEFAULT_SORT_BY_TIER[tier], dir: 'asc' };
 }
 
+// Never use this to decode a URL: a `sort=` level with no `:dir` means ascending
+// on every axis, and shared links would silently change order.
+const DESC_FIRST_AXES = new Set(['score', 'min-score', 'max-score', 'max-length', 'count']);
+export function firstSortDir(key) {
+  if (DESC_FIRST_AXES.has(key)) return 'desc';
+  for (const tool of Object.values(TOOLS)) {
+    if (tool.column?.key === key) return tool.column.defaultSort ?? 'asc';
+    const groupCol = tool.group?.columns?.find(col => col.key === key);
+    if (groupCol) return groupCol.firstSort ?? 'asc';
+  }
+  return 'asc';
+}
+
 // Group and tuple rows share the multi-lane render/window machinery; they differ
 // only in chrome (a group has a key/anchor/columns and can overflow; a tuple is
 // bare fixed-N lanes). Callers branch on this where the shared machinery applies.

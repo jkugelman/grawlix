@@ -25,7 +25,7 @@ export default {
   group: {
     key: entry => [...new Set(entry)].sort().join(''),
     columns: [
-      { label: 'Letters', value: g => g.key.length },
+      { label: 'Letters', value: g => g.key.length, firstSort: 'desc' },
     ],
   },
 };
