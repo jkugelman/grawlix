@@ -189,7 +189,8 @@ Hovering a name previews its card, clicking selects it, and leaving the names re
 On a phone the index fills the window below the tool bar, edge to edge; its names run in two columns and it opens without a card; tapping a name brings one up along the bottom edge.
 Below 560px wide or 650px tall, that card is slimmed to one line of buttons, the description, and one example.
 A larger window, like an unfolded iPhone Duo held upright, gets the full card, capped at 65% of the index's height so names stay in view above it; past that its examples scroll.
-The card is fixed to the window, so it holds still while the names or the page scroll; in an iOS rubber-band bounce Safari moves even fixed elements, so it travels with the page.
+In a window under 300px tall, such as a page zoomed to 400%, the card follows the last name and scrolls with the list, since pinned it would leave the names no room.
+Otherwise it's fixed to the window, so it holds still while the names or the page scroll; in an iOS rubber-band bounce Safari moves even fixed elements, so it travels with the page.
 
 The index ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) opens from the Tools button, `Alt-T`, or `Ctrl/Cmd+K`, in place, without scrolling the page.
 Its find box filters by dimming rather than removing, so the names never move.

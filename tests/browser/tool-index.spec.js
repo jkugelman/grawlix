@@ -208,22 +208,25 @@ test('the popup opens below the bar even when the visible height is misreported'
   expect(await gap()).toBe(3);
 });
 
-test('on a phone, the card stays at the bottom of the window and the last tool scrolls clear of it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 545 });
-  await gotoApp(page);
-  await fillTable(page);
-  await openToolIndex(page);
-  await toolName(page, 'rhymes').click();
-  const card = async () => { const b = await detail(page).boundingBox(); return { top: b.y, bottom: Math.round(b.y + b.height) }; };
-  expect((await card()).bottom).toBe(545);
-  await page.evaluate(() => window.scrollTo(0, 1500));
-  await expect.poll(async () => (await card()).bottom).toBe(545);
-  await index(page).evaluate(el => { el.scrollTop = el.scrollHeight; });
-  const last = await toolName(page, Object.keys(TOOLS).at(-1)).boundingBox();
-  const { top, bottom } = await card();
-  expect(bottom).toBe(545);
-  expect(last.y + last.height).toBeLessThanOrEqual(top);
-});
+for (const [name, viewport] of [['a phone', { width: 390, height: 545 }], ['a folded iPhone Duo on its side', { width: 594, height: 368 }]]) {
+  test(`on ${name}, the card stays at the bottom of the window and the last tool scrolls clear of it`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await gotoApp(page);
+    await fillTable(page);
+    await openToolIndex(page);
+    await toolName(page, 'rhymes').click();
+    await expect(toolName(page, 'rhymes')).toBeInViewport({ ratio: 1 });
+    const card = async () => { const b = await detail(page).boundingBox(); return { top: b.y, bottom: Math.round(b.y + b.height) }; };
+    expect((await card()).bottom).toBe(viewport.height);
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await expect.poll(async () => (await card()).bottom).toBe(viewport.height);
+    await index(page).evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const last = await toolName(page, Object.keys(TOOLS).at(-1)).boundingBox();
+    const { top, bottom } = await card();
+    expect(bottom).toBe(viewport.height);
+    expect(last.y + last.height).toBeLessThanOrEqual(top);
+  });
+}
 
 test.describe('on a touch phone', () => {
   test.use({ viewport: { width: 390, height: 545 }, hasTouch: true });

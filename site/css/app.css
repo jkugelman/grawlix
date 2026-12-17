@@ -1386,7 +1386,7 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
   .tool-detail > .tool-examples li:nth-child(n+2) { display: none; }
 }
 
-@media (max-height: 500px) and (max-width: 759px) {
+@media (max-height: 299px) and (max-width: 759px) {
   .tool-index-body { padding-bottom: 0; }
   .tool-detail { position: static; margin: auto -14px 0; }
   .tool-name { scroll-margin-bottom: 12px; }
