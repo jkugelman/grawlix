@@ -188,11 +188,15 @@ function placePopover(el, { view, origin, a, e, room, margin }, side, offset, al
 
 const otherSide = side => (side === 'above' ? 'below' : 'above');
 
-export function positionPopover(el, anchor, { placement = 'above', offset = 6, align = 'left', margin } = {}) {
-  const g = popoverGeometry(el, anchor, offset, margin);
+export function positionPopover(el, anchor, { placement = 'above', offset = 6, align = 'left' } = {}) {
+  const g = popoverGeometry(el, anchor, offset);
   let side = placement;
   if (g.e.height > g.room[side] && g.room[otherSide(side)] > g.room[side]) side = otherSide(side);
   placePopover(el, g, side, offset, align);
+}
+
+export function positionMenu(el, anchor, { offset = 3, align = 'left', margin } = {}) {
+  placePopover(el, popoverGeometry(el, anchor, offset, margin), 'below', offset, align);
 }
 
 // Returns null without moving `el` when it fits whole on screen on neither side;
@@ -347,11 +351,11 @@ export function toggleSplitMenu(event) {
 // in-flow menu gets clipped by any scrolling or overflow-hidden ancestor (a
 // dialog, the Manage list, a tool row), and only on the rows near its edge.
 
-let _openMenu = null;   // { menu, trigger, anchor, placement, align, offset, margin, stayOpen, onClose }
+let _openMenu = null;   // { menu, trigger, anchor, align, offset, margin, stayOpen, onClose }
 
 function placeOpenMenu() {
-  const { menu, anchor, placement, align, offset, margin } = _openMenu;
-  positionPopover(menu, anchor, { placement, align, offset, margin });
+  const { menu, anchor, align, offset, margin } = _openMenu;
+  positionMenu(menu, anchor, { align, offset, margin });
 }
 
 // ─── Choice menu ─────────────────────────────────────────────────────────────
@@ -388,10 +392,10 @@ export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, 
   openMenu(_choiceMenu, trigger, { anchor, align: 'left', offset: 4 });
 }
 
-export function openMenu(menu, trigger, { anchor = trigger, placement = 'below', align = 'right', offset = 3, margin, stayOpen = false, onClose = null } = {}) {
+export function openMenu(menu, trigger, { anchor = trigger, align = 'right', offset = 3, margin, stayOpen = false, onClose = null } = {}) {
   closeMenus();
   const stopFollowing = onViewportMove(menu, () => (trigger.isConnected ? placeOpenMenu() : closeMenus()));
-  _openMenu = { menu, trigger, anchor, placement, align, offset, margin, stayOpen, onClose, stopFollowing };
+  _openMenu = { menu, trigger, anchor, align, offset, margin, stayOpen, onClose, stopFollowing };
   menu.showPopover();
   trigger.setAttribute('aria-expanded', 'true');
   trigger.closest('.split-btn')?.classList.add('open');

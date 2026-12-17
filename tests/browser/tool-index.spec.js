@@ -194,6 +194,20 @@ test('on a phone, the popup follows the keyboard up and down with no scroll or w
   await expect.poll(bottom).toBe(844);
 });
 
+test('the popup opens below the bar even when the visible height is misreported', async ({ page }) => {
+  await page.setViewportSize({ width: 868, height: 671 });   // an unfolded iPhone Duo, from the home screen
+  await gotoApp(page);
+  await page.evaluate(() => Object.defineProperty(visualViewport, 'height', { value: 200, configurable: true }));
+  await openToolIndex(page);
+  const gap = async () => {
+    const b = await index(page).boundingBox(), above = await bar(page).boundingBox();
+    return Math.round(b.y - above.y - above.height);
+  };
+  expect(await gap()).toBe(3);
+  await page.evaluate(() => visualViewport.dispatchEvent(new Event('resize')));
+  expect(await gap()).toBe(3);
+});
+
 test('on a phone, the card stays at the bottom of the window and the last tool scrolls clear of it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 545 });
   await gotoApp(page);

@@ -38,7 +38,7 @@ import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { buildWordlistNameIconHTML } from './scope-selector.js';
 import { getWordlistIcon } from './icons.js';
-import { buildTrashIconHTML, positionPopover, onViewportMove } from './components.js';
+import { buildTrashIconHTML, positionPopover, positionMenu, onViewportMove } from './components.js';
 import { LookupSection, STALE_GRACE_MS } from './lookup.js';
 import { resolveEntryCanonical } from './canonical.js';
 import { isRicher } from '../engine/canonical.js';
@@ -4819,7 +4819,7 @@ export const SortMenu = (() => {
     if (window.matchMedia('(max-width: 759px)').matches) {
       menu.style.top = menu.style.left = '';
     } else {
-      positionPopover(menu, trigger, { placement: 'below', offset: 4 });
+      positionMenu(menu, trigger, { offset: 4 });
     }
     menu.querySelector('.menu-list')?.focus();
     syncCursor(false);

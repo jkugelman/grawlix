@@ -134,8 +134,8 @@ input:disabled, select:disabled { opacity: 0.5; cursor: not-allowed; }
 .split-btn.primary .split-btn-main:hover:not(:disabled) { background: var(--accent-hover); }
 .split-btn.primary .split-btn-arrow { background: var(--accent); color: white; border-color: var(--accent); border-left: 1px solid rgba(255,255,255,0.35); }
 .split-btn.primary .split-btn-arrow:hover:not(:disabled) { background: var(--accent-hover); }
-.split-btn-menu, .copy-popover { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); z-index: 200; }
-.split-btn-menu { padding: 4px 0; overflow: visible; white-space: nowrap; }
+.split-btn-menu, .copy-popover { max-height: max(var(--popover-room, 60dvh), 90px); overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); z-index: 200; }
+.split-btn-menu { padding: 4px 0; white-space: nowrap; }
 .split-btn-menu button { display: flex; align-items: center; justify-content: flex-start; width: 100%; text-align: left; border: none; background: none; border-radius: 0; padding: 6px 13px; color: var(--text); }
 .split-btn-menu button > svg { width: 14px; height: 14px; flex-shrink: 0; margin-right: 8px; }
 .split-btn-menu-header { padding: 4px 13px 5px; margin-bottom: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--faint); border-bottom: 1px solid var(--border2); }
@@ -807,7 +807,7 @@ input.entry-input { font-family: var(--font-mono); }
 }
 
 /* Per-column sort menu */
-#sort-menu { position: fixed; z-index: 600; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.2); padding: 4px; font-size: 12px; color: var(--text); min-width: 150px; max-height: calc(100dvh - 16px); overflow-y: auto; }
+#sort-menu { position: fixed; z-index: 600; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.2); padding: 4px; font-size: 12px; color: var(--text); min-width: 150px; max-height: max(var(--popover-room, 60dvh), 90px); overflow-y: auto; }
 .menu-header { padding: 2px 9px 5px; margin-bottom: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--faint); border-bottom: 1px solid var(--border2); }
 .menu-list { list-style: none; margin: 0; padding: 0; outline: none; }
 .sort-menu-opt { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 5px 9px; border-radius: 5px; cursor: pointer; white-space: nowrap; }

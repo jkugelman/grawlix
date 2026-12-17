@@ -54,7 +54,7 @@ import {
 } from '../data/disk-sync.js';
 import { propagateDefaults } from '../model/scoring.js';
 import { showToast, showActionToast, showUndoToast } from '../ui/toasts.js';
-import { positionPopover, onViewportMove, afterTransition, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
+import { positionMenu, onViewportMove, afterTransition, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
 import { showConfirm, showAlert, showMergeConflict } from '../ui/dialogs/confirm.js';
 import { openUpdateSummaryDialog } from '../ui/dialogs/update-summary.js';
 import { SettingsDialog, cycleDarkMode } from '../ui/dialogs/settings.js';
@@ -1519,7 +1519,7 @@ export const openCopyPopover = (() => {
     showToast(toast);
   }
 
-  function reposition() { if (isOpen) positionPopover(el, anchor, { placement: 'below', align: 'right', offset: 6 }); }
+  function reposition() { if (isOpen) positionMenu(el, anchor, { align: 'right', offset: 6 }); }
 
   const onDocClick = e => { if (isOpen && !el.contains(e.target) && !anchor.contains(e.target)) close(); };
   const onKeyDown  = e => { if (isOpen && e.key === 'Escape') { close(); anchor.focus(); } };
