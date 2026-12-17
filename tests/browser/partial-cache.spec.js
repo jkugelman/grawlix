@@ -69,11 +69,37 @@ const partialState = page => page.evaluate(() => window.__grawlixTest.partialCac
 
 const flat = pattern => [{ tool: 'search', params: { pattern } }];
 
+// Each reader projects the rows in the page and returns them as one JSON string. Playwright
+// serializes a returned value node by node, so 40k row objects take 2-3s to cross; the string
+// takes 0.1s.
+async function readFlatRows(page) {
+  return JSON.parse(await page.evaluate(async () => {
+    const { rows } = await window.__grawlixTest.fetchWorkerRows(0, 1e9);
+    return JSON.stringify(rows.map(r => [r.norm, r.score]));
+  }));
+}
+
+async function readGroupKeys(page) {
+  return JSON.parse(await page.evaluate(async () => {
+    const T = window.__grawlixTest;
+    const { groups } = await T.fetchWorkerAllGroups(T.lastCompletedRunId());
+    return JSON.stringify(groups.map(g => g.key));
+  }));
+}
+
+async function readTransformRows(page) {
+  return JSON.parse(await page.evaluate(async () => {
+    const T = window.__grawlixTest;
+    const { rows } = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+    return JSON.stringify(rows.map(c =>
+      c.atoms.map(a => (a.glyph || '') + (a.wlEntry.display ?? a.wlEntry.norm)).join(' ')));
+  }));
+}
+
 async function coldFlatRows(page, stack) {
   await page.evaluate(s => window.__grawlixTest.setStack(s), stack);
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
-  const w = await page.evaluate(() => window.__grawlixTest.fetchWorkerRows(0, 1e9));
-  return w.rows.map(r => [r.norm, r.score]);
+  return readFlatRows(page);
 }
 
 // Run `stack` until its total crosses `minTotal`, where it self-supersedes and stashes its partial.
@@ -97,7 +123,7 @@ async function abandonFlat(page, stack, detour, minTotal = 1) {
 }
 
 async function reenterFlat(page, stack) {
-  const out = await page.evaluate(async ({ stack, SHIPPED_MS }) => {
+  return page.evaluate(async ({ stack, SHIPPED_MS }) => {
     const T = window.__grawlixTest;
     T.stopRunAfterTotalForTest(0);   // a re-entry must run to completion — never inherit a leftover backstop
     const capture = T.captureWorkerPartialsForTest();
@@ -105,11 +131,8 @@ async function reenterFlat(page, stack) {
     await T.pipelineIdle();
     const parts = capture.stop().map(p => p.total);
     T.setWorkerYieldIntervalForTest(SHIPPED_MS);
-    const st = await T.partialCacheState();
-    const full = await T.fetchWorkerRows(0, 1e9);
-    return { parts, st, rows: full.rows.map(r => [r.norm, r.score]) };
+    return { parts, st: await T.partialCacheState() };
   }, { stack, SHIPPED_MS });
-  return out;
 }
 
 test('workflow: abandon a slow flat run, detour, re-enter — resumes the stash and catches up byte-identically', async ({ page }) => {
@@ -121,11 +144,11 @@ test('workflow: abandon a slow flat run, detour, re-enter — resumes the stash 
   const { aLastTotal } = await abandonFlat(page, flat('W*'), flat('X*'));
   expect(aLastTotal).toBeGreaterThan(0);                   // the run really did stream a partial
 
-  const { parts, st, rows } = await reenterFlat(page, flat('W*'));
+  const { st } = await reenterFlat(page, flat('W*'));
   expect(st.stashes).toBeGreaterThanOrEqual(1);            // the abandoned run stashed
   expect(st.hits).toBeGreaterThanOrEqual(1);               // ... and the re-entry resumed it
   expect(st.resumedFrom).toBe(aLastTotal);                 // resumed from exactly the stash length
-  expect(rows).toEqual(expected);                          // caught up to a byte-identical result
+  expect(await readFlatRows(page)).toEqual(expected);   // caught up to a byte-identical result
 });
 
 test('the resumed run paints the stash instantly and never rewinds the count', async ({ page }) => {
@@ -222,10 +245,10 @@ test('re-abandoning a resumed run during catch-up loses no progress', async ({ p
   // `count === 1` means only the paint shipped — the re-abort landed mid-catch-up (no push), so
   // the stash is unchanged; otherwise it crossed over (or hit the backstop) and grew. Either outcome
   // is correct, so this asserts the right invariant for whichever phase happened — no race to lose.
-  const { st, rows } = await reenterFlat(page, flat('W*'));
+  const { st } = await reenterFlat(page, flat('W*'));
   if (out.count === 1) expect(st.resumedFrom).toBe(aLastTotal);
   else expect(st.resumedFrom).toBeGreaterThan(aLastTotal);
-  expect(rows).toEqual(expected);
+  expect(await readFlatRows(page)).toEqual(expected);
 });
 
 test('re-abandoning a resumed run past the crossover keeps the extra progress', async ({ page }) => {
@@ -254,9 +277,9 @@ test('re-abandoning a resumed run past the crossover keeps the extra progress', 
   }, { aLastTotal });
   expect(grown).toBeGreaterThan(aLastTotal);   // it streamed past the crossover
 
-  const { st, rows } = await reenterFlat(page, flat('W*'));
+  const { st } = await reenterFlat(page, flat('W*'));
   expect(st.resumedFrom).toBe(grown);          // the re-stash kept the grown partial, not the original
-  expect(rows).toEqual(expected);
+  expect(await readFlatRows(page)).toEqual(expected);
 });
 
 // ─── Tuple tier ──────────────────────────────────────────────────────────────
@@ -280,9 +303,7 @@ const PAIRS = [{ tool: 'held_pairs', params: {} }];
 async function coldTupleGroups(page, stack) {
   await page.evaluate(s => window.__grawlixTest.setStack(s), stack);
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
-  const runId = await page.evaluate(() => window.__grawlixTest.lastCompletedRunId());
-  const reply = await page.evaluate(rid => window.__grawlixTest.fetchWorkerAllGroups(rid), runId);
-  return reply.groups.map(g => g.key);
+  return readGroupKeys(page);
 }
 
 async function abandonTuple(page, stack, detour) {
@@ -318,17 +339,14 @@ test('workflow: abandon a slow tuple run, detour, re-enter — resumes the stash
     await T.pipelineIdle();
     const parts = capture.stop().map(p => p.total);
     T.setWorkerYieldIntervalForTest(SHIPPED_MS);
-    const st = await T.partialCacheState();
-    const runId = T.lastCompletedRunId();
-    const reply = await T.fetchWorkerAllGroups(runId);
-    return { parts, st, groups: reply.groups.map(g => g.key) };
+    return { parts, st: await T.partialCacheState() };
   }, { stack: PAIRS, SHIPPED_MS });
 
   expect(out.st.hits).toBeGreaterThanOrEqual(1);
   expect(out.st.resumedFrom).toBe(aLastTotal);
   expect(out.parts[0]).toBe(aLastTotal);                       // instant paint of the stashed tuples
   expect([...out.parts]).toEqual([...out.parts].sort((a, b) => a - b));   // no rewind
-  expect(out.groups).toEqual(expected);                        // byte-identical group order
+  expect(await readGroupKeys(page)).toEqual(expected);   // byte-identical group order
 });
 
 // ─── Transform tier (rebuild-and-swap) ────────────────────────────────────────
@@ -347,14 +365,11 @@ async function seedQuints(page) {
 }
 
 const SEMO = [{ tool: 'semordnilap', params: {} }];
-const chainStr = c => c.atoms.map(a => (a.glyph || '') + (a.wlEntry.display ?? a.wlEntry.norm)).join(' ');
 
 async function coldTransformRows(page, stack) {
   await page.evaluate(s => window.__grawlixTest.setStack(s), stack);
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
-  const runId = await page.evaluate(() => window.__grawlixTest.lastCompletedRunId());
-  const reply = await page.evaluate(rid => window.__grawlixTest.fetchWorkerAllTransformRows(rid), runId);
-  return reply.rows.map(chainStr);
+  return readTransformRows(page);
 }
 
 async function abandonTransform(page, stack, detour) {
@@ -390,17 +405,14 @@ test('workflow: abandon a slow transform run, detour, re-enter — rebuild-and-s
     await T.pipelineIdle();
     const parts = capture.stop().map(p => p.total);
     T.setWorkerYieldIntervalForTest(SHIPPED_MS);
-    const st = await T.partialCacheState();
-    const runId = T.lastCompletedRunId();
-    const reply = await T.fetchWorkerAllTransformRows(runId);
-    return { parts, st, rows: reply.rows.map(c => c.atoms.map(a => (a.glyph || '') + (a.wlEntry.display ?? a.wlEntry.norm)).join(' ')) };
+    return { parts, st: await T.partialCacheState() };
   }, { SHIPPED_MS });
 
   expect(out.st.hits).toBeGreaterThanOrEqual(1);
   expect(out.st.resumedFrom).toBe(aLastTotal);          // rebuilt to the exact survivor count then swapped
   expect(out.parts[0]).toBe(aLastTotal);                // instant paint of the frozen stash
   expect(Math.min(...out.parts)).toBe(aLastTotal);      // no rewind — frozen through catch-up, then climbs
-  expect(out.rows).toEqual(expected);                   // byte-identical incl. ↔ glyphs (fold structure intact)
+  expect(await readTransformRows(page)).toEqual(expected);   // byte-identical incl. ↔ glyphs (fold structure intact)
 });
 
 // ─── Invalidation matrix (all four mechanisms, asserted on the partial cache) ──
@@ -419,8 +431,9 @@ test('a rescore rebuild drops the stashed partial — the re-entry runs cold wit
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
   expect((await partialState(page)).size).toBe(0);                     // cleared
 
-  const { st, rows } = await reenterFlat(page, flat('W*'));
+  const { st } = await reenterFlat(page, flat('W*'));
   expect(st.resumedFrom).toBe(0);                                     // ran cold, no stale seed
+  const rows = await readFlatRows(page);
   expect(rows.every(([, score]) => score === 42)).toBe(true);
 });
 
@@ -466,8 +479,9 @@ test('a My Edits score edit keeps the stashed partial and the resume serves the 
   await page.evaluate(() => window.__grawlixTest.saveMyEdit('AERIE', 'AERIE', 90));
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
 
-  const { st, rows } = await reenterFlat(page, flat('*'));
+  const { st } = await reenterFlat(page, flat('*'));
   expect(st.resumedFrom).toBeGreaterThan(0);                        // kept → the re-entry resumed
+  const rows = await readFlatRows(page);
   expect(rows.find(([n]) => n === 'aerie')[1]).toBe(90);            // ... and the stash serves the new score
 });
 
@@ -484,8 +498,9 @@ test('a My Edits delete purges the stashed partial (replaced=true, past the iden
   await page.evaluate(() => window.__grawlixTest.deleteMyEdit('AERIE'));
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
 
-  const { st, rows } = await reenterFlat(page, flat('*'));
+  const { st } = await reenterFlat(page, flat('*'));
   expect(st.resumedFrom).toBe(0);                                   // purged → the re-entry ran cold
+  const rows = await readFlatRows(page);
   expect(rows.some(([n]) => n === 'aerie')).toBe(false);           // AERIE is gone
 });
 
@@ -512,8 +527,8 @@ test('a reshaping edit that supersedes a streaming run stashes nothing (generati
   }, { STREAM_MS, SHIPPED_MS });
 
   expect((await partialState(page)).stashes).toBe(0);              // the poisoned join was never stashed
-  const rows = await page.evaluate(() => window.__grawlixTest.fetchWorkerRows(0, 1e9).then(r => r.rows.map(x => x.norm)));
-  expect(rows.some(n => n === 'aerie')).toBe(false);
+  const rows = await readFlatRows(page);
+  expect(rows.some(([n]) => n === 'aerie')).toBe(false);
 });
 
 test('a two-filter pipeline stashes and resumes like a single filter', async ({ page }) => {
@@ -526,8 +541,8 @@ test('a two-filter pipeline stashes and resumes like a single filter', async ({ 
   const { aLastTotal } = await abandonFlat(page, stack, flat('X*'));
   expect(aLastTotal).toBeGreaterThan(0);
 
-  const { st, rows } = await reenterFlat(page, stack);
+  const { st } = await reenterFlat(page, stack);
   expect(st.hits).toBeGreaterThanOrEqual(1);
   expect(st.resumedFrom).toBe(aLastTotal);
-  expect(rows).toEqual(expected);
+  expect(await readFlatRows(page)).toEqual(expected);
 });
