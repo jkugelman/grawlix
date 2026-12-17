@@ -239,6 +239,8 @@ export const ToolIndex = (() => {
     list      = panel.querySelector('.tool-index-list');
     detail    = panel.querySelector('.tool-detail');
     renderFavorites();
+    // Unfolding or turning a phone changes the open card's form, and so its height.
+    new ResizeObserver(reserveCardRoom).observe(detail);
 
     openBtn.addEventListener('click', () => (isMenuOpen(panel) ? closeMenus() : open()));
     favorites.addEventListener('click', e => {

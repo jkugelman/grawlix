@@ -186,7 +186,9 @@ Every tool's name sits under its category in columns, all visible at once on a d
 Names alone keep a catalog of dozens scannable, and a single card has room to explain a tool properly.
 Hovering a name previews its card, clicking selects it, and leaving the names returns to the selection.
 **Add** appends the tool to the end of the user stack and closes the index; double-clicking a name does the same.
-On a phone the index fills the window below the tool bar, edge to edge; its names run in two columns and it opens without a card; tapping a name brings one up along the bottom edge, slimmed to one line of buttons, the description, and one example.
+On a phone the index fills the window below the tool bar, edge to edge; its names run in two columns and it opens without a card; tapping a name brings one up along the bottom edge.
+Below 560px wide or 650px tall, that card is slimmed to one line of buttons, the description, and one example.
+A larger window, like an unfolded iPhone Duo held upright, gets the full card, capped at 65% of the index's height so names stay in view above it; past that its examples scroll.
 The card is fixed to the window, so it holds still while the names or the page scroll; in an iOS rubber-band bounce Safari moves even fixed elements, so it travels with the page.
 
 The index ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) opens from the Tools button, `Alt-T`, or `Ctrl/Cmd+K`, in place, without scrolling the page.

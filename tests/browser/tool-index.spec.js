@@ -255,6 +255,31 @@ test('a phone opens to the bare list, and a tap brings up a card with one exampl
   await expect(stack(page)).toHaveText(['Anagrams']);
 });
 
+test('unfolding a phone swaps the slim card for the full one, and the last tool still scrolls clear of it', async ({ page }) => {
+  const examples = detail(page).locator('.tool-examples li:visible');
+  const label = detail(page).locator('.tool-info-add .tool-info-label');
+  await page.setViewportSize({ width: 382, height: 580 });   // a folded iPhone Duo
+  await gotoApp(page);
+  await openToolIndex(page);
+  await toolName(page, 'twins').click();
+  await expect(examples).toHaveCount(1);
+  await expect(label).toBeHidden();
+
+  await page.mouse.move(0, 0);   // off the names, which move under it and would preview another card
+  await page.setViewportSize({ width: 669, height: 819 });   // the same phone unfolded
+  await expect(examples).toHaveCount(TOOLS.twins.examples.flatMap(e => e.out).length);
+  await expect(label).toBeVisible();
+  await expect(detail(page).locator('.tool-info-favorite')).toContainText('Favorite');
+  await expect(examples.last()).toBeInViewport({ ratio: 0.9 });
+  await expect(detail(page).locator('.tool-info-add')).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => { const b = await detail(page).boundingBox(); return Math.round(b.y + b.height); }).toBe(819);
+  await expect.poll(async () => {
+    await index(page).evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const last = await toolName(page, Object.keys(TOOLS).at(-1)).boundingBox();
+    return last.y + last.height - (await detail(page).boundingBox()).y;
+  }).toBeLessThanOrEqual(0);
+});
+
 test('screen readers get a listbox grouped by category, each tool described by its card', async ({ page }) => {
   await gotoApp(page);
   await openToolIndex(page);
