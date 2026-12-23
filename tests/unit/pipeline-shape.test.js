@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   currentAtomCount, isFilterOnlyChain, isGroupChain, chainProducesMultiAtom,
   bucketize, cacheGroupStats, unify, collapseRepeatAtoms,
-  flattenAtoms, bottomLineAtoms, applyViewFilterToRows, rowLastEntry,
+  flattenAtoms, bottomLineAtoms, applyViewFilterToRows, isOneWord, rowLastEntry,
 } from '../../site/src/engine/executor.js';
 import { assignFamilies } from '../../site/src/engine/corpus.js';
 import { toNorm } from '../../site/src/engine/norm.js';
@@ -489,6 +489,19 @@ test('applyViewFilterToRows (grouped): drops groups left with fewer than 2 chain
   ] };
   const out = applyViewFilterToRows([g], scoreFilter(0, 50), 'set');
   assert.equal(out.length, 0);
+});
+
+test('applyViewFilterToRows (grouped): drops a group trimmed to one word', () => {
+  const corpus = stamped('Imaginary Lover', 'imaginary number', 'imaginary numbers', 'imaginary friend');
+  const [lover, number, numbers, friend] = corpus.entries.map((e, i) =>
+    chain({ wlEntry: { ...e, score: i ? 60 : 30 }, highlights: null, glyph: null }));
+  const kept = (chains, filter, rule = c => isOneWord(c, corpus.vocab)) =>
+    applyViewFilterToRows([{ key: 'a', anchor: null, chains }], filter, 'set', rule).length;
+  assert.equal(kept([lover, number, numbers], scoreFilter(40, 99)), 0);
+  assert.equal(kept([lover, number, numbers], scoreFilter(1, 99)), 1);
+  assert.equal(kept([lover, number, numbers], lengthFilter(15, 17)), 0);
+  assert.equal(kept([lover, number, friend], scoreFilter(40, 99)), 1);
+  assert.equal(kept([lover, number, numbers], scoreFilter(40, 99), null), 1, 'a tool of readings has no rule');
 });
 
 test('applyViewFilterToRows (grouped): a surviving group recaches its stats', () => {

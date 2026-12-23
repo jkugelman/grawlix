@@ -695,13 +695,20 @@ function dropRedundantGroups(groups, memberSets) {
   });
 }
 
+const respelled = new WeakMap();
+function respelledNorm(e, vocab) {
+  let norm = respelled.get(e);
+  if (norm === undefined) respelled.set(e, norm = respellText(e.display ?? e.norm, vocab));
+  return norm;
+}
+
 // Linked by norm and respelled norm as well as family, since a run-together spelling can
 // miss its spaced form's family (`hangingontight` never reduces to `hang on tight`).
-function isOneWord(chains, morphVocab) {
+export function isOneWord(chains, morphVocab) {
   const joined = (chain, read) => rowAtoms(chain).map(a => read(a.wlEntry)).join('\0');
   // A transform's coined entry has no family; unkeyed, all of them would link as one word.
   const famOf = e => e.family ?? (morphVocab ? familyOf(e, morphVocab) : e.norm);
-  const spelledOf = e => morphVocab ? respellText(e.display ?? e.norm, morphVocab) : e.norm;
+  const spelledOf = e => morphVocab ? respelledNorm(e, morphVocab) : e.norm;
   const links = [e => e.norm, famOf, spelledOf].map(read => ({ read, seen: new Set([joined(chains[0], read)]) }));
   let rest = chains;
   while (rest.length) {
@@ -939,7 +946,8 @@ export function entryPredicate({ score, length }) {
   };
 }
 
-export function applyViewFilterToRows(rows, filter, laneKind) {
+// `oneWord` is bucketize's one-word rule, for a set the filter has trimmed.
+export function applyViewFilterToRows(rows, filter, laneKind, oneWord = null) {
   if (!filter) return rows;
   const chainOk = chainPredicate(filter);
   if (laneKind === 'record') {
@@ -964,6 +972,7 @@ export function applyViewFilterToRows(rows, filter, laneKind) {
       if (g.anchor && filter.score && !matchesRange(g.anchor.score, filter.score)) continue;
       const chains = g.chains.filter(chainOk);
       if (chains.length < 2) continue;
+      if (chains.length < g.chains.length && oneWord?.(chains)) continue;
       // A grouped filter tags its matches; once the range trims members, the
       // cluster is a result only while an in-range member is still one of them.
       // Skip and it survives on a match the range hid — a cluster showing none

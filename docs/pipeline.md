@@ -14,7 +14,7 @@ The executor walks the stack rows in order, running each non-group tool over eve
 This is what keeps the same `runToolStage`, `unify`, and chain-bookkeeping code paths working for both modes — there is no separate "flat" executor.
 
 The corpus it receives is the full merged (or scoped) view: the score range is a **post-pipeline filter** applied to the chain rows the pipeline emits, not a pre-pipeline trim.
-The pipeline runs against every entry, then `applyViewFilterToRows` drops any chain whose journey touched an out-of-range atom; for grouped pipelines the drop is per chain inside each group, and a group stays while at least two chains survive — and, when a grouped filter is active, while at least one of those survivors is one of its matches.
+The pipeline runs against every entry, then `applyViewFilterToRows` drops any chain whose journey touched an out-of-range atom; for grouped pipelines the drop is per chain inside each group, and a group stays while the survivors are still two different words, by the bucketizer's rule (§ group-row model) — and, when a grouped filter is active, while at least one of those survivors is one of its matches.
 That second clause closes a gap the group-as-row model opens: a cluster survives if *any* member matches (§ group-row model), but the score range then trims members, so without the gate a cluster could outlive the very match that justified it — a `zzz` search leaving a cluster whose only `zzz` sat below the bracket, displayed as its *other* members with nothing highlighted.
 The gate (a per-member `matched` flag the grouped filter sets, read here) drops it instead.
 Crucially it runs *here*, after the histogram is bucketed over the unfiltered output, so that below-bracket `zzz` still shows as a faded, clickable bar — widen the range and the cluster returns; the alternative (deciding survival up in the executor) would erase it from the histogram too.
@@ -228,7 +228,7 @@ Length-preserving tools (Anagrams, Caesar, Cryptogram, Space out) behave identic
 Chain rows render one line per atom with its own length, so a Head-off row showing `swing 5` above `wing 4` under a length-4 filter is self-explaining rather than surprising.
 
 **Cluster rows trim; tuple rows opt out.**
-A `'set'` cluster (Anagrams, Rhymes, Same consonants in all-mode) is a set of **alternatives** — any member could go in the slot — so filtering its members by length is exactly what the filter means, and it trims per member and drops the cluster below two survivors, mirroring score.
+A `'set'` cluster (Anagrams, Rhymes, Same consonants in all-mode) is a set of **alternatives** — any member could go in the slot — so filtering its members by length is exactly what the filter means, and it trims per member and drops the cluster once its survivors are all one word, mirroring score.
 It does *not* gate on the cluster's anchor the way score does: the anchor is the seed the cluster was found from, not a candidate answer, so gating it would drop every cluster whenever the seed's own length missed — the same trap the bottom-line rule avoids for chains.
 A `'record'` tuple (Umiaq `AB;BA`, Weave, Double date) is the opposite case: its lanes are **simultaneous**, one solution needing all of them at once, so "is this row 7 letters" has no answer.
 Every candidate rule answers a different question, and trimming lanes would render a row below its arity — the one thing the tuple filter path refuses to do.

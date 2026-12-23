@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp } from './helpers.js';
+import { stubPublisherFetches, gotoApp, expectGroups } from './helpers.js';
 
 // A sort or score-range change is a VIEW op: the worker re-derives the view over its
 // retained join, never re-running. The discriminator is the runId — a reproject leaves it
@@ -171,4 +171,25 @@ test('a score-range change mid-stream reprojects, not restarts (one run, no new 
   expect(out.streamingAtChange).toBe(true);               // the change really landed mid-stream
   expect(out.partialRunIds).toEqual([out.streamRunId]);   // only the one run streamed — no restart
   expect(out.finalRunId).toBe(out.streamRunId);           // the SAME run completed
+});
+
+test('a score range that leaves a group one word drops it, and widening brings it back', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
+    name: 'OneWord', entries: ['seer', 'seers', 'erse', 'tan', 'nat'], scores: [60, 60, 30, 60, 60],
+  }));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'letter_bank', grouped: true }]));
+  const words = gs => gs.map(g => g.chains.map(c => c[0]).sort()).sort();
+  const setRange = range => page.evaluate(value => {
+    const input = document.querySelector('#score-range-input');
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, range);
+  const all = [['erse', 'seer', 'seers'], ['nat', 'tan']];
+
+  await expectGroups(page, words, all);
+  await setRange('40+');
+  await expectGroups(page, words, [['nat', 'tan']]);
+  await setRange('');
+  await expectGroups(page, words, all);
 });

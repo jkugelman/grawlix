@@ -3,7 +3,7 @@
 import { MERGED_ID } from '../core/constants.js';
 import { TOOLS, makeToolRow, toolAssets, configureUmiaq, configureWeave } from './tools.js';
 import { installFixtureTools, releaseFixtureHold } from './fixture-tools.js';
-import { executePipeline, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
+import { executePipeline, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
 import { GdsCache, RoleCache } from './gds-cache.js';
 import { sortGroups, sortChainRows, activeGroupRow, activeFlatColumn, groupRowComparator, chainRowComparator, chainSortTier, defaultSortFor, entrySortKey, foldAnchor, foldChainAnchor, chainFamily, chainAnchors, usesEntryAxis, compareValues, collationKey } from './sort.js';
 import { PackedRecordJoin, packRecordJoin, materializeRecordRow, recordView, recordComparator, recordPasses, PackedGroupJoin, tryPackGroupJoin, buildGroupFlyweights, materializeGroupRow } from './packed-join.js';
@@ -1034,6 +1034,12 @@ function findGroupInResult(r, groupKey) {
   return null;
 }
 
+// Null for a tool whose members are readings of one word, as in bucketize.
+function oneWordRule(stack) {
+  if (activeGroupRow(stack)?.def.group?.memberReadings) return null;
+  return chains => isOneWord(chains, ownedMerged?.vocab);
+}
+
 // The packed-set analogue of deriveGroupResult's eager body: rebuild transient flyweights
 // from the packed join, run the EXACT eager filter/sort/summaries over them (provable
 // parity), and retain only the compact view — per surviving group, its join ordinal and
@@ -1041,7 +1047,7 @@ function findGroupInResult(r, groupKey) {
 function derivePackedSetView(join, viewSpec, corpus, scope, stack) {
   const flyweights = buildGroupFlyweights(join, corpus);
   const filter = parseViewFilter(viewSpec);
-  const filtered = applyViewFilterToRows(flyweights, filter, 'set');
+  const filtered = applyViewFilterToRows(flyweights, filter, 'set', oneWordRule(stack));
   const sorted = sortGroups(filtered, viewSpec.sort, stack);
   const summaries = groupSummaries(flyweights, sorted, scope, stack, filter);
   const view = sorted.map(g => ({ ord: g._ord, members: Int32Array.from(g.chains, c => c.atoms[0].wlEntry._i) }));
@@ -1269,7 +1275,7 @@ function reprojectGroup(r, reprojectId) {
     return;
   }
   const filter = parseViewFilter(r.viewSpec);
-  const view = applyViewFilterToRows(r.join, filter, r.laneKind);
+  const view = applyViewFilterToRows(r.join, filter, r.laneKind, oneWordRule(r.stack));
   r.groups = sortGroups(view, r.viewSpec.sort, r.stack);
   r.summaries = groupSummaries(r.join, r.groups, r.scope, r.stack, filter);
   r.version++;
@@ -1453,7 +1459,7 @@ function deriveGroupResult(runId, join, viewSpec, scope, stack, laneKind) {
   // (never trims a positional lane), a set trims cluster members. Filter BEFORE the
   // sort so the group axes read post-filter _minScore/count; groupSummaries bins the
   // histogram over the unfiltered join, stats over the view.
-  const view = applyViewFilterToRows(join, filter, laneKind);
+  const view = applyViewFilterToRows(join, filter, laneKind, oneWordRule(stack));
   const groups = sortGroups(view, viewSpec.sort, stack);
   return {
     runId, version: 0, groups, join, scope, viewSpec, stack, laneKind,
