@@ -97,7 +97,6 @@ export const TOOLS = {
   twins,
   same_consonants,
   same_vowels,
-  cryptogram,
 
   rebus,
   head_off,
@@ -105,6 +104,7 @@ export const TOOLS = {
   remove,
   optional_letters,
   caesar,
+  cryptogram,
 
   palindromes,
   semordnilap,

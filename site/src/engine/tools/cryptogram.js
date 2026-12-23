@@ -16,7 +16,7 @@ export function patternKey(s) {
 }
 
 export default {
-  name: 'Cryptogram', icon: '🔐', category: 'lookalikes', released: '2026-06-17',
+  name: 'Cryptogram', icon: '🔐', category: 'transforms', released: '2026-06-17',
   desc: 'Same letter-pattern shape',
   details: 'Each entry could be the other under a simple substitution code.',
   keywords: 'cipher substitution shape pattern code',

@@ -49,13 +49,13 @@ Each shipped tool's full examples are in its own file, in the markup [`engine/to
 | ✓ | Lookalikes | 👯 Twins | Curiously similar entries | jacuzzi → j'accuse |
 | ✓ | Lookalikes | 🅱️ Same consonants | Same consonants in order; vowels may differ | pro sports → poor spirits |
 | ✓ | Lookalikes | 🅰️ Same vowels | Same vowels in order; consonants may differ | outhouse → out of use |
-| ✓ | Lookalikes | 🔐 Cryptogram | Same letter-pattern shape | level → rotor |
 | ✓ | Transforms | 🚌 Rebus | Squeeze a letter string into one rebus cell | I'm busy → I'm Ⓑy |
 | ✓ | Transforms | 🍈 Head off | Remove letters from the front | stop that → top that |
 | ✓ | Transforms | 🍑 Back off | Remove letters from the back | death stare → Death Star |
 | ✓ | Transforms | ✂️ Remove string | Remove a string from anywhere in an entry | Xbox One → Boone |
 | ✓ | Transforms | 🎈 Optional letters | Letters that can be dropped to leave another entry | hard ⓟass |
 | ✓ | Transforms | 🥗 Caesar shift | Shift each letter by *n* | steeds → tuffet |
+| ✓ | Transforms | 🔐 Cryptogram | Same letter-pattern shape | level → rotor |
 |   | Transforms | 🪚 Side splitting | Remove both sides | if at all → fatal |
 |   | Transforms | 🃏 Replace anything | Insert *with* in place of any deleted substring | TBD |
 |   | Transforms | 🔀 Letter changes | Differs from input by exactly *n* single-letter substitutions | TBD |
