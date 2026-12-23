@@ -6,7 +6,7 @@ import { wordBreaks, spansWords, isWholeWords, displayRangeToNorm } from './norm
 // ─── Search ───────────────────────────────────────────────────────────────────
 
 // Y is a vowel (matching Umiaq, OneLook, Ingrid). One shared definition backs
-// both the `#`/`@` search classes and the Vowelcy/Consonantcy tools, so flipping
+// both the `#`/`@` search classes and the Same vowels/Same consonants tools, so flipping
 // it can't leave the two disagreeing on Y — the drift copyqat has.
 export const CONSONANTS = 'bcdfghjklmnpqrstvwxz';
 export const VOWELS = 'aeiouy';

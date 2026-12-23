@@ -19,8 +19,8 @@ import supervocalics from './tools/supervocalics.js';
 import monovocalics from './tools/monovocalics.js';
 import alphabetical from './tools/alphabetical.js';
 import reverse_alphabetical from './tools/reverse_alphabetical.js';
-import consonantcy, { consonantSkeleton } from './tools/consonantcy.js';
-import vowelcy, { vowelSkeleton } from './tools/vowelcy.js';
+import same_consonants, { consonantSkeleton } from './tools/same_consonants.js';
+import same_vowels, { vowelSkeleton } from './tools/same_vowels.js';
 import kangaroos from './tools/kangaroos.js';
 import joeys from './tools/joeys.js';
 import interrupting_letter from './tools/interrupting_letter.js';
@@ -95,8 +95,8 @@ export const TOOLS = {
   double_date,
 
   twins,
-  consonantcy,
-  vowelcy,
+  same_consonants,
+  same_vowels,
   cryptogram,
 
   rebus,

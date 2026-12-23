@@ -27,6 +27,8 @@ const LEGACY_SLUGS = {
   add_prefix:    { tool: 'head_off', reverse: true,  migrate: false },
   remove_suffix: { tool: 'back_off', reverse: false, migrate: false },
   add_suffix:    { tool: 'back_off', reverse: true,  migrate: false },
+  consonantcy:   { tool: 'same_consonants', reverse: false, migrate: false },
+  vowelcy:       { tool: 'same_vowels', reverse: false, migrate: false },
 };
 
 function encodeTailParams(row, schema, start = 1) {

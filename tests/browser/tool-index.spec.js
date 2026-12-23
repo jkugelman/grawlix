@@ -432,7 +432,7 @@ for (const [name, viewport] of [['desktop', { width: 1280, height: 800 }], ['a p
     await page.setViewportSize(viewport);
     await gotoApp(page);
     await fillTable(page);
-    await addTool(page, 'consonantcy');
+    await addTool(page, 'same_consonants');
     await page.evaluate(() => window.scrollTo(0, 1500));
     const tops = () => page.evaluate(() =>
       ['#tool-bar', '#tool-stack', '#stats', '.sticky-stack > .entry-headers'].map(s => {

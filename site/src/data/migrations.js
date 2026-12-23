@@ -2,7 +2,7 @@
 
 // ─── Migrations ─────────────────────────────────────────────────────────────
 
-import { Storage, lsLoad, lsSave, lsDel, idbGet, idbPut, idbDel, idbGetAllKeys } from './storage.js';
+import { Storage, lsLoad, lsLoadArray, lsSave, lsDel, idbGet, idbPut, idbDel, idbGetAllKeys } from './storage.js';
 import { URL_REMAPS } from '../core/constants.js';
 import { scoreQuery } from '../core/util.js';
 
@@ -36,7 +36,10 @@ import { scoreQuery } from '../core/util.js';
 //                     one query string, {input, length} → {query}; rules that
 //                     never matched are dropped, and so are the compiled
 //                     fields v17 persisted alongside.
-export const SCHEMA_VERSION = 18;
+//   v19 (2026-12-23): renamed tool slugs consonantcy → same_consonants and
+//                     vowelcy → same_vowels in the seenTools and favoriteTools
+//                     lists.
+export const SCHEMA_VERSION = 19;
 
 // MIGRATIONS[v] upgrades stored data from schema v to v+1 via an optional `ls`
 // step and/or `idb` step. The two run in separate boot phases (the array is
@@ -47,6 +50,15 @@ export const SCHEMA_VERSION = 18;
 // migrateLocalStorage assembles): it reshapes the blob, touches other standalone
 // keys via lsLoad/lsSave/lsDel, or both.
 export const MIGRATIONS = {
+  18: {
+    ls: () => {                                 // consonantcy/vowelcy slugs renamed
+      const rename = { consonantcy: 'same_consonants', vowelcy: 'same_vowels' };
+      for (const key of ['seenTools', 'favoriteTools']) {
+        const slugs = lsLoadArray(key);
+        if (slugs) lsSave(key, JSON.stringify([...new Set(slugs.map(s => rename[s] || s))]));
+      }
+    },
+  },
   17: {
     ls: blob => {                               // rule {input, length} → {query}
       for (const w of blob.sources || []) {

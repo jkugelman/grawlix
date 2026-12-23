@@ -70,7 +70,7 @@ test('the returning-user baseline is a frozen static list, not the live catalog 
   assert.deepStrictEqual(RETURNING_BASELINE, [
     'anagrams', 'letter_bank', 'restricted_alphabet', 'scrabble',
     'repeaters', 'neckouts', 'isograms', 'supervocalics', 'monovocalics',
-    'alphabetical', 'reverse_alphabetical', 'consonantcy', 'vowelcy',
+    'alphabetical', 'reverse_alphabetical', 'same_consonants', 'same_vowels',
     'kangaroos', 'joeys', 'palindromes', 'semordnilap', 'rhymes',
     'space_out', 'search', 'regex', 'initialisms', 'head_off', 'back_off', 'rebus',
   ]);

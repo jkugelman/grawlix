@@ -1153,6 +1153,7 @@ A tool's parameters spread across one or more adjacent query keys:
 - **Direction → the reverse slug.**
   A reversible tool reversed serializes under its reverse slug in place of the base one — `head_on`, `back_on` — so `?head_on=can` reads on screen as the reversed Head off it is; decode maps the reverse slug back to (tool, reversed).
   Retired pre-rename slugs — the count keys `behead`/`curtail` and the affix keys `add_prefix`/`remove_suffix`/… — live on as decode-only aliases onto the renamed tool plus its direction; the count keys digit-migrate (`?behead=3` → `???`) while the affix values stay literal.
+  `consonantcy` and `vowelcy` likewise decode to `same_consonants` and `same_vowels`.
 - **Decoding is a three-way classify.**
   Each key is a tool name or reverse slug (starts a new row, its value is the first param), a reserved view-config key (`sort`, `sort-dir`, `entry`, `length`), or a successive param of the most recent row.
   For this to be unambiguous, **param names must be distinct from every tool name, reverse slug, and reserved key** — the one namespace rule the scheme rests on.
@@ -1243,7 +1244,7 @@ Breakage is a per-change judgment call, made by the user, not a blanket rule:
 - **The user picks the outcome** — keep the old form working or let it rot — case by case, weighing how likely that link is to be out there against the cost of carrying the alias.
 - **To keep an old form working**, register its key in an alias table that maps to the new key (or to a sensible fallback) and `replaceState` to the canonical form on load.
 
-Three aliases exist: the retired `whole-word` bare key (decodes as `mode=full`), the retired tool slugs in `LEGACY_SLUGS` (`behead`/`curtail` and the affix keys, § *Tool stack encoding*), both in [`app/url-codec.js`](../site/src/app/url-codec.js), and the legacy `sort-dir` key (§ *Sort encoding*).
+Three aliases exist: the retired `whole-word` bare key (decodes as `mode=full`), the retired tool slugs in `LEGACY_SLUGS` (`behead`/`curtail`, the affix keys, and `consonantcy`/`vowelcy`, § *Tool stack encoding*), both in [`app/url-codec.js`](../site/src/app/url-codec.js), and the legacy `sort-dir` key (§ *Sort encoding*).
 
 ### Router policies
 

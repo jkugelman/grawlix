@@ -274,9 +274,24 @@ test('a retired affix value stays literal — ?add_prefix=3 is the prefix "3", n
   assert.equal(decode('add_prefix=3').rows[0].params.pattern, '3');
 });
 
+test('the retired consonantcy/vowelcy slugs decode to the renamed tools and re-encode under the new slugs', () => {
+  for (const [old, slug] of [['consonantcy', 'same_consonants'], ['vowelcy', 'same_vowels']]) {
+    const [typed] = decode(`${old}=poem`).rows;
+    assert.equal(typed.tool, slug);
+    assert.deepEqual(encodeRow(typed), [`${slug}=poem`]);
+
+    const [grouped] = decode(`${old}&all`).rows;
+    assert.deepEqual(encodeRow(grouped), [slug, 'all']);
+
+    const [inverted] = decode(`${old}=poem&not`).rows;
+    assert.deepEqual(encodeRow(inverted), [`${slug}=poem`, 'not']);
+  }
+});
+
 test('retired slugs are not flagged as unknown keys', () => {
   assert.equal(decode('add_prefix=can').droppedUnknown, false);
   assert.equal(decode('behead=can').droppedUnknown, false);
+  assert.equal(decode('vowelcy=can').droppedUnknown, false);
 });
 
 // design.md § Tool stack encoding calls this "the one namespace rule the scheme

@@ -127,7 +127,7 @@ It isn't a separate mode, since syllable-by-syllable is the more general relatio
 ## Assonance and Consonance
 
 Assonance and Consonance ([`engine/tools/assonance.js`](../site/src/engine/tools/assonance.js), [`engine/tools/consonance.js`](../site/src/engine/tools/consonance.js)) keep entries whose vowel sounds, or consonant sounds, come in the same order as the typed entry's: OUTHOUSE finds BROWN COW and COW TOWN, WHISKEY finds A WISE GUY.
-They are the sound counterparts of Vowelcy and Consonantcy, built from one factory ([`engine/tools/sound_skeleton.js`](../site/src/engine/tools/sound_skeleton.js)), and like them they ignore word breaks, so a phrase can meet a word.
+They are the sound counterparts of Same vowels and Same consonants, built from one factory ([`engine/tools/sound_skeleton.js`](../site/src/engine/tools/sound_skeleton.js)), and like them they ignore word breaks, so a phrase can meet a word.
 An entry's key is its **sound skeleton**, the vowels or the consonants of its pronunciation in order, from `soundSkeletonsOf` ([`engine/phonetics.js`](../site/src/engine/phonetics.js)).
 Entries are read as Rhymes reads them, unspaced ones through the spacing table and the typed entry at the wider window (§ *Rhymes*).
 
@@ -161,7 +161,7 @@ A consonant held across a word break counts twice, so BLACK CAT keeps both its K
 An entry with no consonants (OH, I OWE) has no key, so a typed OH finds nothing, as All mode, which drops an empty key, shows no such group.
 
 **All mode buckets by skeleton.**
-The group floor is `bucketize`'s two different words, inflections counting as one ([`pipeline.md`](pipeline.md) § *The group-row model*), as for Vowelcy.
+The group floor is `bucketize`'s two different words, inflections counting as one ([`pipeline.md`](pipeline.md) § *The group-row model*), as for Same vowels.
 Rhymes' shared-last-word rule doesn't apply: the whole skeleton has to match, so AUNT AGATHA never shares a key with AGATHA.
 Each group shows a **Vowels** or **Consonants** column, the skeleton's length, which sorts away the huge groups that short skeletons make.
 On a 752k-entry merge, Assonance makes 46,768 groups under Loose (largest 4,412 entries) and 56,280 under Strict; Consonance makes 73,992 under Loose (largest 459) and 69,041 under Strict.

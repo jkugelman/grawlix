@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeParams } from '../../site/src/engine/tools.js';
 import { sortLetters } from '../../site/src/engine/tools/shared.js';
-import { consonantSkeleton } from '../../site/src/engine/tools/consonantcy.js';
-import { vowelSkeleton } from '../../site/src/engine/tools/vowelcy.js';
+import { consonantSkeleton } from '../../site/src/engine/tools/same_consonants.js';
+import { vowelSkeleton } from '../../site/src/engine/tools/same_vowels.js';
 import { caesarShift, caesarKey } from '../../site/src/engine/tools/caesar.js';
 import { patternKey } from '../../site/src/engine/tools/cryptogram.js';
 

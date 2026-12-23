@@ -365,6 +365,13 @@ test('a stack Search tool and the permanent Search bar both round-trip through t
   expect(search).toBe('?search=ca&search=cat');
 });
 
+test('links with the retired consonantcy and vowelcy slugs open the renamed tools under their new slugs', async ({ page }) => {
+  await gotoApp(page, '/?consonantcy=bland&vowelcy=poem');
+  await expect.poll(() => new URL(page.url()).search).toBe('?same_consonants=bland&same_vowels=poem');
+  await expect(page.locator('#tool-stack')).toContainText('Same consonants');
+  await expect(page.locator('#tool-stack')).toContainText('Same vowels');
+});
+
 test('match mode rides its own Search row and the legacy whole-word key normalizes', async ({ page }) => {
   await gotoApp(page);
   await addAnagramFixture(page);

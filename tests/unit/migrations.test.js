@@ -330,3 +330,19 @@ test('v17 → v18 drops rules that could never match and the compiled fields v17
   migrateLs(blob, 17);
   assert.deepEqual(blob.sources[0].rescoreRules, [{ query: 'score: 40', output: '30', note: 'kept' }]);
 });
+
+test('v18 → v19 renames the consonantcy and vowelcy slugs in the seen and favorite lists, keeping order', () => {
+  _ls.grawlix_seenTools = JSON.stringify(['anagrams', 'consonantcy', 'vowelcy', 'rebus']);
+  _ls.grawlix_favoriteTools = JSON.stringify(['vowelcy', 'a_lab_tool', 'consonantcy']);
+  migrateLs({}, 18);
+  assert.deepEqual(JSON.parse(_ls.grawlix_seenTools), ['anagrams', 'same_consonants', 'same_vowels', 'rebus']);
+  assert.deepEqual(JSON.parse(_ls.grawlix_favoriteTools), ['same_vowels', 'a_lab_tool', 'same_consonants']);
+});
+
+test('v18 → v19 leaves both lists unset when neither is stored', () => {
+  delete _ls.grawlix_seenTools;
+  delete _ls.grawlix_favoriteTools;
+  migrateLs({}, 18);
+  assert.equal('grawlix_seenTools' in _ls, false);
+  assert.equal('grawlix_favoriteTools' in _ls, false);
+});

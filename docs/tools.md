@@ -47,8 +47,8 @@ Each shipped tool's full examples are in its own file, in the markup [`engine/to
 | ✓ | Phrases | 🌌 Space out | Guess at where spaces go in multi-word entries | spaceout → space out |
 | ✓ | Phrases | 🥂 Double date | Two-word phrases where each word pairs with a partner | ball + chain → fast food |
 | ✓ | Lookalikes | 👯 Twins | Curiously similar entries | jacuzzi → j'accuse |
-| ✓ | Lookalikes | 🅱️ Consonantcy | Same consonants in order; vowels may differ | pro sports → poor spirits |
-| ✓ | Lookalikes | 🅰️ Vowelcy | Same vowels in order; consonants may differ | outhouse → out of use |
+| ✓ | Lookalikes | 🅱️ Same consonants | Same consonants in order; vowels may differ | pro sports → poor spirits |
+| ✓ | Lookalikes | 🅰️ Same vowels | Same vowels in order; consonants may differ | outhouse → out of use |
 | ✓ | Lookalikes | 🔐 Cryptogram | Same letter-pattern shape | level → rotor |
 | ✓ | Transforms | 🚌 Rebus | Squeeze a letter string into one rebus cell | I'm busy → I'm Ⓑy |
 | ✓ | Transforms | 🍈 Head off | Remove letters from the front | stop that → top that |

@@ -131,7 +131,7 @@ A transform that shows its input but declares no glyph gets `→`: a glyph-less 
 ## The group-row model
 
 A **group row** clusters the merged wordlist rather than transforming it entry by entry, then runs the rest of the pipeline as a *per-group* sub-pipeline.
-Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter set — POST, STOP, SPOT, TOPS cluster under `opst`), Consonantcy (consonant skeleton), Vowelcy (vowel skeleton), Caesar shift (shift-invariant key — STEEDS and TUFFET cluster), Cryptogram (letter-pattern key — LEVEL and ROTOR cluster), Initialisms (word-initial letters of multi-word displays), Dead center (the centered core), Rhymes (the rhyming part), Assonance and Consonance (the vowel or consonant sounds in order), and Stress shift (a clique of readings alike but for stress).
+Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter set — POST, STOP, SPOT, TOPS cluster under `opst`), Same consonants (consonant skeleton), Same vowels (vowel skeleton), Caesar shift (shift-invariant key — STEEDS and TUFFET cluster), Cryptogram (letter-pattern key — LEVEL and ROTOR cluster), Initialisms (word-initial letters of multi-word displays), Dead center (the centered core), Rhymes (the rhyming part), Assonance and Consonance (the vowel or consonant sounds in order), and Stress shift (a clique of readings alike but for stress).
 
 **All-mode is a flag on the stack row, not a separate tool.**
 A flat tool declares groupability by adding a `group: { key, columns }` sub-object — `key(entry)` returns the equivalence's canonical string — or an array of them, when one entry reads several ways (Rhymes' pronunciations, Dead center's cores) — and `columns` declares the per-group attributes that surface in the row.
@@ -150,11 +150,11 @@ The user's typed value is preserved in `row.params` across the toggle and restor
 `bucketize(chains, def, ctx)` takes the inbound chain list and returns the K groups.
 Not a partition: a multi-key tool files one chain under each of its keys.
 A group is `{ key, chains, anchor? }`: `key` is the equivalence key (`def.group.key(entry)` against the chain's *tail* entry — what the upstream pipeline transformed it into), `chains` carries the bucket's members **with their atoms intact**, and `anchor` (optional) is the wlEntry the cluster pivots around when the tool declares one.
-This is what lets a flat transform upstream of the group survive: Head off → Vowelcy clusters the shortened forms but each chain still reads `AAMILNE → AMILNE`, the upstream Head off atom carried forward so the chain matches the height `currentAtomCount` reserves for it.
+This is what lets a flat transform upstream of the group survive: Head off → Same vowels clusters the shortened forms but each chain still reads `AAMILNE → AMILNE`, the upstream Head off atom carried forward so the chain matches the height `currentAtomCount` reserves for it.
 Clusters of fewer than two members are dropped by the bucketizer, not the executor — a downstream tool may legitimately thin a cluster to one survivor, so the executor never imposes the rule.
 For that floor, members count as different only when they are different *words*: a bucket whose members are all one word is no cluster and drops.
 The spellings of one entry are one word (`going ape` / `goingape` / `GOINGAPE!`), and so are the inflections of one family (`exposure meter` / `exposure meters`, `took a hint` / `take a hint`), by the family key the Entry sort uses (§ *Sort axes per tier*).
-Inflections often share a tool's key: without the rule, over a third of Letter bank's groups on John's list, and a third of Vowelcy's, are one word.
+Inflections often share a tool's key: without the rule, over a third of Letter bank's groups on John's list, and a third of those in Same vowels, are one word.
 `isOneWord` links members that share a norm or a family, since a run-together spelling can miss its spaced form's family.
 American and British spellings are different families, so FIBER / FIBRE still makes a group; such groups are under 1% of nearly every tool's.
 Only the keep/drop gate folds words together: a surviving cluster still shows every spelling and inflection as its own chain, and its `Count` counts them all.
@@ -184,7 +184,7 @@ Initialism anchors typically land in the same score band as their expansions, so
 The anchor is **first-class on the row**: when `anchorLabel` is set, the group row renders a dedicated slot between Count and the chains, drawn as a real atom (mono entry text + colored score badge — the same `.atom-entry`/`.atom-score` spans chain atoms use).
 Click anywhere on it and EntryPanel opens on the anchor's wlEntry, so editing it is exactly like editing any other atom and routes into My Edits.
 The slot also drives **three derived sort axes** keyed off the anchor: `entry` (alphabetical by `anchor.norm`, label tracks `anchorLabel` — "Initialism" rather than "Entry"), plus added `length` (anchor letter count) and `score` (anchor score).
-For unanchored group tools (Anagrams, Letter bank, Consonantcy, Vowelcy) nothing changes — the slot is omitted and the standard group axes apply.
+For unanchored group tools (Anagrams, Letter bank, Same consonants, Same vowels) nothing changes — the slot is omitted and the standard group axes apply.
 
 **Group columns appear as row attributes and sort axes.**
 Each entry in `group.columns` carries `{ label, value(g), sort?, firstSort?, tiebreaker?, tiebreakers? }`.
@@ -228,7 +228,7 @@ Length-preserving tools (Anagrams, Caesar, Cryptogram, Space out) behave identic
 Chain rows render one line per atom with its own length, so a Head-off row showing `swing 5` above `wing 4` under a length-4 filter is self-explaining rather than surprising.
 
 **Cluster rows trim; tuple rows opt out.**
-A `'set'` cluster (Anagrams, Rhymes, Consonantcy in all-mode) is a set of **alternatives** — any member could go in the slot — so filtering its members by length is exactly what the filter means, and it trims per member and drops the cluster below two survivors, mirroring score.
+A `'set'` cluster (Anagrams, Rhymes, Same consonants in all-mode) is a set of **alternatives** — any member could go in the slot — so filtering its members by length is exactly what the filter means, and it trims per member and drops the cluster below two survivors, mirroring score.
 It does *not* gate on the cluster's anchor the way score does: the anchor is the seed the cluster was found from, not a candidate answer, so gating it would drop every cluster whenever the seed's own length missed — the same trap the bottom-line rule avoids for chains.
 A `'record'` tuple (Umiaq `AB;BA`, Weave, Double date) is the opposite case: its lanes are **simultaneous**, one solution needing all of them at once, so "is this row 7 letters" has no answer.
 Every candidate rule answers a different question, and trimming lanes would render a row below its arity — the one thing the tuple filter path refuses to do.
