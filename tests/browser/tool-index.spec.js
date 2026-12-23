@@ -216,6 +216,8 @@ for (const [name, viewport] of [['a phone', { width: 390, height: 545 }], ['a fo
     await openToolIndex(page);
     await toolName(page, 'rhymes').click();
     await expect(toolName(page, 'rhymes')).toBeInViewport({ ratio: 1 });
+    // A phone has no pointer to hover the names scrolling by, each with a card of its own height.
+    await page.mouse.move(0, 0);
     const card = async () => { const b = await detail(page).boundingBox(); return { top: b.y, bottom: Math.round(b.y + b.height) }; };
     expect((await card()).bottom).toBe(viewport.height);
     await page.evaluate(() => window.scrollTo(0, 1500));
