@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp, expectVisible } from './helpers.js';
+import { stubPublisherFetches, gotoApp, expectVisible, awaitSettle } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await stubPublisherFetches(page);
@@ -97,7 +97,7 @@ test('fixing the broken tool clears the ⚠ icon on the next successful run', as
 
   await page.locator('.tool-row input[data-key="at"]').fill('');
 
-  await page.evaluate(() => window.__grawlixTest.pipelineIdle());
+  await awaitSettle(page, () => window.__grawlixTest.pipelineIdle());
   await expect(page.locator('.tool-row-error-btn')).toBeHidden();
 });
 
