@@ -23,6 +23,8 @@ import consonantcy, { consonantSkeleton } from './tools/consonantcy.js';
 import vowelcy, { vowelSkeleton } from './tools/vowelcy.js';
 import kangaroos from './tools/kangaroos.js';
 import joeys from './tools/joeys.js';
+import interrupting_letter from './tools/interrupting_letter.js';
+import changed_letter from './tools/changed_letter.js';
 import weave, { configureWeave } from './tools/weave.js';
 import palindromes from './tools/palindromes.js';
 import semordnilap from './tools/semordnilap.js';
@@ -80,6 +82,8 @@ export const TOOLS = {
   joeys,
   bookends,
   dead_center,
+  interrupting_letter,
+  changed_letter,
   weave,
 
   initialisms,

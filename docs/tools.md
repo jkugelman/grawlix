@@ -37,6 +37,8 @@ Each shipped tool's full examples are in its own file, in the markup [`engine/to
 | ✓ | Hidden words | 🍼 Joeys | Words contained in the input spread out | major key → joey |
 | ✓ | Hidden words | 📚 Bookends | Word split across both ends | book → Babadook |
 | ✓ | Hidden words | 🎯 Dead center | Input sits at the exact center of a longer word | dead → Maude Adams |
+| ✓ | Hidden words | 🐮 Interrupting letter | Words containing the input with one extra letter inside it | pig → Olympic gold |
+| ✓ | Hidden words | 🦎 Changed letter | Words containing the input with one letter changed | texas → not exactly |
 | ✓ | Hidden words | 🧬 Weave | Two entries interwoven, each keeping its letter order | wallet + socks → wall sockets |
 |   | Hidden words | 🪺 Nested | One word inside another | mari(juan)a |
 | ✓ | Phrases | 🔠 Initialisms | Starting letters spell a word | hot → Helen of Troy |

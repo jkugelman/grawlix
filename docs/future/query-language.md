@@ -25,7 +25,7 @@ The catalog sorted by what a tool does to a row:
 | Shape | Tools |
 |---|---|
 | Yes/no test, no input | Isograms, Palindromes, Supervocalics, Monovocalics, Alphabetical, Reverse alphabetical, Repeaters, Neckouts |
-| Yes/no test against an input | Search, Regex, Phone search, Anagrams, Hidden anagram, Letter bank, Restricted alphabet, Scrabble, Kangaroos, Joeys, Consonantcy, Vowelcy, Cryptogram, Caesar, Dead center, Bookends, Initialisms, Rhymes |
+| Yes/no test against an input | Search, Regex, Phone search, Anagrams, Hidden anagram, Letter bank, Restricted alphabet, Scrabble, Kangaroos, Joeys, Consonantcy, Vowelcy, Cryptogram, Caesar, Dead center, Bookends, Interrupting letter, Changed letter, Initialisms, Rhymes |
 | Transform (new rows) | Semordnilap, Head off, Back off, Remove string, Space out, Rebus, Optional letters, and the replace modes of Search, Regex, Phone search |
 | Group (✱ all-mode) | the all-mode of nine of the input tests |
 | Tuple | Umiaq with `;`, Weave |

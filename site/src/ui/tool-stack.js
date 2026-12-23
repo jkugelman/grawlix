@@ -299,7 +299,7 @@ function reverseOptsFor(row, rowToken) {
 }
 
 function labelDefFor(row, def) {
-  return { icon: def.icon, name: row.name() };
+  return { icon: def.icon, name: row.name(), shortName: def.shortName };
 }
 
 export function buildSearchBarHTML() {
@@ -327,9 +327,11 @@ export function buildSearchBarHTML() {
 }
 
 // Inline icon + name pair used everywhere a tool is named.
-export function buildToolLabelHTML({ icon, name }) {
+export function buildToolLabelHTML({ icon, name, shortName }) {
+  const nameHTML = shortName
+    ? `${esc(shortName)}<span class="tool-row-name-rest">${esc(name.slice(shortName.length))}</span>` : esc(name);
   return `<span class="tool-label"><span class="icon tool-row-icon"><span class="tool-row-icon-glyph">${icon.startsWith('<svg') ? icon : buildEmojiIconHTML(icon)}</span></span> `
-    + `<span class="tool-row-name">${esc(name)}</span></span>`;
+    + `<span class="tool-row-name">${nameHTML}</span></span>`;
 }
 
 export function invertTooltip({ canInvert }) {

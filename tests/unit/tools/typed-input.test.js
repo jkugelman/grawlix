@@ -22,6 +22,8 @@ const CASES = {
   initialisms:         ['H. Ó. T.',     ['Helen of Troy', 'Helen'], ['Helen of Troy']],
   dead_center:         ['Á-be',         ['alphabetize', 'abet'], ['alphabetize']],
   bookends:            ['Bó ok',        ['Babadook', 'book'], ['Babadook']],
+  interrupting_letter: ['Él-ves',       ['she loves me', 'elves'], ['she loves me'], { letters: 'G. Oó' }],
+  changed_letter:      ['Té-xas',       ['not exactly', 'Texas'], ['not exactly'], { letters: 'Ç !' }],
   rebus:               ['B-ús',         ["I'm busy"], ["I'm Ⓑy"], { symbol: ['Ⓑ'] }],
   remove:              ['É-x',          ['exam', 'am'], [['exam', 'am']]],
 };

@@ -1421,6 +1421,16 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .tool-row > .tool-row-reverse + .tool-row-remove { margin-left: 2px; }
 .tool-row > .tool-row-replace > .tool-row-param-text { grid-column: 4; grid-row: 2; padding-left: 6px; }
 .tool-row > .tool-row-replace > .tool-row-asides { grid-column: 5; grid-row: 2; margin-left: 12px; }
+.tool-row:has(> .tool-row-asides > .tool-row-param-text) { grid-template-columns: auto auto auto minmax(0, auto) minmax(0, auto) 1fr auto auto; }
+.tool-row > .tool-row-asides:has(> .tool-row-param-text) { min-width: 0; }
+.tool-row-asides > .tool-row-param-text { width: 116px; }
+@media (max-width: 480px) {
+  .tool-row .tool-row-name-rest { display: none; }
+  .tool-row:has(> .tool-row-asides > .tool-row-param-text) > .tool-row-param-text { padding-left: 8px; }
+  .tool-row > .tool-row-asides:has(> .tool-row-param-text) { margin-left: 6px; }
+  .tool-row:has(> .tool-row-asides > .tool-row-param-text) input { padding: 5px 20px 5px 6px; }
+  .tool-row:has(> .tool-row-asides > .tool-row-param-text) input:placeholder-shown { padding-right: 6px; }
+}
 .tool-row:last-child { border-bottom: none; }
 .tool-row.dragging { opacity: 0.4; }
 /* One-shot accent pulse on a newly added tool row — draws the eye to it.

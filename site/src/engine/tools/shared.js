@@ -2,6 +2,7 @@
 
 import { buildHelpHTML } from '../../core/util.js';
 import { buildSpacingTable, spacingReader, loadSpacingCorpus, SPACING_PASS } from '../space-out.js';
+import { SEARCH_KINDS } from '../search.js';
 import { SEARCH_CHEAT } from '../assist-search.js';
 
 // ─── Cross-tool helpers ──────────────────────────────────────────────────────
@@ -55,6 +56,34 @@ export const SEARCH_HELP = buildHelpHTML(SEARCH_CHEAT.map(r => [r.code, r.desc])
 
 export function looksPlural(word) {
   return word.endsWith('s') && !word.endsWith('ss');
+}
+
+// ─── Words with one odd letter ───────────────────────────────────────────────
+
+export const ODD_LETTERS_PARAM = {
+  placeholder: 'letters', norm: true, title: 'Allow only these letters, or any if blank',
+};
+
+export const isOddLetterInert = params => (params.entry || '').length < 2;
+
+export const prepareOddLetter = params => ({
+  word: params.entry,
+  letters: params.letters ? new Set(params.letters) : null,
+});
+
+// Resumes past each hit because the renderer drops a range that starts inside another.
+export function markOddLetters(entry, span, letters, oddAt) {
+  const ranges = [];
+  for (let start = 0; start + span <= entry.length; start++) {
+    const at = oddAt(start);
+    if (at < 0 || (letters && !letters.has(entry[at]))) continue;
+    const end = start + span;
+    if (at > start) ranges.push({ start, end: at, kind: SEARCH_KINDS[0] });
+    ranges.push({ start: at, end: at + 1, kind: SEARCH_KINDS[1] });
+    if (at + 1 < end) ranges.push({ start: at + 1, end, kind: SEARCH_KINDS[0] });
+    start = end - 1;
+  }
+  return ranges.length ? ranges : false;
 }
 
 export function reverseString(s) {

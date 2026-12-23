@@ -217,7 +217,7 @@ Unlike the score range it rides the URL (`length=`), since a length means the sa
 **It judges the bottom line, where the score range judges every atom.**
 This asymmetry is the design, not an oversight.
 Score's "every atom in range" rule reads as *this row is fully valid under the current range*, and a chain that relied on an out-of-range source word genuinely isn't.
-Length can't work that way, because a large class of tools **change length** on purpose: Head off, Back off, Remove string, Kangaroos, Joeys, Hidden anagram, Dead center, Initialisms, Weave, Rebus, Optional letters.
+Length can't work that way, because a large class of tools **change length** on purpose: Head off, Back off, Remove string, Kangaroos, Joeys, Hidden anagram, Dead center, Interrupting letter, Changed letter, Initialisms, Weave, Rebus, Optional letters.
 Under an every-atom rule, `Head off "s"` with a length of 4 asks the 5-letter seed `swing` to also be 4 letters and returns nothing — the filter would read as broken on precisely the tools worth filtering.
 Judging the last atom instead asks the question the user is actually asking: *does the thing this row produced fit my slot?*
 Length-preserving tools (Anagrams, Caesar, Cryptogram, Space out) behave identically under either rule, so the divergence costs nothing where the rules agree.

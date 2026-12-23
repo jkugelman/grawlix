@@ -176,7 +176,7 @@ Chaining extensions and other planned tool work are tracked in [`planned/tools.m
 Tool output lands in the entries table (§ Entries table) as **chain rows** ([`pipeline.md`](pipeline.md) § *The chain-row model*) — or, with a group tool in the stack, as **group rows** ([`pipeline.md`](pipeline.md) § *The group-row model*).
 
 **Single catalog drives every surface.**
-Each tool is one record in `TOOLS` (`name`, `icon`, `category`, `desc`, optional `details`, `keywords`, `examples`, `params`, `kind`, `input`, `output`, a `run` for filter/transform tools or a `group` for group tools, optional `glyph` / `findReplace` / `replaceName` / `prepare`); categories come in the order of a parallel `TOOL_CATEGORIES` list, and each category's tools in the order of `TOOLS`.
+Each tool is one record in `TOOLS` (`name`, `icon`, `category`, `desc`, optional `shortName`, `details`, `keywords`, `examples`, `params`, `kind`, `input`, `output`, a `run` for filter/transform tools or a `group` for group tools, optional `glyph` / `findReplace` / `replaceName` / `prepare`); categories come in the order of a parallel `TOOL_CATEGORIES` list, and each category's tools in the order of `TOOLS`.
 `details` is HTML, for code and inline icons.
 Index names, favorites, stack-row labels, and the search bar's `Search` label all render the inline icon-and-name pair through the shared `buildToolLabelHTML` helper.
 Adding a tool means adding one entry — every surface that names tools picks it up — and the helper guarantees the icon-and-name pair looks identical wherever it appears.
@@ -357,6 +357,24 @@ Each entry stays one row, since the flat table's selection, counts, and download
 Results stay flat rather than grouping by split; a **Split** column shows each row's split (`purs…e`; an ambiguous entry shows its longest start piece) and sorts by it, and the run bracket marks each split's run under that sort.
 The column is the flat tool-column hook ([`pipeline.md`](pipeline.md) § *Sort axes per tier*), so it shows only in a filter-only stack: chaining a transform after Bookends drops it, leaving the highlights.
 Clearing the word hides the column too, and the Split sort returns with it once a word is typed again.
+
+### Interrupting letter and Changed letter
+
+Two tools that find a word hidden in an entry with one letter off.
+In **Interrupting letter** the word has one extra letter inside it: ELVES in `SH(E L[O]VES) ME`.
+In **Changed letter** one of the word's letters is different, the first and last included: TEXAS in `NO(T EXA[C])TLY`.
+The word is marked in one color and the odd letter in another.
+
+The **Letters** box lists the odd letters to allow, any one of which will do; blank allows all of them.
+It serves themes whose odd letters spell a message: with `good cheer` in the box, each theme word brings up only entries that can supply a letter of it.
+
+An entry can also hold the word whole.
+BALL LEAGUE counts as BALL interrupted by an L, erring toward showing too much as Bookends does.
+When the extra letter doubles its neighbor either one could be the interruption, so only the later one is marked.
+Every separate match in an entry is marked, but where matches overlap only the first is.
+
+Both boxes stay on one line at every width, shrinking as the window narrows.
+At 480px and under the row's label shortens to the tool's `shortName`, Interrupting or Changed, to leave them room.
 
 ### Initialisms
 

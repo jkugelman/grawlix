@@ -47,6 +47,13 @@ test('scalar tools still round-trip (regression)', () => {
   assert.equal(rows[0].params.mode, 'full');
 });
 
+test('interrupting letters ride their own key, and a blank one is left out', () => {
+  const qs = query(makeToolRow('interrupting_letter', { entry: 'elves', letters: 'good cheer' }));
+  assert.equal(qs, 'interrupting_letter=elves&letters=good%20cheer');
+  assert.deepEqual(decode(qs).rows[0].params, { entry: 'elves', letters: 'good cheer' });
+  assert.equal(query(makeToolRow('interrupting_letter', { entry: 'elves', letters: '' })), 'interrupting_letter=elves');
+});
+
 test('an empty replacement rides the URL as a bare replace= and decodes present', () => {
   const qs = query(makeToolRow('search', { pattern: 'cat', replace: '' }));
   assert.equal(qs, 'search=cat&replace=');

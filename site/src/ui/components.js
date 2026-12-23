@@ -146,7 +146,7 @@ export function buildParamHTML(param, value, toolKey, wiring) {
       + `<span class="tool-row-range-ticks">${ticks}</span>`
       + `</span></span>`;
   }
-  return `<span class="tool-row-param tool-row-param-text">${labelHTML}${buildTextInputHTML(param, value, toolKey, wiring)}</span>`;
+  return `<span class="tool-row-param tool-row-param-text"${titleAttr}>${labelHTML}${buildTextInputHTML(param, value, toolKey, wiring)}</span>`;
 }
 
 const POPOVER_MARGIN = 8;

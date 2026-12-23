@@ -88,6 +88,11 @@ Example: CRUST → CRUMBLIEST (starts with CR, ends with UST).
 Words that contain the input as a substring positioned exactly in the middle (equal padding on each side).
 Example: ABE → ALPHABETIZE.
 
+### Interrupting letter
+Words that contain the input with one extra letter somewhere inside it.
+The input can be anywhere in the candidate.
+Example: TWIST → SHIRTWAIST.
+
 ### Letter changes
 Words the same length as the input with exactly N letters different (Hamming distance = N).
 Example: PERPETRATE with 1 → PERPETUATE.
