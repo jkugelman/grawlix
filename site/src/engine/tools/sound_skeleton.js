@@ -1,22 +1,9 @@
 'use strict';
 
-import { loadCmuDict, hasCmuDict, soundSkeletonsOf } from '../phonetics.js';
-import { buildSpacingTable, loadSpacingCorpus, SPACING_PASS } from '../space-out.js';
+import { hasCmuDict, soundSkeletonsOf } from '../phonetics.js';
+import { SPACING_PASS } from '../space-out.js';
 import { spacedReading, typedReading } from '../phone-reading.js';
-
-async function ensureDict() {
-  try {
-    await loadCmuDict();
-  } catch {
-    throw new Error('Couldn’t load the pronunciation dictionary — check your connection.');
-  }
-}
-
-async function prepareSpacing(ctx) {
-  await ensureDict();
-  await loadSpacingCorpus();
-  return buildSpacingTable(ctx);
-}
+import { phoneticSpacing } from './shared.js';
 
 export function makeSoundSkeletonTool({ name, icon, desc, keywords, examples, kind, column }) {
   const keysOf = (text, mode) => soundSkeletonsOf(text, kind, mode);
@@ -37,7 +24,7 @@ export function makeSoundSkeletonTool({ name, icon, desc, keywords, examples, ki
     matchOn: 'display',
     isInert: params => !(params.entry || '').trim(),
     async prepare(params, ctx) {
-      const spacing = await prepareSpacing(ctx);
+      const spacing = await phoneticSpacing(ctx);
       const mode = params.match || 'loose';
       return { targetKeys: keysOf(typedReading((params.entry || '').trim(), spacing), mode), mode, spacing };
     },
@@ -50,7 +37,7 @@ export function makeSoundSkeletonTool({ name, icon, desc, keywords, examples, ki
       passes: [SPACING_PASS],
       weights: { keys: 4, groups: 3 },
       async prepare(params, ctx) {
-        return { mode: params.match || 'loose', spacing: await prepareSpacing(ctx) };
+        return { mode: params.match || 'loose', spacing: await phoneticSpacing(ctx) };
       },
       key: (display, prepared) => keysOf(spacedReading(display, prepared.spacing), prepared.mode),
       columns: [

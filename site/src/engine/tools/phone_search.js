@@ -1,24 +1,16 @@
 'use strict';
 
-import { loadCmuDict, hasCmuDict, coalescedWithY } from '../phonetics.js';
+import { hasCmuDict, coalescedWithY } from '../phonetics.js';
 import {
   itemsOf as readItems, tableSplits, soundsOrSpelled, lengthOf, rangesForHit, toNormRanges,
 } from '../phone-reading.js';
-import { buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from '../space-out.js';
+import { spacingReader, SPACING_PASS } from '../space-out.js';
 import { parsePhoneQuery, compileAlts, occurrencesIn, codeOf, codesOfName, sourceOf, HOLE, bucketKey, bucketsOfSet, wholeSource } from '../phone-dialect.js';
 import { translatePhoneQuery, queryWordReader, wordAtoms } from '../phone-query.js';
 import { toNorm, displayOf } from '../norm.js';
 import { SEARCH_KINDS } from '../search.js';
 import { candidates } from '../morphology.js';
-import { MATCH_PARAM, matchModeOf, isReplacing } from './shared.js';
-
-async function ensureDict() {
-  try {
-    await loadCmuDict();
-  } catch {
-    throw new Error('Couldn’t load the pronunciation dictionary — check your connection.');
-  }
-}
+import { MATCH_PARAM, matchModeOf, isReplacing, phoneticSpacing } from './shared.js';
 
 // ─── Reading an entry aloud ──────────────────────────────────────────────────
 
@@ -323,9 +315,7 @@ export default {
       || (isReplacing(params) && !!parsePhoneQuery(params.replace, { replacement: true }).error);
   },
   async prepare(params, ctx) {
-    await ensureDict();
-    await loadSpacingCorpus();
-    const spacing = await buildSpacingTable(ctx);
+    const spacing = await phoneticSpacing(ctx);
     const prepared = build(params, spacing);
     if (!isReplacing(params) || !prepared.query) return prepared;
     return { ...prepared, reps: replacementsOf(params.replace, spacing), index: await soundIndex(ctx, spacing) };

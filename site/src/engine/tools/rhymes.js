@@ -1,16 +1,9 @@
 'use strict';
 
-import { loadCmuDict, hasCmuDict, rhymingPartsOf, lastWordKey } from '../phonetics.js';
-import { buildSpacingTable, loadSpacingCorpus, SPACING_PASS } from '../space-out.js';
+import { hasCmuDict, rhymingPartsOf, lastWordKey } from '../phonetics.js';
+import { SPACING_PASS } from '../space-out.js';
 import { spacedReading, typedReading } from '../phone-reading.js';
-
-async function ensureDict() {
-  try {
-    await loadCmuDict();
-  } catch {
-    throw new Error('Couldn’t load the pronunciation dictionary — check your connection.');
-  }
-}
+import { phoneticSpacing } from './shared.js';
 
 export default {
   name: 'Rhymes', icon: '🎵', category: 'phonetics',
@@ -35,9 +28,7 @@ export default {
   matchOn: 'display',
   isInert: params => !(params.entry || '').trim(),
   async prepare(params, ctx) {
-    await ensureDict();
-    await loadSpacingCorpus();
-    const spacing = await buildSpacingTable(ctx);
+    const spacing = await phoneticSpacing(ctx);
     const entry = typedReading((params.entry || '').trim(), spacing);
     const mode = params.match || 'loose';
     return { targetParts: rhymingPartsOf(entry, mode), targetLastWord: lastWordKey(entry), mode, spacing };
@@ -56,9 +47,7 @@ export default {
     passes: [SPACING_PASS],
     weights: { keys: 4, groups: 3 },
     async prepare(params, ctx) {
-      await ensureDict();
-      await loadSpacingCorpus();
-      return { mode: params.match || 'loose', spacing: await buildSpacingTable(ctx) };
+      return { mode: params.match || 'loose', spacing: await phoneticSpacing(ctx) };
     },
     key: (display, prepared) => rhymingPartsOf(spacedReading(display, prepared.spacing), prepared.mode),
     // All one word ("Agatha"/"Aunt Agatha") is a repeat; a real family needs ≥2 distinct

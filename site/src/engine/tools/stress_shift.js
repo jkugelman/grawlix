@@ -1,18 +1,11 @@
 'use strict';
 
-import { loadCmuDict, stressedSoundsOf, syllabify } from '../phonetics.js';
+import { stressedSoundsOf, syllabify } from '../phonetics.js';
 import { alignmentOf, lettersForPhones, canSpell } from '../phone-align.js';
 import { itemsOf, tableSplits } from '../phone-reading.js';
-import { buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from '../space-out.js';
+import { spacingReader, SPACING_PASS } from '../space-out.js';
 import { toNorm, displayOf } from '../norm.js';
-
-async function ensureDict() {
-  try {
-    await loadCmuDict();
-  } catch {
-    throw new Error('Couldn’t load the pronunciation dictionary — check your connection.');
-  }
-}
+import { phoneticSpacing } from './shared.js';
 
 // ─── Readings ────────────────────────────────────────────────────────────────
 
@@ -297,9 +290,7 @@ export default {
     passes: [SPACING_PASS, INDEX_PASS, ALIGN_PASS],
     weights: { keys: 0.5, groups: 0.5 },
     async prepare(params, ctx) {
-      await ensureDict();
-      await loadSpacingCorpus();
-      const spacing = await buildSpacingTable(ctx);
+      const spacing = await phoneticSpacing(ctx);
       return { spacing, show: params.show || 'homophones', keysByDisplay: await shiftIndex(ctx, spacing) };
     },
     key: (display, { keysByDisplay }) => keysByDisplay.get(display) ?? [],
