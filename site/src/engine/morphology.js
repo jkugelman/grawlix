@@ -84,7 +84,7 @@ const writtenLowercase = raw => {
 
 // Irregulars resolve to base first; without that, men/ate have no shorter
 // candidate and silently split from man/eat.
-function reduceToken(word, vocab, raw = word) {
+function reduceOnce(word, vocab, raw = word) {
   if (NOT_INFLECTED.has(word)) return null;
   const base = ELIDING_APOSTROPHE.test(raw) ? undefined : IRREGULARS.get(word);
   if (base !== undefined) return base;
@@ -112,6 +112,13 @@ function reduceToken(word, vocab, raw = word) {
     }
   }
   return best;
+}
+
+// A plural keys with its singular, which may reduce again: WARNINGS stops at WARNING,
+// WARNING at WARN. No other form goes twice, or DIVING reaches DIVA by way of DIVE.
+function reduceToken(word, vocab, raw = word) {
+  const base = reduceOnce(word, vocab, raw);
+  return base !== null && word === `${base}s` ? reduceOnce(base, vocab) ?? base : base;
 }
 
 // ─── Family key ──────────────────────────────────────────────────────────────

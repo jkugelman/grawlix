@@ -43,6 +43,21 @@ test('ambiguous plurals reduce to the noun, not the homographic verb', () => {
   assert.equal(familyKey('bases', v), 'basis');
 });
 
+test('a plural keys with a singular that reduces again', () => {
+  const v = collectVocab(['warn', 'warning', 'warnings', 'shoot', 'shot', 'shots', 'epilepsy warning', 'epilepsy warnings']);
+  assert.equal(familyKey('warnings', v), 'warn');
+  assert.equal(familyKey('epilepsy warnings', v), familyKey('epilepsy warning', v));
+  assert.equal(familyKey('shots', v), familyKey('shot', v));
+});
+
+test('only one plural S comes off, and nothing but a plural reduces twice', () => {
+  const v = collectVocab(['brass', 'brasses', 'bras', 'bra', 'diva', 'dive', 'diving']);
+  assert.equal(familyKey('brasses', v), 'brass');
+  assert.equal(familyKey('brass', v), 'brass');
+  assert.equal(familyKey('bras', v), 'bra');
+  assert.equal(familyKey('diving', v), 'dive');
+});
+
 test('suppletive plurals group via the curated overrides', () => {
   const v = collectVocab(['person', 'people', 'woman', 'women', 'die', 'dice']);
   assert.equal(familyKey('people', v), familyKey('person', v));

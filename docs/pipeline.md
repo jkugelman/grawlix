@@ -663,6 +663,12 @@ Genuine silent-e verbs stay intact: `hope` and `hop` are both common, so length 
 The one residual miss is an obscure `-e` verb whose shorter homograph is the common word (`rimed`→`rim`, not `rime`) — rare enough to accept.
 The tiebreak is a **static word list, never the entries' scores**: families stay a pure structural derivation, so a rescore never reshapes a family and the edit-splice stays norm-local (scoring `calle` up could otherwise silently re-key `called` two rows away).
 
+A plural takes its singular's key, which can mean a second reduction: `warnings` strips to `warning`, and `warning` keys to `warn`.
+Only a word that is its base plus `s` reduces twice.
+A word ending in `-ss` never sheds an `s`, so two can't come off (`brasses`→`brass`).
+Reducing every form twice repairs almost no more pairs and strays into other families (`diving`→`dive`→`diva`).
+Of the singular and `-s` plural pairs on the full merge scored 20+, 792 still split, down from 3,039 without the rule: names (`Beatle` / `Beatles`), and plurals that match another word (`army bases` keys to `basis`).
+
 Three more checks keep a stem from being a stranger.
 **Case:** a word the list only ever capitalizes is a name, so for a word the list writes lowercase it ranks below every lowercase candidate; otherwise a surname one letter longer than the true base captures the paradigm (`Goade` took `goaded`/`goading` from `goad`, `Cooke` took `cooking`, `Waite` took `waiting`).
 It's demoted, not excluded: a lowercase name plural (`beethovens`) still joins `Beethoven`, since nothing else can claim it.
