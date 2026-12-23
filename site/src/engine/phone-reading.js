@@ -79,7 +79,10 @@ function unitsOfParts(token, parts, lookup) {
   const units = [];
   const said = withApostrophes(parts);
   let off = 0;
-  for (const [i, part] of parts.entries()) {
+  for (const [i, spelled] of parts.entries()) {
+    // The segmenter spells some words out (I, I'M, IT'S): unfolded, "I" is refused as a
+    // stray letter and an apostrophe shifts every later highlight.
+    const part = toNorm(spelled);
     if (!isWordPart(part)) return null;
     const sounds = lookup(said[i]);
     if (!sounds) return null;

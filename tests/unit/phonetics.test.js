@@ -317,6 +317,14 @@ test('run-together letters are read with the apostrophes they lost', () => {
   assert.deepEqual(read('it', 'is', 'well'), ['IH T', 'IH Z', 'W EH L']);
 });
 
+test('a split that comes back spelled out keeps its letters lined up', () => {
+  setCmuDict(parseCmuDict(`${CONTRACTIONS}\ni AY1\nit's IH1 T S`));
+  const read = (letters, ...parts) => itemsOf(letters, () => [parts], soundsOf).items
+    .map(it => it && [it.letters, it.at[0], it.sounds[0].phones.join(' ')].join(' '));
+  assert.deepEqual(read('anibe', 'an', 'I', 'be'), ['an 0 AE N', 'i 2 AY', 'be 3 B IY']);
+  assert.deepEqual(read('itswell', "it's", 'well'), ['its 0 IH T S', 'well 3 W EH L']);
+});
+
 test('run-together words that could be contractions are read both ways, except at the end', () => {
   setCmuDict(parseCmuDict(CONTRACTIONS));
   const read = (...parts) => itemsOf(parts.join(''), () => [parts], soundsOf).items
