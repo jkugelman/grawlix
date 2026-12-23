@@ -9,7 +9,26 @@ The tools are listed in [`tools.md`](tools.md), and the Phone search box's helpe
 Rhymes, Phone search, and Stress shift run on the **CMU Pronouncing Dictionary** ([`engine/phonetics.js`](../site/src/engine/phonetics.js)): ~135k pronunciations of ~122k words, each a flat ARPABET phone string carrying a stress digit on every vowel (`1` primary, `2` secondary, `0` unstressed) and no syllable boundaries.
 It is a worker-owned data asset beside the segmenter's corpus (`cmudict` in [`engine/assets.js`](../site/src/engine/assets.js)): fetched from the upstream `cmusphinx/cmudict` repo on first use, parsed, and cached decoded in IndexedDB.
 Upstream still takes the occasional fix, so it auto-updates (`autoUpdate`, [`worker-protocol.md`](worker-protocol.md) § *`check-assets`*).
-Lookups key on a word's letters alone.
+Lookups key on a word's letters, accents folded (`CAFÉ` is `CAFE`).
+An accented word that shares its letters with another word has a supplement entry under its accented spelling, looked up first: `PÂTÉ` and `PATE`, `ROSÉ` and `ROSE`.
+Written without its accents, it reads as the plain word, and also as the accented one unless no English speaker would say it that way: `ROSE` can be `ROSÉ`, but `CREDIT` is never `CRÉDIT`.
+Where the two spellings are one word, the entry is under the plain letters, with every reading either spelling has: `JALAPEÑO` and `JALAPENO` are both "PEE-nyoh" and "PAY-nyoh".
+
+**A contraction and a plain word with the same letters are read apart.**
+`WE'LL` and `WELL`, `I'S` and `IS`, `HE'LL` and `HELL` each keep their own pronunciations, so `IT IS NOT` can't rhyme as "it eyes not".
+Where no plain word has the letters, the apostrophe is optional: `DONT` finds `DON'T`.
+An entry written without spaces has lost its apostrophes too, so when the segmenter splits one, the pieces are read by what the wordlists' spaced entries say:
+
+- `IM` is `I'M`, and `EM` past the start of an entry is `'EM`, 9 times in 10 or more.
+- `ILL`, `WERE`, `ID`, `WELL`, `HELL`, `SHELL`, `WED` and `SHED` are read both ways, except as the last word, where they are nearly always themselves.
+  `I'LL`, `WE'RE` and `I'D` are likelier than not to open an entry; an opening `WELL` is `WE'LL` only 5% of the time, but in a list with no spaces or apostrophes (XWord Info's) every `WE'LL` is written that way, and a missed match shows nowhere.
+- Everything else is read as itself, `IS` above all, which is never `I'S` at the start of an entry.
+
+`N` is listed in the supplement as both the letter and "'n", since `HOT N COLD` and `GUNS N' ROSES` don't write it the way CMU does.
+
+**`THE` is "thee" only before a vowel sound.**
+`THE APPLE` and `THE HOUR` can be read either way; `THE RACE` and `THE UNIVERSITY` are only "thuh".
+At the end of an entry, or before a word that can't be read, both readings stay.
 
 **Grawlix's own supplement layers over CMU.**
 [`site/data/cmu-supplement.dict`](../site/data/cmu-supplement.dict), in CMU's format, is a second asset (`cmuSupplement`) fetched from the site itself and auto-updated the same way.
@@ -149,7 +168,7 @@ Each fold is written into the set in both directions, so a sound on either side 
 - **YOU** runs into the consonant before it across a word break: T, D, S and Z become CH, JH, SH and ZH, and CH, JH, SH and ZH absorb the Y. A query gets the joined reading as an alternative, and an entry is read both ways, so ACHOO finds CATCH YOU LATER and ISSUE finds KISS YOU.
   Only YOU and its forms (YOUR, YOU'RE…) join, since they're said unstressed; a stressed Y word keeps its Y, or JAW would find SCOTLAND YARD.
 
-The folds look only inside a word, since across a break THE RACE would lose its IY.
+The folds look only inside a word, since across a break WE RACE would lose its IY.
 They judge context by the query's own sounds, except at the query's end, where what follows is the entry's: there a fold an R would have stopped is split off behind a `(^ …)`.
 So `ma` is `M AA, M AO (^ R)` and doesn't find MORE, and `pair` is `P EH R, P EY R (^ @)` and doesn't find PAYROLL.
 The syntax can't see a word break inside an entry, which costs a few edge cases: `tour` finds ALL TOO REAL, `are` misses SAW RIGHT THROUGH ME, and `toughie` finds LIFT A FINGER, since `(NG)` can't say "no G after it in the same word".

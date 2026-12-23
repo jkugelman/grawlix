@@ -19,7 +19,7 @@ const CMU = {
   HORSES: ['HH AO1 R S IH0 Z'], LACKEY: ['L AE1 K IY0'], BLACK: ['B L AE1 K'], INK: ['IH1 NG K'],
   TOUGHIE: ['T AH1 F IY0'], LIFT: ['L IH1 F T'], FINGER: ['F IH1 NG G ER0'], STUFFING: ['S T AH1 F IH0 NG'],
   GOOD: ['G UH1 D'],
-  BIER: ['B IY1 R'], BEER: ['B IH1 R'], ERASE: ['IY0 R EY1 S'], THE: ['DH IY0'], RACE: ['R EY1 S'],
+  BIER: ['B IY1 R'], BEER: ['B IH1 R'], ERASE: ['IY0 R EY1 S'], THE: ['DH IY0'], RACE: ['R EY1 S'], WE: ['W IY1'],
   ROOT: ['R UW1 T'], WIN: ['W IH1 N'],
   SHARE: ['SH EH1 R'], PLOWSHARE: ['P L AW1 SH EY2 R'], PAIR: ['P EH1 R'], PAYROLL: ['P EY1 R OW2 L'],
   PUTTING: ['P UH1 T IH0 NG'], PUDDING: ['P UH1 D IH0 NG'], TOFU: ['T OW1 F UW0'],
@@ -88,7 +88,7 @@ test('the IH before NG stays short when a G follows in the same word', async () 
 test('IY meets IH before R in the same word, and IY before an R across a word break', async () => {
   seed();
   assert.deepEqual(await hits([{ entry: 'root beer' }], 'bier'), { 'root beer': ['beer'] });
-  assert.deepEqual(await hits([{ entry: 'win the race' }], 'erase'), { 'win the race': ['e', 'race'] });
+  assert.deepEqual(await hits([{ entry: 'we race' }], 'erase'), { 'we race': ['e', 'race'] });
 });
 
 test('EY meets EH before an R that closes the syllable, and not before a vowel', async () => {

@@ -5,7 +5,8 @@ How it loads and how lookups use it is in [`phonetics.md`](phonetics.md) § *Pro
 
 ## What's in it
 
-About 122k words in CMU's format (`word PH ON1 ES`, a second pronunciation as `word(2)`), keyed the way Grawlix keys CMU: lowercase letters only.
+About 122k words in CMU's format (`word PH ON1 ES`, a second pronunciation as `word(2)`), keyed the way Grawlix keys CMU: lowercase letters.
+A headword with accents (`pâté`) is read only for that spelling, and leaves the plain word (`pate`) alone.
 A word listed here replaces CMU's whole entry for it.
 
 - **Words the wordlists use that nothing else reads**: not CMU, not the inflection, letter-by-letter or segmenter fallbacks.
@@ -15,6 +16,11 @@ A word listed here replaces CMU's whole entry for it.
 - **Inflected forms** the inflection fallback would read, each reviewed, so a new stem can't silently change them.
 - **Letter-by-letter readings** for keys the wordlists write as initialisms Phone search would spell (`EGOT`, `GIF`), next to any word reading.
   Interjections (`brr`, `psst`) get none: their word reading may not pass the spelling check that keeps only spellable readings, and a letter reading beside it would then drop it.
+- **Accented words CMU has only as another word** (`pâté`, `rosé`), under their accented spelling.
+  The plain spelling lists the accented reading too, however uncommon (`rose`, `lame`, `grace` for COUP DE GRACE), unless no English speaker would ever say it that way (`credit`).
+  Include it when in doubt: a user can skip a wrong match, but never sees a missing one.
+- **Readings added to CMU's own** where it has only an anglicized one (`nino`, `jalapeno`), under plain letters.
+  Since an entry replaces CMU's, it lists CMU's readings too.
 - **Fixes to CMU's own entries**: FLAUBERT, SADIE, SCARECROW's AE R, the -owski and -ov names, and the rest.
 
 It holds single words only.

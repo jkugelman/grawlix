@@ -27,7 +27,7 @@ const LOOSE_AH = ['AA', 'AE', 'AH', 'AO'];
 
 const printSet = names => (names.length === 1 ? names[0] : `[${names.join(' ')}]`);
 
-// Folds look only inside the word: across a break, THE RACE would lose its IY.
+// Folds look only inside the word: across a break, WE RACE would lose its IY.
 export function wordAtoms(toks) {
   return toks.map((tok, i) => {
     if (!isVowel(tok)) return (tok === 'T' || tok === 'D') && flapsAt(toks, i) ? '[D T]' : tok;

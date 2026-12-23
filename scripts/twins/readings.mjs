@@ -8,7 +8,7 @@ import { prepReading } from '../../site/src/engine/twins-sound.js';
 import { makeWordTable } from '../../site/src/engine/twins-swap.js';
 import { configureSwapTable } from '../../site/src/engine/twins.js';
 
-const CACHE = `${os.homedir()}/.cache/grawlix/twins-phon-reads-v5.json`;
+const CACHE = `${os.homedir()}/.cache/grawlix/twins-phon-reads-v6.json`;
 
 export function loadAll(minScore = 40) {
   const corpus = loadCorpus(minScore);

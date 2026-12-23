@@ -2,7 +2,7 @@
 
 import { spellsOut } from './phone-align.js';
 import { codeOf } from './phone-dialect.js';
-import { splitWords } from './norm.js';
+import { splitWords, stripAccents } from './norm.js';
 import { candidates } from './morphology.js';
 
 export const CMU_DICT_URL = 'https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict';
@@ -48,14 +48,14 @@ function pronouncingDict(url, dataKey, sizeKey) {
         // The field names the record's shape: a cache in an older one reads as a
         // miss and is fetched over, never misread.
         const cached = await _idbGet(dataKey);
-        if (cached && cached.joined) {
-          dict = cached.joined;
+        if (cached && cached.spelled) {
+          dict = cached.spelled;
           return;
         }
         const resp = await fetch(url());
         if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
         dict = parseCmuDict(await resp.text());
-        await _idbPut(dataKey, { joined: dict });
+        await _idbPut(dataKey, { spelled: dict });
         const size = resp.headers.get('content-length');
         if (size) await _idbPut(sizeKey, size);
       })();
@@ -74,7 +74,23 @@ export const cmuSupplement = pronouncingDict(() => _supplementUrl, CMU_SUPPLEMEN
 
 // A listed word replaces CMU's whole list: merge the two and a bad CMU reading
 // survives the fix meant to remove it.
-const pronsOf = key => (cmuSupplement.get().get(key) ?? cmuBase.get().get(key))?.split('|');
+const listed = key => cmuSupplement.get().get(key) ?? cmuBase.get().get(key);
+
+// The accented spelling first: PÂTÉ has an entry of its own, PATE being another word.
+// Without a closing quote second, for ROCK 'N' ROLL's 'N. A backtick is an apostrophe
+// that may or may not be there (phone-reading.js withApostrophes): both words are read.
+function pronsOf(word) {
+  const written = cmuSpelling(word);
+  if (written.includes('`')) {
+    const both = [written.replaceAll('`', "'"), written.replaceAll('`', '')].flatMap(w => pronsOf(w) ?? []);
+    return both.length ? [...new Set(both)] : undefined;
+  }
+  const spelled = stripAccents(written);
+  const accented = spelled !== written && (listed(written) ?? listed(written.replace(/^'+|'+$/g, '')));
+  if (accented) return accented.split('|');
+  if (!spelled.includes("'")) return listed(spelled)?.split('|');
+  return (listed(spelled) ?? listed(spelled.replace(/'$/, '')) ?? listed(lettersOf(spelled)))?.split('|');
+}
 
 export function hasCmuDict() { return cmuBase.has() && cmuSupplement.has(); }
 
@@ -90,7 +106,9 @@ export function setCmuDict(map, supplement = {}) {
   cmuSupplement.set(toMap(supplement));
 }
 
-const cmuKey = word => word.toUpperCase().replace(/[^A-Z]/g, '');
+const cmuSpelling = word => word.normalize('NFC').toUpperCase().replace(/’/g, "'").replace(/[^\p{L}'`]/gu, '');
+const lettersOf = spelled => stripAccents(spelled).replace(/[^A-Z]/g, '');
+const cmuKey = word => lettersOf(cmuSpelling(word));
 
 const lastWord = text => splitWords(text).at(-1) ?? '';
 
@@ -140,7 +158,7 @@ export function rhymingPart(pron, mode = 'loose') {
 export function rhymingPartsOf(text, mode = 'loose') {
   if (!hasCmuDict()) return [];
   if (mode === 'whole') return wholeEntryParts(text);
-  const prons = pronsOf(cmuKey(lastWord(text)));
+  const prons = pronsOf(lastWord(text));
   if (!prons) return [];
   const parts = new Set();
   for (const pron of prons) parts.add(rhymingPart(pron, mode));
@@ -267,14 +285,18 @@ function wholeEntryParts(text) {
 export function wholeEntryReadings(text) {
   const out = new Map();
   if (!hasCmuDict()) return out;
-  const words = splitWords(text);
-  let combos = [[]];
-  for (const word of words) {
-    const prons = pronsOf(cmuKey(word));
+  const words = [];
+  for (const word of splitWords(text)) {
+    const prons = pronsOf(word);
     if (!prons) return out;
+    words.push({ letters: cmuKey(word).toLowerCase(), sounds: prons.map(pron => ({ pron, phones: pron.split(' ') })) });
+  }
+  settleThe(words);
+  let combos = [[]];
+  for (const { sounds } of words) {
     const next = [];
     for (const c of combos) {
-      for (const p of prons) if (next.length < MAX_WHOLE_KEYS) next.push(c.concat(p));
+      for (const { pron } of sounds) if (next.length < MAX_WHOLE_KEYS) next.push(c.concat(pron));
     }
     combos = next;
   }
@@ -306,13 +328,14 @@ function wordLookup(build, { inflect = false } = {}) {
       cacheBase = cmuBase.get();
       cacheSupplement = cmuSupplement.get();
     }
-    const key = cmuKey(word);
-    let found = cache.get(key);
+    const spelled = cmuSpelling(word);
+    let found = cache.get(spelled);
     if (found !== undefined) return found;
-    const prons = key ? pronsOf(key) : null;
+    const key = lettersOf(spelled);
+    const prons = key ? pronsOf(spelled) : null;
     const said = prons ? citationProns(key, prons) : key && inflect ? inflectedProns(key) : null;
     found = said ? build(said) : null;
-    cache.set(key, found);
+    cache.set(spelled, found);
     return found;
   };
 }
@@ -333,7 +356,7 @@ function inflectedProns(key) {
   const word = key.toLowerCase();
   const stems = [...candidates(word)].filter(stem => stem !== word).sort((a, b) => b.length - a.length);
   for (const stem of stems) {
-    const prons = pronsOf(cmuKey(stem));
+    const prons = pronsOf(stem);
     if (!prons) continue;
     return citationProns(cmuKey(stem), prons).map(pron => {
       const last = pron.slice(pron.lastIndexOf(' ') + 1).replace(/\d/, '');
@@ -369,6 +392,18 @@ function citationProns(key, prons) {
     if (spelled.length) kept = spelled;
   }
   return kept;
+}
+
+// THE is "thee" only before a vowel sound: THE APPLE and THE HOUR, not THE RACE or THE
+// UNIVERSITY. It keeps every reading at the end or before a word that can't be read
+// (null). `words` are { letters, sounds: [{ phones }] }.
+export function settleThe(words) {
+  words.forEach((word, i) => {
+    const next = words[i + 1];
+    if (word?.letters !== 'the' || !next || next.sounds.some(({ phones }) => isVowel(phones[0]))) return;
+    const kept = word.sounds.filter(({ phones }) => !phones.at(-1).startsWith('IY'));
+    if (kept.length) word.sounds = kept;
+  });
 }
 
 // The American flap: a T between a vowel (or R) and an unstressed vowel is said
@@ -452,24 +487,34 @@ export function lastWordKey(text) {
 }
 
 export function hasPronunciation(text) {
-  return hasCmuDict() && !!pronsOf(cmuKey(lastWord(text)));
+  return hasCmuDict() && !!pronsOf(lastWord(text));
 }
 
+// Keyed by letters alone, so DONT finds DON'T, unless a plain word has the same letters:
+// WE'LL then keeps its apostrophe, or WELL reads as "weel" too, and IT IS NOT as "it
+// eyes not" by way of I'S. A plural possessive says just what its plural does. An
+// accented word is keyed by its accents alone, and never stands in for its letters.
 export function parseCmuDict(text) {
-  const map = new Map();
+  const plain = new Map(), marked = new Map(), accented = new Map();
   for (const line of text.split('\n')) {
     if (!line || line.startsWith(';;;')) continue;
     const hash = line.indexOf('#');
     const body = (hash >= 0 ? line.slice(0, hash) : line).trim();
     const sp = body.indexOf(' ');
     if (sp < 0) continue;
-    const key = cmuKey(body.slice(0, sp).replace(/\(\d+\)$/, ''));
+    const spelled = cmuSpelling(body.slice(0, sp).replace(/\(\d+\)$/, ''));
     const pron = body.slice(sp + 1).trim();
-    if (!key || !pron) continue;
-    let prons = map.get(key);
-    if (!prons) map.set(key, prons = []);
-    if (!prons.includes(pron)) prons.push(pron);
+    if (!lettersOf(spelled) || !pron) continue;
+    const into = stripAccents(spelled) !== spelled ? accented : spelled.includes("'") ? marked : plain;
+    const prons = into.get(spelled);
+    if (!prons) into.set(spelled, [pron]);
+    else if (!prons.includes(pron)) prons.push(pron);
   }
-  for (const [key, prons] of map) map.set(key, prons.join('|'));
+  const map = new Map([...plain, ...accented].map(([key, prons]) => [key, prons.join('|')]));
+  for (const [spelled, prons] of marked) {
+    const key = lettersOf(spelled), joined = prons.join('|');
+    if (!plain.has(key)) map.set(key, [...new Set([...(map.get(key)?.split('|') ?? []), ...prons])].join('|'));
+    else if (joined !== map.get(key) && !spelled.endsWith("S'")) map.set(spelled, joined);
+  }
   return map;
 }

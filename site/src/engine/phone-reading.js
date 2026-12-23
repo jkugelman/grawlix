@@ -3,28 +3,35 @@
 import { hasUnigramCorpus, rankedSplits, SPACE_OUT_WINDOWS } from './segmenter.js';
 import { buildNormToDisplay, isUnspaced, stripAccents, toNorm, WORD_BREAK_RE } from './norm.js';
 import { alignmentOf, lettersForPhones } from './phone-align.js';
-import { hasPronunciation, soundsOf, spelledSoundsOf } from './phonetics.js';
+import { hasPronunciation, settleThe, soundsOf, spelledSoundsOf } from './phonetics.js';
 import { spaceOutSplits } from './space-out.js';
 import { wordKinds } from './rule-query.js';
 
 // ─── Reading an entry aloud ──────────────────────────────────────────────────
 // `lookup` answers null, never [], for an unknown word: an empty list passes as a
 // word read with no sounds at all, and the segmenter is never asked to split it.
-// A whole token's lookup also gets its letters as written, case and accents intact.
+// A whole token's lookup gets its letters with their apostrophes (`said`: WE'LL isn't
+// WELL), then without them, case and accents intact in both.
 
 // Apostrophes join, or DON'T reads as DON plus a letter-name T. A digit makes the
 // token unreadable: CMU has no numerals, and dropping them would read B52S as BS.
 export function tokensOf(display) {
   const tokens = [];
-  let cur = null, broke = false;
+  let cur = null, broke = false, quotes = '';
   const open = () => {
-    cur ??= { letters: '', at: [], digits: false, wordStart: broke };
+    cur ??= { letters: '', said: '', at: [], digits: false, wordStart: broke };
+    cur.said += quotes;
+    quotes = '';
     broke = false;
   };
-  const close = () => { if (cur) tokens.push(cur); cur = null; };
+  const close = () => {
+    if (cur) tokens.push({ ...cur, said: cur.said + quotes });
+    cur = null;
+    quotes = '';
+  };
   for (let i = 0; i < display.length; i++) {
     const ch = display[i];
-    if (ch === '\'' || ch === '’') continue;
+    if (ch === '\'' || ch === '’') { quotes += "'"; continue; }
     const folded = stripAccents(ch).toLowerCase();
     let letter = false;
     for (const c of folded) {
@@ -39,7 +46,9 @@ export function tokensOf(display) {
         letter = true;
       }
     }
-    if (!letter) {
+    if (letter) {
+      cur.said += ch;
+    } else {
       close();
       if (WORD_BREAK_RE.test(ch)) broke = true;
     }
@@ -52,12 +61,27 @@ export function tokensOf(display) {
 // would read DEFOGGERS → DEFOGGE R S's R as its letter name and hear ARE in it.
 const isWordPart = part => part.length > 1 || part === 'a' || part === 'i';
 
+// Run-together letters lost their apostrophes too. IM is hardly ever its own word, nor
+// EM past the start of an entry. The rest could be either word except at the end, so a
+// backtick has both read (phonetics.js pronsOf): a list with no spaces or apostrophes
+// has every WE'LL as WELL, and a miss there shows nowhere.
+const EITHER = {
+  ill: 'i`ll', were: 'we`re', id: 'i`d', well: 'we`ll', hell: 'he`ll', shell: 'she`ll', wed: 'we`d', shed: 'she`d',
+};
+
+const withApostrophes = parts => parts.map((part, i) => {
+  if (part === 'im') return "i'm";
+  if (part === 'em' && i > 0) return "'em";
+  return (i < parts.length - 1 && EITHER[part]) || part;
+});
+
 function unitsOfParts(token, parts, lookup) {
   const units = [];
+  const said = withApostrophes(parts);
   let off = 0;
-  for (const part of parts) {
+  for (const [i, part] of parts.entries()) {
     if (!isWordPart(part)) return null;
-    const sounds = lookup(part);
+    const sounds = lookup(said[i]);
     if (!sounds) return null;
     units.push({ letters: part, at: token.at.slice(off, off + part.length), sounds });
     off += part.length;
@@ -67,7 +91,7 @@ function unitsOfParts(token, parts, lookup) {
 
 function unitsOf(token, splitsOf, lookup, display) {
   if (token.digits || !token.letters) return null;
-  const sounds = lookup(token.letters, token.at.map(i => display[i]).join(''));
+  const sounds = lookup(token.said, token.at.map(i => display[i]).join(''));
   if (sounds) return [{ letters: token.letters, at: token.at, sounds }];
   for (const parts of splitsOf(token.letters)) {
     const units = unitsOfParts(token, parts, lookup);
@@ -105,7 +129,8 @@ export const widerSplits = spacing => function* (letters) {
 // word": RICKROLL is unrhymable until something splits it.
 export function spacedReading(display, spacing) {
   if (!isUnspaced(display) || hasPronunciation(display)) return display;
-  return spacing.guess(toNorm(display))?.join(' ') ?? display;
+  const parts = spacing.guess(toNorm(display));
+  return parts ? withApostrophes(parts).join(' ') : display;
 }
 
 // The typed entry earns a wider search than the wordlist gets. At the default
@@ -120,7 +145,7 @@ export function typedReading(text, spacing) {
   if (!isUnspaced(text) || hasPronunciation(text)) return narrow;
   const wide = spaceOutSplits(toNorm(text), spacing.vocab, { window: SPACE_OUT_WINDOWS.many, limit: 20 })
     .find(parts => parts.length >= 2 && parts[parts.length - 1].length > 1);
-  return wide ? wide.join(' ') : narrow;
+  return wide ? withApostrophes(wide).join(' ') : narrow;
 }
 
 // ─── Initialisms ─────────────────────────────────────────────────────────────
@@ -131,9 +156,10 @@ const MAX_SPELLED = 5;
 
 // After CMU, so NASA keeps its word reading; before the segmenter, which would read
 // NCAA as anything but its letters.
-export function soundsOrSpelled(letters, written) {
-  const sounds = soundsOf(letters);
+export function soundsOrSpelled(said, written) {
+  const sounds = soundsOf(said);
   if (sounds || !written || !wordKinds(written).includes('initialism')) return sounds;
+  const letters = toNorm(said);
   const plural = written.endsWith('s') && written !== written.toUpperCase();
   return letters.length - plural <= MAX_SPELLED ? spelledSoundsOf(letters, plural) : null;
 }
@@ -153,6 +179,7 @@ export function itemsOf(display, splitsOf, lookup) {
       starts.push(i > 0 || token.wordStart);
     });
   }
+  settleThe(items);
   return { items, starts };
 }
 

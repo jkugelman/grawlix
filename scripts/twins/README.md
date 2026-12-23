@@ -50,7 +50,7 @@ Relatedness reads `site/data/twins-wordnet.txt`, the extract the tool ships, thr
 
 ## Sound
 
-`DEFAULTS.sound` turns on the sound route: entries need a `.sound` reading, which `readings.mjs`'s `loadAll` attaches (cached at `~/.cache/grawlix/twins-phon-reads-v5.json`, since reading the list takes about a minute).
+`DEFAULTS.sound` turns on the sound route: entries need a `.sound` reading, which `readings.mjs`'s `loadAll` attaches (cached at `~/.cache/grawlix/twins-phon-reads-v6.json`, since reading the list takes about a minute).
 The rhyme route (`DEFAULTS.rhyme`) needs `.rhymes` as well, which `loadAll` also attaches, and `query` scores rhyme candidates the prefilter rejects.
 The CMU dictionary is read from `~/.cache/grawlix/cmudict.dict`, or wherever `CMUDICT` points; `cmu.mjs` prints the `curl` line that fetches it when it's missing.
 

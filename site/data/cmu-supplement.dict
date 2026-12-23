@@ -44,11 +44,14 @@ aargau AA1 R G AW0
 aari AA1 R IY0
 aarnio AA1 R N IY0 OW0
 aaro AA1 R OW0
+aaron EH1 R AH0 N
+aaron(2) AA0 R OW1 N
 aaronic EH0 R AA1 N IH0 K
 aaronic(2) EY0 R AA1 N IH0 K
 aarrgh AA1 R G
 aars AA1 R Z
 aaru AA1 R UW0
+aarón AA0 R OW1 N
 aas EY2 EY1 Z
 aasa AA1 S AH0
 aasif AA1 S IH0 F
@@ -119,6 +122,8 @@ abbasid(2) AE1 B AH0 S IH0 D
 abbasids AH0 B AE1 S IH0 D Z
 abbasids(2) AE1 B AH0 S IH0 D Z
 abbass AH0 B AA1 S
+abbe AE1 B IY0
+abbe(2) AE0 B EY1
 abbes AE0 B EY1 Z
 abbes(2) AE1 B EY2 Z
 abbess AE1 B AH0 S
@@ -325,6 +330,7 @@ abominating AH0 B AA1 M AH0 N EY2 T IH0 NG
 abominator AH0 B AA1 M AH0 N EY2 T ER0
 abominators AH0 B AA1 M AH0 N EY2 T ER0 Z
 abon AH0 B AA1 N
+abonne AA2 B AH0 N EY1
 abonni AH0 B AA1 N IY0
 aboot AH0 B UW1 T
 aboral AE0 B AO1 R AH0 L
@@ -1179,6 +1185,8 @@ acuminatum AH0 K Y UW2 M IH0 N EY1 T AH0 M
 acuminatum(2) AH0 K Y UW2 M IH0 N AA1 T AH0 M
 acuminatus AH0 K Y UW2 M IH0 N EY1 T AH0 S
 acuminatus(2) AH0 K Y UW2 M IH0 N AA1 T AH0 S
+acuna AA0 K UW1 N AH0
+acuna(2) AH0 K UW1 N Y AH0
 acuo AE1 K Y UW0 OW2
 acupressure AE1 K Y UW0 P R EH2 SH ER0
 acupunctures AE1 K Y UW0 P AH2 NG K CH ER0 Z
@@ -1530,6 +1538,8 @@ adorably AH0 D AO1 R AH0 B L IY0
 adorations AE2 D ER0 EY1 SH AH0 N Z
 adorbs AH0 D AO1 R B Z
 adorbz AH0 D AO1 R B Z
+adoree AE0 D ER0 IY1
+adoree(2) AA2 D AO0 R EY1
 adorer AH0 D AO1 R ER0
 adorers AH0 D AO1 R ER0 Z
 adorest AH0 D AO1 R IH0 S T
@@ -1562,6 +1572,8 @@ adrenocorticotropic(2) AH0 D R IY2 N OW0 K AO2 R T IH0 K OW0 T R OW1 P IH0 K
 adresse AA0 D R EH1 S
 adriaen AA1 D R IY0 AA2 N
 adriamycin EY2 D R IY0 AH0 M AY1 S IH0 N
+adrian EY1 D R IY0 AH0 N
+adrian(2) AA2 D R IY0 AA1 N
 adrianne EY2 D R IY0 AE1 N
 adrianne(2) EY1 D R IY0 AH0 N
 adrianople EY2 D R IY0 AH0 N OW1 P AH0 L
@@ -1570,6 +1582,7 @@ adrien EY1 D R IY0 AH0 N
 adrien(2) AA2 D R IY0 EH1 N
 adriene EY1 D R IY0 AH0 N
 adriene(2) EY2 D R IY0 EH1 N
+adrián AA2 D R IY0 AA1 N
 adroiter AH0 D R OY1 T ER0
 adroitest AH0 D R OY1 T AH0 S T
 adroitness AH0 D R OY1 T N AH0 S
@@ -1779,6 +1792,7 @@ aemilia AH0 M IH1 L IY0 AH0
 aemilia(2) EY0 M IH1 L IY0 AH0
 aenaeus IY0 N IY1 AH0 S
 aeneic IY0 N IY1 IH0 K
+aenema AE1 N IH0 M AH0
 aeneous IY0 N IY1 AH0 S
 aengus EY1 NG G AH0 S
 aenima AH0 N IY1 M AH0
@@ -1839,6 +1853,8 @@ aerofoils EH1 R OW0 F OY2 L Z
 aerogel EH1 R OW0 JH EH2 L
 aerogels EH1 R OW0 JH EH2 L Z
 aerogenes EH0 R AA1 JH AH0 N IY2 Z
+aerogramme EH1 R AH0 G R AE2 M
+aerogrammes EH1 R AH0 G R AE2 M Z
 aerolite EH1 R AH0 L AY2 T
 aerolites EH1 R AH0 L AY2 T S
 aerolitic EH2 R OW0 L IH1 T IH0 K
@@ -2323,6 +2339,8 @@ agnate AE1 G N EY2 T
 agnates AE1 G N EY2 T S
 agnatic AE0 G N AE1 T IH0 K
 agneau AA0 N Y OW1
+agnes AE1 G N IH0 S
+agnes(2) AA0 N Y EH1 S
 agneses AE1 G N IH0 S IH0 Z
 agnesi AA0 N Y EY1 Z IY0
 agnesi(2) AE0 G N EY1 Z IY0
@@ -2343,6 +2361,7 @@ agnosticism AE0 G N AA1 S T AH0 S IH2 Z AH0 M
 agnosticisms AE0 G N AA1 S T AH0 S IH2 Z AH0 M Z
 agnus AA1 N Y UW0 S
 agnus(2) AE1 G N AH0 S
+agnès AA0 N Y EH1 S
 agoge AE1 G AH0 JH IY0
 agoge(2) AH0 G OW1 JH IY0
 agogos AH0 G OW1 G OW0 Z
@@ -2577,6 +2596,10 @@ ailuropodidae AY0 L UH2 R AH0 P AA1 D IH0 D IY2
 aimbot EY1 M B AA2 T
 aimbots EY1 M B AA2 T S
 aimbotting EY1 M B AA2 T IH0 NG
+aime EY1 M
+aime(2) EH0 M EY1
+aimee EY1 M IY1
+aimee(2) EH0 M EY1
 aimees EY1 M IY1 Z
 aimer EY1 M ER0
 aimers EY1 M ER0 Z
@@ -2584,6 +2607,7 @@ aimes EY1 M Z
 aimez EH0 M EY1
 aimful EY1 M F AH0 L
 aimlessness EY1 M L AH0 S N AH0 S
+aimé EH0 M EY1
 ain AY1 N
 ain(2) EY1 N
 aina AY1 N AH0
@@ -3077,6 +3101,8 @@ aleksei(2) AH0 L EH1 K S IY0
 aleksey AH0 L EH1 K S EY0
 aleksey(2) AE2 L EH0 K S EY1
 alekseyevich AA2 L IH0 K S EY1 AH0 V IH0 CH
+aleman EY1 L M AH0 N
+aleman(2) AA2 L EH0 M AA1 N
 alemanni AE2 L AH0 M AE1 N AY2
 alembic AH0 L EH1 M B IH0 K
 alembics AH0 L EH1 M B IH0 K S
@@ -3513,6 +3539,8 @@ almans AE1 L M AH0 N Z
 almayers AE1 L M AY2 ER0 Z
 almayers(2) AO1 L M AY2 ER0 Z
 almera AE0 L M EH1 R AH0
+almeria AA0 L M ER1 IY0 AH0
+almeria(2) AA2 L M EH0 R IY1 AH0
 almes AA1 L M Z
 almighties AA0 L M AY1 T IY0 Z
 almightiness AO0 L M AY1 T IY0 N AH0 S
@@ -3732,6 +3760,8 @@ alumnas AH0 L AH1 M N AH0 Z
 aluna AH0 L UW1 N AH0
 alur AH0 L UH1 R
 alvar AA1 L V AA0 R
+alvaro AH0 L V AA1 R OW0
+alvaro(2) AA1 L V AA0 R OW2
 alvars AA1 L V AA0 R Z
 alvas AE1 L V AH0 Z
 alveola AE0 L V IY1 AH0 L AH0
@@ -3812,6 +3842,7 @@ amant(2) AA0 M AA1 N
 amants AA0 M AA1 N
 amanuenses AH0 M AE2 N Y UW0 EH1 N S IY2 Z
 amanuensis AH0 M AE2 N Y UW0 EH1 N S IH0 S
+amapa AA2 M AH0 P AA1
 amapola AE2 M AH0 P OW1 L AH0
 amarah AH0 M AA1 R AH0
 amaranthine AE2 M ER0 AE1 N TH IH0 N
@@ -4016,6 +4047,7 @@ aments AE1 M IH0 N T S
 amerasian AE2 M ER0 EY1 ZH AH0 N
 amerasians AE2 M ER0 EY1 ZH AH0 N Z
 americain AA0 M EY2 R IY0 K AE1 N
+americaine AH0 M EH2 R IH0 K EH1 N
 americanah AH0 M EH1 R IH0 K AA2 N AH0
 americanest AH0 M EH1 R IH0 K AH0 N AH0 S T
 americanisation AH0 M EH2 R AH0 K AH0 N AH0 Z EY1 SH AH0 N
@@ -4515,6 +4547,7 @@ anaphrodisia(2) AE2 N AE0 F R AH0 D IY1 ZH AH0
 anaphylactic AE2 N AH0 F AH0 L AE1 K T IH0 K
 anaplasmosis AE2 N AH0 P L AE0 Z M OW1 S IH0 S
 anapodoton AE2 N AH0 P AA1 D AH0 T AA2 N
+anapolis AH0 N AA1 P OW0 L IY0 S
 anarch AE1 N AA2 R K
 anarcha AE0 N AA1 R K AH0
 anarchically AE0 N AA1 R K IH0 K L IY0
@@ -4761,6 +4794,8 @@ anfractuous AE0 N F R AE1 K CH UW0 AH0 S
 angara AA2 NG G ER0 AA1
 angara(2) AE1 NG G ER0 AH0
 angas AE1 NG G AH0 S
+angel EY1 N JH AH0 L
+angel(2) AA1 N HH EH0 L
 angelas AE1 N JH AH0 L AH0 Z
 angelesianus AE2 N JH AH0 L IY2 Z IY0 EY1 N AH0 S
 angelesianus(2) AE2 N JH AH0 L IY2 Z IY0 AE1 N AH0 S
@@ -5136,6 +5171,9 @@ annuus AE1 N Y UW0 AH0 S
 annyeong AA1 N Y AO2 NG
 annyeong(2) AA2 N Y AH1 NG
 annyeonghaseyo AA2 N Y AO2 NG HH AA0 S EY1 OW0
+ano AE1 N OW0
+ano(2) AE1 N Y OW0
+ano(3) AA1 N Y OW0
 anoa AH0 N OW1 AH0
 anoai AA2 N OW0 AA1 IY0
 anoas AH0 N OW1 AH0 Z
@@ -6951,6 +6989,8 @@ aramis(2) AE2 R AH0 M IY1
 arams EH1 R AH0 M Z
 arams(2) AA1 R AH0 M Z
 aramus EH1 R AH0 M AH0 S
+arana AA0 R AE1 N AH0
+arana(2) AA0 R AA1 N Y AH0
 aranas AH0 R AA1 N AH0 Z
 aranas(2) AH0 R AE1 N AH0 Z
 arancini AA2 R AH0 N CH IY1 N IY0
@@ -7757,6 +7797,7 @@ arrid(2) EH1 R IH0 D
 arrides AH0 R AY1 D Z
 arrie EH1 R IY0
 arrie(2) AE1 R IY0
+arriere AA2 R IY0 EH1 R
 arries EH1 R IY0 Z
 arries(2) AE1 R IY0 Z
 arrietty AE1 R IY0 EH2 T IY0
@@ -9629,6 +9670,8 @@ avifaunistic AE2 V IH0 F AO0 N IH1 S T IH0 K
 avigation AE2 V IH0 G EY1 SH AH0 N
 avignons AA2 V IY0 N Y OW1 N Z
 avignons(2) AE2 V IH0 N Y AA1 N Z
+avila AH0 V IH1 L AH0
+avila(2) AA1 V IH0 L AH0
 avilas AA1 V IH0 L AH0 Z
 avilas(2) AH0 V IY1 L AH0 Z
 avildsen AE1 V IH0 L D S AH0 N
@@ -10087,6 +10130,8 @@ babur B AA1 B ER0
 babus B AA0 B UW1 Z
 babybel B EY1 B IY0 B EH2 L
 babybels B EY1 B IY0 B EH2 L Z
+babybjorn B EY1 B IY0 B Y AO2 R N
+babybjorns B EY1 B IY0 B Y AO2 R N Z
 babycakes B EY1 B IY0 K EY2 K S
 babycino B EY2 B IY0 CH IY1 N OW0
 babycinos B EY2 B IY0 CH IY1 N OW0 Z
@@ -10846,6 +10891,8 @@ bangi(2) B AA1 NG G IY0
 bangled B AE1 NG G AH0 L D
 bangling B AE1 NG G AH0 L IH0 NG
 bangui B AA0 NG G IY1
+banh B AE1 N
+banh(2) B AA1 N
 banhammer B AE1 N HH AE2 M ER0
 banhammered B AE1 N HH AE2 M ER0 D
 banhammering B AE1 N HH AE2 M ER0 IH0 NG
@@ -10897,6 +10944,8 @@ bano B AA1 N Y OW0
 banoffi B AH0 N AA1 F IY0
 banon B AE1 N AH0 N
 banon(2) B AH0 N AA1 N
+banos B AA1 N OW0 Z
+banos(2) B AA1 N Y OW0 S
 banques B AE1 NG K S
 banqueted B AE1 NG K W AH0 T IH0 D
 banqueter B AE1 NG K W AH0 T ER0
@@ -11047,6 +11096,8 @@ barbudans B AA0 R B UW1 D AH0 N Z
 barbulata B AA2 R B Y AH0 L EY1 T AH0
 barbwires B AA1 R B W AY2 ER0 Z
 barbz B AA1 R B Z
+barca B AA1 R K AH0
+barca(2) B AA1 R S AH0
 barcade B AA0 R K EY1 D
 barcades B AA0 R K EY1 D Z
 barcalounger B AA1 R K AH0 L AW2 N JH ER0
@@ -11271,6 +11322,7 @@ bartending B AA1 R T EH2 N D IH0 NG
 barterer B AA1 R T ER0 ER0
 barterers B AA1 R T ER0 ER0 Z
 barters B AA1 R T ER0 Z
+barthe B AA0 R T EY1
 bartholdi B AA0 R T AA1 L D IY0
 bartholdi(2) B AA0 R T OW1 L D IY0
 bartholin B AA1 R T AH0 L IH0 N
@@ -11313,6 +11365,7 @@ barytones B AE1 R AH0 T OW2 N Z
 barzini B AA0 R Z IY1 N IY0
 barzun B AA1 R Z AH0 N
 barzun(2) B AA0 R Z UW1 N
+barça B AA1 R S AH0
 bas B AA1
 bas(2) B IY2 EY1 Z
 basally B EY1 S AH0 L IY0
@@ -11924,6 +11977,7 @@ bedposts B EH1 D P OW2 S T S
 bedrabbled B IH0 D R AE1 B AH0 L D
 bedraggles B IH0 D R AE1 G AH0 L Z
 bedraggling B IH0 D R AE1 G AH0 L IH0 NG
+bedrich B EH1 D R IH0 K
 bedrocks B EH1 D R AA2 K S
 bedsides B EH1 D S AY2 D Z
 bedsit B EH1 D S IH2 T
@@ -12259,6 +12313,8 @@ beltane B EH1 L T EY2 N
 belters B EH1 L T ER0 Z
 beltings B EH1 L T IH0 NG Z
 beltracchi B EH0 L T R AA1 K IY0
+beltran B EH1 L T R AH0 N
+beltran(2) B EH0 L T R AA1 N
 beltre B EH0 L T R EY1
 beltre(2) B EH1 L T R EY0
 beltways B EH1 L T W EY2 Z
@@ -12316,6 +12372,8 @@ beneficiation B EH2 N AH0 F IH2 SH IY0 EY1 SH AH0 N
 beneficing B EH1 N AH0 F IH0 S IH0 NG
 beneful B EH1 N AH0 F UH2 L
 benegal B EH1 N AH0 G AH0 L
+benet B EH1 N AH0 T
+benet(2) B AH0 N EY1
 benets B EH1 N AH0 T S
 benets(2) B AH0 N EY1 Z
 beneventos B EH2 N AH0 V EH1 N T OW0 Z
@@ -12575,6 +12633,7 @@ berzelius B ER0 Z IY1 L IY0 AH0 S
 berzerk B ER0 Z ER1 K
 berzerker B ER0 Z ER1 K ER0
 besa B EY1 S AH0
+besame B EY1 S AH0 M EY2
 besar B EH0 S AA1 R
 beseecher B IH0 S IY1 CH ER0
 beseechers B IH0 S IY1 CH ER0 Z
@@ -13950,6 +14009,8 @@ blarneyers B L AA1 R N IY0 ER0 Z
 blarneying B L AA1 R N IY0 IH0 NG
 blarneys B L AA1 R N IY0 Z
 blart B L AA1 R T
+blase B L EY1 Z
+blase(2) B L AA0 Z EY1
 blasey B L AA1 Z IY0
 blaspheme B L AE0 S F IY1 M
 blaspheme(2) B L AE1 S F IY2 M
@@ -14700,6 +14761,9 @@ bohemianisms B OW0 HH IY1 M IY0 AH0 N IH2 Z AH0 M Z
 bohemians B OW0 HH IY1 M IY0 AH0 N Z
 bohemica B OW0 HH EH1 M IH0 K AH0
 bohemica(2) B OW0 HH IY1 M IH0 K AH0
+bohm B AA1 M
+bohm(2) B EY1 M
+bohm(3) B OW1 M
 bohme B OW1 M AH0
 bohme(2) B ER1 M AH0
 boho B OW1 HH OW2
@@ -14780,6 +14844,8 @@ bolillos(2) B OW0 L IY1 Y OW0 Z
 bolingbroke B AA1 L IH0 NG B R UH2 K
 bolingbroke(2) B OW1 L IH0 NG B R UH2 K
 bolingbrook B OW1 L IH0 NG B R UH2 K
+bolivar B AA1 L AH0 V ER0
+bolivar(2) B OW0 L IY1 V AA2 R
 bolivares B OW0 L IY1 V AA0 R EH2 S
 bolivarian B AA2 L IH0 V EH1 R IY0 AH0 N
 bolivarian(2) B OW2 L IY0 V AA1 R IY0 AH0 N
@@ -14789,6 +14855,8 @@ bolivianos B OW0 L IH2 V IY0 AA1 N OW0 Z
 bolivianos(2) B AH0 L IH2 V IY0 AA1 N OW0 Z
 bolivias B AH0 L IH1 V IY0 AH0 Z
 boliviensis B OW0 L IH2 V IY0 EH1 N S IH0 S
+boll B OW1 L
+boll(2) B ER1 L
 bollards B AA1 L ER0 D Z
 bolled B OW1 L D
 bollix B AA1 L IH0 K S
@@ -14892,6 +14960,7 @@ bonavist B AA1 N AH0 V IH2 S T
 bonavista B AA2 N AH0 V IH1 S T AH0
 bonavista(2) B OW2 N AH0 V IH1 S T AH0
 bonbon B AA1 N B AA2 N
+bonbonniere B AA2 N B AH0 N Y EH1 R
 bonbons B AA1 N B AA2 N Z
 boncayao B AO2 NG K AH0 Y AW1
 bonce B AA1 N S
@@ -16632,6 +16701,8 @@ bruel B R UW1 AH0 L
 brugmansia B R AH0 G M AE1 N Z IY0 AH0
 brugmansia(2) B R UW0 G M AE1 N S IY0 AH0
 bruh B R AH1
+bruhl B R AH1 L
+bruhl(2) B R UW1 L
 bruiser B R UW1 Z ER0
 bruisers B R UW1 Z ER0 Z
 bruit B R UW1 T
@@ -16646,6 +16717,8 @@ brujeria(2) B R UW2 HH EH0 R IY1 AH0
 brujo B R UW1 HH OW0
 brujos B R UW1 HH OW0 Z
 brujx B R UW1 HH EH0 K S
+brule B R UW1 L
+brule(2) B R UW0 L EY1
 brulee B R UW0 L EY1
 brulees B R UW0 L EY1 Z
 brumaire B R UW0 M EH1 R
@@ -16679,6 +16752,8 @@ brunhilde B R UW0 N HH IH1 L D AH0
 brunhilde(2) B R UW1 N HH IH2 L D
 brunhoff B R UW1 N HH AO2 F
 brunnea B R AH1 N IY0 AH0
+brunnhilde B R AH1 N HH IH0 L D
+brunnhilde(2) B R UW0 N HH IH1 L D AH0
 brunos B R UW1 N OW0 Z
 brunswicker B R AH1 N Z W IH2 K ER0
 brunswickers B R AH1 N Z W IH2 K ER0 Z
@@ -17694,6 +17769,12 @@ byzantinism B IH1 Z AH0 N T IY2 N IH0 Z AH0 M
 byzantinism(2) B IH0 Z AE1 N T IH0 N IH0 Z AH0 M
 bz B IY1 Z IY1
 bzzt B Z T
+böll B ER1 L
+böll(2) B OW1 L
+ca K AH1
+ca(2) S IY1 EY1
+ca(3) K AA1
+ca(4) S AA1
 caam S IY1 EY1 EY1 EH1 M
 caam(2) K AA1 M
 caans K AA1 N Z
@@ -17788,6 +17869,7 @@ cacaos K AH0 K AW1 Z
 cacaos(2) K AH0 K EY1 OW0 Z
 cacatua K AE2 K AH0 T UW1 AH0
 caccini K AH0 CH IY1 N IY0
+caceres K AA0 S EH1 R EH0 S
 cacerolazo K AA2 S EH0 R OW0 L AA1 S OW0
 cacerolazos K AA2 S EH0 R OW0 L AA1 S OW0 Z
 cachaca K AH0 SH AA1 S AH0
@@ -18630,6 +18712,10 @@ cancellous K AE1 N S AH0 L AH0 S
 cancion K AA0 N S Y OW1 N
 cancrivorus K AE0 NG K R IH1 V ER0 AH0 S
 cancroides K AE0 NG K R OY1 D IY0 Z
+cancun K AE1 NG K AH0 N
+cancun(2) K AA2 NG K UW1 N
+cancun(3) K AE0 N K UW1 N
+cancun(4) K AA0 N K UW1 N
 candelabras K AE2 N D AH0 L AA1 B R AH0 Z
 candelabrum K AE2 N D AH0 L AA1 B R AH0 M
 candelabrums K AE2 N D AH0 L AA1 B R AH0 M Z
@@ -18921,6 +19007,8 @@ caparisoning K AH0 P EH1 R IH0 S AH0 N IH0 NG
 caparisons K AH0 P EH1 R IH0 S AH0 N Z
 capas K AA1 P AH0 Z
 capeesh K AH0 P IY1 SH
+capek K AE1 P IH0 K
+capek(2) CH AA1 P EH0 K
 capeks CH AA1 P EH0 K S
 capelin K AE1 P AH0 L IH0 N
 capelin(2) K EY1 P L IH0 N
@@ -18969,6 +19057,8 @@ capitalises K AE1 P IH0 T AH0 L AY2 Z IH0 Z
 capitalising K AE1 P IH0 T AH0 L AY2 Z IH0 NG
 capitalisms K AE1 P AH0 T AH0 L IH2 Z AH0 M Z
 capitally K AE1 P AH0 T AH0 L IY0
+capitan K AE1 P IH0 T AH0 N
+capitan(2) K AA2 P IY0 T AA1 N
 capitana K AE2 P IH0 T AA1 N AH0
 capitanos K AA0 P IY0 T AA1 N OW0 Z
 capitata K AE2 P IH0 T EY1 T AH0
@@ -19376,6 +19466,7 @@ carib(2) K AE1 R IH0 B
 caribbeans K ER0 IH1 B IY0 AH0 N Z
 caribbeans(2) K EH2 R IH0 B IY1 AH0 N Z
 caribees K EH1 R AH0 B IY2 Z
+caribena K AA2 R IY0 B EY1 N Y AH0
 caribes K AH0 R IY1 B IY0 Z
 caribes(2) K AH0 R IY1 B EY0 Z
 cariboo K EH1 R IH0 B UW2
@@ -19572,6 +19663,8 @@ carracks K AE1 R AH0 K S
 carradine K EH1 R AH0 D IY2 N
 carrageenan K AE2 R AH0 G IY1 N AH0 N
 carragheen K AE1 R AH0 G IY2 N
+carre K AA1 R
+carre(2) K AA2 R EY1
 carree K AA0 R EY1
 carrefour K AA1 R F AO2 R
 carrefour(2) K EH1 R AH0 F AO2 R
@@ -19796,6 +19889,8 @@ cassowaries K AE1 S AH0 W EH2 R IY0 Z
 casstles K AE1 S AH0 L Z
 cassy K AE1 S IY0
 castanea K AE0 S T EY1 N IY0 AH0
+castaneda K AA0 S T AA0 N EH1 D AH0
+castaneda(2) K AE2 S T AH0 N Y EY1 D AH0
 castanet K AE2 S T AH0 N EH1 T
 castanets K AE2 S T AH0 N EH1 T S
 castanopsis K AE2 S T AH0 N AA1 P S IH0 S
@@ -20362,6 +20457,8 @@ cedarn S IY1 D ER0 N
 cedarwood S IY1 D ER0 W UH2 D
 cedary S IY1 D ER0 IY0
 cedcarbergensis S EH2 D K AA0 R B ER0 G EH1 N S IH0 S
+cedeno CH EH0 D EH1 N OW0
+cedeno(2) S EH0 D EY1 N Y OW0
 ceders S IY1 D ER0 Z
 cedi S IY1 D IY0
 cedi(2) S EY1 D IY0
@@ -20413,6 +20510,9 @@ celebrater S EH1 L AH0 B R EY2 T ER0
 celebrative S EH1 L AH0 B R EY2 T IH0 V
 celebrator S EH1 L AH0 B R EY2 T ER0
 celebrators S EH1 L AH0 B R EY2 T ER0 Z
+celebre S EH1 L AH0 B R AH0
+celebre(2) S EY0 L EH1 B R AH0
+celebre(3) S EH0 L EH1 B
 celebres S AH0 L EH1 B
 celebres(2) S EY0 L EH1 B R AH0
 celebrex S EH1 L AH0 B R EH2 K S
@@ -20818,6 +20918,8 @@ cervus S ER1 V AH0 S
 ceryle S EH1 R AH0 L IY0
 ces S IY2 IY1 Z
 cesaire S EY0 Z EH1 R
+cesar S IY1 Z ER0
+cesar(2) S EY1 Z AA0 R
 cesarean S IH0 Z EH1 R IY0 AH0 N
 cesareans S IH0 Z EH1 R IY0 AH0 N Z
 cesares S EY0 S AA1 R EH0 S
@@ -21325,8 +21427,11 @@ chare CH EH1 R
 chared CH EH1 R D
 charente SH AH0 R AA1 N T
 chares CH EH1 R Z
+charge CH AA1 R JH
+charge(2) SH AA0 R ZH EY1
 chargee CH AA0 R JH IY1
 chargrilled CH AA1 R G R IH2 L D
+chargé SH AA0 R ZH EY1
 chari SH AA1 R IY0
 chari(2) CH AA1 R IY0
 charier CH EH1 R IY0 ER0
@@ -21429,6 +21534,8 @@ chasidism HH AE1 S IH0 D IH2 Z AH0 M
 chasmed K AE1 Z AH0 M D
 chasmophiles K AE1 Z M AH0 F AY2 L Z
 chasms K AE1 Z AH0 M Z
+chasse CH AE1 S
+chasse(2) SH AE0 S EY1
 chassed SH AE0 S EY1 D
 chasseing SH AE0 S EY1 IH0 NG
 chasselas SH AE1 S AH0 L AH0
@@ -21725,6 +21832,7 @@ cheree SH ER0 IY1
 cheree(2) SH EH0 R IY1
 cherenkov CH ER0 EH1 NG K AO0 F
 cherenkov(2) CH EH1 R AH0 N K AO2 F
+cherie SH EH1 R IY0
 cheries SH EH1 R IY0 Z
 cherimola CH EH2 R IH0 M OW1 L AH0
 cherimolla CH EH2 R AH0 M OW1 Y AH0
@@ -23307,6 +23415,7 @@ cityfied S IH1 T IY0 F AY2 D
 citys S IH1 T IY0 Z
 cityscape S IH1 T IY0 S K EY2 P
 cityscapes S IH1 T IY0 S K EY2 P S
+cité S IY0 T EY1
 ciudades S IY0 UW0 D AA1 D EH0 S
 ciudades(2) S Y UW0 D AA1 D EH0 S
 cive S AY1 V
@@ -25038,6 +25147,7 @@ comdt K AA1 M AH0 N D AA2 N T
 comdt(2) K AA1 M AH0 N D AE2 N T
 comea K OW1 M IY0 AH0
 comedically K AH0 M IY1 D IH0 K L IY0
+comedie K AA2 M EY0 D IY1
 comediennes K AH0 M IY2 D IY0 EH1 N Z
 comedists K AA1 M AH0 D IH0 S T S
 comedos K AA1 M AH0 D OW2 Z
@@ -25688,6 +25798,8 @@ concussively K AH0 N K AH1 S IH0 V L IY0
 cond K AH0 N D IH1 SH AH0 N
 condado K AH0 N D AA1 D OW0
 condaly K AA1 N D AH0 L IY0
+conde K AA1 N D
+conde(2) K AA2 N D EY1
 condemnable K AH0 N D EH1 M N AH0 B AH0 L
 condemnable(2) K AH0 N D EH1 M AH0 B AH0 L
 condemnatory K AH0 N D EH1 M N AH0 T AO2 R IY0
@@ -26771,12 +26883,15 @@ coran K AO0 R AA1 N
 coran(2) K ER0 AE1 N
 coras K AO1 R AH0 Z
 corax K AO1 R AE2 K S
+corazon K AO1 R AH0 Z OW2 N
+corazon(2) K AO2 R AH0 S OW1 N
 corazones K AO2 R AH0 Z OW1 N EH0 S
 corazones(2) K AO2 R AH0 S OW1 N EH0 S
 corb K AO1 R B
 corbeled K AO1 R B AH0 L D
 corbeling K AO1 R B AH0 L IH0 NG
 corbels K AO1 R B AH0 L Z
+corbero K AO2 R B EH0 R OW1
 corbetta K AO0 R B EH1 T AH0
 corbie K AO1 R B IY0
 corbies K AO1 R B IY0 Z
@@ -26816,8 +26931,10 @@ cordilleran(2) K AO2 R D AH0 L Y EH1 R AH0 N
 cordilleras K AO2 R D AH0 L EH1 R AH0 Z
 cordilleras(2) K AO2 R D IY0 Y EH1 R AH0 Z
 cordite K AO1 R D AY2 T
+cordoba K AO2 R D OW1 B AH0
 cordoban K AO1 R D AH0 B AH0 N
 cordobans K AO1 R D AH0 B AH0 N Z
+cordobes K AO2 R D OW0 B EH1 S
 cordoning K AO1 R D AH0 N IH0 NG
 cordons K AO1 R D AH0 N Z
 cordovan K AO1 R D AH0 V AH0 N
@@ -27149,6 +27266,8 @@ coshered K AA1 SH ER0 D
 coshers K AA1 SH ER0 Z
 coshes K AA1 SH IH0 Z
 coshing K AA1 SH IH0 NG
+cosi K OW1 S IY0
+cosi(2) K OW0 Z IY1
 cosied K OW1 Z IY0 D
 cosier K OW1 Z IY0 ER0
 cosies K OW1 Z IY0 Z
@@ -27985,6 +28104,8 @@ crematories K R IY1 M AH0 T AO2 R IY0 Z
 crematoriums K R IY0 M AH0 T AO1 R IY0 AH0 M Z
 cremators K R IY1 M EY2 T ER0 Z
 crematory K R IY1 M AH0 T AO2 R IY0
+creme K R IY1 M
+creme(2) K R EH1 M
 cremes K R EH1 M Z
 cremes(2) K R IY1 M Z
 cremini K R AH0 M IY1 N IY0
@@ -28216,6 +28337,8 @@ cristatus(2) K R IH0 S T AA1 T AH0 S
 cristela K R IH0 S T EH1 L AH0
 cristiana K R IH2 S T IY0 AA1 N AH0
 cristin K R IH1 S T IH0 N
+cristobal K R IH1 S T AH0 B AH0 L
+cristobal(2) K R IH0 S T OW1 B AH0 L
 cristobalite K R IH0 S T OW1 B AH0 L AY2 T
 cristoforo K R IH0 S T OW1 F ER0 OW0
 cristoforo(2) K R IH0 S T AO1 F ER0 OW0
@@ -28496,6 +28619,7 @@ cruddiness K R AH1 D IY0 N AH0 S
 crudeness K R UW1 D N AH0 S
 cruder K R UW1 D ER0
 crudest K R UW1 D AH0 S T
+crudite K R UW2 D IH0 T EY1
 crudites K R UW2 D IH0 T EY1
 crudities K R UW1 D AH0 T IY0 Z
 crudities(2) K R UW2 D IH0 T EY1 Z
@@ -28695,6 +28819,7 @@ crystallizer K R IH1 S T AH0 L AY2 Z ER0
 crystallographers K R IH2 S T AH0 L AA1 G R AH0 F ER0 Z
 crystallographic K R IH2 S T AH0 L AH0 G R AE1 F IH0 K
 crystalloid K R IH1 S T AH0 L OY2 D
+crédit K R EY0 D IY1
 cs S IY1 Z
 cs(2) S IY1 EH1 S
 csa S IY2 EH2 S EY1
@@ -29845,6 +29970,8 @@ dahs D AA1 Z
 dahvana D AH0 V AA1 N AH0
 daid D EY1 D
 daikons D AY1 K AA2 N Z
+dail D EY1 L
+dail(2) D OY1 L
 dails D EY1 L Z
 dails(2) D OY1 L Z
 daim D AY1 M
@@ -29961,7 +30088,10 @@ damerique D AA2 M EY0 R IY1 K
 damerique(2) D AE2 M ER0 IY1 K
 damgalnunna D AA2 M G AA0 L N UW1 N AH0
 dami D AA1 M IY0
+damian D EY1 M IY0 AH0 N
+damian(2) D AA2 M IY0 AA1 N
 damiens D EY1 M IY0 AH0 N Z
+damián D AA2 M IY0 AA1 N
 damkina D AA0 M K IY1 N AH0
 dammeri D AE1 M ER0 AY2
 dammers D AE1 M ER0 Z
@@ -31494,6 +31624,8 @@ deists D IY1 IH0 S T S
 deitys D IY1 AH0 T IY0 Z
 deixis D AY1 K S IH0 S
 dej D EY1 ZH
+deja D IY1 JH AH0
+deja(2) D EY1 ZH AA2
 dejecta D IH0 JH EH1 K T AH0
 dejectedly D IH0 JH EH1 K T IH0 D L IY0
 dejectedness D IH0 JH EH1 K T IH0 D N AH0 S
@@ -31719,6 +31851,9 @@ demarcates D IH0 M AA1 R K EY2 T S
 demarcates(2) D IY1 M AA0 R K EY2 T S
 demarcating D IH0 M AA1 R K EY2 T IH0 NG
 demarcating(2) D IY1 M AA0 R K EY2 T IH0 NG
+demarche D IH0 M AA1 R CH
+demarche(2) D IY0 M AA1 R CH
+demarche(3) D EY0 M AA1 R SH
 demarches D EY0 M AA1 R SH IH0 Z
 demaret D EH1 M ER0 EH0 T
 demarking D AH0 M AA1 R K IH0 NG
@@ -33255,6 +33390,8 @@ dialyzes D AY1 AH0 L AY2 Z IH0 Z
 dialyzing D AY1 AH0 L AY2 Z IH0 NG
 diam D AY0 AE1 M AH0 T ER0
 diamanda D IY2 AH0 M AA1 N D AH0
+diamante D AY2 AH0 M AA1 N T IY0
+diamante(2) D IY2 AH0 M AA0 N T EY1
 diamantes D IY2 AH0 M AA1 N T EY2 Z
 diamantina D AY2 AH0 M AH0 N T IY1 N AH0
 diambs D AY1 AE2 M Z
@@ -33786,6 +33923,7 @@ dimanche D IY0 M AA1 N SH
 dimas D IY1 M AH0 S
 dimebag D AY1 M B AE2 G
 dimed D AY1 M D
+dimelo D IY1 M EH0 L OW0
 dimenhydrinate D AY2 M EH0 N HH AY1 D R AH0 N EY2 T
 dimensionalism D AH0 M EH1 N SH AH0 N AH0 L IH2 Z AH0 M
 dimensionalism(2) D AY0 M EH1 N SH AH0 N AH0 L IH2 Z AH0 M
@@ -33840,6 +33978,7 @@ dinero D IH0 N EH1 R OW0
 dineros D IH0 N EH1 R OW0 Z
 dinesen D IH1 N AH0 S AH0 N
 dinesen(2) D IY1 N AH0 S AH0 N
+dinetah D IH0 N EH1 T AA0
 dinette D AY0 N EH1 T
 dinettes D AY0 N EH1 T S
 dinga D IH1 NG G AH0
@@ -33950,6 +34089,7 @@ dioramas D AY2 ER0 AE1 M AH0 Z
 dioramas(2) D AY2 ER0 AA1 M AH0 Z
 diorites D AY1 ER0 AY2 T S
 diors D IY2 AO1 R Z
+dios D IY1 OW0 S
 dioscorea D AY2 AH0 S K AO1 R IY0 AH0
 dioscuri D AY2 AA0 S K Y UH1 R AY0
 dioscuri(2) D AY2 AH0 S K Y UH1 R IY0
@@ -35375,6 +35515,7 @@ django JH AE1 NG G OW0
 djarin JH AA1 R IH0 N
 djawadi JH AH0 W AA1 D IY0
 djed D IY1 JH EY1 D
+djeli JH EH1 L IY0
 djellaba JH AH0 L AA1 B AH0
 djellaba(2) JH EH1 L AH0 B AH0
 djellabas JH AH0 L AA1 B AH0 Z
@@ -35676,6 +35817,7 @@ dogues D OW1 G Z
 dogville D AO1 G V IH2 L
 dogy D OW1 G IY0
 dohs D OW1 Z
+dohyo D OW1 Y OW0
 doigt D W AA1
 doil D OY1 L
 doil(2) D OW0 IY1 L
@@ -35835,6 +35977,8 @@ domo D OW1 M OW0
 domos D OW1 M OW0 Z
 doms D AA1 M Z
 domus D OW1 M AH0 S
+dona D OW1 N AH0
+dona(2) D OW1 N Y AH0
 donal D OW1 N AH0 L
 donal(2) D AA1 N AH0 L
 donalds D AA1 N AH0 L D Z
@@ -35868,6 +36012,8 @@ doncaster D AA1 NG K AH0 S T ER0
 doncaster(2) D AA1 NG K AE2 S T ER0
 doncic D AA1 N CH IH0 CH
 donda D AA1 N D AH0
+donde D AA1 N D
+donde(2) D OW1 N D EY0
 dondi D AA1 N D IY0
 donee D OW0 N IY1
 donees D OW0 N IY1 Z
@@ -36033,8 +36179,11 @@ doraemon D AO2 R AH0 EY1 M AA0 N
 doraemon(2) D AO1 R EY0 M AA2 N
 dorals D AO0 R AE1 L Z
 doras D AO1 R AH0 Z
+dorati D AO0 R AA1 T IY0
 dordogne D AO0 R D OW1 N Y
 dordrecht D AO1 R D R EH2 K T
+dore D AO1 R
+dore(2) D AO0 R EY1
 doree D AO0 R EY1
 dorees D AO0 R EY1 Z
 dores D AO1 R Z
@@ -36395,6 +36544,7 @@ draftsmanships D R AE1 F T S M AH0 N SH IH2 P S
 draftsperson D R AE1 F T S P ER2 S AH0 N
 draftspersons D R AE1 F T S P ER2 S AH0 N Z
 draga D R AA1 G AH0
+dragee D R AE0 ZH EY1
 dragees D R AE0 ZH EY1 Z
 dragger D R AE1 G ER0
 draggers D R AE1 G ER0 Z
@@ -36976,6 +37126,8 @@ duellist D UW1 AH0 L IH0 S T
 duellists D UW1 AH0 L IH0 S T S
 duello D UW0 EH1 L OW0
 duellos D UW0 EH1 L OW0 Z
+duena D UW0 EH1 N AH0
+duena(2) D W EY1 N Y AH0
 duende D W EH1 N D EY0
 duende(2) D UW0 EH1 N D EY0
 duendes D W EH1 N D EY0 Z
@@ -37857,6 +38009,8 @@ ecofeminist IY2 K OW0 F EH1 M AH0 N IH0 S T
 ecofeminists IY2 K OW0 F EH1 M AH0 N IH0 S T S
 ecoins IY1 K OY2 N Z
 ecol IY0 K AA1 L AH0 JH IY0
+ecole IH0 K OW1 L
+ecole(2) EY0 K OW1 L
 ecoles IH0 K OW1 L Z
 ecolodge IY1 K OW0 L AA2 JH
 ecolodges IY1 K OW0 L AA2 JH IH0 Z
@@ -37960,6 +38114,7 @@ ecu EY0 K Y UW1
 ecu(2) IY1 K Y UW1
 ecua EH1 K W AH0 D AO2 R
 ecuadorians EH2 K W AH0 D AO1 R IY0 AH0 N Z
+ecuelle EY0 K W EH1 L
 ecumenes EH1 K Y UW0 M IY2 N Z
 ecumenic EH2 K Y UW0 M EH1 N IH0 K
 ecumenicalism EH2 K Y UW0 M EH1 N IH0 K AH0 L IH2 Z AH0 M
@@ -38145,6 +38300,7 @@ edx IY1 D IY1 EH1 K S
 edy IY1 D IY0
 edys IY1 D IY0 Z
 edyta EH0 D IY1 T AH0
+edén EH0 D EH1 N
 eee IY1 IY1 IY1
 eee(2) T R IH1 P AH0 L IY1
 eeee IY1
@@ -38625,6 +38781,8 @@ elamite IY1 L AH0 M AY2 T
 elamites IY1 L AH0 M AY2 T S
 elamitic IY2 L AH0 M IH1 T IH0 K
 elams IY1 L AH0 M Z
+elan IY1 L AH0 N
+elan(2) EY0 L AA1 N
 elana EH0 L AA1 N AH0
 elana(2) IH0 L AE1 N AH0
 elance IY1 L AE2 N S
@@ -38859,6 +39017,7 @@ eleusis IH0 L UW1 S IH0 S
 eleutheromaniac IH0 L UW2 TH ER0 OW0 M EY1 N IY0 AE2 K
 elev EH2 L AH0 V EY1 SH AH0 N
 elevateds EH1 L AH0 V EY2 T IH0 D Z
+eleve EY0 L EH1 V
 elevee EY2 L AH0 V EY1
 elevene IH0 L EH1 V AH0 N
 elevenish IH0 L EH1 V AH0 N IH0 SH
@@ -39111,6 +39270,12 @@ elya EH1 L Y AH0
 elymus EH1 L IH0 M AH0 S
 elyot EH1 L IY0 AH0 T
 elys IY1 L IY0 Z
+elysee EH1 L IH0 S IY2
+elysee(2) EH1 L IY0 S IY2
+elysee(3) EY2 L IY0 Z EY1
+elysees EH1 L IH0 S IY2 Z
+elysees(2) EH1 L IY0 S IY2 Z
+elysees(3) EY2 L IY0 Z EY1
 elysian IH0 L IH1 ZH AH0 N
 elysiums IH0 L IH1 Z IY0 AH0 M Z
 elytra EH1 L AH0 T R AH0
@@ -39302,6 +39467,7 @@ emesis EH1 M AH0 S IH0 S
 emessage IY1 M EH2 S IH0 JH
 emet EH1 M EH0 T
 emetics IH0 M EH1 T IH0 K S
+emeute EY0 M Y UW1 T
 emezi EH0 M EH1 Z IY0
 emhoff EH1 M HH AO2 F
 emi IY2 EH2 M AY1
@@ -39324,6 +39490,8 @@ emilys(2) IY1 EH1 M AY1 EH1 L W AY1 Z
 emin EH1 M IH0 N
 emince EY2 M AE0 N S EY1
 emine EH1 M IH0 N EH0
+eminence EH1 M AH0 N AH0 N S
+eminence(2) EY2 M IY0 N AA1 N S
 eminencies EH1 M AH0 N AH0 N S IY0 Z
 eminency EH1 M AH0 N AH0 N S IY0
 emirati EH2 M ER0 AA1 T IY0
@@ -40834,6 +41002,8 @@ erdem(2) EH1 R D EH0 M
 erden ER1 D AH0 N
 erdogan EH1 R D AH0 W AA2 N
 erdogan(2) ER1 D OW0 G AA2 N
+erdos ER1 D OW0 Z
+erdos(2) EH1 R D OW0 SH
 erds ER1 D Z
 erebus EH1 R AH0 B AH0 S
 erec EH1 R AH0 K
@@ -40959,6 +41129,7 @@ erlang ER1 L AE2 NG
 erlang(2) EH1 R L AA2 NG
 erlenmeyer ER1 L AH0 N M AY2 ER0
 erles ER1 L Z
+erlkonig EH1 R L K ER2 N IH0 G
 erls ER1 L Z
 erlynne ER0 L IH1 N
 erlynne(2) ER1 L IH0 N
@@ -41071,6 +41242,9 @@ erste ER1 S T AH0
 erste(2) EH1 R S T AH0
 ersts ER1 S T S
 erta ER1 T AH0
+erte ER1 T
+erte(2) ER1 T EY0
+erte(3) EH0 R T EY1
 ertegun ER1 T AH0 G AH2 N
 ertes EH0 R T EY1 Z
 ertes(2) ER0 T EY1 Z
@@ -41312,6 +41486,10 @@ espagnol EH2 S P AH0 N Y OW1 L
 espagnol(2) EH2 S P AE0 N Y AO1 L
 espagnole EH2 S P AH0 N Y OW1 L
 espaliers EH0 S P AE1 L Y ER0 Z
+espana EH0 S P AE1 N Y AH0
+espana(2) EH0 S P AA1 N Y AH0
+espanola EH2 S P AH0 N OW1 L AH0
+espanola(2) EH2 S P AH0 N Y OW1 L AH0
 esparcet EH1 S P ER0 S EH2 T
 esparto EH0 S P AA1 R T OW0
 espartos EH0 S P AA1 R T OW0 Z
@@ -41415,6 +41593,8 @@ esslingen EH1 S L IH0 NG AH0 N
 essoigners EH0 S OY1 N ER0 Z
 essos EH1 S OW0 Z
 essy EH1 S IY0
+esta EH1 S T AH0
+esta(2) EH0 S T AA1
 estab IH0 S T AE1 B L IH0 SH T
 establisher IH0 S T AE1 B L IH0 SH ER0
 establishers IH0 S T AE1 B L IH0 SH ER0 Z
@@ -41425,6 +41605,8 @@ estadio EH0 S T AA1 D IY0 OW0
 estado EH0 S T AA1 D OW0
 estados EH0 S T AA1 D OW0 S
 estamp IY1 S T AE2 M P
+estan EH1 S T AH0 N
+estan(2) EH0 S T AA1 N
 estancia EH0 S T AA1 N S IY0 AH0
 estancias EH0 S T AA1 N S IY0 AH0 Z
 estar EH0 S T AA1 R
@@ -41433,6 +41615,8 @@ estated IH0 S T EY1 T IH0 D
 estating IH0 S T EY1 T IH0 NG
 estazolam EH0 S T AE1 Z AH0 L AE2 M
 estd IH0 S T AE1 B L IH0 SH T
+estee EH1 S T IY0
+estee(2) EH1 S T EY0
 esteemer IH0 S T IY1 M ER0
 esteeming AH0 S T IY1 M IH0 NG
 esteems IH0 S T IY1 M Z
@@ -41526,6 +41710,8 @@ eta(2) IY2 T IY2 EY1
 eta(3) IY1 T AH0
 etabli EY2 T AA0 B L IY1
 etage EY0 T AA1 ZH
+etagere EY2 T AA0 ZH EH1 R
+etageres EY2 T AA0 ZH EH1 R Z
 etages EY0 T AA1 ZH IH0 Z
 etah IY1 T AH0
 etails IY1 T EY2 L Z
@@ -41669,6 +41855,8 @@ ethylenes EH1 TH AH0 L IY2 N Z
 ethyls EH1 TH AH0 L Z
 etiam EH1 T IY0 AA2 M
 etic EH1 T IH0 K
+etienne EH1 T IY0 EH0 N
+etienne(2) EY0 T Y EH1 N
 etiennes EY2 T IY0 EH1 N Z
 etihad EH1 T IH0 HH AE2 D
 etihad(2) EY1 T IH0 HH AA2 D
@@ -41777,6 +41965,9 @@ euell Y UW1 AH0 L
 euganea Y UW0 G EY1 N IY0 AH0
 eugen Y UW1 JH IY0 N
 eugen(2) OY1 G EY0 N
+eugene Y UW0 JH IY1 N
+eugene(2) Y UW1 JH IY0 N
+eugene(3) ER0 ZH EH1 N
 eugenei Y UW0 JH IY1 N IY0 AY2
 eugenes Y UW0 JH IY1 N Z
 eugenicist Y UW0 JH EH1 N AH0 S IH0 S T
@@ -41790,6 +41981,8 @@ euglenid Y UW0 G L IY1 N IH0 D
 euglenophyceae Y UW0 G L IY2 N AH0 F AY1 S IY0 IY2
 euglenophyta Y UW2 G L IY0 N AA1 F AH0 T AH0
 euglenophyte Y UW0 G L IY1 N AH0 F AY2 T
+eugène Y UW0 JH IY1 N
+eugène(2) ER0 ZH EH1 N
 euhemerism Y UW0 HH IY1 M ER0 IH2 Z AH0 M
 euhemerism(2) Y UW0 HH EH1 M ER0 IH2 Z AH0 M
 eukanuba Y UW2 K AH0 N UW1 B AH0
@@ -42059,6 +42252,8 @@ evas(3) IY1 V IY1 EY1 Z
 evase EY2 V AA0 Z EY1
 evasively IH0 V EY1 S IH0 V L IY0
 evasiveness IH0 V EY1 S IH0 V N AH0 S
+eve IY1 V
+eve(2) EH1 V
 evecta IY0 V EH1 K T AH0
 evels EH1 V AH0 L Z
 evelyns EH1 V AH0 L AH0 N Z
@@ -42659,6 +42854,8 @@ exponentials EH2 K S P OW0 N EH1 N SH AH0 L Z
 exponentiation EH2 K S P OW0 N EH2 N SH IY0 EY1 SH AH0 N
 exportation EH2 K S P AO0 R T EY1 SH AH0 N
 exportations EH2 K S P AO0 R T EY1 SH AH0 N Z
+expose IH0 K S P OW1 Z
+expose(2) EH2 K S P OW0 Z EY1
 exposedness IH0 K S P OW1 Z IH0 D N AH0 S
 exposees EH2 K S P OW0 Z EY1 Z
 exposers IH0 K S P OW1 Z ER0 Z
@@ -42673,6 +42870,7 @@ expostulate IH0 K S P AA1 S CH AH0 L EY2 T
 expostulated IH0 K S P AA1 S CH AH0 L EY2 T IH0 D
 expostulates IH0 K S P AA1 S CH AH0 L EY2 T S
 expostulating IH0 K S P AA1 S CH AH0 L EY2 T IH0 NG
+exposé EH2 K S P OW0 Z EY1
 expounders IH0 K S P AW1 N D ER0 Z
 expr IH0 K S P R EH1 SH AH0 N
 expressibility IH0 K S P R EH2 S AH0 B IH1 L AH0 T IY0
@@ -42995,6 +43193,9 @@ fabago F AH0 B EY1 G OW0
 fabago(2) F AH0 B AA1 G OW0
 fabares F AH0 B EH1 R EY0
 fabelmans F EY1 B AH0 L M AH0 N Z
+faberge F AE1 B ER0 JH
+faberge(2) F AE2 B ER0 JH EY1
+faberge(3) F AE2 B ER0 ZH EY1
 fabi F AA1 B IY0
 fabiana F AA2 B IY0 AA1 N AH0
 fabianism F EY1 B IY0 AH0 N IH2 Z AH0 M
@@ -43129,6 +43330,7 @@ faeries F EH1 R IY0 Z
 faeroe F EH1 R OW0
 faeroes F EH1 R OW0 Z
 faeroese F EH2 R OW0 IY1 Z
+faerun F EY0 R UW1 N
 faery F EH1 R IY0
 faery(2) F EY1 ER0 IY0
 faes F EY1 Z
@@ -43437,6 +43639,7 @@ fantomas(2) F AA2 N T OW0 M AA1 S
 fanucci F AH0 N UW1 CH IY0
 fanzine F AE1 N Z IY2 N
 fanzines F AE1 N Z IY2 N Z
+faolain F W IY1 L AA0 N
 fap F AE1 P
 fapped F AE1 P T
 fapping F AE1 P IH0 NG
@@ -43718,6 +43921,8 @@ faune F OW1 N
 fauns F AO1 N Z
 faunus F AO1 N AH0 S
 faura F AO1 R AH0
+faure F AO1 R
+faure(2) F AO0 R EY1
 fauset F AO1 S AH0 T
 faut F OW1
 faute F OW1 T
@@ -43977,6 +44182,8 @@ feijoadas(2) F EY2 ZH W AA1 D AH0 Z
 feijoas F IY0 JH OW1 AH0 Z
 feijoas(2) F EY0 Y OW1 AH0 Z
 feijoas(3) F EY0 ZH OW1 AH0 Z
+fein F AY1 N
+fein(2) F EY1 N
 feiners F EY1 N ER0 Z
 feinted F EY1 N T IH0 D
 feinting F EY1 N T IH0 NG
@@ -44121,6 +44328,7 @@ fenestras F AH0 N EH1 S T R AH0 Z
 fenestrated F EH1 N AH0 S T R EY2 T IH0 D
 fenestration F EH2 N AH0 S T R EY1 SH AH0 N
 fenestrations F EH2 N AH0 S T R EY1 SH AH0 N Z
+fenetre F AH0 N EH1 T R AH0
 fenghuang F AH1 NG HH W AA1 NG
 fenghuang(2) F EH1 NG HH W AA1 NG
 fenians F IY1 N IY0 AH0 N Z
@@ -44224,6 +44432,8 @@ ferroelectric F EH2 R OW0 IH0 L EH1 K T R IH0 K
 ferrofluid F EH1 R OW0 F L UW2 IH0 D
 ferrofluids F EH1 R OW0 F L UW2 IH0 D Z
 ferromagnets F EH2 R OW0 M AE1 G N AH0 T S
+ferronniere F EH2 R AH0 N Y EH1 R
+ferronnieres F EH2 R AH0 N Y EH1 R Z
 ferruccio F EH0 R UW1 CH OW0
 ferruginea F EH2 R UW0 JH IH1 N IY0 AH0
 ferruginous F ER0 UW1 JH IH0 N AH0 S
@@ -44401,6 +44611,8 @@ fiacre F IY0 AA1 K R AH0
 fiacre(2) F IY0 AA1 K ER0
 fiacres F IY0 AA1 K R AH0 Z
 fiacres(2) F IY0 AA1 K ER0 Z
+fiancee F IY0 AE1 N S IY0
+fiancee(2) F IY2 AA0 N S EY1
 fiancees F IY2 AA0 N S EY1 Z
 fiancees(2) F IY0 AA1 N S EY2 Z
 fiances F IY2 AA0 N S EY1 Z
@@ -45113,6 +45325,7 @@ flanderizing F L AE1 N D ER0 AY2 Z IH0 NG
 flandres F L AE1 N D ER0 Z
 flandres(2) F L AA1 N D ER0 Z
 flandres(3) F L AA1 N D R AH0
+flanerie F L AA2 N ER0 IY1
 flaneur F L AA0 N ER1
 flaneurs F L AA0 N ER1 Z
 flaneuses F L AH0 N ER1 Z IH0 Z
@@ -46172,6 +46385,7 @@ forbiddings(2) F AO0 R B IH1 D IH0 NG Z
 forcedly F AO1 R S IH0 D L IY0
 forcer F AO1 R S ER0
 forcers F AO1 R S ER0 Z
+forche F AO0 R SH EY1
 forcibleness F AO1 R S AH0 B AH0 L N AH0 S
 forcipate F AO1 R S AH0 P EY2 T
 forded F AO1 R D IH0 D
@@ -46505,6 +46719,7 @@ foucauldians F UW0 K OW1 D IY0 AH0 N Z
 foucaults F UW2 K OW1 Z
 foud F UW1 D
 foudy F AW1 D IY0
+fouette F W EH0 T EY1
 foulard F UW0 L AA1 R D
 foulards F UW0 L AA1 R D Z
 fouler F AW1 L ER0
@@ -46678,6 +46893,9 @@ francisella F R AE2 N S IH0 S EH1 L AH0
 francium F R AE1 N S IY0 AH0 M
 francks F R AE1 NG K S
 francoa F R AE0 NG K OW1 AH0
+francoise F R AE0 N S W AA1 Z
+francoise(2) F R AE0 N S W AA1
+francoise(3) F R AA0 N S W AA1 Z
 francoist F R AE1 NG K OW0 IH0 S T
 francon F R AE1 NG K AH0 N
 francona F R AE0 NG K OW1 N AH0
@@ -46721,6 +46939,7 @@ frankenthaler(2) F R AE1 NG K AH0 N T AA2 L ER0
 frankenweenie F R AE2 NG K AH0 N W IY1 N IY0
 franker F R AE1 NG K ER0
 frankest F R AE1 NG K AH0 S T
+franketienne F R AA2 NG K EY0 T Y EH1 N
 frankincenses F R AE1 NG K AH0 N S EH2 N S IH0 Z
 frankliniella F R AE2 NG K L IH0 N IY0 EH1 L AH0
 franklinii F R AE0 NG K L IH1 N IY0 AY2
@@ -46949,6 +47168,10 @@ frequentism F R IY1 K W AH0 N T IH2 Z AH0 M
 frequentist F R IY1 K W AH0 N T IH0 S T
 frequentists F R IY1 K W AH0 N T IH0 S T S
 frequentness F R IY1 K W AH0 N T N AH0 S
+frere F R EH1 R
+frere(2) F R IH1 R
+freres F R EH1 R Z
+freres(2) F R IY1 R Z
 fresa F R EY1 S AH0
 fresca F R EH1 S K AH0
 frescas F R EH1 S K AH0 Z
@@ -47172,6 +47395,7 @@ frizzles F R IH1 Z AH0 L Z
 frizzling F R IH1 Z AH0 L IH0 NG
 frizzly F R IH1 Z L IY0
 frizzy F R IH1 Z IY0
+frobe F R OW1 B AH0
 frobisher F R OW1 B IH0 SH ER0
 frocked F R AA1 K T
 frocking F R AA1 K IH0 NG
@@ -47514,6 +47738,7 @@ fuhgeddaboudit F AH0 G EH1 D AH0 B AW2 D IH0 T
 fuhgeddaboutit F AH0 G EH1 D AH0 B AW2 D IH0 T
 fui F W IY1
 fui(2) F UW1 IY0
+fuisse F W IY0 S EY1
 fujairah F UW0 JH AY1 R AH0
 fujianese F UW2 JH IY0 AH0 N IY1 Z
 fujifilm F UW1 JH IY0 F IH2 L M
@@ -47704,6 +47929,8 @@ funiculus F Y UW0 N IH1 K Y AH0 L AH0 S
 funifera F Y UW0 N IH1 F ER0 AH0
 funkadelic F AH2 NG K AH0 D EH1 L IH0 K
 funkdafied F AH1 NG K D AH0 F AY2 D
+funke F AH1 NG K
+funke(2) F Y UW1 NG K EY0
 funked F AH1 NG K T
 funker F AH1 NG K ER0
 funkier F AH1 NG K IY0 ER0
@@ -47972,6 +48199,7 @@ fyrom(2) EH1 F W AY1 AA1 R OW1 EH1 M
 fys EH1 F W AY1 Z
 fz EH2 F Z IY1
 fz(2) F AO0 R T S AA1 N D OW0
+fée F EY1
 gaap G AE1 P
 gabagool G AA1 B AH0 G UW2 L
 gabapentin G AE2 B AH0 P EH1 N T IH0 N
@@ -48192,6 +48420,7 @@ galeocerdo G AE2 L IY0 OW0 S ER1 D OW0
 galeopsis G AE2 L IY0 AA1 P S IH0 S
 galeorhinus G AE2 L IY0 OW0 R AY1 N AH0 S
 galeras G AH0 L EH1 R AH0 S
+galere G AE0 L EH1 R
 galericulata G AH0 L EH2 R IH0 K Y AH0 L EY1 T AH0
 galerie G AE2 L ER0 IY1
 galerita G AE2 L ER0 IY1 T AH0
@@ -48686,6 +48915,8 @@ gaspard(2) G AH0 S P AA1 R D
 gasparilla G AE2 S P ER0 IH1 L AH0
 gaspars G AE1 S P ER0 Z
 gaspars(2) G AE1 S P AA2 R Z
+gaspe G AE1 S P IY0
+gaspe(2) G AE0 S P EY1
 gaspers G AE1 S P ER0 Z
 gaspingly G AE1 S P IH0 NG L IY0
 gasquet G AE0 S K EY1
@@ -49220,6 +49451,8 @@ genevac JH EH1 N AH0 V AE2 K
 genevan JH AH0 N IY1 V AH0 N
 genevans JH AH0 N IY1 V AH0 N Z
 genevas JH AH0 N IY1 V AH0 Z
+geneve JH AH0 N IY1 V
+geneve(2) ZH AH0 N EH1 V
 genf G EH1 N F
 gengar G EH1 NG G AA2 R
 gengs JH EH1 NG Z
@@ -50141,6 +50374,8 @@ glabrous G L EY1 B R AH0 S
 glabrousness G L EY1 B R AH0 S N AH0 S
 glabrum G L EY1 B R AH0 M
 glabrum(2) G L AE1 B R AH0 M
+glace G L EY1 S
+glace(2) G L AE0 S EY1
 glaced G L AE0 S EY1 D
 glaceed G L AE0 S EY1 D
 glaceing G L AE0 S EY1 IH0 NG
@@ -50585,6 +50820,9 @@ glub G L AH1 B
 glubbdubdrib G L AH1 B D AH0 B D R IH2 B
 glucagon G L UW1 K AH0 G AA2 N
 glucinium G L UW0 S IH1 N IY0 AH0 M
+gluck G L AH1 K
+gluck(2) G L IH1 K
+gluck(3) G L UH1 K
 gluckliche G L UW1 K L IH0 SH AH0
 gluckliche(2) G L UW1 K L IH0 K AH0
 glucocorticoid G L UW2 K OW0 K AO1 R T IH0 K OY2 D
@@ -51170,6 +51408,8 @@ gordo G AO1 R D OW0
 gordone G AO0 R D OW1 N
 gordons G AO1 R D AH0 N Z
 gords G AO1 R D Z
+gorecki G ER0 EH1 T S K IY0
+gorecki(2) G AO0 R EH1 T S K IY0
 gorefest G AO1 R F EH2 S T
 gorefests G AO1 R F EH2 S T S
 goreng G AO1 R EH0 NG
@@ -51315,6 +51555,8 @@ gourmandizes G UH1 R M AH0 N D AY2 Z IH0 Z
 gourmandizing G UH1 R M AH0 N D AY2 Z IH0 NG
 gourmands G UH1 R M AA0 N D Z
 gourmands(2) G AO1 R M AA0 N D Z
+gout G AW1 T
+gout(2) G UW1
 goutier G AW1 T IY0 ER0
 goutiest G AW1 T IY0 AH0 S T
 goutily G AW1 T AH0 L IY0
@@ -51346,6 +51588,7 @@ gozaimas G OW0 Z AY1 M AH0 S
 gozaimasu G OW0 Z AY1 M AA0 S
 gozaimasu(2) G OW0 Z AY1 M AA0 S UW0
 gozer G OW1 Z ER0
+goût G UW1
 gp JH IY1 P IY1
 gpa JH IY2 P IY2 EY1
 gpas JH IY2 P IY2 EY1 Z
@@ -51380,6 +51623,8 @@ graca G R AA1 S AH0
 gracchi G R AE1 K AY2
 gracchi(2) G R AE1 K IY0
 gracchus G R AE1 K AH0 S
+grace G R EY1 S
+grace(2) G R AA1 S
 gracees G R EY1 S IY0 Z
 gracefulness G R EY1 S F AH0 L N AH0 S
 gracelessly G R EY1 S L AH0 S L IY0
@@ -52367,6 +52612,7 @@ gryphus G R IH1 F AH0 S
 gryphus(2) G R AY1 F AH0 S
 grytviken G R IH1 T V IH0 K AH0 N
 grytviken(2) G R IY1 T V IY2 K AH0 N
+grâce G R AA1 S
 gs JH IY1 Z
 gs(2) JH IY1 EH1 S
 gsh JH IY2 EH2 S EY1 CH
@@ -52485,6 +52731,8 @@ guenons G W AH0 N AA1 N Z
 guenons(2) G AH0 N AA1 N Z
 guerdon G ER1 D AH0 N
 guerdons G ER1 D AH0 N Z
+guerin G EH1 R IH0 N
+guerin(2) G EY0 R AE1 N
 guerlain G EH1 R L AA2 N
 guerlain(2) G ER0 L AE1 N
 guernica G W EH1 R N IH0 K AH0
@@ -52568,6 +52816,8 @@ guillemets G IH1 L AH0 M EH2 T S
 guillemets(2) G IY1 AH0 M EY2 Z
 guillemot G IH1 L AH0 M AA2 T
 guillemots G IH1 L AH0 M AA2 T S
+guillen G IH1 L AH0 N
+guillen(2) G IY0 Y EH1 N
 guillermos G IY0 EH1 R M OW0 Z
 guillermos(2) G W IY0 EH1 R M OW0 Z
 guilloche G IH0 L OW1 SH
@@ -52603,6 +52853,7 @@ guins(2) G IH1 N Z
 guiotiner G IY1 AH0 T IY2 N ER0
 guipure G IH0 P Y UH1 R
 guipure(2) G IY0 P Y UH1 R
+guiro W IY1 R OW0
 guis G UW1 IY0 Z
 guis(2) JH IY2 Y UW2 AY1 Z
 guised G AY1 Z D
@@ -52854,6 +53105,8 @@ guyots(2) G IY0 OW1 Z
 guyver G AY1 V ER0
 guz G AH1 Z
 guz(2) G UW1 Z
+guzman G AH1 Z M AH0 N
+guzman(2) G UW1 Z M AA2 N
 guzzled G AH1 Z AH0 L D
 gvs JH IY2 V IY2 EH1 S
 gw JH IY1 D AH1 B AH0 L Y UW0
@@ -53083,6 +53336,8 @@ habitude HH AE1 B IH0 T UW2 D
 habitudes HH AE1 B IH0 T UW2 D Z
 habitue HH AH0 B IH1 CH UW0 EY2
 habitue(2) HH AH0 B IH2 CH UW0 EY1
+habitues HH AE1 B IH0 CH UW0 Z
+habitues(2) HH AH0 B IH1 CH UW0 EY2 Z
 habitus HH AE1 B IH0 T AH0 S
 habla AA1 B L AH0
 hablar AA0 B L AA1 R
@@ -53797,6 +54052,8 @@ hanovers HH AE1 N OW0 V ER0 Z
 hansas HH AE1 N S AH0 Z
 hanse HH AE1 N S
 hanse(2) HH AA1 N S AH0
+hansel HH AE1 N S AH0 L
+hansel(2) HH EH1 N S AH0 L
 hansens HH AE1 N S AH0 N Z
 hanses HH AE1 N S IH0 Z
 hanses(2) HH AA1 N S AH0 Z
@@ -54732,6 +54989,9 @@ helden HH EH1 L D AH0 N
 helenas HH EH1 L AH0 N AH0 Z
 helenas(2) HH AH0 L EY1 N AH0 Z
 helenas(3) HH AH0 L IY1 N AH0 Z
+helene HH AH0 L IY1 N
+helene(2) EH0 L EH1 N
+helene(3) EY0 L EH1 N
 helenes HH AH0 L IY1 N Z
 helenioides HH AH0 L IY2 N IY0 OY1 D IY0 Z
 helenium HH AH0 L IY1 N IY0 AH0 M
@@ -55198,6 +55458,8 @@ hermitian HH ER0 M IH1 SH AH0 N
 hermitian(2) ER0 M IY1 SH AH0 N
 hermitic HH ER0 M IH1 T IH0 K
 hermopolis HH ER0 M AA1 P AH0 L IH0 S
+hernan HH ER1 N AH0 N
+hernan(2) EH0 R N AA1 N
 hernani ER0 N AA1 N IY0
 hernani(2) HH ER0 N AA1 N IY0
 hernaria HH ER0 N EH1 R IY0 AH0
@@ -55259,6 +55521,9 @@ hertzfeldt HH ER1 T S F EH2 L T
 hertzian HH ER1 T S IY0 AH0 N
 hertzsprung HH ER1 T S S P R AH0 NG
 hertzsprung(2) HH EH1 R T S S P R UH0 NG
+herve HH ER1 V
+herve(2) HH ER1 V EY0
+herve(3) EH0 R V EY1
 hervorous HH ER0 V AO1 R AH0 S
 herzegovinian HH ER2 T S AH0 G OW0 V IY1 N IY0 AH0 N
 herzegovinian(2) HH EH2 R T S AH0 G OW0 V IY1 N IY0 AH0 N
@@ -56395,6 +56660,10 @@ honkytonkers(2) HH AA1 NG K IY0 T AA2 NG K ER0 Z
 honneth HH AA1 N AH0 T
 honneth(2) HH AO1 N EH0 T
 honoraries AA1 N ER0 EH2 R IY0 Z
+honore AA1 N ER0
+honore(2) AA1 N AH0 R EY2
+honore(3) AA2 N ER0 EY1
+honore(4) OW2 N AO0 R EY1
 honorer AA1 N ER0 ER0
 honorers AA1 N ER0 ER0 Z
 honores AA0 N AO1 R EY2 Z
@@ -56742,6 +57011,8 @@ hotdogged HH AA1 T D AO2 G D
 hotdogged(2) HH AA1 T D AA2 G D
 hotdogging HH AA1 T D AO2 G IH0 NG
 hotdogging(2) HH AA1 T D AA2 G IH0 NG
+hote HH OW1 T
+hote(2) OW1 T
 hoted HH OW1 T IH0 D
 hotei HH OW1 T EY0
 hoteling HH OW0 T EH1 L IH0 NG
@@ -58437,6 +58708,7 @@ ieoh Y OW1
 ieper IY1 P ER0
 ieper(2) Y IY1 P ER0
 ierah IY0 EH1 R AH0
+iere IY0 EH1 R
 ierei IY0 EH1 R EY0
 ieri Y EH1 R IY0
 iero AY0 EH1 R OW0
@@ -58613,6 +58885,8 @@ ilenes AY0 L IY1 N Z
 ileo IH1 L IY0 OW0
 ileocolica IH2 L IY0 OW0 K AA1 L IH0 K AH0
 ileostomy IH2 L IY0 AA1 S T AH0 M IY0
+iles AY1 L Z
+iles(2) IY1 L
 ileum IH1 L IY0 AH0 M
 ileus IH1 L IY0 AH0 S
 ilex AY1 L EH0 K S
@@ -60170,6 +60444,8 @@ ingestions IH2 N JH EH1 S CH AH0 N Z
 ingestive IH0 N JH EH1 S T IH0 V
 ingests IH2 N JH EH1 S T S
 inglenooks IH1 NG G AH0 L N UH2 K S
+ingles IH1 NG G AH0 L Z
+ingles(2) IH0 NG G L EH1 S
 ingleside IH1 NG G AH0 L S AY2 D
 ingloriously IH0 N G L AO1 R IY0 AH0 S L IY0
 ingloriousness IH0 N G L AO1 R IY0 AH0 S N AH0 S
@@ -60397,6 +60673,7 @@ inoculums IH0 N AA1 K Y AH0 L AH0 M Z
 inocybiformis IH2 N OW0 S AY2 B IH0 F AO1 R M IH0 S
 inodorum IH2 N OW0 D AO1 R AH0 M
 inoffensiveness IH2 N AH0 F EH1 N S IH0 V N AH0 S
+inonu IY1 N OW0 N UW0
 inoperativeness IH0 N AA1 P ER0 AH0 T IH0 V N AH0 S
 inophyllum IH2 N OW0 F IH1 L AH0 M
 inopportunely IH0 N AA2 P ER0 T UW1 N L IY0
@@ -62255,6 +62532,7 @@ ittai IH1 T AY0
 itts IH1 T S
 itu AY1 T IY1 Y UW1
 itune AY1 T UW2 N
+ituno IY0 T UW1 N Y OW0
 iturbi IH0 T UH1 R B IY0
 iturbide IY2 T UH0 R B IY1 D EY0
 iturbis IH0 T UH1 R B IY0 Z
@@ -62273,6 +62551,8 @@ ius Y UW1 S
 iut AY2 Y UW2 T IY1
 iv F AO1 R
 iv(2) AY1 V IY1
+ivan AY1 V AH0 N
+ivan(2) IY0 V AA1 N
 ivanas IH2 V AA1 N AH0 Z
 ivanek IY1 V AH0 N EH0 K
 ivanek(2) IH0 V AA1 N EH0 K
@@ -62306,6 +62586,7 @@ ivry IY1 V R IY0
 ivs AY1 V IY1 Z
 ivys AY1 V IY0 Z
 ivysaur AY1 V IY0 S AO2 R
+iván IY0 V AA1 N
 iw AY2 D AH1 B AH0 L Y UW0
 iwatch AY1 W AA2 CH
 iwatches AY1 W AA2 CH IH0 Z
@@ -62605,6 +62886,15 @@ jalal JH AH0 L AA1 L
 jalan JH AA1 L AA0 N
 jalan(2) JH AH0 L AA1 N
 jalapa HH AH0 L AA1 P AH0
+jalapeno HH AE2 L AH0 P IY1 N Y OW0
+jalapeno(2) JH AE2 L AH0 P IY1 N OW0
+jalapeno(3) HH AE2 L AH0 P EY1 N Y OW0
+jalapeno(4) HH AA2 L AH0 P EY1 N Y OW0
+jalapeno(5) HH AA2 L AH0 P IY1 N Y OW0
+jalapenos HH AE2 L AH0 P IY1 N Y OW0 Z
+jalapenos(2) HH AE2 L AH0 P EY1 N Y OW0 Z
+jalapenos(3) HH AA2 L AH0 P EY1 N Y OW0 Z
+jalapenos(4) HH AA2 L AH0 P IY1 N Y OW0 Z
 jalebi JH AH0 L EY1 B IY0
 jalebis JH AH0 L EY1 B IY0 Z
 jaleel JH AH0 L IY1 L
@@ -62700,6 +62990,8 @@ janmashtami JH AH2 N M AA1 SH T AH0 M IY0
 jannik Y AA1 N IH0 K
 jannik(2) JH AE1 N IH0 K
 jannings JH AE1 N IH0 NG Z
+janos JH AE1 N OW0 S
+janos(2) Y AA1 N OW0 SH
 janov JH AE1 N AA0 V
 janszoon Y AA1 N S OW2 N
 janszoon(2) JH AE1 N Z UW2 N
@@ -63379,6 +63671,8 @@ joakim JH OW1 AH0 K IH0 M
 joakim(2) Y OW1 AH0 K IH0 M
 joannes JH OW2 AE1 N Z
 joans JH OW1 N Z
+joao JH OW1 OW0
+joao(2) ZH W AW1
 joaquina W AA0 K IY1 N AH0
 joaquina(2) HH W AA0 K IY1 N AH0
 joba JH OW1 B AH0
@@ -63977,6 +64271,8 @@ jurats JH UH1 R AE2 T S
 jurel HH UW0 R EH1 L
 jurels HH UW0 R EH1 L Z
 jurez HH W AA1 R EH0 Z
+jurgen JH ER1 G AH0 N
+jurgen(2) Y ER1 G AH0 N
 juridical JH UH0 R IH1 D IH0 K AH0 L
 juridically JH UH0 R IH1 D IH0 K L IY0
 juried JH UH1 R IY0 D
@@ -64117,6 +64413,9 @@ kachinic K AH0 CH IH1 N IH0 K
 kaci K EY1 S IY0
 kadabra K AH0 D AE1 B R AH0
 kadai K AH0 D AY1
+kadar K AE1 D ER0
+kadar(2) K AH0 D AA1 R
+kadar(3) K AA1 D AA0 R
 kadare K AA0 D AA1 R EY0
 kadare(2) K AH0 D EH1 R
 kaddish K AA1 D IH0 SH
@@ -65627,6 +65926,7 @@ kkt K EY1 K EY1 T IY1
 klaatu K L AA1 T UW0
 klaberjass K L AA1 B ER0 Y AA2 S
 klaberjass(2) K L AE1 B ER0 JH AE2 S
+klaebo K L EH1 B OW0
 klagenfurt K L AA1 G AH0 N F UH2 R T
 klagenfurt(2) K L AA1 G AH0 N F ER0 T
 klain K L EY1 N
@@ -66080,6 +66380,9 @@ kongos K AA1 NG G OW0 Z
 kongs K AO1 NG Z
 kongs(2) K AA1 NG Z
 koni K OW1 N IY0
+konig K AA1 N IH0 G
+konig(2) K ER1 N IH0 G
+konig(3) K OW1 N IH0 G
 konigsberg K EY1 N IH0 G Z B ER0 G
 konigsberg(2) K OW1 N IH0 G Z B ER0 G
 konik K OW1 N IH0 K
@@ -66398,6 +66701,7 @@ kronenbourg K R OW1 N AH0 N B ER2 G
 kronenbourg(2) K R OW1 N AH0 N B UH2 R G
 krones K R OW1 N Z
 krones(2) K R OW1 N AH0 Z
+kronur K R OW1 N ER0
 kroo K R UW1
 krooni K R UW1 N IY0
 kroons K R UW1 N Z
@@ -67029,6 +67333,7 @@ lagenaria L AE2 JH AH0 N EH1 R IY0 AH0
 lagenophera L AE2 JH AH0 N AA1 F ER0 AH0
 lagered L AA1 G ER0 D
 lagerkvist L AA1 G ER0 K V IH2 S T
+lagerlof L AA1 G ER0 L ER2 F
 lagers L AA1 G ER0 Z
 lagerstroemia L EY2 G ER0 S T R IY1 M IY0 AH0
 lages L EY1 JH IH0 Z
@@ -67199,6 +67504,9 @@ lambruscos L AE0 M B R UW1 S K OW0 Z
 lambruscos(2) L AA0 M B R UW1 S K OW0 Z
 lambskin L AE1 M S K IH2 N
 lambskins L AE1 M S K IH2 N Z
+lame L EY1 M
+lame(2) L AA0 M EY1
+lame(3) L AE0 M EY1
 lamech L EY1 M IH0 K
 lamed L EY1 M D
 lamedh L AA1 M EH0 D
@@ -67273,6 +67581,8 @@ lampstand L AE1 M P S T AE2 N D
 lampyrid L AE1 M P ER0 IH0 D
 lampyridae L AE0 M P IH1 R IH0 D IY2
 lams L AE1 M Z
+lamé L AA0 M EY1
+lamé(2) L AE0 M EY1
 lanac L AE1 N AH0 K
 lanae L AH0 N EY1
 lanais L AH0 N AY1 Z
@@ -67306,6 +67616,9 @@ lancinate L AE1 N S AH0 N EY2 T
 lancinated L AE1 N S AH0 N EY2 T IH0 D
 lancinates L AE1 N S AH0 N EY2 T S
 lancinating L AE1 N S AH0 N EY2 T IH0 NG
+lancome L AE1 N K AH0 M
+lancome(2) L AA1 N K OW2 M
+lancome(3) L AE1 N K OW2 M
 landaulet L AE2 N D AO0 L EH1 T
 landaulets L AE2 N D AO0 L EH1 T S
 landaus L AE1 N D AW2 Z
@@ -67313,6 +67626,8 @@ landaus(2) L AE1 N D AO2 Z
 landfalls L AE1 N D F AO2 L Z
 landgraves L AE1 N D G R EY2 V Z
 landladies L AE1 N D L EY2 D IY0 Z
+landler L AE1 N D L ER0
+landler(2) L EH1 N D L ER0
 landlers L EH1 N D L ER0 Z
 landlers(2) L AE1 N D L ER0 Z
 landlines L AE1 N D L AY2 N Z
@@ -67492,6 +67807,8 @@ laplanders L AE1 P L AE2 N D ER0 Z
 laportea L AH0 P AO1 R T IY0 AH0
 lappaceum L AH0 P EY1 S IY0 AH0 M
 lappaceum(2) L AH0 P EY1 SH AH0 M
+lappe L AE1 P
+lappe(2) L AE0 P EY1
 lapper L AE1 P ER0
 lappers L AE1 P ER0 Z
 lappet L AE1 P IH0 T
@@ -67692,6 +68009,8 @@ lasters L AE1 S T ER0 Z
 lasthenia L AE0 S TH IY1 N IY0 AH0
 lastima L AA1 S T IY0 M AH0
 lastingness L AE1 S T IH0 NG N AH0 S
+laszlo L AE1 Z L OW0
+laszlo(2) L AA1 S L OW0
 latakia L AE2 T AH0 K IY1 AH0
 latavia L AH0 T EY1 V IY0 AH0
 latchkeys L AE1 CH K IY2 Z
@@ -67887,6 +68206,7 @@ laurus L AO1 R AH0 S
 lauryl L AO1 R AH0 L
 lauryn L AO1 R IH0 N
 laus L AW1 Z
+lautreamont L OW2 T R EY0 AH0 M AO1 N
 lautrec L OW0 T R EH1 K
 lauts L AW1 T S
 lauv L AW1 V
@@ -68034,6 +68354,8 @@ ldr(2) EH1 L D IY1 AA1 R
 ldrs EH1 L D IY1 AA1 R Z
 lds EH1 L D IY1 Z
 lds(2) EH1 L D IY1 EH1 S
+lea L IY1
+lea(2) L EY1 AH0
 leachate L IY1 CH EY2 T
 leachates L IY1 CH EY2 T S
 leacher L IY1 CH ER0
@@ -68163,6 +68485,7 @@ lechwe L IY1 CH W IY0
 lechwe(2) L EH1 CH W EY0
 lecidea L AH0 S IH1 D IY0 AH0
 leclisse L EY0 K L IY1 S
+lecole L EY0 K OW1 L
 lecouvreur L AH0 K UW1 V R ER0
 lecouvreur(2) L AH0 K UW0 V R ER1
 lect L EH1 K T
@@ -68401,6 +68724,8 @@ lella L EH1 L AH0
 lelo L EH1 L OW0
 lely L IY1 L IY0
 lemaireocereus L AH0 M EH2 R IY0 OW0 S IH1 R IY0 AH0 S
+leman L IY1 M AH0 N
+leman(2) L EY0 M AA1 N
 lemat L AH0 M AE1 T
 lemays L AH0 M EY1 Z
 lembas L EH1 M B AH0 S
@@ -68520,6 +68845,11 @@ lentos L EH1 N T OW0 Z
 lenvoy L EH1 N V OY0
 lenvoy(2) L AA0 N V OY1
 lenya L EY1 N Y AH0
+leo L IY1 OW0
+leo(2) L EY1 OW0
+leon L IY1 AA0 N
+leon(2) L EY0 OW1 N
+leon(3) L IY1 AH0 N
 leonardos L IY2 AH0 N AA1 R D OW0 Z
 leonards L EH1 N ER0 D Z
 leonas L IY0 OW1 N AH0 Z
@@ -68689,6 +69019,7 @@ lests L EH1 S T S
 lesueur L AH0 S UW1 R
 lesvos L EH1 Z V AO0 S
 letas L IY1 T AH0 Z
+letat L EY0 T AA1
 letch L EH1 CH
 letches L EH1 CH IH0 Z
 letdowns L EH1 T D AW2 N Z
@@ -68797,6 +69128,8 @@ levants L AH0 V AE1 N T S
 levar L AH0 V AA1 R
 levator L IH0 V EY1 T ER0
 levators L IH0 V EY1 T ER0 Z
+leve L IY1 V
+leve(2) L AH0 V EY1
 leveed L EH1 V IY0 D
 leveeing L EH1 V IY0 IH0 NG
 leveler L EH1 V AH0 L ER0
@@ -68812,6 +69145,8 @@ levelling(2) L EH1 V L IH0 NG
 levelly L EH1 V AH0 L IY0
 levelness L EH1 V AH0 L N AH0 S
 levenshtein L EH1 V AH0 N SH T AY2 N
+leveque L AH0 V IY1 K
+leveque(2) L EY0 V EH1 K
 leverages L EH1 V ER0 IH0 JH IH0 Z
 leverages(2) L EH1 V R AH0 JH IH0 Z
 levered L EH1 V ER0 D
@@ -68819,6 +69154,8 @@ leveret L EH1 V ER0 IH0 T
 leverets L EH1 V ER0 IH0 T S
 leverkusen L EY1 V ER0 K UW2 Z AH0 N
 levertov L EH1 V ER0 T AO2 F
+levi L IY1 V AY0
+levi(2) L EY1 V IY0
 leviathans L AH0 V AY1 AH0 TH AH0 N Z
 levier L EH1 V IY0 ER0
 leviers L EH1 V IY0 ER0 Z
@@ -68899,6 +69236,8 @@ leymus(2) L IY1 M AH0 S
 leyna L EY1 N AH0
 leyster L AY1 S T ER0
 leyte L EY1 T IY0
+león L EY0 OW1 N
+león(2) L IY1 AH0 N
 lfa EH1 L EH1 F EY1
 lfas EH1 L EH1 F EY1 Z
 lfc EH1 L EH1 F S IY1
@@ -69364,6 +69703,8 @@ limnodium L IH0 M N OW1 D IY0 AH0 M
 limnodromus L IH0 M N AA1 D R AH0 M AH0 S
 limnologists L IH0 M N AA1 L AH0 JH IH0 S T S
 limns L IH1 M Z
+limon L IH1 M AH0 N
+limon(2) L IY0 M OW1 N
 limoncello L IH2 M AH0 N CH EH1 L OW0
 limoncello(2) L IY2 M OW0 N CH EH1 L OW0
 limone L IY0 M OW1 N EY0
@@ -69486,6 +69827,8 @@ linky L IH1 NG K IY0
 linnaean L IH0 N IY1 AH0 N
 linnaeus L IH0 N IY1 AH0 S
 linnaeus(2) L IH0 N EY1 AH0 S
+linne L IH1 N
+linne(2) L IH0 N EY1
 linnean L IH0 N IY1 AH0 N
 linner L IH1 N ER0
 linnets L IH1 N IH0 T S
@@ -70917,6 +71260,8 @@ luigis(2) L W IY1 JH IY0 Z
 luisas L UW0 IY1 Z AH0 Z
 luise L UW0 IY1 Z AH0
 luise(2) L UW0 IY1 Z
+luiseno L UW2 IH0 S EY1 N Y OW0
+luisenos L UW2 IH0 S EY1 N Y OW0 Z
 luises L UW0 IY1 Z AH0 Z
 luises(2) L UW0 IY1 Z IH0 Z
 lukan L UW1 K AH0 N
@@ -71440,6 +71785,9 @@ lytham L IH1 DH AH0 M
 lythrum L IH1 TH R AH0 M
 lyublin L Y UW1 B L IH0 N
 lzzy L IH1 Z IY0
+léa L EY1 AH0
+léo L EY1 OW0
+lévi L EY1 V IY0
 maa M AA1
 maaed M AA1 D
 maaer M AA1 ER0
@@ -71492,6 +71840,7 @@ macalli(2) M AH0 K AE1 L IY0
 macan M AH0 K AA1 N
 macanese M AE2 K AH0 N IY1 Z
 macans M AH0 K AA1 N Z
+macapa M AA2 K AH0 P AA1
 macapagal M AA2 K AH0 P AA0 G AA1 L
 macaque M AH0 K AE1 K
 macaque(2) M AH0 K AA1 K
@@ -71525,6 +71874,7 @@ macclesfield M AE1 K AH0 L Z F IY2 L D
 maccoll M AH0 K AA1 L
 maccy M AE1 K IY0
 maced M EY1 S T
+macedoine M AE2 S IH0 D W AA1 N
 macedoines M AE2 S AH0 D W AA1 N Z
 macedon M AE1 S IH0 D AA2 N
 macedon(2) M AE1 S AH0 D AH0 N
@@ -71553,6 +71903,8 @@ machaeranthera M AE2 K IH0 R AE1 N TH ER0 AH0
 machamp M AH0 CH AE1 M P
 machaut M AA0 SH OW1
 machaut(2) M AE0 SH OW1
+mache M AE1 CH
+mache(2) M AH0 SH EY1
 macheath M AH0 K HH IY1 TH
 macheath(2) M AH0 K IY1 TH
 mached M AH0 SH EY1 D
@@ -71762,8 +72114,12 @@ madrigaling M AE1 D R AH0 G AH0 L IH0 NG
 madrigaling(2) M AE1 D R IH0 G AH0 L IH0 NG
 madrigalist M AE1 D R IH0 G AH0 L IH0 S T
 madrigalists M AE1 D R IH0 G AH0 L IH0 S T S
+madrilena M AA2 D R IH0 L EY1 N Y AH0
+madrilenas M AA2 D R IH0 L EY1 N Y AH0 Z
 madrilene M AE2 D R AH0 L EH1 N
 madrilene(2) M AE1 D R AH0 L EY2 N
+madrileno M AA2 D R IH0 L EY1 N Y OW0
+madrilenos M AA2 D R IH0 L EY1 N Y OW0 Z
 madrona M AH0 D R OW1 N AH0
 madronas M AH0 D R OW1 N AH0 Z
 madrone M AH0 D R OW1 N
@@ -71962,6 +72318,8 @@ mahayanism M AA2 HH AH0 Y AA1 N IH0 Z AH0 M
 mahdis M AA1 D IY0 Z
 mahdism M AA1 D IH0 Z AH0 M
 mahdist M AA1 D IH0 S T
+mahe M EY1 HH IY0
+mahe(2) M AH0 HH EY1
 mahernia M AH0 HH ER1 N IY0 AH0
 mahers M AA1 R Z
 mahershala M AH0 HH ER1 SH AH0 L AH0
@@ -72191,6 +72549,8 @@ maladministration M AE2 L AH0 D M IH2 N IH0 S T R EY1 SH AH0 N
 maladroitly M AE2 L AH0 D R OY1 T L IY0
 maladroitness M AE2 L AH0 D R OY1 T N AH0 S
 malae M AE1 L IY0
+malaga M AE1 L AH0 G AH0
+malaga(2) M AA1 L AH0 G AH0
 malagas M AE1 L AH0 G AH0 Z
 malagasies M AE2 L AH0 G AE1 S IY0 Z
 malaguena M AE2 L AH0 G W EY1 N Y AH0
@@ -72260,6 +72620,8 @@ maleficent M AH0 L EH1 F IH0 S AH0 N T
 maleficently M AH0 L EH1 F IH0 S AH0 N T L IY0
 maleic M AH0 L IY1 IH0 K
 malen M AA1 L AH0 N
+malena M AE1 L IH0 N AH0
+malena(2) M AH0 L EY1 N AH0
 maleness M EY1 L N AH0 S
 malenesses M EY1 L N AH0 S IH0 Z
 malenkov M AH0 L EH1 N K AO0 F
@@ -72325,6 +72687,7 @@ malkmus(2) M AE1 L K M AH0 S
 malkova M AA0 L K OW1 V AH0
 malkova(2) M AE1 L K AH0 V AH0
 malkovich M AE1 L K AH0 V IH0 CH
+mallarme M AE2 L AA0 R M EY1
 malleabilities M AE2 L IY0 AH0 B IH1 L AH0 T IY0 Z
 malleableness M AE1 L IY0 AH0 B AH0 L N AH0 S
 malleably M AE1 L IY0 AH0 B L IY0
@@ -72914,6 +73277,7 @@ maquette M AE0 K EH1 T
 maquettes M AE0 K EH1 T S
 maqui M AA1 K IY0
 maquillage M AE2 K IY0 Y AA1 ZH
+maquina M AA1 K IY0 N AH0
 maquis M AA0 K IY1
 maquis(2) M AE0 K IY1
 marabous M EH1 R AH0 B UW2 Z
@@ -73279,6 +73643,7 @@ martensite M AA1 R T AH0 N Z AY2 T
 martes M AA1 R T IY0 Z
 martes(2) M AA1 R T EH0 S
 marthas M AA1 R TH AH0 Z
+marti M AA1 R T IY0
 martialing M AA1 R SH AH0 L IH0 NG
 martialism M AA1 R SH AH0 L IH2 Z AH0 M
 martialist M AA1 R SH AH0 L IH0 S T
@@ -73288,6 +73653,9 @@ martialling M AA1 R SH AH0 L IH0 NG
 martially M AA1 R SH AH0 L IY0
 martiana M AA2 R SH IY0 AE1 N AH0
 martiana(2) M AA2 R T IY0 AA1 N AH0
+martin M AA1 R T AH0 N
+martin(2) M AA1 R T IH0 N
+martin(3) M AA0 R T IY1 N
 martinas M AA0 R T IY1 N AH0 Z
 martinelli M AA2 R T AH0 N EH1 L IY0
 martinellis M AA2 R T AH0 N EH1 L IY0 Z
@@ -73314,6 +73682,7 @@ martyrologies M AA2 R T ER0 AA1 L AH0 JH IY0 Z
 martyrology M AA2 R T ER0 AA1 L AH0 JH IY0
 martyry M AA1 R T ER0 IY0
 martys M AA1 R T IY0 Z
+martín M AA0 R T IY1 N
 maru M AA1 R UW0
 maruchan M AA1 R UW0 CH AA2 N
 maruchan(2) M AH0 R UW1 CH AH0 N
@@ -73458,6 +73827,8 @@ massas M AE1 S AH0 Z
 massasauga M AE2 S AH0 S AO1 G AH0
 massasaugas M AE2 S AH0 S AO1 G AH0 Z
 massasoit M AE1 S AH0 S OY2 T
+masse M AE1 S
+masse(2) M AE0 S EY1
 massedly M AE1 S IH0 D L IY0
 massenet M AE2 S AH0 N EY1
 massess M AE1 S IH0 Z
@@ -73485,6 +73856,7 @@ massospondylus M AE2 S OW0 S P AA1 N D AH0 L AH0 S
 massoud M AH0 S UW1 D
 massu M AE0 S UW1
 massy M AE1 S IY0
+massé M AE0 S EY1
 masta M AA1 S T AH0
 masta(2) M AE1 S T AH0
 mastaba M AE1 S T AH0 B AH0
@@ -74233,6 +74605,9 @@ meddlings M EH1 D AH0 L IH0 NG Z
 meddlings(2) M EH1 D L IH0 NG Z
 mede M IY1 D
 medeas M AH0 D IY1 AH0 Z
+medellin M IH0 D EH1 L IH0 N
+medellin(2) M EH2 D AH0 Y IY1 N
+medellin(3) M EH2 D EH0 L IY1 N
 medevac M EH1 D AH0 V AE2 K
 medevaced M EH1 D AH0 V AE2 K T
 medevacing M EH1 D AH0 V AE2 K IH0 NG
@@ -74329,6 +74704,8 @@ medjugorje M EH2 JH UW0 G AO1 R Y EY0
 medlars M EH1 D L ER0 Z
 medleys M EH1 D L IY0 Z
 medline M EH1 D L AY2 N
+medoc M EH2 D AO1 K
+medoc(2) M EY0 D AA1 K
 medocs M EH2 D AA1 K S
 medroxyprogesterone M EH0 D R AA2 K S IY0 P R OW0 JH EH1 S T ER0 OW2 N
 meds M EH1 D Z
@@ -74687,6 +75064,7 @@ melua M EH0 L UW1 AH0
 melua(2) M AH0 L UW1 AH0
 melvil M EH1 L V IH0 L
 melvilles M EH1 L V IH0 L Z
+melón M EH0 L OW1 N
 mem M EH1 M
 membranaceous M EH2 M B R AH0 N EY1 SH AH0 S
 membranaceum M EH2 M B R AH0 N EY1 S IY0 AH0 M
@@ -74993,6 +75371,8 @@ mercurous M ER1 K Y ER0 AH0 S
 mercurys M ER1 K Y ER0 IY0 Z
 mercutio M ER0 K Y UW1 SH IY0 OW2
 merde M EH1 R D
+mere M IH1 R
+mere(2) M EH1 R
 merediths M EH1 R IH0 D IH0 TH S
 merel M EH1 R AH0 L
 merengues M ER0 EH1 NG G EY0 Z
@@ -75022,6 +75402,7 @@ meridius M EH0 R IH1 D IY0 AH0 S
 meridius(2) M ER0 IH1 D IY0 AH0 S
 merienda M EH2 R IY0 EH1 N D AH0
 meriendas M EH2 R IY0 EH1 N D AH0 Z
+merimee M EH2 R IY0 M EY1
 merina M AH0 R IY1 N AH0
 meringue M ER0 AE1 NG
 meringued M ER0 AE1 NG D
@@ -75398,6 +75779,9 @@ methyltestosterone M EH2 TH AH0 L T EH0 S T AA1 S T ER0 OW2 N
 meticorten M EH2 T IH0 K AO1 R T AH0 N
 meticulosity M AH0 T IH2 K Y AH0 L AA1 S AH0 T IY0
 meticulousness M AH0 T IH1 K Y AH0 L AH0 S N AH0 S
+metier M EH1 T Y ER0
+metier(2) M EH0 T Y EY1
+metier(3) M EY1 T Y EY2
 metiers M EH0 T Y EY1 Z
 metiers(2) M EY1 T Y EY2 Z
 meting M IY1 T IH0 NG
@@ -76081,6 +76465,7 @@ miels M IY0 EH1 L Z
 miels(2) M Y EH1 L Z
 miens M IY1 N Z
 mientras M Y EH1 N T R AA0 S
+miercoles M Y EH1 R K OW0 L EH0 S
 mierda M Y EH1 R D AH0
 mierkat M IH1 R K AE2 T
 mifepristone M IH2 F AH0 P R IH1 S T OW2 N
@@ -76308,6 +76693,9 @@ millwright M IH1 L R AY2 T
 millwrights M IH1 L R AY2 T S
 milord M IH0 L AO1 R D
 milords M IH0 L AO1 R D Z
+milosevic M IH0 L OW1 S AH0 V IH0 K
+milosevic(2) M IH0 L OW1 S AH0 V IH0 CH
+milosevic(3) M IH0 L OW1 SH AH0 V IH0 CH
 milosz M IY1 L AO0 SH
 milosz(2) M IY1 L AA0 SH
 milquetoast M IH1 L K T OW2 S T
@@ -76923,6 +77311,10 @@ misenroll M IH2 S EH0 N R OW1 L
 miserabilism M IH1 Z ER0 AH0 B AH0 L IH2 Z AH0 M
 miserableness M IH1 Z ER0 AH0 B AH0 L N AH0 S
 miserableness(2) M IH1 Z R AH0 B AH0 L N AH0 S
+miserables M IH1 Z ER0 AH0 B AH0 L Z
+miserables(2) M IH1 Z R AH0 B AH0 L Z
+miserables(3) M IH2 Z ER0 AA1 B
+miserables(4) M IY2 Z ER0 AA1 B
 miserere M IH2 Z ER0 EH1 R IY0
 miserere(2) M IH2 Z ER0 EH1 R EY0
 misericord M IH0 Z EH1 R IH0 K AO2 R D
@@ -79269,6 +79661,9 @@ mulla M UH1 L AH0
 mulla(2) M AH1 L AH0
 mullein M AH1 L AH0 N
 mulleins M AH1 L AH0 N Z
+muller M AH1 L ER0
+muller(2) M Y UW1 L ER0
+muller(3) M IH1 L ER0
 mullered M AH1 L ER0 D
 mullerian M Y UW0 L IH1 R IY0 AH0 N
 mullerian(2) M AH0 L IH1 R IY0 AH0 N
@@ -79618,6 +80013,8 @@ musculatures M AH1 S K Y AH0 L AH0 CH ER0 Z
 musculophrenica M AH2 S K Y AH0 L OW0 F R EH1 N IH0 K AH0
 musculoskeletal M AH2 S K Y AH0 L OW0 S K EH1 L AH0 T AH0 L
 musculus M AH1 S K Y AH0 L AH0 S
+musee M Y UW1 Z IY1
+musee(2) M Y UW0 Z EY1
 musees M Y UW0 Z EY1 Z
 museful M Y UW1 Z F AH0 L
 museo M UW0 S EY1 OW0
@@ -80095,6 +80492,9 @@ myxosporidian M IH2 K S OW0 S P ER0 IH1 D IY0 AH0 N
 myxovirus M IH1 K S OW0 V AY2 R AH0 S
 myyy M AY1
 mzizima M Z IY0 Z IY1 M AH0
+mère M EH1 R
+n EH1 N
+n(2) AH0 N
 naa EH2 N EY2 EY1
 naam N AA1 M
 naans N AA1 N Z
@@ -80779,6 +81179,7 @@ nauseates(2) N AO1 SH IY0 EY2 T S
 nauseatingly N AO1 Z IY0 EY2 T IH0 NG L IY0
 nauseatingly(2) N AO1 SH IY0 EY2 T IH0 NG L IY0
 nauseatingness N AO1 Z IY0 EY2 T IH0 NG N AH0 S
+nausee N OW0 Z EY1
 nauseosus N AO2 Z IY0 OW1 S AH0 S
 nauseosus(2) N AO2 SH IY0 OW1 S AH0 S
 nauset N AO1 S IH0 T
@@ -81063,6 +81464,8 @@ nedoroscik N EH2 D ER0 AA1 S IH0 K
 nedra N EH1 D R AH0
 nedry N EH1 D R IY0
 neds N EH1 D Z
+nee N IY1
+nee(2) N EY1
 needer N IY1 D ER0
 needers N IY1 D ER0 Z
 needfully N IY1 D F AH0 L IY0
@@ -82128,6 +82531,8 @@ nimzo N IH1 M Z OW0
 nimzowitsch N IH1 M Z OW0 V IH0 CH
 nin N IH1 N
 nin(2) N IY1 N
+nina N IY1 N AH0
+nina(2) N IY1 N Y AH0
 ninas N IY1 N AH0 Z
 nined N AY1 N D
 ninepence N AY1 N P AH0 N S
@@ -82154,8 +82559,14 @@ ninkharsag N IH0 N K AA1 R S AA0 G
 ninkhursag N IH0 N K UH1 R S AA0 G
 ninnies N IH1 N IY0 Z
 ninnyish N IH1 N IY0 IH0 SH
+nino N IY1 N OW0
+nino(2) N IY1 N Y OW0
+nino's N IY1 N Y OW0 Z
 ninons N IY1 N AA2 N Z
 ninons(2) N IH1 N AA2 N Z
+ninos N IY1 N OW0 Z
+ninos(2) N IY1 N Y OW0 Z
+ninos(3) N IY1 N Y OW0 S
 ninotchka N IH0 N AA1 CH K AH0
 nins N IH1 N Z
 nins(2) N IY1 N Z
@@ -83335,6 +83746,7 @@ nors(2) EH1 N OW1 AA1 R Z
 norseman N AO1 R S M AH0 N
 norstad N AO1 R S T AE2 D
 nort N AO1 R T
+nortena N AO0 R T EY1 N Y AH0
 norteno N AO0 R T EY1 N Y OW0
 nortes N AO1 R T EY0 Z
 northamptonshire N AO0 R TH AE1 M P T AH0 N SH ER0
@@ -83872,6 +84284,8 @@ nuncios N AH1 N S IY0 OW0 Z
 nuncle N AH1 NG K AH0 L
 nunda N UW1 N D AH0
 nunda(2) N AH1 N D AH0
+nunez N UW1 N EH0 Z
+nunez(2) N UW1 N Y EH0 Z
 nung N UH1 NG
 nunneries N AH1 N ER0 IY0 Z
 nunnish N AH1 N IH0 SH
@@ -85108,6 +85522,8 @@ oktoberfests AA0 K T OW1 B ER0 F EH2 S T S
 okurr OW0 K ER1
 okurrr OW0 K ER1
 ol OW1 L
+ola OW1 L AH0
+ola(2) OW0 L AA1
 oladokun OW0 L AA1 D OW0 K UW0 N
 olafs OW1 L AA0 F S
 olafur OW1 L AH0 V ER0
@@ -85140,6 +85556,8 @@ oldness OW1 L D N AH0 S
 oldses OW1 L D Z IH0 Z
 olduvai OW1 L D AH0 V AY2
 oldy OW1 L D IY0
+ole OW1 L
+ole(2) OW2 L EY1
 oleaginousness OW2 L IY0 AE1 JH IH0 N AH0 S N AH0 S
 oleana OW2 L IY0 AA1 N AH0
 oleanders OW1 L IY0 AE2 N D ER0 Z
@@ -85179,6 +85597,8 @@ oleraceus(2) OW2 L ER0 EY1 S IY0 AH0 S
 oleron OW2 L ER0 AO1 N
 oleron(2) OW1 L ER0 AA2 N
 olerud OW1 L ER0 UW2 D
+oles OW1 L Z
+oles(2) OW2 L EY1 Z
 oleta OW0 L IY1 T AH0
 oleum OW1 L IY0 AH0 M
 olf AA1 L F
@@ -85426,6 +85846,8 @@ onaldson AA1 N AH0 L D S AH0 N
 onanism OW1 N AH0 N IH2 Z AH0 M
 onanists OW1 N AH0 N IH0 S T S
 onas OW1 N AH0 Z
+onate OW1 N EY0 T
+onate(2) OW0 N Y AA1 T EY0
 onatopp OW1 N AH0 T AA2 P
 onboarded AA1 N B AO2 R D IH0 D
 onboarding AA1 N B AO2 R D IH0 NG
@@ -86035,6 +86457,8 @@ ordinating AO1 R D AH0 N EY2 T IH0 NG
 ordinations AO2 R D AH0 N EY1 SH AH0 N Z
 ordnances AO1 R D N AH0 N S IH0 Z
 ordo AO1 R D OW0
+ordonez AO0 R D OW1 N EH0 Z
+ordonez(2) AO0 R D OW1 N Y EH0 Z
 ordonnance AO1 R D AH0 N AH0 N S
 ordos AO1 R D OW0 Z
 ordovician AO2 R D AH0 V IH1 SH AH0 N
@@ -86680,6 +87104,7 @@ otomis(2) OW0 T OW1 M IY0 Z
 otomo OW0 T OW1 M OW0
 oton OW0 T OW1 N
 otones OW0 T OW1 N Z
+otono OW0 T OW1 N Y OW0
 otonos OW0 T OW1 N Y OW0 S
 otonos(2) OW0 T OW1 N OW0 S
 otooles OW0 T UW1 L Z
@@ -87478,6 +87903,8 @@ pacte P AE1 K T
 pactes P AE1 K T S
 pactolus P AE0 K T OW1 L AH0 S
 pactum P AE1 K T AH0 M
+pacula P AH0 K UW1 L AH0
+paczek P OW1 N CH EH0 K
 paczki P AH1 N CH K IY0
 paczki(2) P UW1 N CH K IY0
 padalecki P AE2 D AH0 L EH1 K IY0
@@ -88616,6 +89043,7 @@ parhelia P AA0 R HH IY1 L IY0 AH0
 pari P EH1 R IH0
 pari(2) P EH1 R IY0
 parian P EH1 R IY0 AH0 N
+paricutin P AA0 R IY2 K UW0 T IY1 N
 parietales P ER0 AY1 AH0 T AH0 L Z
 parietals P ER0 AY1 AH0 T AH0 L Z
 parietaria P ER0 AY2 AH0 T EH1 R IY0 AH0
@@ -88862,6 +89290,7 @@ pasadenas P AE2 S AH0 D IY1 N AH0 Z
 pasado P AH0 S AA1 D OW0
 pasang P AA1 S AA0 NG
 pasar P AA0 S AA1 R
+pasaran P AA2 S AH0 R AA1 N
 pascals P AE0 S K AE1 L Z
 pascals(2) P AE1 S K AH0 L Z
 pascha P AA1 S K AH0
@@ -88919,6 +89348,7 @@ passata P AH0 S AA1 T AH0
 passats P AH0 S AA1 T S
 passau P AA1 S AW0
 passchendaele P AE1 SH AH0 N D EY2 L
+passee P AE0 S EY1
 passels P AE1 S IH0 L Z
 passementerie P AE0 S M EH1 N T R IY0
 passepartout P AE2 S P AA0 R T UW1
@@ -89056,6 +89486,9 @@ patchoulis(2) P AE1 CH UH0 L IY0 Z
 patchouly P AH0 CH UW1 L IY0
 patchouly(2) P AE1 CH UH0 L IY0
 patchs P AE1 CH IH0 Z
+pate P EY1 T
+pate(2) P AA0 T EY1
+pate(3) P AE0 T EY1
 pated P EY1 T IH0 D
 patela P AH0 T EH1 L AH0
 patellae P AH0 T EH1 L IY0
@@ -89086,6 +89519,12 @@ paternosters(2) P AE1 T ER0 N AA2 S T ER0 Z
 paters P EY1 T ER0 Z
 paters(2) P AA1 T ER0 Z
 patersons P AE1 T ER0 S AH0 N Z
+pates P EY1 T S
+pates(2) P AA0 T EY1 Z
+pates(3) P AE0 T EY1 Z
+pathe P AE1 TH
+pathe(2) P AE0 TH EY1
+pathe(3) P AA0 T EY1
 pather P AA1 T ER0
 pather(2) P AE1 DH ER0
 pathet P AE1 T EH0 T
@@ -89952,6 +90391,7 @@ penoche P AH0 N OW1 CH IY0
 penologist P IY0 N AA1 L AH0 JH IH0 S T
 penologists P IY0 N AA1 L AH0 JH IH0 S T S
 penoncel P EH1 N AH0 N S EH2 L
+pensee P AA0 N S EY1
 pensees P AA0 N S EY1 Z
 penser P EH1 N S ER0
 penser(2) P AA0 N S EY1
@@ -90046,6 +90486,8 @@ peor P IY1 AO2 R
 peor(2) P EY0 AO1 R
 peorian P IY0 AO1 R IY0 AH0 N
 pepa P EH1 P AH0
+pepe P EH1 P IY0
+pepe(2) P EH1 P EY0
 peperomia P EH2 P ER0 OW1 M IY0 AH0
 peperoncini P EH2 P ER0 AH0 N CH IY1 N IY0
 peperoncino P EH2 P ER0 AH0 N CH IY1 N OW0
@@ -90192,6 +90634,8 @@ perdues P ER0 D UW1 Z
 perdus P ER0 D UW1 Z
 perdus(2) P EH0 R D UW1 Z
 perdy P ER1 D IY0
+pere P ER1
+pere(2) P EH1 R
 perec P EH0 R EH1 K
 peregrin P EH1 R AH0 G R IH0 N
 peregrina P EH2 R AH0 G R IY1 N AH0
@@ -90450,6 +90894,9 @@ pernyi P ER1 N IY0 AY2
 perodicticus P EH2 R OW0 D IH1 K T IH0 K AH0 S
 perognathus P EH2 R AA1 G N AH0 TH AH0 S
 peromyscus P EH2 R AH0 M IH1 S K AH0 S
+peron P ER0 AO1 N
+peron(2) P ER0 OW1 N
+peron(3) P EH0 R OW1 N
 peroneal P EH2 R AH0 N IY1 AH0 L
 peroneus P EH2 R OW0 N IY1 AH0 S
 peronii P EH0 R OW1 N IY0 AY2
@@ -90694,6 +91141,8 @@ petabytes P EH1 T AH0 B AY2 T S
 petaflop P EH1 T AH0 F L AA2 P
 petaflops P EH1 T AH0 F L AA2 P S
 petahertz P EH1 T AH0 HH ER2 T S
+petain P AH0 T EY1 N
+petain(2) P EY0 T AE1 N
 petains P AH0 T EY1 N Z
 petains(2) P EY0 T AE1 N Z
 petajoule P EH1 T AH0 JH UW2 L
@@ -91873,6 +92322,8 @@ pimplier P IH1 M P L IY0 ER0
 pimpliest P IH1 M P L IY0 IH0 S T
 pimpliness P IH1 M P L IY0 N AH0 S
 pimply P IH1 M P L IY0
+pina P IY1 N AH0
+pina(2) P IY1 N Y AH0
 pinafore P IH1 N AH0 F AO2 R
 pinafores P IH1 N AH0 F AO2 R Z
 pinane P AY1 N EY2 N
@@ -91922,7 +92373,10 @@ pinegroves P AY1 N G R OW2 V Z
 pinehurst P AY1 N HH ER2 S T
 pinel P IH0 N EH1 L
 pinene P AY1 N IY2 N
+pinera P IH0 N Y EH1 R AH0
 pineries P AY1 N ER0 IY0 Z
+pinero P IH0 N EH1 R OW0
+pinero(2) P IH0 N Y EH1 R OW0
 pineros P IH0 N EH1 R OW0 Z
 piners P AY1 N ER0 Z
 pinery P AY1 N ER0 IY0
@@ -92420,6 +92874,9 @@ placidities P L AH0 S IH1 D AH0 T IY0 Z
 placidity P L AH0 S IH1 D AH0 T IY0
 placidness P L AE1 S IH0 D N AH0 S
 placidnesses P L AE1 S IH0 D N AH0 S IH0 Z
+placido P L AA1 CH IH0 D OW0
+placido(2) P L AH0 S IY1 D OW0
+placido(3) P L AA1 S IH0 D OW0
 placidyl P L AE1 S IH0 D IH2 L
 placket P L AE1 K IH0 T
 plackets P L AE1 K IH0 T S
@@ -92478,6 +92935,8 @@ plainsongs P L EY1 N S AO2 NG Z
 plaint P L EY1 N T
 plaintiveness P L EY1 N T IH0 V N AH0 S
 plaints P L EY1 N T S
+plait P L EY1 T
+plait(2) P L EH1
 plaiter P L EY1 T ER0
 plaiter(2) P L AE1 T ER0
 plaiters P L EY1 T ER0 Z
@@ -92705,6 +93164,7 @@ playskool P L EY1 S K UW2 L
 playtesters P L EY1 T EH2 S T ER0 Z
 playthrough P L EY1 TH R UW2
 playthroughs P L EY1 TH R UW2 Z
+plaît P L EH1
 plbr P IY1 EH1 L B IY1 AA1 R
 pleach P L IY1 CH
 pleached P L IY1 CH T
@@ -92882,6 +93342,7 @@ plip P L IH1 P
 plis P L IY1 Z
 pliskova P L IH1 SH K OW0 V AH0
 pliskova(2) P L IH1 S K OW0 V AH0
+plisse P L IH0 S EY1
 plissken P L IH1 S K AH0 N
 plme P IY1 EH1 L EH1 M IY1
 plmg P IY1 EH1 L EH1 M JH IY1
@@ -93124,6 +93585,8 @@ poca P OW1 K AH0
 pocari P OW0 K AA1 R IY0
 pochard P OW1 CH ER0 D
 pochards P OW1 CH ER0 D Z
+poche P AA1 CH
+poche(2) P OW0 SH EY1
 poches P AA1 CH IH0 Z
 pocketer P AA1 K AH0 T ER0
 pocketers P AA1 K IH0 T ER0 Z
@@ -93219,6 +93682,7 @@ poetized P OW1 AH0 T AY2 Z D
 poetizes P OW1 AH0 T AY2 Z IH0 Z
 poetizing P OW1 AH0 T AY2 Z IH0 NG
 poetries P OW1 AH0 T R IY0 Z
+pogacar P OW0 G AA1 CH AA2 R
 poges P AA1 G Z
 pogeys P OW1 G IY0 Z
 pogge P AA1 G
@@ -93297,6 +93761,8 @@ poivre P W AA1 V R AH0
 poivre(2) P W AA1 V
 pok P AA1 K
 poka P OW1 K AH0
+poke P OW1 K
+poke(2) P OW1 K EY0
 pokedex P OW1 K EY0 D EH2 K S
 pokedex(2) P OW1 K IY0 D EH2 K S
 pokedexes P OW1 K EY0 D EH2 K S IH0 Z
@@ -93313,6 +93779,7 @@ pokily P OW1 K AH0 L IY0
 pokimane P OW1 K IY0 M AA2 N
 pokiness P OW1 K IY0 N AH0 S
 poko P OW1 K OW0
+poké P OW1 K EY0
 pola P OW1 L AH0
 polamalu P OW2 L AH0 M AA1 L UW0
 polands P OW1 L AH0 N D Z
@@ -93376,6 +93843,8 @@ polentas P OW0 L EH1 N T AH0 Z
 poler P OW1 L ER0
 polers P OW1 L ER0 Z
 polesie P AH0 L EH1 S Y EH0
+polgar P OW1 L G ER0
+polgar(2) P OW1 L G AA2 R
 polianthes P AA2 L IY0 AE1 N TH IY0 Z
 policemans P AH0 L IY1 S M AH0 N Z
 policemens P AH0 L IY1 S M IH0 N Z
@@ -94575,6 +95044,8 @@ prayerfully P R EH1 R F AH0 L IY0
 prayerfulness P R EH1 R F AH0 L N AH0 S
 prayingly P R EY1 IH0 NG L IY0
 prazosin P R EY1 Z AH0 S IH0 N
+pre P R IY1
+pre(2) P R EY1
 preaccepting P R IY2 AH0 K S EH1 P T IH0 NG
 preaccustom P R IY2 AH0 K AH1 S T AH0 M
 preaccustoms P R IY2 AH0 K AH1 S T AH0 M Z
@@ -94738,6 +95209,7 @@ precipitates P R IH0 S IH1 P IH0 T EY2 T S
 precipitations P R IH0 S IH2 P IH0 T EY1 SH AH0 N Z
 precipitator P R IH0 S IH1 P IH0 T EY2 T ER0
 precipitousness P R IH0 S IH1 P AH0 T AH0 S N AH0 S
+precis P R EY1 S IY2
 precised P R EY1 S IY0 D
 precised(2) P R EY0 S IY1 D
 preciseness P R IH0 S AY1 S N AH0 S
@@ -95551,6 +96023,8 @@ princeps P R IH1 N S EH2 P S
 princesa P R IY0 N S EH1 S AH0
 princesss P R IH1 N S EH0 S IH0 Z
 princetonian P R IH2 N S T OW1 N IY0 AH0 N
+principe P R IY0 N CH IY1 P IY0
+principe(2) P R IY1 N S IY0 P EY2
 principes P R IH1 N S AH0 P IY2 Z
 principi P R IH1 N CH IH0 P IY0
 principii P R IH0 N S IH1 P IY0 AY2
@@ -96426,6 +96900,7 @@ przewalskii(2) P ER0 Z AH0 W AA1 L S K IY0
 przewalskis SH AH0 V AA1 L S K IY0 Z
 przewalskis(2) P ER0 SH AH0 V AA1 L S K IY0 Z
 przewalskis(3) P ER0 Z AH0 W AA1 L S K IY0 Z
+pré P R EY1
 ps P IY1 Z
 ps(2) P IY1 EH1 S
 psa P IY2 EH2 S EY1
@@ -97096,6 +97571,7 @@ puppys P AH1 P IY0 Z
 pupu P UW1 P UW2
 pupusa P UW0 P UW1 S AH0
 pupusas P UW0 P UW1 S AH0 Z
+pupuseria P UW2 P UW0 S ER0 IY1 AH0
 pupuserias P UW2 P UW0 S ER0 IY1 AH0 Z
 purae P Y UH1 R IY0
 purana P UH0 R AA1 N AH0
@@ -97541,6 +98017,10 @@ pyxidanthera P IH2 K S IH0 D AE1 N TH ER0 AH0
 pyxidium P IH0 K S IH1 D IY0 AH0 M
 pyxie P IH1 K S IY0
 pyxies P IH1 K S IY0 Z
+pâté P AA0 T EY1
+pâté(2) P AE0 T EY1
+pâtés P AA0 T EY1 Z
+pâtés(2) P AE0 T EY1 Z
 qabala K AH0 B AA1 L AH0
 qabala(2) K AE1 B AH0 L AH0
 qabalah K AH0 B AA1 L AH0
@@ -97980,6 +98460,8 @@ qubit K Y UW1 B IH2 T
 qubits K Y UW1 B IH2 T S
 quds K UH1 D Z
 quds(2) K UW1 D Z
+que K Y UW1
+que(2) K EY1
 quean K W IY1 N
 queans K W IY1 N Z
 queant K W EY1 AA0 N T
@@ -97991,6 +98473,9 @@ quebecer K W AH0 B EH1 K ER0
 quebecer(2) K IH0 B EH1 K ER0
 quebecers K W AH0 B EH1 K ER0 Z
 quebecers(2) K IH0 B EH1 K ER0 Z
+quebecois K W EH1 B AH0 S W AA2
+quebecois(2) K W EH1 B EH0 K W AA2
+quebecois(3) K EY2 B EH0 K W AA1
 quebecoises K EY2 B EH0 K W AA1 Z
 quebecoises(2) K EY2 B EH0 K W AA1 Z IH0 Z
 quechua K EH1 CH W AH0
@@ -98194,6 +98679,8 @@ quinol K W IH1 N AO0 L
 quinol(2) K W IH1 N OW0 L
 quinone K W IH0 N OW1 N
 quinone(2) K W IH1 N OW0 N
+quinones K W IH0 N OW1 N Z
+quinones(2) K IY0 N Y OW1 N EH0 S
 quinquagenarian K W IH2 NG K W AH0 JH AH0 N EH1 R IY0 AH0 N
 quinquagenarians K W IH2 NG K W AH0 JH AH0 N EH1 R IY0 AH0 N Z
 quinquagesima K W IH2 NG K W AH0 JH EH1 S IH0 M AH0
@@ -99279,6 +99766,9 @@ ratzenberger R AE1 T S AH0 N B ER2 G ER0
 raucously R AO1 K AH0 S L IY0
 raucousness R AO1 K AH0 S N AH0 S
 raudixin R AO0 D IH1 K S IH0 N
+raul R AO1 L
+raul(2) R AA0 UW1 L
+raul(3) R AW1 L
 raumer R AW1 M ER0
 raunch R AO1 N CH
 raunches R AA1 N CH IH0 Z
@@ -100313,6 +100803,7 @@ rectos R EH1 K T OW0 Z
 rects R EH1 K T S
 rectums R EH1 K T AH0 M Z
 rectus R EH1 K T AH0 S
+recu R AH0 S UW1
 recue R IY0 K Y UW1
 recues R IY0 K Y UW1 Z
 recuing R IY0 K Y UW1 IH0 NG
@@ -102772,6 +103263,8 @@ resumptions R IH0 Z AH1 M P SH AH0 N Z
 resumptions(2) R IY0 Z AH1 M P SH AH0 N Z
 resumptions(3) R IH0 Z AH1 M SH AH0 N Z
 resumptions(4) R IY0 Z AH1 M SH AH0 N Z
+resumé R EH1 Z AH0 M EY2
+resumés R EH1 Z AH0 M EY2 Z
 resupinate R IH0 S UW1 P AH0 N EY2 T
 resupine R IY2 S UW0 P AY1 N
 resupplied R IY0 S AH0 P L AY1 D
@@ -102909,6 +103402,8 @@ rethatching R IY0 TH AE1 CH IH0 NG
 rethinks R IY0 TH IH1 NG K S
 rethreading R IY0 TH R EH1 D IH0 NG
 rethreaten R IY0 TH R EH1 T AH0 N
+reti R EH1 T IY0
+reti(2) R EY1 T IY0
 retia R IY1 SH IY0 AH0
 retia(2) R IY1 T IY0 AH0
 reticences R EH1 T IH0 S AH0 N S IH0 Z
@@ -103242,6 +103737,8 @@ reverte R EH0 V EH1 R T EY0
 reverter R IH0 V ER1 T ER0
 reverters R IH0 V ER1 T ER0 Z
 revery R EH1 V ER0 IY0
+reves R IY1 V Z
+reves(2) R EH1 V
 revest R IY0 V EH1 S T
 revested R IY0 V EH1 S T IH0 D
 revests R IY0 V EH1 S T S
@@ -103947,6 +104444,7 @@ rimple R IH1 M P AH0 L
 rimrock R IH1 M R AA2 K
 rimsky R IH1 M S K IY0
 rimu R IY1 M UW0
+rimés R IY0 M EY1
 rin R IH1 N
 rince R IH1 N S
 rinde R IH1 N D AH0
@@ -104746,6 +105244,8 @@ rort R AO1 R T
 rorts R AO1 R T S
 rorty R AO1 R T IY0
 rorys R AO1 R IY0 Z
+ros R AO1 S
+ros(2) R OW1 S
 rosacea R OW0 Z EY1 SH AH0
 rosaceas R OW0 Z EY1 SH AH0 Z
 rosada R OW0 S AA1 D AH0
@@ -104765,6 +105265,8 @@ rosc(2) AA1 R OW1 EH1 S S IY1
 rosco R AA1 S K OW0
 roscommon R AA0 S K AA1 M AH0 N
 roscosmos R AA1 S K AA2 Z M OW0 S
+rose R OW1 Z
+rose(2) R OW0 Z EY1
 rosea R OW1 Z IY0 AH0
 roseannadanna R OW2 Z AE2 N AH0 D AE1 N AH0
 roseannes R OW2 Z AE1 N Z
@@ -104843,6 +105345,7 @@ rostra R AA1 S T R AH0
 rostral R AA1 S T R AH0 L
 rostratum R AA0 S T R EY1 T AH0 M
 rostrums R AA1 S T R AH0 M Z
+rosé R OW0 Z EY1
 rotala R OW0 T EY1 L AH0
 rotarian R OW0 T EH1 R IY0 AH0 N
 rotarians R OW0 T EH1 R IY0 AH0 N Z
@@ -105248,6 +105751,8 @@ rugelach R UW1 G AH0 L AA2 K
 rugelach(2) R AH1 G AH0 L AA2 K
 rugelii R UW0 JH EH1 L IY0 AY2
 rugelii(2) R UW0 G EH1 L IY0 AY2
+rugen R AH1 G AH0 N
+rugen(2) R UW1 G AH0 N
 rugers R UW1 G ER0 Z
 ruggeder R AH1 G IH0 D ER0
 ruggedest R AH1 G IH0 D AH0 S T
@@ -105588,6 +106093,8 @@ rza(2) AA1 R Z IY1 EY1
 rzepczynski Z EH0 P CH IH1 N S K IY0
 rzewski ZH EH1 F S K IY0
 rzeznik R EH1 Z N IH0 K
+résumé R EH1 Z AH0 M EY2
+résumés R EH1 Z AH0 M EY2 Z
 saabophile S AA1 B AH0 F AY2 L
 saabs S AA1 B Z
 saadi S AA1 D IY0
@@ -106126,6 +106633,7 @@ salmonellas S AE2 L M AH0 N EH1 L AH0 Z
 salmonicolor S AE2 L M AH0 N IH1 K AH0 L ER0
 salmonidae S AE0 L M AA1 N IH0 D IY2
 salmorejo S AA2 L M AO0 R EY1 HH OW0
+salo S AA1 L OW0
 salom S AH0 L OW1 M
 salomes S AH0 L OW1 M EY0 Z
 salomes(2) S AE1 L AH0 M EY2 Z
@@ -106243,6 +106751,7 @@ salwar S AH0 L W AA1 R
 salwar(2) S AH1 L W AA0 R
 salween S AE1 L W IY2 N
 salyut S AA0 L Y UW1 T
+salón S AH0 L OW1 N
 samadhi S AH0 M AA1 D IY0
 saman S AH0 M AA1 N
 samanta S AH0 M AA1 N T AH0
@@ -106387,6 +106896,8 @@ sandboxes S AE1 N D B AA2 K S IH0 Z
 sandboxing S AE1 N D B AA2 K S IH0 NG
 sandcrawler S AE1 N D K R AO2 L ER0
 sandcrawlers S AE1 N D K R AO2 L ER0 Z
+sande S AE1 N D
+sande(2) S AE1 N D EY0
 sanderling S AE1 N D ER0 L IH0 NG
 sanderlings S AE1 N D ER0 L IH0 NG Z
 sandero S AE0 N D EH1 R OW0
@@ -106532,6 +107043,8 @@ santamaria(2) S AE2 N T AH0 M ER0 IY1 AH0
 santaolalla S AA2 N T AH0 OW0 L AA1 L AH0
 santaolalla(2) S AA2 N T AH0 OW0 L AA1 Y AH0
 santarem S AE2 N T AH0 R EH1 M
+sante S AE1 N T AH0
+sante(2) S AA0 N T EY1
 santee S AE0 N T IY1
 santees S AE0 N T IY1 Z
 santes S AA0 N T EY1 Z
@@ -106551,6 +107064,8 @@ sanyos(2) S AA1 N Y OW0 Z
 sanzio S AA1 N Z IY0 OW0
 sanzio(2) S AE1 N Z IY0 OW0
 saoirse S ER1 SH AH0
+saone S EY1 OW2 N
+saone(2) S OW1 N
 saor S IH1 R
 saorstat S EH1 R S T AA2 T
 saorstat(2) S IH1 R S T AA2 T
@@ -107441,6 +107956,8 @@ scenas(2) SH EY1 N AH0 Z
 scend S EH1 N D
 scended S EH1 N D IH0 D
 scends S EH1 N D Z
+scene S IY1 N
+scene(2) S EH1 N
 scened S IY1 N D
 scenester S IY1 N S T ER0
 scenesters S IY1 N S T ER0 Z
@@ -107675,8 +108192,14 @@ scholiast S K OW1 L IY0 AE2 S T
 scholium S K OW1 L IY0 AH0 M
 scholls SH OW1 L Z
 schomburgkia SH AA0 M B ER1 K IY0 AH0
+schon SH AA1 N
+schon(2) SH ER1 N
+schon(3) SH OW1 N
 schonbrunn SH OW1 N B R UW2 N
 schonbrunn(2) SH ER1 N B R UW2 N
+schone SH OW1 N
+schone(2) SH ER1 N AH0
+schone(3) SH OW1 N AH0
 schonefeld SH ER1 N AH0 F EH2 L D
 schonefeld(2) SH OW1 N AH0 F EH2 L D
 schoner S K UW1 N ER0
@@ -108386,6 +108909,7 @@ scythes S AY1 DH Z
 scythia S IH1 TH IY0 AH0
 scythians S IH1 TH IY0 AH0 N Z
 scything S AY1 DH IH0 NG
+scène S EH1 N
 sdd EH1 S D IY1 D IY1
 sdeath Z D EH1 TH
 sdgs EH1 S D IY1 JH IY1 Z
@@ -108490,12 +109014,15 @@ seaworthiness S IY1 W ER2 DH IY0 N AH0 S
 seb S EH1 B
 sebadoh S EH1 B AH0 D OW2
 sebago S AH0 B EY1 G OW0
+sebastian S AH0 B AE1 S CH AH0 N
+sebastian(2) S EH0 B AE2 S T Y AA1 N
 sebastianism S AH0 B AE1 S CH AH0 N IH2 Z AH0 M
 sebastians S AH0 B AE1 S CH AH0 N Z
 sebastiao S EH0 B AE2 S T Y AW1
 sebastiao(2) S EH0 B AE1 S CH IY0 OW0
 sebastien S AH0 B AE1 S T IY0 AH0 N
 sebastien(2) S EY0 B AE0 S T Y AE1 N
+sebastián S EH0 B AE2 S T Y AA1 N
 sebastodes S EH2 B AE0 S T OW1 D IY0 Z
 sebe S IY1 B
 sebelius S AH0 B IY1 L IY0 AH0 S
@@ -109295,6 +109822,10 @@ sennaar(2) S EH0 N AA1 R
 sennacherib S AH0 N AE1 K ER0 IH0 B
 sennas S EH1 N AH0 Z
 sennets S EH1 N AH0 T S
+senor S IY2 N Y AO1 R
+senor(2) S EY0 N Y AO1 R
+senora S IY2 N Y AO1 R AH0
+senora(2) S EY0 N Y AO1 R AH0
 senoras S EY0 N Y AO1 R AH0 Z
 senores S EY0 N Y AO1 R EH0 S
 senorita S EY2 N Y ER0 IY1 T AH0
@@ -109482,6 +110013,7 @@ septicaemia S EH2 P T IH0 S IY1 M IY0 AH0
 septicemia S EH2 P T IH0 S IY1 M IY0 AH0
 septicemias S EH2 P T IH0 S IY1 M IY0 AH0 Z
 septicemic S EH2 P T IH0 S IY1 M IH0 K
+septieme S EH0 T Y EH1 M
 septillions S EH0 P T IH1 L Y AH0 N Z
 septime S EH1 P T IY2 M
 septimes S EH1 P T IY2 M Z
@@ -111406,6 +111938,8 @@ sido S IY1 D OW0
 sidonie S IY0 D OW0 N IY1
 sidonie(2) S IH1 D AH0 N IY0
 sidy S AY1 D IY0
+siecle S IY1 K AH0 L
+siecle(2) S IY0 EH1 K AH0 L
 siecles S IY0 EH1 K AH0 L Z
 sieged S IY1 JH D
 siegers S IY1 JH ER0 Z
@@ -111678,6 +112212,8 @@ simnel S IH1 M N AH0 L
 simnels S IH1 M N AH0 L Z
 simoleon S AH0 M OW1 L IY0 AH0 N
 simoleons S IH0 M OW1 L IY0 AH0 N Z
+simon S AY1 M AH0 N
+simon(2) S IY0 M OW1 N
 simones S IH0 M OW1 N Z
 simonies S AY1 M AH0 N IY0 Z
 simonies(2) S IH1 M AH0 N IY0 Z
@@ -111748,6 +112284,7 @@ simurghs S IH0 M ER1 G Z
 simurghs(2) S IY0 M ER1 G Z
 simvastatin S IH1 M V AH0 S T AE2 T IH0 N
 simz S IH1 M Z
+simón S IY0 M OW1 N
 sina S IY1 N AH0
 sinabung S IY0 N AA1 B UH0 NG
 sinaic S AY0 N EY1 IH0 K
@@ -111780,6 +112317,9 @@ sindhis S IH1 N D IY0 Z
 sindi S IH1 N D IY0
 sinds S IH1 N D Z
 sindy S IH1 N D IY0
+sinead S IH0 N EY1 AE0 D
+sinead(2) SH IH0 N IY1 D
+sinead(3) SH IH0 N EY1 D
 sineb S IH1 N EH0 B
 sinecure S AY1 N AH0 K Y UH2 R
 sinecure(2) S IH1 N AH0 K Y UH2 R
@@ -112959,6 +113499,7 @@ smackings S M AE1 K IH0 NG Z
 smackover S M AE1 K OW2 V ER0
 smaht S M AA1 T
 smaine S M EY1 N
+smaland S M OW1 L AA2 N D
 smallbore S M AO1 L B AO2 R
 smallholder S M AO1 L HH OW2 L D ER0
 smallholders S M AO1 L HH OW2 L D ER0 Z
@@ -113808,6 +114349,7 @@ soi(2) S OY1
 soie S W AA1
 soies S W AA1 Z
 soif S W AA1 F
+soigne S W AA0 N Y EY1
 soignee S W AA0 N Y EY1
 soiler S OY1 L ER0
 soilers S OY1 L ER0 Z
@@ -114471,6 +115013,8 @@ sourz S AW1 ER0 Z
 sousaphones S UW1 Z AH0 F OW2 N Z
 sousas S UW1 Z AH0 Z
 sousatzka S UW0 S AE1 T S K AH0
+souse S AW1 S
+souse(2) S UW0 Z EY1
 soused S AW1 S T
 souses S AW1 S IH0 Z
 sousing S AW1 S IH0 NG
@@ -114478,6 +115022,7 @@ sousliks S UW1 S L IH0 K S
 sousse S UW1 S
 sousses S UW1 S IH0 Z
 sousveillance S UW0 S V EY1 L AH0 N S
+sousé S UW0 Z EY1
 soutane S UW0 T AA1 N
 soutanes S UW0 T AA1 N Z
 southcott S AW1 TH K AA2 T
@@ -114753,6 +115298,7 @@ spatiality S P EY2 SH IY0 AE1 L AH0 T IY0
 spatially S P EY1 SH AH0 L IY0
 spating S P EY1 T IH0 NG
 spatiotemporal S P EY2 SH IY0 OW0 T EH1 M P ER0 AH0 L
+spatlese SH P EY1 T L EY2 Z AH0
 spatted S P AE1 T IH0 D
 spatterer S P AE1 T ER0 ER0
 spatteringly S P AE1 T ER0 IH0 NG L IY0
@@ -118764,6 +119310,9 @@ supremacies S AH0 P R EH1 M AH0 S IY0 Z
 supremacism S UW0 P R EH1 M AH0 S IH2 Z AH0 M
 suprematism S UW0 P R EH1 M AH0 T IH2 Z AH0 M
 suprematist S UW0 P R EH1 M AH0 T IH0 S T
+supreme S AH0 P R IY1 M
+supreme(2) S ER0 P R IY1 M
+supreme(3) S UW0 P R EH1 M
 supremer S UH0 P R IY1 M ER0
 supremest S UW0 P R IY1 M AH0 S T
 supremo S UW0 P R IY1 M OW0
@@ -118771,6 +119320,7 @@ supremos S UW0 P R IY1 M OW0 Z
 supremum S UW0 P R IY1 M AH0 M
 suprise S ER0 P R AY1 Z
 suprise(2) S AH0 P R AY1 Z
+suprême S UW0 P R EH1 M
 sups S AH1 P S
 supt S UW2 P ER0 IH0 N T EH1 N D AH0 N T
 supts S UW2 P ER0 IH0 N T EH1 N D AH0 N T S
@@ -121051,6 +121601,8 @@ tds T IY1 D IY1 Z
 tdt T IY1 D IY1 T IY1
 tdtv T IY1 D IY1 T IY1 V IY1
 tdx T IY1 D IY1 EH1 K S
+tea T IY1
+tea(2) T EY1 AH0
 teabagger T IY1 B AE2 G ER0
 teacha T IY1 CH AH0
 teached T IY1 CH T
@@ -122009,6 +122561,8 @@ tetchily T EH1 CH AH0 L IY0
 tetchiness T EH1 CH IY0 N AH0 S
 tetchinesses T EH1 CH IY0 N AH0 S IH0 Z
 tetchy T EH1 CH IY0
+tete T EH1 T
+tete(2) T EY1 T
 tetertete T EY2 T AH0 T EY1 T
 tetes T EY1 T S
 tetes(2) T EH1 T S
@@ -123024,6 +123578,7 @@ tiersen T IH1 R S AH0 N
 tiesa T IY1 S AH0
 tiesto T Y EH1 S T OW0
 tiesto(2) T IY0 EH1 S T OW0
+tiete T Y EH0 T EY1
 tieties T AY1 T AY2 Z
 tifa T IY1 F AH0
 tiffani T IH1 F AH0 N IY0
@@ -123391,6 +123946,8 @@ tirah T IH1 R AA0
 tiramisus T IH2 R AH0 M IY1 S UW0 Z
 tiramisus(2) T IH2 R AH0 M IY0 S UW1 Z
 tiran T IH0 R AA1 N
+tirane T IH0 R EY1 N
+tirane(2) T IH0 R AA1 N AH0
 tiraspol T IH1 R AH0 S P AO2 L
 tiraspol(2) T IH2 R AA0 S P OW1 L
 tireder T AY1 ER0 D ER0
@@ -123873,6 +124430,8 @@ tomboyishness T AA1 M B OY2 IH0 SH N AH0 S
 tomboys T AA1 M B OY2 Z
 tomcats T AA1 M K AE2 T S
 tomcatted T AA1 M K AE2 T IH0 D
+tome T OW1 M
+tome(2) T OW0 M EY1
 tomentosa T OW2 M EH0 N T OW1 S AH0
 tomentose T OW0 M EH1 N T OW2 S
 tomentose(2) T OW1 M AH0 N T OW2 S
@@ -123899,9 +124458,12 @@ tompion T AA1 M P IY0 AH0 N
 tomsk T AA1 M S K
 tomu T OW1 M UW0
 tomyris T AA1 M ER0 IH0 S
+tomé T OW0 M EY1
 tonally T OW1 N AH0 L IY0
 tondo T AA1 N D OW0
 tondos T AA1 N D OW0 Z
+tone T OW1 N
+tone(2) T OW0 N EY1
 tonelessly T OW1 N L AH0 S L IY0
 toners T OW1 N ER0 Z
 tongan T AA1 NG G AH0 N
@@ -123956,6 +124518,7 @@ tonuses T OW1 N AH0 S IH0 Z
 tonyas T AA1 N Y AH0 Z
 tonyas(2) T OW1 N Y AH0 Z
 tonyo T OW1 N Y OW0
+toné T OW0 N EY1
 toodle T UW1 D AH0 L
 toodles T UW1 D AH0 L Z
 tooele T UW0 IH1 L AH0
@@ -124098,6 +124661,7 @@ torc T AO1 R K
 torchbearer T AO1 R CH B EH2 R ER0
 torchbearers T AO1 R CH B EH2 R ER0 Z
 torcher T AO1 R CH ER0
+torchere T AO0 R SH EH1 R
 torcheres T AO0 R SH EH1 R Z
 torchier T AO0 R SH IH1 R
 torchier(2) T AO1 R CH IY0 ER0
@@ -124132,6 +124696,8 @@ torinos T AO0 R IY1 N OW0 Z
 toris T AO1 R IY0 Z
 toriyama T AO2 R IY0 Y AA1 M AH0
 tork T AO1 R K
+torme T AO1 R M
+torme(2) T AO2 R M EY1
 tormentedly T AO0 R M EH1 N T IH0 D L IY0
 tormenter T AO0 R M EH1 N T ER0
 tormenters T AO0 R M EH1 N T ER0 Z
@@ -124308,6 +124874,8 @@ totemism T OW1 T AH0 M IH2 Z AH0 M
 totemists T OW1 T AH0 M IH0 S T S
 toter T OW1 T ER0
 toters T OW1 T ER0 Z
+toth T AA1 TH
+toth(2) T OW1 T
 tother T AH1 DH ER0
 totin T OW1 T IH0 N
 totinos T AH0 T IY1 N OW0 Z
@@ -124331,6 +124899,8 @@ totum T OW1 T AH0 M
 touaregs T W AA1 R EH2 G Z
 toucan T UW1 K AE2 N
 toucans T UW1 K AE2 N Z
+touche T UW1 SH
+touche(2) T UW0 SH EY1
 toucher T AH1 CH ER0
 touchers T AH1 CH ER0 Z
 touchier T AH1 CH IY0 ER0
@@ -125299,6 +125869,7 @@ trepidity T R AH0 P IH1 D IH0 T IY0
 trepidly T R EH1 P IH0 D L IY0
 treppenwitz T R EH1 P AH0 N V IH2 T S
 tres T R EY1 Z
+tres(2) T R EH1
 tresa T R EH1 S AH0
 trescientos T R EY2 S IY0 EH1 N T OW0 S
 trese T R EH1 S EY0
@@ -125637,6 +126208,7 @@ trinidadians T R IH2 N IH0 D EY1 D IY0 AH0 N Z
 trinil T R IY1 N IH0 L
 trining T R AY1 N IH0 NG
 trinis T R IY1 N IY0 Z
+trinita T R IY2 N IY0 T AA1
 trinitarian T R IH2 N AH0 T EH1 R IY0 AH0 N
 trinitarianism T R IH2 N AH0 T EH1 R IY0 AH0 N IH2 Z AH0 M
 trinitarians T R IH2 N AH0 T EH1 R IY0 AH0 N Z
@@ -125974,6 +126546,7 @@ trouting T R AW1 T IH0 NG
 trouts T R AW1 T S
 trouty T R AW1 T IY0
 trouve T R UW0 V EY1
+trouvere T R UW0 V EH1 R
 trovare T R OW0 V AA1 R EY0
 trover T R OW1 V ER0
 trovers T R OW1 V ER0 Z
@@ -127210,6 +127783,7 @@ tzu(3) S UW1
 tzur T S UH1 R
 tzus T S UW1 Z
 tzus(2) Z UW1 Z
+téa T EY1 AH0
 uah Y UW2 EY2 EY1 CH
 ual Y UW1 EY1 EH1 L
 uav Y UW1 EY1 V IY1
@@ -127226,7 +127800,10 @@ ubbi AH1 B IY0
 ubbi(2) UW1 B IY0
 ube UW1 B EY0
 ubel UW1 B AH0 L
+uber Y UW1 B ER0
+uber(2) UW1 B ER0
 ubered Y UW1 B ER0 D
+ubergeeks UW1 B ER0 G IY2 K S
 ubering Y UW1 B ER0 IH0 NG
 uberization UW2 B ER0 AH0 Z EY1 SH AH0 N
 uberize UW1 B ER0 AY2 Z
@@ -127234,6 +127811,8 @@ uberized UW1 B ER0 AY2 Z D
 uberizes UW1 B ER0 AY2 Z IH0 Z
 uberizing UW1 B ER0 AY2 Z IH0 NG
 ubermensch UW1 B ER0 M EH2 N SH
+ubernerd UW1 B ER0 N ER2 D
+ubernerds UW1 B ER0 N ER2 D Z
 uberpool UW1 B ER0 P UW2 L
 ubers Y UW1 B ER0 Z
 ubi UW1 B IY0
@@ -131966,6 +132545,8 @@ valladolid V AE2 L AH0 D OW0 L IY1 D
 valladolid(2) B AY2 AH0 D OW0 L IY1 D
 vallation V AE0 L EY1 SH AH0 N
 vallecula V AH0 L EH1 K Y AH0 L AH0
+vallee V AE1 L IY0
+vallee(2) V AH0 L EY1
 vallenato V AA2 Y EH0 N AA1 T OW0
 vallenato(2) V AA2 L EH0 N AA1 T OW0
 valletta V AH0 L EH1 T AH0
@@ -131999,6 +132580,8 @@ valorum V AH0 L AO1 R AH0 M
 valour V AE1 L ER0
 valours V AE1 L ER0 Z
 valpak V AE1 L P AE2 K
+valparaiso V AE2 L P ER0 EY1 S OW0
+valparaiso(2) V AE2 L P ER0 AY1 Z OW0
 valpo V AE1 L P OW0
 valproate V AE0 L P R OW1 EY2 T
 vals V AE1 L Z
@@ -134637,6 +135220,8 @@ walkmans W AA1 K M AE2 N Z
 walkmans(2) W AA1 K M AH0 N Z
 walkoff W AO1 K AO2 F
 walkthroughs W AO1 K TH R UW2 Z
+walkure W AO1 K Y ER0
+walkure(2) V AA1 L K UH2 R AH0
 walky W AO1 K IY0
 wallacei W AO1 L AH0 S IY0 AY2
 wallaces W AA1 L AH0 S AH0 Z
@@ -136337,6 +136922,8 @@ willowing W IH1 L OW2 IH0 NG
 willpowers W IH1 L P AW2 ER0 Z
 willys W IH1 L IY0 Z
 wilmas W IH1 L M AH0 Z
+wilmes W IH1 L M Z
+wilmes(2) W IH0 L M EH1 S
 wilmsii W IH1 L M Z IY0 AY2
 wilno V IH1 L N OW0
 wilno(2) W IH1 L N OW0
@@ -137176,6 +137763,8 @@ wrld W ER1 L D
 wrld(2) D AH1 B AH0 L Y UW0 AA1 R EH1 L D IY1
 wrns R EH1 N Z
 wrns(2) D AH1 B AH0 L Y UW0 AA1 R EH1 N EH1 S
+wroclaw R AA1 K L AO2
+wroclaw(2) V R AA1 T S L AA0 F
 wronger R AO1 NG ER0
 wrongers R AO1 NG ER0 Z
 wrongers(2) R AA1 NG ER0 Z
@@ -137824,6 +138413,7 @@ yankton Y AE1 NG K T AH0 N
 yann Y AA1 N
 yann(2) Y AE1 N
 yanny Y AE1 N IY0
+yanomamo Y AA2 N OW0 M AA1 M OW0
 yanqui Y AE1 NG K IY0
 yanqui(2) Y AA1 NG K IY0
 yanquis Y AE1 NG K IY0 Z
@@ -138298,6 +138888,9 @@ yomps Y AA1 M P S
 yonai Y OW0 N AY1
 yonatan Y OW2 N AA0 T AA1 N
 yonatan(2) Y OW1 N AH0 T AH0 N
+yonce Y AA1 N S
+yonce(2) Y AA1 N S EY0
+yonce(3) Y AO2 N S EY1
 yond Y AA1 N D
 yonders Y AA1 N D ER0 Z
 yondr Y AA1 N D ER0
@@ -138449,6 +139042,8 @@ yttric IH1 T R IH0 K
 yuans Y UW0 AA1 N Z
 yuasa Y UW0 AA1 S AH0
 yuca Y UW1 K AH0
+yucatan Y UW1 K AH0 T AE2 N
+yucatan(2) Y UW2 K AH0 T AA1 N
 yucatec Y UW1 K AH0 T EH2 K
 yucateco Y UW2 K AH0 T EY1 K OW0
 yuccas Y AH1 K AH0 Z
@@ -139438,3 +140033,10 @@ zzz Z IY1 Z IY1 Z IY1
 zzzquil Z IY1 K W IH2 L
 zzzs Z IY1 Z
 zzzzz Z IY1 Z
+à AH0
+à(2) AA1
+ángel AA1 N HH EH0 L
+ça S AA1
+è EH1
+ève EH1 V
+éminence EY2 M IY0 N AA1 N S

@@ -4,6 +4,7 @@ import {
   rhymingPart, parseCmuDict, rhymingPartsOf, lastWordKey, setCmuDict, hasPronunciation, syllabify,
   soundsOf, stressedSoundsOf,
 } from '../../site/src/engine/phonetics.js';
+import { itemsOf, spacedReading } from '../../site/src/engine/phone-reading.js';
 
 test('rhymingPart returns from the last stressed vowel to the end, stress stripped and weak vowels reduced', () => {
   assert.equal(rhymingPart('K AE1 T'), 'AE T');
@@ -234,4 +235,98 @@ test('an inflection CMU lacks is read as its longest known stem plus the ending�
   assert.equal(said('bamboozling'), 'B AE M B UW Z AH L IH NG');
   assert.equal(soundsOf('frogz'), null);
   assert.equal(stressedSoundsOf('frogged'), null);
+});
+
+const CONTRACTIONS = [
+  'is IH1 Z', "i's AY1 Z", 'it IH1 T', 'well W EH1 L', "we'll W IY1 L", "don't D OW1 N T", "who'd HH UW1 D",
+  "dogs D AO1 G Z", "dogs' D AA1 G Z", "'n AH0 N", 'n EH1 N', 'em EH1 M', "'em AH0 M", 'im IH1 M', "i'm AY1 M", 'ill IH1 L', "i'll AY1 L",
+  'be B IY1', 'an AE1 N', 'ok OW2 K EY1', 'rock R AA1 K', 'roll R OW1 L',
+].join('\n');
+const phonesOf = word => soundsOf(word)?.map(s => s.phones.join(' '));
+
+test('a contraction and the plain word with its letters keep their own readings', () => {
+  setCmuDict(parseCmuDict(CONTRACTIONS));
+  assert.deepEqual(phonesOf('well'), ['W EH L']);
+  assert.deepEqual(phonesOf("we'll"), ['W IY L']);
+  assert.deepEqual(phonesOf('We’ll'), ['W IY L']);
+  assert.deepEqual(rhymingPartsOf('is'), ['IH Z']);
+  assert.deepEqual(rhymingPartsOf("dot the i's"), ['AY Z']);
+  assert.deepEqual(rhymingPartsOf("all is we'll", 'whole'), []);
+  assert.deepEqual(rhymingPartsOf("it is", 'whole'), ['IH T | IH Z']);
+});
+
+test('a contraction no plain word matches is found with or without its apostrophe', () => {
+  setCmuDict(parseCmuDict(CONTRACTIONS));
+  for (const word of ["don't", 'dont', 'DONT', 'don’t']) assert.deepEqual(phonesOf(word), ['D OW N T'], word);
+  assert.deepEqual(phonesOf("dogs'"), ['D AO G Z']);
+});
+
+test('quotes around a word don’t hide it', () => {
+  setCmuDict(parseCmuDict(CONTRACTIONS));
+  assert.deepEqual(phonesOf("'well'"), ['W EH L']);
+  assert.deepEqual(phonesOf("'n'"), ['AH N']);
+  assert.deepEqual(phonesOf('n'), ['EH N']);
+});
+
+test('an accented word is read by its plain letters', () => {
+  setCmuDict(parseCmuDict('cafe K AH0 F EY1\ncaf K AE1 F\njose HH OW2 Z EY1'));
+  assert.deepEqual(phonesOf('café'), ['K AH F EY']);
+  assert.deepEqual(rhymingPartsOf('Don José'), ['EY']);
+  assert.equal(lastWordKey('café'), 'CAFE');
+});
+
+test('an accented headword is read only for its own spelling', () => {
+  setCmuDict(parseCmuDict('pate P EY1 T'), parseCmuDict('pâté P AA0 T EY1\nl’étât L EY0 T AA1'));
+  assert.deepEqual(phonesOf('pate'), ['P EY T']);
+  for (const word of ['pâté', 'PÂTÉ', "'pâté'", 'pâté'.normalize('NFD')]) assert.deepEqual(phonesOf(word), ['P AA T EY'], word);
+  assert.deepEqual(phonesOf('paté'), ['P EY T']);
+  assert.deepEqual(phonesOf('l\'étât'), ['L EY T AA']);
+  assert.deepEqual(rhymingPartsOf('liver pâté'), ['EY']);
+  assert.deepEqual(itemsOf('Pâté', () => [], soundsOf).items[0].sounds[0].phones, ['P', 'AA', 'T', 'EY']);
+});
+
+test('THE is "thee" only before a vowel sound', () => {
+  setCmuDict(parseCmuDict([
+    'the DH AH0', 'the(2) DH IY0', 'apple AE1 P AH0 L', 'hour AW1 ER0', 'race R EY1 S',
+    'unit Y UW1 N IH0 T', 'herb ER1 B', 'herb(2) HH ER1 B',
+  ].join('\n')));
+  const spoken = text => itemsOf(text, () => [], soundsOf).items[0].sounds.map(s => s.phones.at(-1));
+  assert.deepEqual(spoken('the race'), ['AH']);
+  assert.deepEqual(spoken('the unit'), ['AH']);
+  assert.deepEqual(spoken('the apple'), ['AH', 'IY']);
+  assert.deepEqual(spoken('the hour'), ['AH', 'IY']);
+  assert.deepEqual(spoken('the herb'), ['AH', 'IY']);
+  assert.deepEqual(spoken('the'), ['AH', 'IY']);
+  assert.deepEqual(spoken('the zyzzyx'), ['AH', 'IY']);
+  assert.deepEqual(rhymingPartsOf('the race', 'whole'), ['AX | EY S']);
+  assert.equal(rhymingPartsOf('the apple', 'whole').length, 2);
+});
+
+test('a dictionary listing only "thee" still reads THE before a consonant', () => {
+  setCmuDict({ THE: ['DH IY0'], RACE: ['R EY1 S'] });
+  assert.deepEqual(rhymingPartsOf('the race', 'whole'), ['IY | EY S']);
+});
+
+test('run-together letters are read with the apostrophes they lost', () => {
+  setCmuDict(parseCmuDict(CONTRACTIONS));
+  const read = (...parts) => itemsOf(parts.join(''), () => [parts], soundsOf).items
+    .map(it => it.sounds.map(s => s.phones.join(' ')).join(' / '));
+  assert.deepEqual(read('im', 'ok'), ['AY M', 'OW K EY']);
+  assert.deepEqual(read('rock', 'em'), ['R AA K', 'AH M']);
+  assert.deepEqual(read('em', 'an'), ['EH M', 'AE N']);
+  assert.deepEqual(read('it', 'is', 'well'), ['IH T', 'IH Z', 'W EH L']);
+});
+
+test('run-together words that could be contractions are read both ways, except at the end', () => {
+  setCmuDict(parseCmuDict(CONTRACTIONS));
+  const read = (...parts) => itemsOf(parts.join(''), () => [parts], soundsOf).items
+    .map(it => it.sounds.map(s => s.phones.join(' ')).join(' / '));
+  assert.deepEqual(read('ill', 'be'), ['AY L / IH L', 'B IY']);
+  assert.deepEqual(read('it', 'ill', 'be'), ['IH T', 'AY L / IH L', 'B IY']);
+  assert.deepEqual(read('an', 'ill'), ['AE N', 'IH L']);
+  assert.deepEqual(read('well', 'be'), ['W IY L / W EH L', 'B IY']);
+  assert.deepEqual(read('be', 'well'), ['B IY', 'W EH L']);
+  const spaced = spacedReading('illbe', { guess: () => ['ill', 'be'] });
+  assert.deepEqual(rhymingPartsOf(spaced, 'whole'), ['AY L | IY', 'IH L | IY']);
+  assert.equal(lastWordKey('i`ll'), 'ILL');
 });
