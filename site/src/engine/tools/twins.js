@@ -201,7 +201,7 @@ const LEVELS = [0.07, 0.14, 0.2, 0.25, 0.3, 0.35, 0.38];
 const similarityLevel = loose => (loose == null ? 0 : 8 - LEVELS.filter(t => loose >= t).length);
 
 export default {
-  name: 'Twins', icon: '👯', category: 'lookalikes',
+  name: 'Twins', icon: '👯', category: 'lookalikes', released: '2026-11-26',
   desc: 'Curiously similar entries',
   details: 'Mixes many tricks into one: sound-alikes, swaps, spoonerisms, rhymes and more. Built for exploring, not for finding something you already have in mind. Press 🎲 and let fate pick an entry.',
   keywords: 'similar lookalike near almost confuse',

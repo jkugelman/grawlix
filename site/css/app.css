@@ -1310,6 +1310,8 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 
 :is(.tool-bar-open, .tool-bar-favorite, .tool-index) .tool-row-name { font-size: inherit; font-weight: inherit; color: inherit; }
 .tool-name.selected .tool-row-icon { color: inherit; }
+.tool-name > .tool-label { min-width: 0; }
+.tool-name .tool-row-name { overflow: hidden; text-overflow: ellipsis; }
 .tool-index { width: calc(100% - 16px); max-height: max(var(--popover-room, 65dvh), min(240px, 100dvh - 60px)); padding: 12px 20px 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain; }
 .tool-index-find { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--muted); }
 .tool-index-find > .clearable-input { width: min(430px, 100%); }
@@ -1323,6 +1325,9 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .tool-name { scroll-margin: 12px; justify-content: flex-start; width: calc(100% + 6px); min-height: 25px; margin-left: -6px; padding: 2px 6px; gap: 6px; border: none; border-radius: 5px; background: none; font-weight: 500; white-space: nowrap; }
 .tool-name.selected, .tool-name.selected:hover:not(:disabled) { background: var(--accent); color: white; }
 .tool-name.selected .tool-star { color: var(--star-on-accent); }
+.tool-name :is(.tool-row-icon, .tool-new, .tool-star) { flex: none; }
+.tool-new { padding: 1px 5px; border-radius: 8px; background: var(--accent); color: white; font-size: 10px; font-weight: 700; line-height: 1.3; }
+.tool-name.selected .tool-new { background: white; color: var(--accent); }
 .tool-index-list.searching .tool-name:not(.hit), .tool-index-list.searching section:not(.hit) .tool-index-heading { opacity: 0.3; }
 
 /* What a tool does, with its buttons: the index's card and the hover card. */

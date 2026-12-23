@@ -13,7 +13,7 @@ function build(params, spacing) {
 }
 
 export default {
-  name: 'Hidden anagram', icon: '🫥', category: 'hidden',
+  name: 'Hidden anagram', icon: '🫥', category: 'hidden', released: '2026-07-06',
   desc: 'Anagrams hidden inside longer words',
   details: 'Finds your letters in a solid run, in any order. Tick Spans words to require the run to cross a word break.',
   keywords: 'contains scrambled inside',

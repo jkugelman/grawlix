@@ -3,7 +3,7 @@
 import { reverseString } from './shared.js';
 
 export default {
-  name: 'Semordnilap', icon: '⬅️', category: 'curiosities',
+  name: 'Semordnilap', icon: '⬅️', category: 'curiosities', released: '2026-05-14',
   desc: 'Reverse to get a different word',
   details: 'Every row pairs an entry with its reversal.',
   keywords: 'reverse backwards mirror flip',

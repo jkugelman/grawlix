@@ -3,7 +3,7 @@
 import { makeSoundSkeletonTool } from './sound_skeleton.js';
 
 export default makeSoundSkeletonTool({
-  name: 'Consonance', icon: '👅',
+  name: 'Consonance', icon: '👅', released: '2026-12-23',
   desc: 'Same consonant sounds in order',
   keywords: 'poem phonetic pronunciation',
   examples: [

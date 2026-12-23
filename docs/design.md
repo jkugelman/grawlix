@@ -176,7 +176,7 @@ Chaining extensions and other planned tool work are tracked in [`planned/tools.m
 Tool output lands in the entries table (§ Entries table) as **chain rows** ([`pipeline.md`](pipeline.md) § *The chain-row model*) — or, with a group tool in the stack, as **group rows** ([`pipeline.md`](pipeline.md) § *The group-row model*).
 
 **Single catalog drives every surface.**
-Each tool is one record in `TOOLS` (`name`, `icon`, `category`, `desc`, optional `shortName`, `details`, `keywords`, `examples`, `params`, `kind`, `input`, `output`, a `run` for filter/transform tools or a `group` for group tools, optional `glyph` / `findReplace` / `replaceName` / `prepare`); categories come in the order of a parallel `TOOL_CATEGORIES` list, and each category's tools in the order of `TOOLS`.
+Each tool is one record in `TOOLS` (`name`, `icon`, `category`, `released`, `desc`, optional `shortName`, `details`, `keywords`, `examples`, `params`, `kind`, `input`, `output`, a `run` for filter/transform tools or a `group` for group tools, optional `glyph` / `findReplace` / `replaceName` / `prepare`); categories come in the order of a parallel `TOOL_CATEGORIES` list, and each category's tools in the order of `TOOLS`.
 `details` is HTML, for code and inline icons.
 Index names, favorites, stack-row labels, and the search bar's `Search` label all render the inline icon-and-name pair through the shared `buildToolLabelHTML` helper.
 Adding a tool means adding one entry — every surface that names tools picks it up — and the helper guarantees the icon-and-name pair looks identical wherever it appears.
@@ -341,6 +341,11 @@ The seen set is the `seenTools` localStorage key, a list of tool slugs ([`data/n
 A first boot seeds the key: a brand-new visitor with the whole catalog, so nothing is revealed, and a returning visitor from before the reveal shipped (one with the `returningVisitor` key) with `RETURNING_BASELINE`.
 That baseline is a frozen, hand-written slug list — the catalog as of the release before the reveal — not `Object.keys(TOOLS)`, which would fold every tool added since into the baseline and never reveal it.
 So adding a slug to `RETURNING_BASELINE` hides that tool from those visitors, and renaming a tool's slug reveals it again to everyone, since the old slug in each seen list no longer matches.
+
+**New tools wear a badge in the index.**
+A **New** badge follows a tool's name for a month after its `released` date, by the visitor's calendar.
+Any tool the reveal shows wears one too, however old, until the page is reloaded, so someone back after many months can find what just flew out of the chest.
+`isNewTool` ([`data/new-tools.js`](../site/src/data/new-tools.js)) decides, and the index asks it each time it opens, since the reveal runs after the index is built.
 
 **How a stack runs** — the executor, the chain-row and group-row models, the length filter, inversion, the cooperative runtime and streaming, sort axes, and highlights — has its own doc, [`pipeline.md`](pipeline.md).
 The sections below cover the individual tools whose design needs more than their catalog entry in [`tools.md`](tools.md).

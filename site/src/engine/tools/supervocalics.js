@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Supervocalics', icon: '🌈', category: 'curiosities',
+  name: 'Supervocalics', icon: '🌈', category: 'curiosities', released: '2026-05-22',
   desc: 'Each of A E I O U exactly once',
   details: 'Tick And Y to ask for Y as well.',
   keywords: 'vowels aeiou all five',

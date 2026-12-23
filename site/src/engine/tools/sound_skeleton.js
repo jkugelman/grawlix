@@ -5,10 +5,10 @@ import { SPACING_PASS } from '../space-out.js';
 import { spacedReading, typedReading } from '../phone-reading.js';
 import { phoneticSpacing } from './shared.js';
 
-export function makeSoundSkeletonTool({ name, icon, desc, keywords, examples, kind, column }) {
+export function makeSoundSkeletonTool({ name, icon, released, desc, keywords, examples, kind, column }) {
   const keysOf = (text, mode) => soundSkeletonsOf(text, kind, mode);
   return {
-    name, icon, category: 'phonetics', desc, keywords, examples,
+    name, icon, category: 'phonetics', released, desc, keywords, examples,
     details: 'Compares sounds, not spelling. Strict and Loose set how closely they have to match.',
     assets: ['cmudict', 'cmuSupplement', 'unigrams'],
     passes: [SPACING_PASS],

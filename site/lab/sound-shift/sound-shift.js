@@ -320,7 +320,7 @@ function partnersForSound(pairs, sound) {
 }
 
 export default {
-  name: 'Sound shift', icon: '🎶', category: 'lab',
+  name: 'Sound shift', icon: '🎶', category: 'lab', released: '2026-11-26',
   desc: 'Move one sound to a new spot',
   examples: [{ in: 'friar tuck', out: ['fire truck'] }],
   assets: ['cmudict', 'cmuSupplement', 'unigrams'],

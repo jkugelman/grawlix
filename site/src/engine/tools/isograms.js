@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Isograms', icon: '1️⃣', category: 'curiosities',
+  name: 'Isograms', icon: '1️⃣', category: 'curiosities', released: '2026-05-22',
   desc: 'No repeated letters',
   details: 'Sort by length to see the showpieces.',
   keywords: 'unique distinct letters once heterogram',

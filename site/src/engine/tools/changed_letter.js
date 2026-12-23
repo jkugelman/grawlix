@@ -13,7 +13,7 @@ function changedAt(entry, word, start) {
 }
 
 export default {
-  name: 'Changed letter', shortName: 'Changed', icon: '🦎', category: 'hidden',
+  name: 'Changed letter', shortName: 'Changed', icon: '🦎', category: 'hidden', released: '2026-12-23',
   desc: 'Words containing the input with one letter changed',
   details: 'Fill in Letters to allow only certain new letters, such as a meta answer you want to spell.',
   keywords: 'substitute substitution replace swap different wrong misspelled typo contains',

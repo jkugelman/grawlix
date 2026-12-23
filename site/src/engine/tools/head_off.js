@@ -3,7 +3,7 @@
 import { makeAffixTool } from './affix.js';
 
 export default makeAffixTool({
-  name: 'Head off', icon: '🍈', category: 'transforms',
+  name: 'Head off', icon: '🍈', category: 'transforms', released: '2026-05-14',
   desc: 'Remove letters from the front',
   details: 'Give a prefix, or <code>???</code> for any three letters. Flip it to Head on to add letters.',
   keywords: 'behead prefix first remove start front',

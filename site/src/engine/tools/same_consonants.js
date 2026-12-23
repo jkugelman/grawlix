@@ -6,7 +6,7 @@ const NON_CONSONANT = new RegExp(`[^${CONSONANTS}]`, 'g');
 export const consonantSkeleton = s => (s || '').replace(NON_CONSONANT, '');
 
 export default {
-  name: 'Same consonants', icon: '🅱️', category: 'lookalikes',
+  name: 'Same consonants', icon: '🅱️', category: 'lookalikes', released: '2026-05-23',
   desc: 'Same consonants in order; vowels may differ',
   keywords: 'consonantcy skeleton vowels',
   examples: [

@@ -3,7 +3,7 @@
 import { reverseString } from './shared.js';
 
 export default {
-  name: 'Palindromes', icon: '🪞', category: 'curiosities',
+  name: 'Palindromes', icon: '🪞', category: 'curiosities', released: '2026-05-19',
   desc: 'Read the same forwards and back',
   details: "Spaces and punctuation don't count.",
   keywords: 'mirror reverse backwards symmetric',

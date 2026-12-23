@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Kangaroos', icon: '🦘', category: 'hidden',
+  name: 'Kangaroos', icon: '🦘', category: 'hidden', released: '2026-05-25',
   desc: 'Words containing the input spread out',
   details: 'Your letters appear in order with other letters between them.',
   keywords: 'contains subsequence scattered joey',

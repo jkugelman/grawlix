@@ -8,6 +8,7 @@ import { TOOLS, TOOL_CATEGORIES } from '../engine/tools.js';
 import { renderExample, exampleArrow } from '../engine/tool-examples.js';
 import { findTools } from '../engine/tool-finder.js';
 import { favoriteTools, toggleFavorite } from '../data/favorites.js';
+import { isNewTool } from '../data/new-tools.js';
 import { buildMenuCaretHTML, buildClearableInputHTML, syncClearButton, openMenu, closeMenus, isMenuOpen } from './components.js';
 import { ToolStack, buildToolLabelHTML, allModeTooltip } from './tool-stack.js';
 
@@ -64,7 +65,7 @@ function buildListHTML(favorites) {
     const slugs = Object.keys(TOOLS).filter(slug => TOOLS[slug].category === cat.id);
     if (!slugs.length) return '';
     const names = slugs.map(slug => `<button type="button" class="tool-name" id="tool-name-${esc(slug)}" role="option" aria-selected="false" tabindex="-1" data-tool="${esc(slug)}">
-        ${buildToolLabelHTML(TOOLS[slug])}${favorites.includes(slug) ? '<span class="tool-star" role="img" aria-label="favorite">★</span>' : ''}
+        ${buildToolLabelHTML(TOOLS[slug])}${isNewTool(slug) ? '<span class="tool-new">New</span>' : ''}${favorites.includes(slug) ? '<span class="tool-star" role="img" aria-label="favorite">★</span>' : ''}
       </button>`).join('');
     return `<section role="group" aria-label="${esc(cat.label)}"><div class="tool-index-heading" aria-hidden="true">${esc(cat.label)}</div>${names}</section>`;
   }).join('');
@@ -153,6 +154,7 @@ export const ToolIndex = (() => {
       anchor: bar, align: 'left', stayOpen: true, ...(onPhone() && { offset: 0, margin: 0 }),
       onClose: () => { if (panel.contains(document.activeElement)) openBtn.focus({ preventScroll: true }); },
     });
+    list.innerHTML = buildListHTML(favoriteTools());   // which tools are new changes after mount
     findInput.value = '';
     syncClearButton(findInput);
     applyFind();

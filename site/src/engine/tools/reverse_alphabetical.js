@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Reverse alphabetical', icon: '📉', category: 'curiosities',
+  name: 'Reverse alphabetical', icon: '📉', category: 'curiosities', released: '2026-05-22',
   desc: 'Letters in reverse alphabetical order',
   details: 'Repeated letters are fine.',
   keywords: 'sorted descending backwards order',

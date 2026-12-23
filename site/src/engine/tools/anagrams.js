@@ -3,7 +3,7 @@
 import { sortLetters } from './shared.js';
 
 export default {
-  name: 'Anagrams', icon: '🔀', category: 'letters',
+  name: 'Anagrams', icon: '🔀', category: 'letters', released: '2026-05-13',
   desc: 'Same letters, rearranged',
   details: 'Uses every letter exactly once. Show all sorts the whole wordlist into anagram sets.',
   keywords: 'rearrange scramble mix jumble letters',

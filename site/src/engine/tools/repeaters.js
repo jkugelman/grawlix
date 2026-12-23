@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Repeaters', icon: '🔂', category: 'curiosities',
+  name: 'Repeaters', icon: '🔂', category: 'curiosities', released: '2026-05-25',
   desc: 'Left and right halves are the same',
   details: 'The halves split by letter count, so the break can fall mid-word.',
   keywords: 'tautonym double twice halves',

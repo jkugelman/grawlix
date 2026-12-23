@@ -10,7 +10,7 @@ function interruptedAt(entry, word, start) {
 }
 
 export default {
-  name: 'Interrupting letter', shortName: 'Interrupting', icon: '🐮', category: 'hidden',
+  name: 'Interrupting letter', shortName: 'Interrupting', icon: '🐮', category: 'hidden', released: '2026-12-23',
   desc: 'Words containing the input with one extra letter inside it',
   details: 'Fill in Letters to allow only certain interruptions, such as a meta answer you want to spell.',
   keywords: 'interrupted insert inserted added extra split contains',

@@ -14,7 +14,7 @@ import { parseRanges } from '../engine/range.js';
 import { isLiteralQuery } from '../engine/search.js';
 import { TOOLS } from '../engine/tools.js';
 import { isReplacing } from '../engine/tools/shared.js';
-import { pendingNewTools, markToolsSeen } from '../data/new-tools.js';
+import { pendingNewTools, markToolsRevealed } from '../data/new-tools.js';
 import { NewToolsReveal } from '../ui/new-tools-reveal.js';
 import {
   sources$, state, wrapWordlist, newDbKey, getEditsWordlist, setResultsStale,
@@ -258,7 +258,7 @@ export async function init() {
   const newToolSlugs = pendingNewTools(isReturning);
   const revealNewTools = () => {
     if (!newToolSlugs.length) return;
-    markToolsSeen(newToolSlugs);
+    markToolsRevealed(newToolSlugs);
     NewToolsReveal.show(newToolSlugs.map(k => [k, TOOLS[k]]));
   };
 

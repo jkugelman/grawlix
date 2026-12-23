@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { TOOLS } from '../../site/src/engine/tools.js';
 import { RETURNING_BASELINE } from '../../site/src/data/new-tools.js';
-import { stubPublisherFetches } from './helpers.js';
+import { stubPublisherFetches, gotoApp, openToolIndex } from './helpers.js';
 
 const ALL_SLUGS = Object.keys(TOOLS);
 // Derived, not hardcoded, so registering a new tool extends this expectation
@@ -83,4 +83,31 @@ test('the dismiss button closes it and restores scrolling', async ({ page }) => 
   await page.locator('.nt-dismiss').click();
   await expect(page.locator('.nt-overlay.show')).toHaveCount(0);
   await expect(page.locator('html.nt-scroll-lock')).toHaveCount(0);
+});
+
+const badged = page => page.locator('.tool-name:has(.tool-new)').evaluateAll(bs => bs.map(b => b.dataset.tool));
+
+test('the index badges a tool for a month after its release', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 25));
+  await gotoApp(page);
+  await openToolIndex(page);
+  expect(new Set(await badged(page))).toEqual(new Set(ALL_SLUGS.filter(s => TOOLS[s].released > '2026-11-25')));
+});
+
+test('a revealed tool is badged however old it is, until the next page load', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2100, 0, 1));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(seen => {
+    localStorage.setItem('grawlix_returningVisitor', '1');
+    if (!localStorage.getItem('grawlix_seenTools')) localStorage.setItem('grawlix_seenTools', JSON.stringify(seen));
+  }, ALL_SLUGS.filter(s => s !== 'rebus' && s !== 'anagrams'));
+  await page.goto('/');
+  await page.locator('.nt-dismiss.show').click();
+  await openToolIndex(page);
+  expect(await badged(page)).toEqual(['anagrams', 'rebus']);
+
+  await page.reload();
+  await page.evaluate(() => window.__grawlixTest.whenReady());
+  await openToolIndex(page);
+  expect(await badged(page)).toEqual([]);
 });

@@ -23,7 +23,7 @@ const prepareFilter = (params, ctx) =>
   ({ target: params.word, spacing: spacingReader(ctx) });
 
 export default {
-  name: 'Initialisms', icon: '🔠', category: 'phrases',
+  name: 'Initialisms', icon: '🔠', category: 'phrases', released: '2026-05-28',
   desc: 'Starting letters spell a word',
   details: 'Reads the first letter of each word. Show all groups every phrase by its initials.',
   keywords: 'acronym first letters initials abbreviation',

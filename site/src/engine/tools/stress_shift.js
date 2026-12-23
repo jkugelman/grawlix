@@ -268,7 +268,7 @@ function shows(show, a, b) {
 }
 
 export default {
-  name: 'Stress shift', icon: '😅', category: 'phonetics',
+  name: 'Stress shift', icon: '😅', category: 'phonetics', released: '2026-10-12',
   desc: 'Same sounds, stress on another syllable',
   details: 'It sweeps the list for groups that sound alike apart from where the stress falls.',
   keywords: 'heteronym accent syllable pronunciation homophone',

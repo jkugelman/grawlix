@@ -40,7 +40,7 @@ function matchSpans(globalRe, text) {
 }
 
 export default {
-  name: 'Rebus', icon: '🚌', category: 'transforms',
+  name: 'Rebus', icon: '🚌', category: 'transforms', released: '2026-06-15',
   desc: 'Squeeze a letter string into one rebus cell',
   details: 'Give a string and a symbol. Add more pairs to swap several strings at once.',
   keywords: 'symbol square circled cram',

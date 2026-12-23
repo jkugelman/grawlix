@@ -75,5 +75,6 @@ Each shipped tool's full examples are in its own file, in the markup [`engine/to
 |   | Thesaurus | 🧠 Synonym kangaroo | Kangaroo whose joey is a synonym | TBD |
 
 **Adding or renaming a tool.**
+Give a new tool a `released` date, `YYYY-MM-DD`, the day it goes live; the index badges it as new for a month from then.
 A new tool is revealed to every existing visitor on their next boot; never add its slug to `RETURNING_BASELINE`, which would hide it from visitors who predate the reveal ([`design.md`](design.md) § *The new-tools reveal*).
 Renaming a slug reveals the tool again to everyone and breaks shared links that use it ([`design.md`](design.md) § *Stable links*).

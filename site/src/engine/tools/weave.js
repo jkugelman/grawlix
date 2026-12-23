@@ -127,7 +127,7 @@ export function findWeaves(word, index, search, fixed = null, minRuns = DEFAULT_
 // ─── Tool ────────────────────────────────────────────────────────────────────
 
 export default {
-  name: 'Weave', icon: '🧬', category: 'hidden',
+  name: 'Weave', icon: '🧬', category: 'hidden', released: '2026-08-03',
   desc: 'Two entries interwoven, each keeping its letter order',
   details: 'Finds a partner for your entry so that the two shuffle together, in order, into a third.',
   keywords: 'interleave combine two shuffle zip',

@@ -6,7 +6,7 @@ import { spacedReading, typedReading } from '../phone-reading.js';
 import { phoneticSpacing } from './shared.js';
 
 export default {
-  name: 'Rhymes', icon: '🎵', category: 'phonetics',
+  name: 'Rhymes', icon: '🎵', category: 'phonetics', released: '2026-06-16',
   desc: 'Rhyming words and phrases',
   details: 'Compares sounds, not spelling. Whole, Strict and Loose set how much has to match.',
   keywords: 'sound poem ending phonetic',

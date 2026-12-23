@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Scrabble', icon: '🧱', category: 'letters',
+  name: 'Scrabble', icon: '🧱', category: 'letters', released: '2026-05-23',
   desc: 'Can be spelled with the given tiles',
   details: 'Each letter you type is one tile, used at most once.',
   keywords: 'tiles rack subset spell words with friends',

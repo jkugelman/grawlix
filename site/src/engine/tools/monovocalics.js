@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Monovocalics', icon: '👩‍🎤', category: 'curiosities',
+  name: 'Monovocalics', icon: '👩‍🎤', category: 'curiosities', released: '2026-05-22',
   desc: 'Only one distinct vowel',
   keywords: 'vowels single univocalic',
   examples: [

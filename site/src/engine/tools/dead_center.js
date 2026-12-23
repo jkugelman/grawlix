@@ -14,7 +14,7 @@ export function centeredCores(s) {
 }
 
 export default {
-  name: 'Dead center', icon: '🎯', category: 'hidden',
+  name: 'Dead center', icon: '🎯', category: 'hidden', released: '2026-06-30',
   desc: 'Input sits at the exact center of a longer word',
   details: 'The same number of letters on each side of your word.',
   keywords: 'middle heart core',

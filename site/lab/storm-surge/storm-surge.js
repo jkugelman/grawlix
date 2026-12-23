@@ -135,7 +135,7 @@ export function findClues(entry, t, sources, fits) {
 export { parseThesaurus };
 
 export default {
-  name: 'Storm surge', icon: '🌊', category: 'lab',
+  name: 'Storm surge', icon: '🌊', category: 'lab', released: '2026-11-26',
   desc: 'X OR Y Z, where filling a clue’s blank with X or Y gives two synonyms of Z',
   examples: [{ in: 'storm surge', out: ['boost / boom = surge'] }],
   params: [

@@ -3,7 +3,7 @@
 import { makeAffixTool } from './affix.js';
 
 export default makeAffixTool({
-  name: 'Back off', icon: '🍑', category: 'transforms',
+  name: 'Back off', icon: '🍑', category: 'transforms', released: '2026-05-14',
   desc: 'Remove letters from the back',
   details: 'Give a suffix, or <code>???</code> for any three letters. Flip it to Back on to add letters.',
   keywords: 'curtail suffix last remove end back',

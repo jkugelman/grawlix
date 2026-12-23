@@ -1,7 +1,7 @@
 'use strict';
 
 import { TOOLS } from '../engine/tools.js';
-import { unseenToolSlugs } from '../engine/new-tools.js';
+import { isRecentRelease, unseenToolSlugs } from '../engine/new-tools.js';
 import { lsLoadArray, lsSave } from './storage.js';
 
 const KEY = 'seenTools';
@@ -31,7 +31,12 @@ export function pendingNewTools(isReturning) {
   return unseenToolSlugs(all, seen);
 }
 
-export function markToolsSeen(slugs) {
+const revealedThisLoad = new Set();
+
+export const isNewTool = slug => revealedThisLoad.has(slug) || isRecentRelease(TOOLS[slug].released);
+
+export function markToolsRevealed(slugs) {
+  for (const slug of slugs) revealedThisLoad.add(slug);
   const seen = lsLoadArray(KEY) ?? [];
   lsSave(KEY, JSON.stringify([...new Set([...seen, ...slugs])]));
 }

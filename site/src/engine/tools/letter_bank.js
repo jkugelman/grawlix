@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Letter bank', icon: '🏦', category: 'letters',
+  name: 'Letter bank', icon: '🏦', category: 'letters', released: '2026-05-23',
   desc: 'Only the given letters, each at least once',
   details: 'Every letter you give must appear, and any of them can repeat. No other letters are allowed.',
   keywords: 'repeat letters bank reuse',

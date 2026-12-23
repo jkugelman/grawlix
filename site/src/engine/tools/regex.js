@@ -37,7 +37,7 @@ function build(params, spacing) {
 }
 
 export default {
-  name: 'Regex', icon: '🔮', category: 'patterns',
+  name: 'Regex', icon: '🔮', category: 'patterns', released: '2026-05-18',
   desc: 'Search (and replace) with regular expressions',
   details: 'For when wildcards run out. Any JavaScript regular expression works, and the replace box accepts <code>$1</code>-style references.',
   keywords: 'regular expression pattern advanced',

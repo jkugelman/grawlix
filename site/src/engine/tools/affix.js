@@ -15,10 +15,10 @@ function push(map, key, val) {
   if (arr) arr.push(val); else map.set(key, [val]);
 }
 
-export function makeAffixTool({ name, icon, reverseName, reverseSlug, category, desc, details, keywords, examples, side }) {
+export function makeAffixTool({ name, icon, reverseName, reverseSlug, category, released, desc, details, keywords, examples, side }) {
   const front = side === 'front';
   return {
-    name, icon, category, desc, details, keywords, examples, reverseName, reverseSlug,
+    name, icon, category, released, desc, details, keywords, examples, reverseName, reverseSlug,
     params: [{ key: 'pattern', placeholder: 'letters or ???', help: SEARCH_HELP }],
     kind: 'transform', reversible: true,
     input: 'highlight', output: 'plain',   // forward = cut (marks removed span); reversed() flips to grow

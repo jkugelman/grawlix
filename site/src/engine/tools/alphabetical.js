@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Alphabetical', icon: '📈', category: 'curiosities',
+  name: 'Alphabetical', icon: '📈', category: 'curiosities', released: '2026-05-22',
   desc: 'Letters in alphabetical order',
   details: 'Repeated letters are fine.',
   keywords: 'sorted order abecedarian ascending',

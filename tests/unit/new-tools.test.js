@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lootRowSizes, unseenToolSlugs } from '../../site/src/engine/new-tools.js';
+import { isRecentRelease, lootRowSizes, unseenToolSlugs } from '../../site/src/engine/new-tools.js';
 import { TOOLS } from '../../site/src/engine/tools.js';
 import { RETURNING_BASELINE } from '../../site/src/data/new-tools.js';
 
@@ -46,6 +46,23 @@ test('lootRowSizes invariants for fit 1..6, counts 1..10', () => {
 
 test('lootRowSizes zero yields no rows', () => {
   assert.deepStrictEqual(lootRowSizes(0, 4), []);
+});
+
+test('every tool has a real release date', () => {
+  for (const [slug, { released }] of Object.entries(TOOLS)) {
+    assert.match(released ?? '', /^\d{4}-\d\d-\d\d$/, slug);
+    assert.equal(new Date(`${released}T00:00Z`).toISOString().slice(0, 10), released, slug);
+  }
+});
+
+test('isRecentRelease lasts one calendar month, across a year end', () => {
+  assert.equal(isRecentRelease('2026-12-23', new Date(2026, 11, 23)), true);
+  assert.equal(isRecentRelease('2026-12-23', new Date(2027, 0, 22, 23, 59)), true);
+  assert.equal(isRecentRelease('2026-12-23', new Date(2027, 0, 23)), false);
+});
+
+test('isRecentRelease: an undated tool is not new', () => {
+  assert.equal(isRecentRelease(undefined), false);
 });
 
 const CATALOG = ['anagrams', 'rhymes', 'rebus', 'caesar', 'cryptogram'];

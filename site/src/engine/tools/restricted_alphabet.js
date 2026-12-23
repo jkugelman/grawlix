@@ -1,7 +1,7 @@
 'use strict';
 
 export default {
-  name: 'Restricted alphabet', icon: '🔡', category: 'letters',
+  name: 'Restricted alphabet', icon: '🔡', category: 'letters', released: '2026-05-23',
   desc: 'Uses only the given letters',
   details: "Like Letter bank, but you needn't use every letter. Good for mini themes such as entries made only of musical notes.",
   keywords: 'limited subset letters only',

@@ -16,7 +16,7 @@ export function configureUmiaq({ maxResults } = {}) {
 }
 
 export default {
-  name: 'Umiaq', icon: '🛶', category: 'patterns',
+  name: 'Umiaq', icon: '🛶', category: 'patterns', released: '2026-06-29',
   desc: 'Advanced search with variables and constraints',
   details: 'Capital letters stand for any run of letters, and the same capital always stands for the same run. A semicolon searches for two entries that share their variables.',
   keywords: 'variables qat pairs swap constraints equation',

@@ -13,7 +13,7 @@ async function ensureCorpus() {
 }
 
 export default {
-  name: 'Space out', icon: '🌌', category: 'phrases',
+  name: 'Space out', icon: '🌌', category: 'phrases', released: '2026-05-25',
   desc: 'Guess at where spaces go in multi-word entries',
   details: 'One, Few and Many set how many readings each entry gets.',
   keywords: 'spaces split segment words run together',

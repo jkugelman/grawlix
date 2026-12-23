@@ -30,7 +30,7 @@ function pluralWordEnds(wlEntry, spacing) {
 }
 
 export default {
-  name: 'Optional letters', icon: '🎈', category: 'transforms',
+  name: 'Optional letters', icon: '🎈', category: 'transforms', released: '2026-08-02',
   desc: 'Letters that can be dropped to leave another entry',
   details: 'It finds entries that stay entries when a letter goes missing.',
   keywords: 'drop delete parentheses schrodinger',

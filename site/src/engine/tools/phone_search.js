@@ -289,7 +289,7 @@ function runReplace(display, prepared) {
 const build = (params, spacing) => ({ query: queryOf(params.entry || '', spacing), mode: matchModeOf(params), spacing });
 
 export default {
-  name: 'Phone search', icon: '📱', category: 'phonetics',
+  name: 'Phone search', icon: '📱', category: 'phonetics', released: '2026-09-30',
   desc: 'Search (and replace) by sound',
   details: 'Type a word and find entries that contain its sound, however they spell it.',
   keywords: 'sound phonetic pronunciation homophone audio',

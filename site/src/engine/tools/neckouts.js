@@ -3,7 +3,7 @@
 import { sortLetters } from './shared.js';
 
 export default {
-  name: 'Neckouts', icon: '🦒', category: 'curiosities',
+  name: 'Neckouts', icon: '🦒', category: 'curiosities', released: '2026-05-25',
   desc: 'Left and right halves are anagrams',
   keywords: 'anagram halves balanced',
   examples: [

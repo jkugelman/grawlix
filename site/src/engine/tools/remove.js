@@ -32,7 +32,7 @@ function push(map, key, val) {
 }
 
 export default {
-  name: 'Remove string', icon: '✂️', category: 'transforms',
+  name: 'Remove string', icon: '✂️', category: 'transforms', released: '2026-08-02',
   desc: 'Remove a string from anywhere in an entry',
   details: 'Takes out every occurrence, or one at a time. Flip it to Add string to go the other way.',
   keywords: 'delete drop cut take out add string',
