@@ -35,7 +35,7 @@ Each shipped tool's full examples are in its own file, in the markup [`engine/to
 | ✓ | Hidden words | 🫥 Hidden anagram | Anagrams hidden inside longer words | inside → windiest |
 | ✓ | Hidden words | 🦘 Kangaroos | Words containing the input spread out | kanga → milk and sugar |
 | ✓ | Hidden words | 🍼 Joeys | Words contained in the input spread out | major key → joey |
-| ✓ | Hidden words | 📚 Bookends | Word split across both ends | book → Babadook |
+| ✓ | Hidden words | 📖 Bookends | Word split across both ends | book → Babadook |
 | ✓ | Hidden words | 🎯 Dead center | Input sits at the exact center of a longer word | dead → Maude Adams |
 | ✓ | Hidden words | 🐮 Interrupting letter | Words containing the input with one extra letter inside it | pig → Olympic gold |
 | ✓ | Hidden words | 🦎 Changed letter | Words containing the input with one letter changed | texas → not exactly |
@@ -69,7 +69,7 @@ Each shipped tool's full examples are in its own file, in the markup [`engine/to
 | ✓ | Curiosities | 📉 Reverse alphabetical | Letters in reverse alphabetical order | spoofed |
 |   | Thesaurus | 🤝 Synonyms | Words with similar meaning to a target | TBD |
 |   | Thesaurus | ⚔️ Antonyms | Words opposite in meaning | TBD |
-|   | Thesaurus | 📚 Category | Words in the same semantic category | TBD |
+|   | Thesaurus | 🗂️ Category | Words in the same semantic category | TBD |
 |   | Thesaurus | 🧠 Synonym kangaroo | Kangaroo whose joey is a synonym | TBD |
 
 **Adding or renaming a tool.**

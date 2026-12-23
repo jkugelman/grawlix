@@ -14,7 +14,7 @@ export function bookendSplits(entry, word) {
 }
 
 export default {
-  name: 'Bookends', icon: '📚', category: 'hidden',
+  name: 'Bookends', icon: '📖', category: 'hidden',
   desc: 'Word split across both ends',
   details: 'The first part of your word opens the entry and the rest closes it.',
   keywords: 'split outside edges ends wrap',

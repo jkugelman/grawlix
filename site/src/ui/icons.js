@@ -50,4 +50,4 @@ export function getWordlistIcon(wordlist) {
 }
 
 let _mergedIcon = null;
-export function getMergedIcon() { return _mergedIcon ??= buildEmojiIconHTML('⭐'); }
+export function getMergedIcon() { return _mergedIcon ??= buildEmojiIconHTML('📚'); }
