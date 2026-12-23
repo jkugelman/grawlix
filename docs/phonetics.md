@@ -213,7 +213,8 @@ If they were kept, `ARE` would find `BUTCHER` and `KNEE` would find `AND CO`.
 `citationProns` drops the weak forms listed in `WEAK_FORMS`: 22 pronunciations of 20 common words (`ARE`, `FOR`, `TO`, `AND`, `HIM`…).
 A weak form is only a sound or two, found all over the wordlist, so searching the bare word would flood.
 The list is explicit rather than a rule like "drop every unstressed alternate": such a rule also drops readings that are real, like `A` as "uh" and `THE` as "thee", which a phrase such as `A LOT` needs, and multi-syllable alternates like `COMPARABLE` as "COMP-ruh-ble".
-It also drops a pronunciation the spelling can't produce (`spellsOut`, below) when some other pronunciation of the word can.
+It also drops an expansion: a pronunciation the spelling can't produce (`spellsOut`, below), when some other pronunciation of the word can.
+In a word over three letters it must also have at least two more sounds than the word has letters, which keeps real readings the letters don't suggest, like `NINO` as "NEE-nyoh" and `ASSOCIATION` as "uh-soh-shee-AY-shun".
 For the same reason, a split into parts drops any one-letter part other than `a` and `i`, because CMU reads a stray `r` as its letter name and would hear ARE in `DEFOGGERS`.
 
 **Replacing works on sounds, so its output is any entry that sounds like the result.**

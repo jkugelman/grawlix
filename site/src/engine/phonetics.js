@@ -378,6 +378,11 @@ const WEAK_FORMS = {
   JUST: ['JH IH S T'], DOES: ['D IH Z'], GOOD: ['G IH D'], YEARS: ['Y ER Z'], YOURS: ['Y ER Z'],
 };
 
+// Longer than its letters by two sounds or more, "company" for CO. A short word gets no
+// leeway: IN is listed as "inch". Any other reading the letters don't suggest is a real
+// one, like JALAPENO's.
+const couldExpand = (word, phones) => word.length <= 3 || phones.length > word.length + 1;
+
 // Only the pronunciations a reader would say for the word: its weak forms and any
 // abbreviation expansion (CO. as "company", which would hear KNEE in AND CO) go,
 // as long as something is left.
@@ -388,8 +393,11 @@ function citationProns(key, prons) {
   if (!kept.length) kept = prons;
   if (kept.length > 1) {
     const word = key.toLowerCase();
-    const spelled = kept.filter(pron => spellsOut(word, pron.replace(/\d/g, '').split(' ')));
-    if (spelled.length) kept = spelled;
+    const said = kept.filter(pron => {
+      const phones = pron.replace(/\d/g, '').split(' ');
+      return !couldExpand(word, phones) || spellsOut(word, phones);
+    });
+    if (said.length) kept = said;
   }
   return kept;
 }
