@@ -152,8 +152,12 @@ Not a partition: a multi-key tool files one chain under each of its keys.
 A group is `{ key, chains, anchor? }`: `key` is the equivalence key (`def.group.key(entry)` against the chain's *tail* entry — what the upstream pipeline transformed it into), `chains` carries the bucket's members **with their atoms intact**, and `anchor` (optional) is the wlEntry the cluster pivots around when the tool declares one.
 This is what lets a flat transform upstream of the group survive: Head off → Vowelcy clusters the shortened forms but each chain still reads `AAMILNE → AMILNE`, the upstream Head off atom carried forward so the chain matches the height `currentAtomCount` reserves for it.
 Clusters of fewer than two members are dropped by the bucketizer, not the executor — a downstream tool may legitimately thin a cluster to one survivor, so the executor never imposes the rule.
-A *member* for that floor is a distinct word, not a distinct merged row: the merge emits one row per `(norm, display)`, so the several spellings of one entry (`going ape` / `goingape` / `GOINGAPE!`) count as one, and an all-one-word bucket is no cluster and drops.
-Only the keep/drop gate dedups — a surviving cluster still shows every spelling as its own chain (and its `Count` enumerates them, so Count counts entries while the floor counted words).
+For that floor, members count as different only when they are different *words*: a bucket whose members are all one word is no cluster and drops.
+The spellings of one entry are one word (`going ape` / `goingape` / `GOINGAPE!`), and so are the inflections of one family (`exposure meter` / `exposure meters`, `took a hint` / `take a hint`), by the family key the Entry sort uses (§ *Sort axes per tier*).
+Inflections often share a tool's key: without the rule, over a third of Letter bank's groups on John's list, and a third of Vowelcy's, are one word.
+`isOneWord` links members that share a norm or a family, since a run-together spelling can miss its spaced form's family.
+American and British spellings are different families, so FIBER / FIBRE still makes a group; such groups are under 1% of nearly every tool's.
+Only the keep/drop gate folds words together: a surviving cluster still shows every spelling and inflection as its own chain, and its `Count` counts them all.
 Identity for the gate is the whole chain, not just the tail, because a transform upstream of the group can land two genuinely different words on the same tail (`wheat`/`cheat` → `heat`), which must stay separate members.
 **Redundant groups drop last.**
 Filing a chain under each of its keys buckets one cluster once per key its members happen to share — nine copies of `in the mix` / `in the sticks`, one for every way to say `in the` — so a group repeating another's member set, or sitting wholly inside a larger one, is dropped.
@@ -164,7 +168,7 @@ The flat-mode `input: 'highlight'` setting is inert when the tool is the group p
 A group producer opts into per-member highlights separately, via `group.memberHighlights(member, key) → ranges`: bucketize stamps each member a highlight atom (the center span, derived purely from `member` and `key` — no re-match) and pre-collapses it to a single highlighted atom.
 Pre-collapse, rather than appending a slot for the post-pass `unify`, is deliberate — a group's members are an equivalence set, and unify's cross-row mirror-fold would merge reverse members (`rat`/`tar` in one cluster), so the pure-group path must skip unify.
 `group.memberReadings(member, key) → ranges[]` generalizes it to one member per reading: bucketize emits the chain once per returned highlight list, so Stress shift can show PROJECT twice in one cluster, stressed each way.
-Those readings count toward the two-member floor, so a single entry said two ways is a cluster; `keepGroup(members, prepared, key)` gets the key for checks like that one.
+Those readings each count toward the two-member floor, whatever their word, so a single entry said two ways is a cluster; `keepGroup(members, prepared, key)` gets the key for checks like that one.
 Packing refuses an entry listed twice, so a packed member always has a single reading and `materializeGroupRow` takes the first.
 `currentAtomCount` counts the member-highlight slot only when `memberHighlights` or `memberReadings` is declared.
 

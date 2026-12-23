@@ -391,7 +391,6 @@ That is also why the marks are worth carrying — on a run-together entry nothin
 No wildcards, no minimum pattern length — a single-letter pattern matches every one-word display that starts with that letter.
 All-mode buckets every multi-word entry by its initialism — a spaced display as written, an unspaced one as read — and builds the spacing table to do it.
 The first all-mode run on a large list takes a few seconds to read every run-together entry; the table then lasts until the wordlists change, and Rhymes shares it.
-A `keepGroup` demands two distinct norms, since a phrase the merge carries both spaced and unspaced is one member.
 Members are marked by the same rule, through `group.memberHighlights`, which re-derives the reading at render time and **checks it against the cluster key** — an edit since the run can change a reading, and a stale mark would point at the wrong letters.
 It keeps only clusters whose initialism is itself a wordlist entry — the value of the cluster is the bidirectional pair (`TIS` ⇄ `the IRS`/`Tom Is Right`/…), not every prefix coincidence.
 Single-word entries are dropped because a one-letter "initialism" cluster is just a prefix bucket.

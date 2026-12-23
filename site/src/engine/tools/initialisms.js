@@ -69,8 +69,6 @@ export default {
       const parts = spacingReader(ctx).best(toNorm(displayText));
       return parts && initialsOf(parts) === key ? initialRanges(parts) : [];
     },
-    // A phrase listed both spaced and unspaced is one member, not a pair.
-    keepGroup: members => new Set(members.map(toNorm)).size >= 2,
     anchor: (key, wordlist) => bestRowForNorm(wordlist, key),
     anchorLabel: 'Initialism',
   },

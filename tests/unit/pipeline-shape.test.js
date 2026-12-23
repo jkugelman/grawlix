@@ -5,6 +5,8 @@ import {
   bucketize, cacheGroupStats, unify, collapseRepeatAtoms,
   flattenAtoms, bottomLineAtoms, applyViewFilterToRows, rowLastEntry,
 } from '../../site/src/engine/executor.js';
+import { assignFamilies } from '../../site/src/engine/corpus.js';
+import { toNorm } from '../../site/src/engine/norm.js';
 
 // ─── Fixtures ───────────────────────────────────────────────────────────────
 
@@ -297,6 +299,58 @@ test('bucketize: a falsy key skips the chain entirely', async () => {
   );
   // apricot keys to '' (dropped); apple alone is a singleton => dropped.
   assert.equal(groups.length, 0);
+});
+
+const stamped = (...displays) => {
+  const corpus = { entries: displays.map((d, i) => ({ norm: toNorm(d), display: d, score: i, comment: '' })) };
+  assignFamilies(corpus);
+  return corpus;
+};
+const oneBucket = (extra = {}) => bucketDef({ group: { key: () => 'k', ...extra } });
+const groupsOf = (displays, def = oneBucket()) => {
+  const corpus = stamped(...displays);
+  return bucketize(corpus.entries, def, { ...ctxStub(), vocab: corpus });
+};
+
+test('bucketize: inflections of one entry are one word, not a group', async () => {
+  assert.equal((await groupsOf(['exposure meter', 'exposure meters'])).length, 0);
+  assert.equal((await groupsOf(['take a hint', 'took a hint', 'takes a hint'])).length, 0);
+});
+
+test('bucketize: a second word keeps the group, inflections and all', async () => {
+  const groups = await groupsOf(['cat', 'cats', 'map']);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].chains.length, 3);
+});
+
+test('bucketize: spellings of one entry are one word, for a display-matching tool too', async () => {
+  const byDisplay = { ...oneBucket(), matchOn: 'display' };
+  assert.equal((await groupsOf(['mango tango', 'Mango Tango', 'mango-tango'], byDisplay)).length, 0);
+});
+
+test('bucketize: a run-together spelling links by norm where its family differs', async () => {
+  const list = ['hang on tight', 'hanging on tight', 'hangingontight'];
+  const { entries } = stamped(...list);
+  assert.notEqual(entries[1].family, entries[2].family, 'the family alone would call these two words');
+  assert.equal((await groupsOf(list)).length, 0);
+  assert.equal((await groupsOf([...list].reverse())).length, 0, 'in any order');
+});
+
+test('bucketize: distinct words a transform lands on one tail stay a group', async () => {
+  const { entries: [wheat, cheat, heat] } = stamped('wheat', 'cheat', 'heat');
+  const via = e => ({ atoms: [{ wlEntry: e, highlights: null, glyph: null }, { wlEntry: heat, highlights: null, glyph: null }] });
+  assert.equal((await bucketize([via(wheat), via(cheat)], oneBucket(), ctxStub())).length, 1);
+});
+
+test('bucketize: an entry a transform coined is keyed by family too', async () => {
+  const corpus = stamped('map', 'maps');
+  const coined = { norm: 'maps', display: null, score: 1, comment: '' };
+  assert.equal((await bucketize([corpus.entries[0], coined], oneBucket(), { ...ctxStub(), vocab: corpus })).length, 0);
+});
+
+test('bucketize: one entry said two ways is a group', async () => {
+  const readings = () => [[{ start: 0, end: 1 }], [{ start: 1, end: 2 }]];
+  assert.equal((await groupsOf(['project'], oneBucket({ memberReadings: readings }))).length, 1);
 });
 
 test('bucketize: an anchorFn with no anchor drops the whole group', async () => {

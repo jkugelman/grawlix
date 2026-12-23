@@ -3,7 +3,7 @@
 import { matchesRange } from './range.js';
 import { displayOf, toNorm, synthWlEntry } from './norm.js';
 import { normalizeParams } from './tools.js';
-import { mergedRowsForNorm } from './corpus.js';
+import { mergedRowsForNorm, familyOf } from './corpus.js';
 
 const ZERO_SCORE = { score: 0 };
 
@@ -694,6 +694,30 @@ function dropRedundantGroups(groups, memberSets) {
   });
 }
 
+// Linked by norm as well as family, since a run-together spelling can miss its spaced
+// form's family (`hangingontight` never reduces to `hang on tight`).
+function isOneWord(chains, morphVocab) {
+  const joined = (chain, read) => rowAtoms(chain).map(a => read(a.wlEntry)).join('\0');
+  const normOf = e => e.norm;
+  // A transform's coined entry has no family; unkeyed, all of them would link as one word.
+  const famOf = e => e.family ?? (morphVocab ? familyOf(e, morphVocab) : e.norm);
+  const norms = new Set([joined(chains[0], normOf)]);
+  const families = new Set([joined(chains[0], famOf)]);
+  let rest = chains;
+  while (rest.length) {
+    const unlinked = rest.filter(chain => {
+      const norm = joined(chain, normOf), family = joined(chain, famOf);
+      if (!norms.has(norm) && !families.has(family)) return true;
+      norms.add(norm);
+      families.add(family);
+      return false;
+    });
+    if (unlinked.length === rest.length) return false;
+    rest = unlinked;
+  }
+  return true;
+}
+
 export async function bucketize(chains, def, ctx, prepared, passes = null) {
   const useDisplay = def.matchOn === 'display';
   const coord = useDisplay ? 'display' : 'norm';
@@ -719,12 +743,8 @@ export async function bucketize(chains, def, ctx, prepared, passes = null) {
   }, passes?.keys);
   const anchorFn = def.group.anchor;
   const keepGroup = def.group.keepGroup;
-  // The two-member floor counts distinct *words*, not merged rows: the merge emits
-  // one row per (norm, display), so one entry's spellings (`going ape`/`goingape`/
-  // `GOINGAPE!`) are one word and an all-one-word bucket is no cluster. The dedup
-  // is for counting — a surviving cluster still shows every spelling. Whole-chain
-  // key, not the tail: a transform upstream can land two distinct words on one
-  // tail (wheat/cheat → heat), which must stay separate members.
+  // Whole-chain identity, not the tail's: a transform upstream can land two distinct
+  // words on one tail (wheat/cheat → heat), which must stay separate members.
   const identity = chain =>
     rowAtoms(chain).map(a => useDisplay ? displayOf(a.wlEntry) : a.wlEntry.norm).join('\0');
   const memberKey = c => useDisplay ? displayOf(rowLastEntry(c)) : rowLastEntry(c).norm;
@@ -744,6 +764,8 @@ export async function bucketize(chains, def, ctx, prepared, passes = null) {
       readings = groupChains.flatMap(chain =>
         memberReadings(textOf(chain), key, ctx).map(highlights => ({ chain, highlights })));
     }
+    // Readings are exempt: PROject and proJECT are one word, and the pair is the find.
+    if (!readings && isOneWord(groupChains, ctx.vocab?.vocab)) return;
     const members = new Set(readings
       ? readings.map(r => identity(r.chain) + '\0' + JSON.stringify(r.highlights))
       : groupChains.map(identity));
