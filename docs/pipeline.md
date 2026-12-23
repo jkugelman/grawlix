@@ -155,8 +155,8 @@ Clusters of fewer than two members are dropped by the bucketizer, not the execut
 For that floor, members count as different only when they are different *words*: a bucket whose members are all one word is no cluster and drops.
 The spellings of one entry are one word (`going ape` / `goingape` / `GOINGAPE!`), and so are the inflections of one family (`exposure meter` / `exposure meters`, `took a hint` / `take a hint`), by the family key the Entry sort uses (§ *Sort axes per tier*).
 Inflections often share a tool's key: without the rule, over a third of Letter bank's groups on John's list, and a third of those in Same vowels, are one word.
-`isOneWord` links members that share a norm or a family, since a run-together spelling can miss its spaced form's family.
-American and British spellings are different families, so FIBER / FIBRE still makes a group; such groups are under 1% of nearly every tool's.
+`isOneWord` links members that share a norm, a respelled norm or a family, since a run-together spelling can miss its spaced form's family.
+Spellings of one word share a family too (§ *Sort axes per tier*), so FIBER / FIBRE makes no group, and neither does CHECK / CHEQUE.
 Only the keep/drop gate folds words together: a surviving cluster still shows every spelling and inflection as its own chain, and its `Count` counts them all.
 Identity for the gate is the whole chain, not just the tail, because a transform upstream of the group can land two genuinely different words on the same tail (`wheat`/`cheat` → `heat`), which must stay separate members.
 **Redundant groups drop last.**
@@ -668,6 +668,25 @@ Only a word that is its base plus `s` reduces twice.
 A word ending in `-ss` never sheds an `s`, so two can't come off (`brasses`→`brass`).
 Reducing every form twice repairs almost no more pairs and strays into other families (`diving`→`dive`→`diva`).
 Of the singular and `-s` plural pairs on the full merge scored 20+, 792 still split, down from 3,039 without the rule: names (`Beatle` / `Beatles`), and plurals that match another word (`army bases` keys to `basis`).
+
+**Spellings of one word share a family.**
+`colour` keys as `color`, `grey` as `gray` and `cheque` as `check`, so British and American spellings sort together, list each other in Related entries, and count as one word to the group tools.
+The pairs are generated into [`engine/spellings-data.js`](../site/src/engine/spellings-data.js) by [`scripts/gen-spellings.js`](../scripts/gen-spellings.js): two words that share an Open English WordNet synset and differ only by known respellings (`-our`/`-or`, `-re`/`-er`, `ae`/`e`).
+Needing a shared synset is what lets the respellings be loose; applied to any word they would make `four` `for` and `shoe` `she`.
+The key is the American spelling, unless another is ten times as common in wordfreq, so `esthetic` keys as `aesthetic`.
+The table is injected into the worker like the common words (`configureSpellings`).
+
+A word is respelled before it is reduced, so both spellings reduce the same way, and again after, for a base only its inflections led to.
+A listed pair covers its forms (`manoeuvring`, `colourfulness`), and the parts of a hyphenated word are respelled one by one.
+Four rules reach words WordNet lacks:
+- a listed spelling inside a longer word is respelled there (`microfibre`, `occupationlicence`), unless a longer word covers that part (`vegetable` over `getable`)
+- a doubled `l` goes single when the list has that spelling and the base has one `l` (`snorkeller`, but not `filler`)
+- `-ise` becomes `-ize` when the list has that spelling (`anonymise`)
+- `-logue` becomes `-log`, and in words of nine letters or more an inner `ae` or `oe` becomes `e`, when the list has that spelling (`monologue`, `pharmacopoeia`)
+
+The generator adds the few everyday pairs these miss (`til`/`till`, `doughnut`/`donut`) by hand; rare ones keep separate families.
+A word in the irregulars map isn't respelled, so `analyses` stays with `analysis`.
+A run-together phrase whose other spelling is only listed spaced keeps its own family too (`sparetyre` / `spare tires`), but the one-word rule still links the two.
 
 Three more checks keep a stem from being a stranger.
 **Case:** a word the list only ever capitalizes is a name, so for a word the list writes lowercase it ranks below every lowercase candidate; otherwise a surname one letter longer than the true base captures the paradigm (`Goade` took `goaded`/`goading` from `goad`, `Cooke` took `cooking`, `Waite` took `waiting`).

@@ -1,7 +1,7 @@
 // Twins scorer: a weighted letter alignment plus post-alignment
 // features, every weight a knob in DEFAULTS. Tuned by the harness in
 // scripts/twins/ (see its README.md), which imports this module.
-import { familyKey, isDictWord } from './morphology.js';
+import { familyKey, respellText, isDictWord } from './morphology.js';
 import { spacingReader } from './space-out.js';
 import { hasCmuDict } from './phonetics.js';
 import { spacedReading, tableSplits, typedReading, widerSplits } from './phone-reading.js';
@@ -173,7 +173,7 @@ export function prep(e, svc) {
   for (const ch of c) hist[ch <= '9' ? ch.charCodeAt(0) - 48 + 26 : ch.charCodeAt(0) - 97]++;
   const word = !ownSpaced && isWord;
   const words = tokens.length > 1 ? [...tokens].sort().join(' ') : null;
-  return { ...e, norm, c, codes, content, words, fam, word, ownSpaced, variant: variantKey(norm), hist, spaced, breaks: breaksOf(spaced), dbl: norm.length - c.length };
+  return { ...e, norm, c, codes, content, words, fam, word, ownSpaced, variant: svc.vocab ? respellText(spaced, svc.vocab) : norm, hist, spaced, breaks: breaksOf(spaced), dbl: norm.length - c.length };
 }
 
 export function spacedOf(norm, display, svc) {
@@ -840,9 +840,9 @@ function diffText(runs) {
   }).join('');
 }
 
-// Without the respellings, FIBER-OPTIC / OPTICAL FIBRE and DRUMMER / DRUM
+// Without the family key, FIBER-OPTIC / OPTICAL FIBRE and DRUMMER / DRUM
 // pass as swaps of different words.
-const sameKey = (text, vocab) => variantKey(collapse(vocab ? familyKey(text, vocab) : text)).replace(/([^aeiou])re$/, '$1er');
+const sameKey = (text, vocab) => collapse(vocab ? familyKey(text, vocab) : text);
 
 const SUFFIXES = ['s', 'es', 'ed', 'd', 'ing', 'er', 'ers', 'ly', 'y'];
 function inflects(short, long) {
@@ -896,11 +896,6 @@ const realRespace = (q, e) => {
   for (const b of bs) if (!bl.has(b)) return true;
   return false;
 };
-
-function variantKey(s) {
-  return s.replace(/is(e|ed|es|ing|ation)/g, 'iz$1').replace(/ys(e|ed|es|ing)/g, 'yz$1')
-    .replace(/our/g, 'or').replace(/tre(s?)$/, 'ter$1').replace(/ogue/g, 'og');
-}
 
 // 'forms' when the two are one entry in other forms; 'words' when one's
 // content words all appear in the other, which a spoonerism survives, since

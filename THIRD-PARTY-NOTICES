@@ -13,8 +13,8 @@ Wordlists
 Linguistic data
 ---------------
 
-- Open English WordNet — inflectional exception lists (noun.exc, verb.exc), reduced to irregular base forms, and the ~700 lemmas that common words reduce to, used as a word-family reduction guard; and lemmas, synsets and derivation links, used by Twins to tell related pairs — CC BY 4.0 — https://en-word.net/
-- wordfreq — Robyn Speer — Apache-2.0 — a bundled list of the 30,000 most frequent English words from the large_en corpus, used as a word-family reduction tiebreak — https://github.com/rspeer/wordfreq
+- Open English WordNet — inflectional exception lists (noun.exc, verb.exc), reduced to irregular base forms, and the ~700 lemmas that common words reduce to, used as a word-family reduction guard; ~1,700 pairs of spellings of one word (colour/color), drawn from its synsets; and lemmas, synsets and derivation links, used by Twins to tell related pairs — CC BY 4.0 — https://en-word.net/
+- wordfreq — Robyn Speer — Apache-2.0 — a bundled list of the 30,000 most frequent English words from the large_en corpus, used as a word-family reduction tiebreak, and at build time to pick between spellings of one word — https://github.com/rspeer/wordfreq
 
 
 Lab pages
@@ -115,7 +115,8 @@ Grawlix bundles modified extracts of the 2025 release: the noun.exc and
 verb.exc inflectional exception lists, reduced to lines mapping an irregular
 surface form to its base, with forms a suffix rule already reaches removed; and
 the single-word lemmas of the index.noun, index.verb, index.adj and index.adv
-files, reduced to those a common English word reduces to; and, for
+files, reduced to those a common English word reduces to; pairs of words from one
+synset of the data files that are spellings of one word; and, for
 Twins, every lemma's parts of speech with the synsets it belongs to and
 the lemmas its derivation, pertainym, participle and attribute pointers reach,
 renumbered as shared keys, plus all four exception lists. The Storm surge lab

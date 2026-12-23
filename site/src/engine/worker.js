@@ -23,9 +23,10 @@ import { compileRescoreRules } from './rescore.js';
 import { countRules } from './rule-counts.js';
 import { sourceAccessor, invalidateSourceAccessor, parseWordlistColumns, columnsFromEntries, rescoreColumns, colsToRecord, colsFromRecord } from './sources.js';
 import { buildCorpus, assignFamilies, scopeSourceIds, mergedContributors, resolveEditSeedWinner, findRow, familyOf, bestRowForNorm, mergedNormLowerBound, mergedRowsForNorm, computeBucket, computeMergedBucket, diffWordlistEntries, isDistinguishing, concreteDisplay, winsMergedRow } from './corpus.js';
-import { familyKey, generateRelativeNorms, configureCommonWords,
+import { familyKey, generateRelativeNorms, configureCommonWords, configureSpellings,
          nameParts, nameAnchorRun, NAME_RELATIVE_CAP } from './morphology.js';
 import { COMMON_WORDS, LEMMA_BASES } from './common-words-data.js';
+import { SPELLINGS } from './spellings-data.js';
 import { SPACE_OUT_BIGRAMS } from './space-out-bigrams-data.js';
 import { getHistogramLayout, invalidateHistogramLayout, bucketCounts } from './histogram.js';
 import { computeStatsRaw } from './stats.js';
@@ -37,6 +38,7 @@ import { threeWayMergeEdits, sameEditsEntries } from './edits-merge.js';
 import { applyEditsWriteSet, planEntryWrite } from './edit-plan.js';
 
 configureCommonWords(COMMON_WORDS, LEMMA_BASES);
+configureSpellings(SPELLINGS);
 configureSpaceOutBigrams(SPACE_OUT_BIGRAMS);
 
 // scheduler.yield() (the executor's default) starves the worker's run/cancel

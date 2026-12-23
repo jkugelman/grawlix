@@ -12,6 +12,7 @@ import { candidates, letterFilter } from '../../../site/src/engine/twins-filter.
 import { parseRelations, makeRelations } from '../../../site/src/engine/twins-wordnet.js';
 import { TOOLS } from '../../../site/src/engine/tools.js';
 import { rowLastEntry } from '../../../site/src/engine/executor.js';
+import { collectVocab, configureSpellings } from '../../../site/src/engine/morphology.js';
 import { displayOf } from '../../../site/src/engine/norm.js';
 import { visible, sameVisible, run } from './harness.js';
 
@@ -37,7 +38,10 @@ test('a pair scores the same whichever side is typed', () => {
 
 test('inflections and spelling variants are boring, not twins', () => {
   assert.equal(loose('cat', 'cats'), null);
-  assert.equal(loose('color', 'colour'), null);
+  configureSpellings('colour color');
+  const vocab = collectVocab(['color', 'colour']);
+  const e = (display) => prep({ display }, { ...svc, vocab });
+  assert.equal(makeScorer().score(e('color'), e('colour'), 1), null);
 });
 
 test('the same words reordered score high, never boring', () => {

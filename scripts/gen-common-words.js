@@ -4,17 +4,14 @@
 // and Open English WordNet (https://en-word.net/), CC BY 4.0. Attribution rides
 // in the generated file's header and THIRD-PARTY-NOTICES.
 import { writeFile } from 'node:fs/promises';
-import { gunzipSync } from 'node:zlib';
-import { UNIGRAM_CORPUS_URL, msgpackDecode, buildCorpusFromMsgpack } from '../site/src/engine/segmenter.js';
 import { candidates } from '../site/src/engine/morphology.js';
+import { fetchWordFrequencies } from './wordfreq.js';
 import { fetchWordNetLemmas } from './wordnet.js';
 
 const OUT = new URL('../site/src/engine/common-words-data.js', import.meta.url);
 const N = 30000;   // top-N by frequency — see docs/pipeline.md § Sort axes per tier
 
-const res = await fetch(UNIGRAM_CORPUS_URL);
-if (!res.ok) throw new Error(`fetch ${UNIGRAM_CORPUS_URL}: ${res.status}`);
-const { map } = buildCorpusFromMsgpack(msgpackDecode(gunzipSync(Buffer.from(await res.arrayBuffer()))));
+const map = await fetchWordFrequencies();
 
 const words = [...map.entries()]
   .filter(([w]) => /^[a-z]{2,15}$/.test(w))   // clean single alpha tokens: family stems only

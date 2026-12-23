@@ -50,6 +50,21 @@ export function configureCommonWords(words, bases) {
   lemmaBases = new Set(bases.trim().split('\n'));
 }
 
+// Other spellings of one word, each mapped to the one its family is keyed by
+// (`colour` → `color`). Injected for the same reason as the common words.
+let spellings = new Map();
+let spellingsReverse = new Map();
+let spellingStarts = new Set();
+export function configureSpellings(text) {
+  spellings = new Map(text.trim().split('\n').map(line => line.split(' ')));
+  spellingsReverse = new Map();
+  spellingStarts = new Set([...spellings.keys()].map(form => form.slice(0, LISTED_MIN)));
+  for (const [form, main] of spellings) {
+    if (!spellingsReverse.has(main)) spellingsReverse.set(main, []);
+    spellingsReverse.get(main).push(form);
+  }
+}
+
 export const isDictWord = w => commonWords.has(w) || lemmaBases.has(w);
 
 const ARTICLES = new Set(['a', 'an', 'the']);
@@ -70,6 +85,85 @@ export function candidates(word) {
   if (word.endsWith('ed') && word.length > 3) { add(word.slice(0, -2)); add(word.slice(0, -1)); add(undouble(word.slice(0, -2))); }
   if (word.endsWith('ing') && word.length > 4) { add(word.slice(0, -3)); add(word.slice(0, -3) + 'e'); add(undouble(word.slice(0, -3))); }
   return set;
+}
+
+// ─── Spellings ───────────────────────────────────────────────────────────────
+
+// [ending, what its base ends in instead], for the forms of a listed spelling.
+const INFLECTED = [['s', ''], ['ed', ''], ['ed', 'e'], ['ing', ''], ['ing', 'e'], ['ly', ''], ['ness', '']];
+const inflectedAs = (base, ending) =>
+  (/^[ei]/.test(ending) && base.endsWith('e') ? base.slice(0, -1) : base) + ending;
+
+// `manoeuvring` → `maneuvering`, by way of the listed `manoeuvre` → `maneuver`.
+export function respellListed(word, table = spellings, minStem = 0) {
+  if (table.has(word)) return table.get(word);
+  for (const [ending, restored] of INFLECTED) {
+    if (!word.endsWith(ending)) continue;
+    const stem = word.slice(0, -ending.length) + restored;
+    if (stem.length < Math.max(minStem, ending === 's' ? 0 : 4)) continue;   // `tiling` is not `til` + `ing`
+    const main = table.get(stem);
+    if (main !== undefined) return inflectedAs(main, ending);
+  }
+  return word;
+}
+
+const ISE = /(?<=.{3})([iy])s(?=(?:e|es|ed|er|ers|ing|ings|ingly|able|ability|ation|ations)$)/;
+
+// The word with any listed spelling inside it respelled: `microfibre`, or a run-together
+// `occupationlicence`. The starts keep this from slicing every part of every word.
+const LISTED_MIN = 5;
+function respellWithin(word) {
+  for (let i = 0; i + LISTED_MIN <= word.length; i++) {
+    if (!spellingStarts.has(word.slice(i, i + LISTED_MIN))) continue;
+    for (let j = word.length; j >= i + LISTED_MIN; j--) {
+      const part = word.slice(i, j);
+      const main = j === word.length ? respellListed(part, spellings, LISTED_MIN) : spellings.get(part) ?? part;
+      if (main !== part && !insideWord(word, i, j)) return word.slice(0, i) + main + respellWithin(word.slice(j));
+    }
+  }
+  return word;
+}
+
+// Whether a longer word covers the span: `cigarette` over `cigaret`, `vegetable` over
+// `getable`. An overlap doesn't count, or `althea` would block `nationaltheatre`.
+function insideWord(word, start, end) {
+  for (let i = 0; i <= start; i++) {
+    for (let j = end; j <= word.length; j++) {
+      const over = word.slice(i, j);
+      if (spellingsReverse.has(over) || (commonWords.has(over) && respellListed(over) === over)) return true;
+    }
+  }
+  return false;
+}
+
+// `snorkeller` → `snorkeler`, for the words WordNet lacks. The base must have one `l`,
+// or `filler` would join `filer`.
+function respellDoubledL(word, vocab) {
+  const [, base, ending] = word.match(/^(.*[aeiou]l)l(ed|ers?|ings?)$/) ?? [];
+  const single = base + ending;
+  return base && vocab.has(single) && vocab.has(base) && !vocab.has(`${base}l`) && !vocab.has(`${base}le`) ? single : word;
+}
+
+// `monologue` → `monolog` and `pharmacopoeia` → `pharmacopeia`, for the words WordNet
+// lacks. In a short word or an ending, `shoed` would join `shed` and `commandoes` `commands`.
+function respellClassical(word, vocab) {
+  if (spellingsReverse.has(word)) return word;
+  let other = word.replace(/logue(?=s?$)/, 'log');
+  if (word.length >= 9) other = other.replace(/[ao]e(?!$|[sd]$)/g, 'e');
+  return vocab.has(other) ? other : word;
+}
+
+// Only toward a spelling the list has, or `wises` and `exercise` would gain a `z`.
+function respell(word, vocab) {
+  if (IRREGULARS.has(word)) return word;
+  const listed = respellClassical(respellDoubledL(respellWithin(respellListed(word)), vocab), vocab);
+  const ize = listed.replace(ISE, '$1z');
+  return ize !== listed && vocab.has(ize) ? ize : listed;
+}
+
+// The text's norm with every word in its family's spelling, inflections kept.
+export function respellText(text, vocab) {
+  return text.split(/[\s-]+/).map(w => respell(toNorm(w), vocab)).join('');
 }
 
 // Gates the irregulars lookup only: that table is keyed on whole words, and the
@@ -121,6 +215,15 @@ function reduceToken(word, vocab, raw = word) {
   return base !== null && word === `${base}s` ? reduceOnce(base, vocab) ?? base : base;
 }
 
+// Respelled before reducing, so both spellings reduce as one word (`synthesises`
+// alone would key to `synthesis`), and after, for a base only its inflections led to.
+function tokenKey(word, vocab, raw = word) {
+  const whole = respell(word, vocab);
+  const spelled = whole === word && raw.includes('-') ? respellText(raw, vocab) : whole;
+  const base = (spelled === word ? null : reduceToken(spelled, vocab)) ?? reduceToken(word, vocab, raw);
+  return base === null ? spelled : respell(base, vocab);
+}
+
 // ─── Family key ──────────────────────────────────────────────────────────────
 
 // Spaces only, not splitWords: a hyphen splitting the token orphans the solid↔hyphen
@@ -138,13 +241,13 @@ function familyWords(text) {
 export function familyKey(text, vocab) {
   const words = familyWords(text);
   if (!words.length) return text.toLowerCase();
-  return words.map(w => reduceToken(w.norm, vocab, w.raw) ?? w.norm).join('');
+  return words.map(w => tokenKey(w.norm, vocab, w.raw)).join('');
 }
 
 // Equals familyKey(norm) only because a norm is one lowercase [a-z0-9] token;
 // widen toNorm and this (and addNorm) silently diverge from the general path.
 export function bareFamilyKey(norm, vocab) {
-  return reduceToken(norm, vocab) ?? norm;
+  return tokenKey(norm, vocab);
 }
 
 // ─── Name relatives ──────────────────────────────────────────────────────────
@@ -314,6 +417,11 @@ export function inflectForms(word) {
     forms.add(stem);
     for (const f of IRREGULARS_REVERSE.get(stem) ?? []) forms.add(f);
     for (const f of suffixExpand(stem, mayDouble.has(stem))) forms.add(f);
+  }
+  for (const form of [...forms]) {
+    const main = respellListed(form);
+    forms.add(main);
+    for (const other of spellingsReverse.get(main) ?? []) forms.add(other);
   }
   return [...forms];
 }

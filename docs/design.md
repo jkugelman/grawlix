@@ -580,7 +580,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
 The alignment breaks ties by side and the sound route reads the typed entry first, so the scorer puts each pair in a fixed order, alphabetical by norm, and scores a hit the other way too, keeping the better; block swaps are tried within both entries.
 Before this, 23 of 1,169 rated and example pairs scored differently by direction (FRENCH PRESS / FRESH PRINCE 0.21 one way and 0.29 the other), so a search could find a partner from one end and miss it from the other.
 
-A **boring** pair never scores: the same word family, a spelling variant (-ise/-ize, -our/-or), a changed number, an inflection, or one entry's content words all appearing in the other (BRASS TACKS / GET DOWN TO BRASS TACKS), unless the two have exactly the same words.
+A **boring** pair never scores: the same word family, another spelling of the same word (COLOR / COLOUR), a changed number, an inflection, or one entry's content words all appearing in the other (BRASS TACKS / GET DOWN TO BRASS TACKS), unless the two have exactly the same words.
 A pair whose word breaks move inside the shorter side is a respacing, never an inflection, so SEETHING / SEE THINGS gets through.
 Affix relatives (ENTHUSIAST / ENTHUSIASM) are charged, not dropped, so a respacing like VENTILATE / VENTI LATTE is never caught.
 
@@ -1403,6 +1403,7 @@ The worker-side seams are wired at the top of `engine/worker.js` or on its `conf
 | `configureIO` | `engine/phonetics.js` | the worker's own `idbGet`/`idbPut`, and the supplement's URL | `null`: loading CMU throws |
 | `configureSpaceOutBigrams` | `engine/segmenter.js` | `SPACE_OUT_BIGRAMS` | `null`: unigram-only ranking |
 | `configureCommonWords` | `engine/morphology.js` | `COMMON_WORDS`, `LEMMA_BASES` | empty sets |
+| `configureSpellings` | `engine/morphology.js` | `SPELLINGS` | empty map |
 | `configureExecutorYield` | `engine/executor.js` | a `setTimeout(0)` yield every 30 ms | `scheduler.yield()`, which starves the cancel message |
 | `configureUmiaq` | `engine/tools/umiaq.js` | `maxResults` from `configTools` | the mobile cap |
 | `configureWeave` | `engine/tools/weave.js` | `maxResults` from `configTools` | the mobile cap |

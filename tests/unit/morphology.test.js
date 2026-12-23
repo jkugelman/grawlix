@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { familyKey, collectVocab, inflectForms, generateRelativeNorms, configureCommonWords } from '../../site/src/engine/morphology.js';
+import { familyKey, collectVocab, inflectForms, generateRelativeNorms, configureCommonWords, configureSpellings } from '../../site/src/engine/morphology.js';
 import { COMMON_WORDS, LEMMA_BASES } from '../../site/src/engine/common-words-data.js';
+import { SPELLINGS } from '../../site/src/engine/spellings-data.js';
 
 configureCommonWords(COMMON_WORDS, LEMMA_BASES);
+configureSpellings(SPELLINGS);
 
 const GROUPS = [
   ['eat', 'eats', 'eating', 'ate', 'eaten'],
@@ -182,6 +184,59 @@ test('a non-inflection whose false base is a real word keys to itself', () => {
 });
 
 // ─── Inflection generation (Related-entries widening) ──────────────────────────
+
+const PAIRS = SPELLINGS.trim().split('\n').map(line => line.split(' '));
+
+test('every listed spelling shares the family of its main spelling, inflections included', () => {
+  for (const [other, main] of PAIRS) {
+    if (other.endsWith('lyse')) continue;   // `analyses` belongs to `analysis`
+    for (const [a, b] of [[other, main], [`${other}s`, `${main}s`]]) {
+      const v = collectVocab([other, main, a, b]);
+      assert.equal(familyKey(a, v), familyKey(b, v), `${a} / ${b}`);
+    }
+  }
+});
+
+test('a spelling joins its family through whichever forms the list has', () => {
+  const pairs = [['colours', 'colors'], ['manoeuvring', 'maneuvering'], ['ploughed', 'plowed'], ['centred', 'centered'],
+    ['synthesises', 'synthesizes'], ['travelled', 'traveled'], ['colour-coded', 'color-coded'], ['true colours', 'true colors'],
+    ['exorcising', 'exorcizing'], ['anonymisation', 'anonymization'], ['colourfulness', 'colorfulness'], ['agonisingly', 'agonizingly']];
+  for (const [a, b] of pairs) assert.equal(familyKey(a, collectVocab([a, b])), familyKey(b, collectVocab([a, b])), `${a} / ${b}`);
+  const v = collectVocab(['colours', 'color']);
+  assert.equal(familyKey('colours', v), 'color');
+});
+
+test('spellings WordNet lacks join when the list has both', () => {
+  const pairs = [['practise', 'practice'], ['barbeque', 'barbecue'], ['jelly doughnuts', 'jelly donuts'], ['omelettes', 'omelets'], ['enquiring', 'inquiring'],
+    ['jewellery', 'jewelry'], ['whiskeys', 'whiskys'], ['frequentflyer', 'frequentflier'], ['child-centred', 'child-centered'], ["'til dawn", 'till dawn'], ['microfibre', 'microfiber'], ['harbourmasters', 'harbormasters'],
+    ['vapouriser', 'vaporizer'], ['pharmacopoeia', 'pharmacopeia'], ['Judaean Desert', 'Judean Desert'], ['snorkellers', 'snorkelers'],
+    ['noise-cancelling', 'noise-canceling'], ['truecolours', 'truecolors'], ['monologues', 'monologs'],
+    ['occupationlicence', 'occupationlicense'], ['nationaltheatre', 'nationaltheater'], ['leafyvegetable', 'leafy vegetable'], ['doublebarrelledshotgun', 'doublebarreledshotgun'], ['colourisation', 'colorization']];
+  for (const [a, b] of pairs) {
+    const v = collectVocab([a, b, 'snorkel', 'cancel', 'canceling']);
+    assert.equal(familyKey(a, v), familyKey(b, v), `${a} / ${b}`);
+  }
+  const spaced = collectVocab(['departmentofdefence', 'department of defense']);
+  assert.equal(familyKey('departmentofdefence', spaced), familyKey('department of defense', spaced));
+});
+
+test('words that only look like respellings stay apart', () => {
+  for (const [a, b] of [['four', 'for'], ['shoe', 'she'], ['wises', 'wizes'], ['matt', 'mat'], ['hour', 'hor'],
+    ['mourning', 'morning'], ['shoed', 'shed'], ['filler', 'filer'], ['stalling', 'staling'], ['creates', 'cerates'],
+    ['tiling', 'tilling'], ['commandoes', 'commandes'], ['brailling', 'brailing'],
+    ['chilling', 'chiling'], ['sack', 'sac'], ['pallet', 'palette'], ['toilet', 'toilette']]) {
+    const v = collectVocab([a, b, 'fill', 'stall', 'till', 'braille', 'brail']);
+    assert.notEqual(familyKey(a, v), familyKey(b, v), `${a} / ${b}`);
+  }
+  const v = collectVocab(['analyses', 'analysis', 'analyze', 'aesthetic', 'esthetic']);
+  assert.equal(familyKey('analyses', v), 'analysis');
+  assert.equal(familyKey('esthetic', v), 'aesthetic');
+});
+
+test('relatives cross spellings and spacing', () => {
+  assert.ok(generateRelativeNorms('colour film').has('colorfilm'));
+  assert.ok(generateRelativeNorms('color film').has('colourfilm'));
+});
 
 test('inflectForms expands a regular paradigm both ways', () => {
   const bills = new Set(inflectForms('bills'));

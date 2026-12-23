@@ -4,6 +4,7 @@ import { matchesRange } from './range.js';
 import { displayOf, toNorm, synthWlEntry } from './norm.js';
 import { normalizeParams } from './tools.js';
 import { mergedRowsForNorm, familyOf } from './corpus.js';
+import { respellText } from './morphology.js';
 
 const ZERO_SCORE = { score: 0 };
 
@@ -694,22 +695,20 @@ function dropRedundantGroups(groups, memberSets) {
   });
 }
 
-// Linked by norm as well as family, since a run-together spelling can miss its spaced
-// form's family (`hangingontight` never reduces to `hang on tight`).
+// Linked by norm and respelled norm as well as family, since a run-together spelling can
+// miss its spaced form's family (`hangingontight` never reduces to `hang on tight`).
 function isOneWord(chains, morphVocab) {
   const joined = (chain, read) => rowAtoms(chain).map(a => read(a.wlEntry)).join('\0');
-  const normOf = e => e.norm;
   // A transform's coined entry has no family; unkeyed, all of them would link as one word.
   const famOf = e => e.family ?? (morphVocab ? familyOf(e, morphVocab) : e.norm);
-  const norms = new Set([joined(chains[0], normOf)]);
-  const families = new Set([joined(chains[0], famOf)]);
+  const spelledOf = e => morphVocab ? respellText(e.display ?? e.norm, morphVocab) : e.norm;
+  const links = [e => e.norm, famOf, spelledOf].map(read => ({ read, seen: new Set([joined(chains[0], read)]) }));
   let rest = chains;
   while (rest.length) {
     const unlinked = rest.filter(chain => {
-      const norm = joined(chain, normOf), family = joined(chain, famOf);
-      if (!norms.has(norm) && !families.has(family)) return true;
-      norms.add(norm);
-      families.add(family);
+      const keys = links.map(link => joined(chain, link.read));
+      if (!keys.some((key, i) => links[i].seen.has(key))) return true;
+      keys.forEach((key, i) => links[i].seen.add(key));
       return false;
     });
     if (unlinked.length === rest.length) return false;
