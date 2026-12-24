@@ -80,12 +80,55 @@ test('a streamed list keeps every entry\'s rows together and in order', async ({
       let next = 0, prev = null, wrong = 0;
       for (const r of rows) {
         const m = r.marking ?? 0;
-        if (m !== next || (m > 0 && r.norm !== prev)) wrong++;
-        next = m + 1 === (r.markings ?? 1) ? 0 : m + 1;
+        if (m !== next || m !== (r.before ?? 0) || (m > 0 && r.norm !== prev)) wrong++;
+        next = r.after ? m + 1 : 0;
         prev = r.norm;
       }
       return { wrong, total: rows.length };
     });
     expect(bad).toEqual({ wrong: 0, total: 6 * 5 ** 5 });
   }
+});
+
+test.describe('the score filter and the words a row needs', () => {
+  const NEEDY = [{ tool: 'each_letter', params: { letter: 'a', needs: 'rest' } }];
+  const SCORES = { banana: 50, bnana: 20, banna: 50, banan: 60, zap: 50, zp: 20 };
+  const visible = page => page.evaluate(async () => {
+    await window.__grawlixTest.pipelineIdle();
+    const { rows } = await window.__grawlixTest.fetchWorkerRows(0, 100);
+    return rows.filter(r => ['banana', 'zap'].includes(r.norm)).map(r => [r.norm, r.marking ?? 0]);
+  });
+  const setRange = (page, range) => page.evaluate(r => AppView.onScoreRange(r), range);
+
+  async function needy(page) {
+    await setup(page, [], []);
+    await page.evaluate(s => window.__grawlixTest.addCustomWordlist({ name: 'Needs', entries: Object.keys(s), scores: Object.values(s) }), SCORES);
+    await page.evaluate(s => window.__grawlixTest.setStack(s), NEEDY);
+  }
+
+  test('hides a row whose word is out of range, and brings it back', async ({ page }) => {
+    await needy(page);
+    await setRange(page, '1+');
+    await expect.poll(() => visible(page)).toEqual([['banana', 0], ['banana', 1], ['banana', 2], ['zap', 0]]);
+    await setRange(page, '50+');
+    await expect.poll(() => visible(page)).toEqual([['banana', 1], ['banana', 2]]);
+    await setRange(page, '1+');
+    await expect.poll(() => visible(page)).toHaveLength(4);
+  });
+
+  test('rescoring a word brings back the rows that need it', async ({ page }) => {
+    await needy(page);
+    await setRange(page, '50+');
+    await expect.poll(() => visible(page)).toHaveLength(2);
+    await page.evaluate(() => window.__grawlixTest.rescoreFrom({ norm: 'bnana', display: 'bnana' }, 60));
+    await expect.poll(() => visible(page)).toEqual([['banana', 0], ['banana', 1], ['banana', 2]]);
+  });
+
+  test('exports still list an entry whose first row is hidden', async ({ page }) => {
+    await needy(page);
+    await setRange(page, '50+');
+    await expect.poll(() => visible(page)).toHaveLength(2);
+    await page.locator('.stats-bar-controls button').first().click();
+    await expect(page.locator('.copy-popover [data-field="results"]')).toHaveValue(/BANANA/);
+  });
 });

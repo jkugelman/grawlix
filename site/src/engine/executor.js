@@ -18,7 +18,13 @@ const ZERO_SCORE = { score: 0 };
 // A filter that `marksMany` shows an entry once per marking, numbering that entry's
 // rows 0, 1, 2… across the whole stack. Every marking of an entry survives a later
 // filter or none does, so marking 0 stands for the entry where repeats mean nothing.
-const withMarking = (row, marking) => { if (marking) row.marking = marking; return row; };
+// A marking's `needs` are words it leans on without showing them, for the score filter
+// (needsPredicate); a copy that loses them lets every such row through.
+const withMarking = (row, marking, needs) => {
+  if (marking) row.marking = marking;
+  if (needs) row.needs = needs;
+  return row;
+};
 export const distinctEntryRows = rows => (rows.some(r => r.marking) ? rows.filter(r => !r.marking) : rows);
 export const hasMarkings = stack => stack.some(row => !row.isInert() && row.marksMany());
 
@@ -571,12 +577,14 @@ async function runToolStage(rows, stackRow, prepared, wordlist, y, emit = null, 
         if (!result) next.push(row);
       } else if (result) {
         if (marksMany) {
-          result.forEach((ranges, k) => next.push(withMarking({ atoms: [...rowAtoms(row),
-            { wlEntry: tailEntry, highlights: tagCoord(ranges, coord), glyph }] }, (row.marking ?? 0) * result.length + k)));
+          result.forEach(({ ranges, needs }, k) => next.push(withMarking({ atoms: [...rowAtoms(row),
+            { wlEntry: tailEntry, highlights: tagCoord(ranges, coord), glyph }] },
+          (row.marking ?? 0) * result.length + k,
+          row.needs && needs ? [...row.needs, ...needs] : row.needs ?? needs)));
         } else if (inputHi) {
           const highlights = Array.isArray(result) ? tagCoord(result, coord) : [];
           next.push(withMarking({ atoms: [...rowAtoms(row),
-            { wlEntry: tailEntry, highlights, glyph }] }, row.marking));
+            { wlEntry: tailEntry, highlights, glyph }] }, row.marking, row.needs));
         } else {
           next.push(row);
         }
@@ -648,7 +656,7 @@ async function runGroupFilterStage(rows, stackRow, prepared, wordlist, y) {
       : tailEntry.norm;
     const result = def.run(inputText, prepared, wordlist);
     // A cluster or a tuple's lane lists its member once, so it wears the first marking.
-    results[i] = result && stackRow.marksMany() ? result[0] : result;
+    results[i] = result && stackRow.marksMany() ? result[0].ranges : result;
     if (result) anyMatch = true;
     if (y.due()) await y.yield();
   }
@@ -851,7 +859,7 @@ export async function unify(rows, y) {
   const seen = new Map();   // entry-chain key → { row, index } of its slot in `out`
   const out = [];
   for (let i = 0; i < rows.length; i++) {
-    const row = withMarking({ atoms: collapseRepeatAtoms(rows[i].atoms), matched: rows[i].matched }, rows[i].marking);
+    const row = withMarking({ atoms: collapseRepeatAtoms(rows[i].atoms), matched: rows[i].matched }, rows[i].marking, rows[i].needs);
     const fwd = chainKey(row);
     const rev = mirrorKey(row);
     let folded = false;
@@ -957,6 +965,20 @@ export function entryPredicate({ score, length }) {
     if (length && !matchesRange(e.norm.length, length)) return false;
     return true;
   };
+}
+
+export function needsPredicate({ score }, merged) {
+  if (!score) return null;
+  const seen = new Map();
+  const listOk = norms => {
+    let ok = seen.get(norms);
+    if (ok === undefined) {
+      ok = norms.some(n => mergedRowsForNorm(merged, n).some(r => matchesRange(r.score, score)));
+      seen.set(norms, ok);
+    }
+    return ok;
+  };
+  return needs => !needs || needs.every(listOk);
 }
 
 // `oneWord` is bucketize's one-word rule, for a set the filter has trimmed.

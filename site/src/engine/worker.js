@@ -3,7 +3,7 @@
 import { MERGED_ID } from '../core/constants.js';
 import { TOOLS, makeToolRow, toolAssets, configureUmiaq, configureWeave } from './tools.js';
 import { installFixtureTools, releaseFixtureHold } from './fixture-tools.js';
-import { executePipeline, hasMarkings, distinctEntryRows, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
+import { executePipeline, hasMarkings, distinctEntryRows, needsPredicate, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
 import { GdsCache, RoleCache } from './gds-cache.js';
 import { sortGroups, sortChainRows, activeGroupRow, activeFlatColumn, groupRowComparator, chainRowComparator, chainSortTier, defaultSortFor, entrySortKey, foldAnchor, foldChainAnchor, chainFamily, chainAnchors, usesEntryAxis, compareValues, collationKey } from './sort.js';
 import { PackedRecordJoin, packRecordJoin, materializeRecordRow, recordView, recordComparator, recordPasses, PackedGroupJoin, tryPackGroupJoin, buildGroupFlyweights, materializeGroupRow } from './packed-join.js';
@@ -30,7 +30,7 @@ import { SPELLINGS } from './spellings-data.js';
 import { SPACE_OUT_BIGRAMS } from './space-out-bigrams-data.js';
 import { getHistogramLayout, invalidateHistogramLayout, bucketCounts } from './histogram.js';
 import { computeStatsRaw } from './stats.js';
-import { rowCode, codeIndex, codeMarking, entryAt, countRepeats, FlatRowCodes } from './flat-row.js';
+import { rowCode, codeIndex, codeMarking, entryAt, countRepeats, neighborRows, FlatJoin, FlatRowCodes } from './flat-row.js';
 import { makeWidthHintAcc, computeWidthHints, computeCorpusWidthBound } from './width-hints.js';
 import { compileFlatHighlighters, compileFlatColumn, materializeFlatRow } from './flat-highlight.js';
 import { serializeEntries } from './serialize.js';
@@ -425,7 +425,7 @@ async function runPrerollProbe(want) {
   // the probe over (adoptPrerollProbe) and show what it has found so far.
   const probe = prerollProbe = {
     display, serialized, stack, scope, corpus, gen, key: resultCacheKey(serialized, scope),
-    flat: streamPlan(stack).tier === 'flat', join: [], emitter: null, adopted: null,
+    flat: streamPlan(stack).tier === 'flat', join: new FlatJoin(), emitter: null, adopted: null,
   };
   const stale = () => prerollWant !== want || prerollBuf !== buf || running || pending || !ownedCorpusFresh
     || ownedCorpus !== corpus || ownedScope !== scope || ownedConfigVersion !== gen;
@@ -436,7 +436,7 @@ async function runPrerollProbe(want) {
   };
   const emit = probe.flat ? batchRows => {
     if (probe.emitter) return probe.emitter(batchRows);
-    for (const row of batchRows) probe.join.push(flatRowCode(row));
+    for (const row of batchRows) addFlatRow(probe.join, row);
     if (_testPrerollHold?.armed) { _testPrerollHold.armed = false; return _testPrerollHold.promise; }
   } : null;
   let out;
@@ -670,8 +670,7 @@ async function runRepatch({ runId, reprojectId, stack: serialized, sort, scoreRa
 
   const { scope } = lastFlatResult;
   const prevVersion = lastFlatResult.version;
-  const join = new Array(out.rows.length);
-  for (let i = 0; i < out.rows.length; i++) join[i] = flatRowCode(out.rows[i]);
+  const join = flatJoinFromRows(out.rows);
   lastFlatResult = deriveFlatResult(runId, join, { sort, scoreRange, lengthRange }, scope, stack);   // fresh join, live corpus — drops the gap-cover pin
   lastGroupedResult = null;
   lastTransformResult = null;
@@ -705,19 +704,22 @@ function streamWindow(runId, total, defaultSize) {
 function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, resumeCtx = null) {
   const widthAcc = makeWidthHintAcc();
   const column = compileFlatColumn(stack, renderCtx(scope));
-  const join = resumeCtx ? resumeCtx.join : [];   // resumed: append past catch-up to the painted join
+  const join = resumeCtx ? resumeCtx.join : new FlatJoin();   // resumed: append past catch-up to the painted join
   let cursor = 0, caughtUp = !resumeCtx || !!resumeCtx.caughtUp;
   if (resumeCtx) {   // seed width hints from the painted prefix so post-crossover snapshots match a cold run
     const seed = parseViewFilter(viewSpec);
-    const seedOk = seed && entryPredicate(seed);
-    for (const code of join) { const e = entryAt(ownedCorpus.entries, code); if (!seedOk || seedOk(e)) widthAcc.add(e); }
+    const seedOk = seed && flatRowPredicate(seed);
+    join.codes.forEach((code, i) => {
+      const e = entryAt(ownedCorpus.entries, code);
+      if (!seedOk || seedOk(e, join.needsAt(i))) widthAcc.add(e);
+    });
   }
   return batchRows => {
     if (signal.aborted) return;
     if (!caughtUp) {
       let k = 0;
       for (; k < batchRows.length; k++) {
-        if (flatRowCode(batchRows[k]) !== resumeCtx.join[cursor]) throw new PartialDivergence();
+        if (flatRowCode(batchRows[k]) !== resumeCtx.join.codes[cursor]) throw new PartialDivergence();
         if (++cursor === resumeCtx.len) { caughtUp = true; streamState.resuming = false; k++; break; }
       }
       if (!caughtUp) return;
@@ -725,7 +727,7 @@ function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, r
       if (batchRows.length === 0) return;
     }
     const filter = parseViewFilter(viewSpec);
-    const rowOk = filter && entryPredicate(filter);
+    const rowOk = filter && flatRowPredicate(filter);
     // The retained result is THIS run's only once the run has placed rows; until then
     // it still holds the PREVIOUS run's, which this emitter must not read either half
     // of. Its anchors would collate a family at a member this view may not contain,
@@ -740,8 +742,8 @@ function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, r
     const batchIdx = [];
     for (const row of batchRows) {
       const e = rowLastEntry(row), code = flatRowCode(row);
-      join.push(code);
-      if (rowOk && !rowOk(e)) continue;
+      addFlatRow(join, row);
+      if (rowOk && !rowOk(e, row.needs)) continue;
       batchIdx.push(code);
       widthAcc.add(e);
       if (anchors) foldAnchor(anchors, e);
@@ -798,22 +800,27 @@ function corpusFor(r) {
   return r?.pinnedCorpus ?? ownedCorpus;
 }
 
+function flatRowPredicate(filter) {
+  const entryOk = entryPredicate(filter), needsOk = needsPredicate(filter, ownedMerged);
+  return (e, needs) => entryOk(e) && (!needsOk || needsOk(needs));
+}
+
 // The join is UNFILTERED, which is what lets a widening filter re-admit rows the
 // narrower view had dropped — filter the join itself and widening can't recover them.
 function flatViewIndices(join, viewSpec, corpus, column) {
   const filter = parseViewFilter(viewSpec);
-  const rowOk = filter && entryPredicate(filter);
+  const rowOk = filter && flatRowPredicate(filter);
   const entries = corpus.entries;
   const arr = [];
   // Anchors over the FILTERED view, never the join: a family must collate at a member
   // the filter actually left on screen, and the emitter's map is view-scoped too.
   const anchors = usesEntryAxis(viewSpec.sort) ? new Map() : null;
-  for (const code of join) {
+  join.codes.forEach((code, i) => {
     const e = entryAt(entries, code);
-    if (rowOk && !rowOk(e)) continue;
+    if (rowOk && !rowOk(e, join.needsAt(i))) return;
     arr.push(code);
     if (anchors) foldAnchor(anchors, e);
-  }
+  });
   arr.sort(flatComparator(viewSpec.sort, corpus, anchors, column));
   return { indices: FlatRowCodes.from(arr), anchors };
 }
@@ -829,7 +836,7 @@ function flatHistogram(join, filter, scope, corpus) {
   const scores = new Int32Array(join.length);
   let n = 0;
   for (let i = 0; i < join.length; i++) {
-    const e = entryAt(entries, join[i]);
+    const e = entryAt(entries, join.codes[i]);
     if (lenOk && !lenOk(e)) continue;
     scores[n++] = e.score;
   }
@@ -1329,10 +1336,11 @@ function repeatsOf(r) {
 }
 
 const flatRowCode = row => rowCode(rowLastEntry(row)._i, row.marking);
+const addFlatRow = (join, row) => join.add(flatRowCode(row), row.needs);
 
 function flatJoinFromRows(rows) {
-  const join = new Array(rows.length);
-  for (let i = 0; i < rows.length; i++) join[i] = flatRowCode(rows[i]);
+  const join = new FlatJoin();
+  for (const row of rows) addFlatRow(join, row);
   return join;
 }
 
@@ -1502,6 +1510,7 @@ function transformJoinRows(join) {
 const RESULT_CACHE_MIN_MS = 1000;                     // below this, regenerating beats retaining
 const RESULT_CACHE_MAX_BYTES = 64 * 1024 * 1024;      // shared pool byte budget; also the per-entry ceiling
 const BYTES_PER_FLAT_INDEX = 8;                     // a flat join row is one index into the shared corpus
+const BYTES_PER_ROW_NEEDS = 40;                      // a slot and a short array of lists the tool's own table holds
 const BYTES_PER_JOIN_ATOM = 80;                     // an atom wrapper + amortized chain/group overhead; the wlEntry it points at is shared with the corpus, uncounted
 
 // Per-entry ceiling = the pool budget, so any single entry that could fit is admitted — a
@@ -1532,7 +1541,7 @@ function resultCacheKey(serialized, scope) {
 // Prices the whole retained join (a transform's frozen seen-set, a grouped result's
 // every chain), NOT the shipped window — the ceiling caps peak RAM, which is the join.
 function estimateJoinBytes(tier, join) {
-  if (tier === 'flat') return join.length * BYTES_PER_FLAT_INDEX;
+  if (tier === 'flat') return join.length * (BYTES_PER_FLAT_INDEX + (join.needs ? BYTES_PER_ROW_NEEDS : 0));
   if (join instanceof PackedRecordJoin || join instanceof PackedGroupJoin) return join.byteLength;
   let atoms = 0;
   if (tier === 'group') {
@@ -1796,14 +1805,17 @@ function buildFlatRows(lo, hi) {
     // Multiple stacked highlighting searches materialize one atom slot each (all
     // the same word), so ship the full atom sequence — taking only atoms[0] would
     // silently drop the extra highlight lines a 3-search row renders.
-    const { atoms: lines, markings } = materializeFlatRow(e, highlighters, marking);
+    const { atoms: lines } = materializeFlatRow(e, highlighters, marking);
     const atoms = lines.map(a => ({ highlights: a.highlights, glyph: a.glyph }));
     const { sourceIds, activeIds } = shipContributors(e);
     const row = {
       norm: e.norm, display: e.display, score: e.score, rawScore: e.rawScore,
       comment: e.comment, sourceId: e.wordlist.dbKey, sourceIds, activeIds, atoms,
     };
-    if (markings > 1) { row.marking = marking; row.markings = markings; }
+    if (marking) row.marking = marking;
+    const { before, after } = neighborRows(indices, i);
+    if (before) row.before = before;
+    if (after) row.after = after;
     if (column) row.columnValue = column.value(e);
     // Per-row run-boundary flag for the demarcation bracket — set only under a sort
     // whose equal keys are contiguous (Entry's families, the tool column's values);
@@ -2715,7 +2727,7 @@ function restyleKeepsResult(corpus, lo, rows) {
   if (!active.every(row => row.tool === 'search' && row.kind() === 'filter' && !row.inverted())) return false;
   if (r.highlighters.length !== active.length) return false;
   return rows.every((row, k) =>
-    r.join.includes(lo + k) === r.highlighters.every(h => h.def.run(row, h.prepared, null) !== null));
+    r.join.codes.includes(lo + k) === r.highlighters.every(h => h.def.run(row, h.prepared, null) !== null));
 }
 
 // Spliced rows key against the last full build's vocab; an edit's own new tokens

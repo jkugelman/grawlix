@@ -389,6 +389,8 @@ It lists the entries where two words can trade whole openings, as in Strict, and
 Pieces of one color make a new word: in FACE PAINTING, P and ACE share a color (PACE), as do F and AINTING (FAINTING).
 An entry has a row for each pair of words that can trade, so A BAD PENNY ALWAYS TURNS UP has three ([`pipeline.md`](pipeline.md) § *Repeated rows*).
 Inverted, it lists the entries with no swap to make.
+The score filter hides a swap whose new words are out of range, though they aren't shown: at 50+, ACE PRIDE FLAG goes because PRAG scores 20.
+A word that sounds like several passes when any of them is in range.
 The new phrase is left to the reader because each swap has several spellings: about 137,000 swaps on the full 752k-row merge spell 900,000 phrases, and no rule for picking one homophone kept more than 60% of 206 published jokes.
 The letter–sound alignment decides which letters are the opening (QU of QUICK, KN of KNIGHT).
 Single letters and unstressed words (THE, OF) never trade, nor do identical openings.

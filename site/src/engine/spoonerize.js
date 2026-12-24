@@ -69,16 +69,23 @@ export function replaySwaps(ctx) {
   return { splits: tableSplits(spacingReader(ctx)), words };
 }
 
+const union = (lists) => (lists.length > 1 ? [...new Set(lists.flat())] : lists[0]);
+
 function tradeOf(a, b, sidesA, sidesB, words) {
+  let shown = null;
+  const news = [[], []];
   for (const x of sidesA) for (const y of sidesB) {
     const openX = x.p.slice(0, x.n), openY = y.p.slice(0, y.n);
     if (spoonKey(openX) === spoonKey(openY)) continue;
     const firsts = words.get(spoonKey([...openY, ...x.p.slice(x.n)]));
     if (!firsts || firsts.includes(a)) continue;
     const seconds = words.get(spoonKey([...openX, ...y.p.slice(y.n)]));
-    if (seconds && !(firsts.includes(b) && seconds.includes(a))) return [x, y];
+    if (!seconds || (firsts.includes(b) && seconds.includes(a))) continue;
+    shown ??= [x, y];
+    news[0].push(firsts);
+    news[1].push(seconds);
   }
-  return null;
+  return shown && { shown, needs: news.map(union) };
 }
 
 const STAYS = ['search:0', 'search:1'];
@@ -100,7 +107,9 @@ export function swapsOf(wlEntry, { splits, words }) {
   const out = [];
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
     const trade = tradeOf(items[i].letters, items[j].letters, sides[i], sides[j], words);
-    if (trade) out.push([...rangesOf(items[i], trade[0], 0), ...rangesOf(items[j], trade[1], 1)]);
+    if (!trade) continue;
+    const { shown: [x, y], needs } = trade;
+    out.push({ ranges: [...rangesOf(items[i], x, 0), ...rangesOf(items[j], y, 1)], needs });
   }
   return out.length > 0 && out;
 }

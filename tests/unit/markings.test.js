@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { installFixtureTools } from '../../site/src/engine/fixture-tools.js';
 import { makeToolRow } from '../../site/src/engine/tools.js';
 import { displayOf } from '../../site/src/engine/norm.js';
-import { executePipeline, rowAtoms, rowLastEntry } from '../../site/src/engine/executor.js';
+import { executePipeline, needsPredicate, rowAtoms, rowLastEntry } from '../../site/src/engine/executor.js';
 import { compileFlatHighlighters, materializeFlatRow } from '../../site/src/engine/flat-highlight.js';
 import { sortChainRows } from '../../site/src/engine/sort.js';
-import { rowCode, codeIndex, codeMarking, countRepeats, FlatRowCodes } from '../../site/src/engine/flat-row.js';
+import { rowCode, codeIndex, codeMarking, countRepeats, neighborRows, FlatRowCodes } from '../../site/src/engine/flat-row.js';
+import { parseViewFilter } from '../../site/src/engine/range.js';
 import { run, merged } from './tools/harness.js';
 
 installFixtureTools();
@@ -39,9 +40,7 @@ test('repainting numbers stacked markings as the run did', async () => {
   const highlighters = compileFlatHighlighters(stack, { vocab: corpus, cache: { get: () => null } });
   const strip = row => rowAtoms(row).map(a => a.highlights);
   for (const row of rows) {
-    const painted = materializeFlatRow(rowLastEntry(row), highlighters, row.marking);
-    assert.deepEqual(strip(painted), strip(row));
-    assert.equal(painted.markings, displayOf(rowLastEntry(row)) === 'banana' ? 6 : 2);
+    assert.deepEqual(strip(materializeFlatRow(rowLastEntry(row), highlighters, row.marking)), strip(row));
   }
 });
 
@@ -63,5 +62,26 @@ test('a transform that shows its input keeps the rows apart, in order', async ()
 test('row codes survive a typed array', () => {
   const codes = FlatRowCodes.from([[7, 0], [7, 1], [2000000, 5000]].map(([i, m]) => rowCode(i, m)));
   assert.deepEqual([...codes].map(c => [codeIndex(c), codeMarking(c)]), [[7, 0], [7, 1], [2000000, 5000]]);
-  assert.equal(countRepeats(codes), 2);
+});
+
+test('repeats and neighbors go by the rows in view, whichever markings those are', () => {
+  const codes = FlatRowCodes.from([[3, 2], [3, 4], [5, 1], [8, 0]].map(([i, m]) => rowCode(i, m)));
+  assert.equal(countRepeats(codes), 1);
+  assert.deepEqual([0, 1, 2].map(i => neighborRows(codes, i)), [{ before: 0, after: 1 }, { before: 1, after: 0 }, { before: 0, after: 0 }]);
+});
+
+test('needs add up across stacked filters and survive one that reports none', async () => {
+  const needy = letter => ({ tool: 'each_letter', params: { letter, needs: 'rest' } });
+  const { rows } = await run(['cab'], [needy('c'), needy('a'), { tool: 'search', params: { pattern: '*b' } }]);
+  assert.deepEqual(rows.map(r => r.needs), [[['ab'], ['cb']]]);
+});
+
+test('each need is met by any one of its words, scored by any of its spellings', () => {
+  const corpus = merged([{ entry: 'flied', score: 60 }, { entry: 'prag', score: 20 }, { entry: 'e-ta', score: 10 }, { entry: 'eta', score: 50 }]);
+  const ok = needsPredicate(parseViewFilter({ scoreRange: '50+' }), corpus);
+  assert.equal(ok([['flied'], ['prag']]), false);
+  assert.equal(ok([['flied'], ['prag', 'eta']]), true);
+  assert.equal(ok([['gone']]), false);
+  assert.equal(ok(undefined), true);
+  assert.equal(needsPredicate(parseViewFilter({ lengthRange: '3' }), corpus), null);
 });

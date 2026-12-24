@@ -165,11 +165,14 @@ const held_pairs = {
 const each_letter = {
   name: 'Each letter', icon: '🧪', category: 'transforms',
   desc: 'Test fixture',
-  params: [{ key: 'letter' }],
+  params: [{ key: 'letter' }, { key: 'needs' }],   // needs: 'rest' leans on the entry without the marked letter
   kind: 'filter', input: 'highlight', marksMany: true,
   isInert: params => !params?.letter,
-  run(entry, { letter }) {
-    const marks = [...entry].flatMap((c, i) => (c === letter ? [[{ start: i, end: i + 1, kind: 'search:0' }]] : []));
+  run(entry, { letter, needs }) {
+    const marks = [...entry].flatMap((c, i) => (c === letter ? [{
+      ranges: [{ start: i, end: i + 1, kind: 'search:0' }],
+      ...(needs && { needs: [[entry.slice(0, i) + entry.slice(i + 1)]] }),
+    }] : []));
     return marks.length > 0 && marks;
   },
 };

@@ -921,7 +921,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     const key = this._entryKey(id);
     for (const [i, decoded] of this._winCache) {
       const atoms = decoded.atoms;
-      if (!atoms || (decoded.marking ?? 0) !== (id.marking ?? 0)) continue;
+      const first = this._flat ? !decoded.before : !decoded.marking;
+      if (!atoms || !(id.marking == null ? first : (decoded.marking ?? 0) === id.marking)) continue;
       for (let atom = 0; atom < atoms.length; atom++) {
         const wl = atoms[atom].wlEntry;
         if (wl && this._entryKey(wl) === key) return { row: i, atom };
@@ -1139,8 +1140,8 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   // The panel walks entries, so a step leaves from the near edge of the entry's rows.
   _walkEdge(row, delta) {
-    const { marking = 0, markings = 1 } = this._winCache.get(row) ?? {};
-    return row + (delta > 0 ? markings - 1 - marking : -marking);
+    const { before = 0, after = 0 } = this._winCache.get(row) ?? {};
+    return row + (delta > 0 ? after : -before);
   }
 
   async stepPanelCursor(delta, fromId) {
@@ -2445,7 +2446,8 @@ export class EntriesScroller extends BaseVirtualScroller {
       atoms: row.atoms.map(a => ({ wlEntry, highlights: a.highlights, glyph: a.glyph })),
       runStart: row.runStart,
       marking: row.marking,
-      markings: row.markings,
+      before: row.before,
+      after: row.after,
       columnValue: row.columnValue,
     };
   }
@@ -2733,7 +2735,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (!reply) return [];
 
     const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-    return distinctEntryRows(reply.rows).map(r => this._richRowToChain(r, sourceById));
+    return reply.rows.filter(r => !r.before).map(r => this._richRowToChain(r, sourceById));
   }
 
   // Transform is corpus-sized like flat, so both bound: a full fetch+format for a few
@@ -2745,7 +2747,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     for (let size = n; rows.length < n; size *= 4) {
       const reply = await fetch(this._currentStreamRunId(), 0, size);
       if (!reply) return [];
-      rows = distinctEntryRows(reply.rows);
+      rows = this._transform ? distinctEntryRows(reply.rows) : reply.rows.filter(r => !r.before);
       if (reply.rows.length < size) break;
     }
     rows = rows.slice(0, n);

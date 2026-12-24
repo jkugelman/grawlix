@@ -29,7 +29,7 @@ Filter and transform tools carry a `run`; a group tool carries a `group` instead
 
 - **Filter** (`kind: 'filter'`) keeps or drops the row.
   `run` returns `null`/`false` (drop), `true` (keep), or a `Range[]` (keep, highlighting the match); a highlighting filter's kept rows gain a same-word atom carrying those ranges.
-  A filter that declares `marksMany` returns a list of `Range[]` instead, and shows the entry once for each (§ *Repeated rows*).
+  A filter that declares `marksMany` returns a list of `{ ranges, needs? }` instead, and shows the entry once for each (§ *Repeated rows*).
 - **Transform** (`kind: 'transform'`) emits 0+ new entries; each output branches the row into a new chain row with an atom appended.
   `run` returns `TransformOutput[]` of `{ entry, coined?, inputHighlights?, outputHighlights? }`, where `entry` is a string (looked up in the merged wordlist's `norms` index) or `[string, score]` for a tool-synthesized entry not in any wordlist, and `coined` marks a synthesized entry whose score is carried but not shown.
 
@@ -132,8 +132,8 @@ A transform that shows its input but declares no glyph gets `→`: a glyph-less 
 ### Repeated rows
 
 A filter can find several things to highlight in one entry, too tangled to read in one row.
-Declaring `marksMany: true` (with `input: 'highlight'`) gives each its own row: `run` returns a list of `Range[]`, one per row, or `false` to drop the entry.
-Each `Range[]` is a **marking**, and `row.marking` numbers an entry's rows from 0.
+Declaring `marksMany: true` (with `input: 'highlight'`) gives each its own row: `run` returns a list of `{ ranges, needs? }`, one per row, or `false` to drop the entry.
+Each is a **marking**, and `row.marking` numbers an entry's rows from 0.
 Spoonerisms' DIY uses it, with a row for each pair of words that can swap.
 
 - **Two such filters multiply.**
@@ -145,6 +145,13 @@ Spoonerisms' DIY uses it, with a row for each pair of words that can swap.
 - **Inverted, the filter shows each entry once**, with nothing to highlight.
 - **An entry's rows are always neighbors, in order.**
   Every sort axis reads the entry, and the marking is the last tiebreak.
+- **The score range also judges the words a row needs.**
+  A marking can lean on words the row doesn't show: DIY's ACE PRIDE FLAG needs FLIED and PRAG.
+  The tool names them in `needs`, a list of lists of norms, without looking at any score, and `needsPredicate` hides the row unless each list has a word in range.
+  A list holds words that would serve equally well, such as the homophones RIGHT and WRITE.
+  Only the flat tier checks them: under a transform or a group the range judges what's on screen.
+- **Any of an entry's rows can be hidden, the first included.**
+  Counting and exporting the entries in view therefore go by neighboring rows (`countRepeats`, `before`), never by marking 0.
 - **The flat tier stores one number per row**, the corpus index with the marking above its low 32 bits ([`engine/flat-row.js`](../site/src/engine/flat-row.js)), so a row costs 8 bytes in the sorted view.
 
 The stats bar counts rows, as **Results**, whenever the stack has such a filter.

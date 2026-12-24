@@ -58,22 +58,20 @@ function tagCoord(ranges, coord) {
   return ranges.map(r => r.coord ? r : { ...r, coord });
 }
 
-// `markings` counts the entry's rows: the product of what each `marksMany` filter
-// returned. runToolStage numbers them with the last filter varying fastest, so the
+// runToolStage numbers them with the last filter varying fastest, so the
 // digits come off in reverse.
 export function materializeFlatRow(wlEntry, highlighters, marking = 0) {
   const results = highlighters.map(({ def, prepared }) => def.run(runInput(def, wlEntry), prepared, null));
-  let markings = 1, rest = marking;
+  let rest = marking;
   for (let i = highlighters.length - 1; i >= 0; i--) {
     if (!highlighters[i].marksMany || !results[i]) continue;
     const n = results[i].length;
-    results[i] = results[i][rest % n];
+    results[i] = results[i][rest % n].ranges;
     rest = Math.floor(rest / n);
-    markings *= n;
   }
   const atoms = [{ wlEntry, highlights: null, glyph: null }];
   results.forEach((result, i) => atoms.push({
     wlEntry, glyph: null, highlights: Array.isArray(result) ? tagCoord(result, highlighters[i].coord) : [],
   }));
-  return { atoms: collapseRepeatAtoms(atoms), markings };
+  return { atoms: collapseRepeatAtoms(atoms) };
 }

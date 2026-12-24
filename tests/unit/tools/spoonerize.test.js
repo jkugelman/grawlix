@@ -63,3 +63,10 @@ test('the mode decides whether the row groups, and no ✱ is offered', () => {
   assert.deepEqual(encodeRow(row), ['spoonerisms=strict']);
   assert.equal(hasAllToggle(row.def), false);
 });
+
+test('a row reports every word that could be either new one', async () => {
+  invalidateUnigramCorpus();
+  setCmuDict(DICT);
+  const { rows } = await run(['light rain', 'right', 'write', 'lane'], [{ tool: 'spoonerisms', params: { match: 'diy' } }]);
+  assert.deepEqual(rows.map((r) => r.needs), [[['right', 'write'], ['lane']]]);
+});
