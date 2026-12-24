@@ -115,6 +115,7 @@ The histogram sits *between* the counts and the score box: it's stats about the 
 Left → right: `Entries N   Groups N` · `histogram + Scores [range] + Lengths [range]` · `Share ▾`.
 **Entries** counts what reached the end of the pipeline: chain rows on a flat pipeline, surviving member chains across every visible group with a tool in all-mode, where **Groups** rides alongside.
 A tuple search (Umiaq with a `;`, Weave, Double date) reads **Results** instead, with a trailing `+` and a *Results incomplete* tooltip when the tool hit its result cap.
+So does a filter that can show an entry on several rows, since the count is of rows ([`pipeline.md`](pipeline.md) § *Repeated rows*).
 Clicking a histogram bar sets the score range to that bar's bin, and dragging across bars sets the span they cover; clicking a bar already inside the current range clears the filter.
 The two filter boxes are load-bearing and always hold; when the bar would overflow the histogram collapses first, then the counts.
 Both share the `.range-filter` class, which is what the overflow guard measures — a filter box added without it silently overlaps the Share control instead of triggering the collapse.
@@ -357,7 +358,7 @@ The middle must be non-empty, so the word itself never matches.
 An entry that also contains the word whole (PURSES GALORE) still matches, and so does one with several valid splits (PURE BRED HORSE reads as `PU|RSE` and `PUR|SE`): editors count either as a ding, not a disqualification, and a tool should err toward showing too much.
 
 The letters that could belong to either end (the R in PURE BRED HORSE, or the E in CHANCE OF A LIFETIME, where the whole word at the start is one more reading) wear a second highlight color, `ambiguous`, at both of their positions, so the ding shows on the row.
-Each entry stays one row, since the flat table's selection, counts, and downloads all assume one row per entry.
+Each entry stays one row, its splits told apart by that color alone.
 
 Results stay flat rather than grouping by split; a **Split** column shows each row's split (`purs…e`; an ambiguous entry shows its longest start piece) and sorts by it, and the run bracket marks each split's run under that sort.
 The column is the flat tool-column hook ([`pipeline.md`](pipeline.md) § *Sort axes per tier*), so it shows only in a filter-only stack: chaining a transform after Bookends drops it, leaving the highlights.
@@ -874,7 +875,7 @@ Instead focus lives permanently on the rows container (`this.sizer`), and the se
 Rows carry `role="option"` plus `aria-setsize`/`aria-posinset` set to the **true filtered count**, not the mounted-row count, so a screen reader announces "5 of 12,458" rather than "5 of 40".
 The container's outline is suppressed in favor of a ring on the cursor row (a full-height outline on the giant sizer is meaningless).
 
-**Selection identity is the atom's `(norm, display)` pair, never a row index.**
+**Selection identity is the atom's `(norm, display)` pair plus its marking (below), never a row index.**
 The list windows — a row's absolute index names a different entry after a scroll or a re-ingest — so membership keyed on identity is the only thing that survives.
 It also makes the multi-atom tiers *additive* rather than a rewrite: a flat row is the degenerate one-atom case, and keying on the atom from day one means the transform/group tiers extend the same selection state (§ *Parked*).
 The cursor carries a cached index alongside its identity — the index drives nav / scroll-into-view / `aria-activedescendant`, the identity re-anchors it when the result changes.
@@ -890,6 +891,11 @@ That the `cacheVersion$` path also fires for a background disk-sync merge into M
 The one reproject that *doesn't* reset is a pure **sort** — it reorders the same rows, so the selection stays valid — and neither does an **edit-driven refresh**, since the user is acting *on* the selection and expects to rescore it again (and it bumps neither signal); both route through `updateEntries`, which **reconciles** (re-derives the cursor/anchor indices against the new window, membership untouched) rather than resetting.
 Keeping the batch sticky as the filter narrows — pick a batch, then type to whittle it down — was considered and rejected: a selection scoped to a result the user has replaced shouldn't silently outlive it, and Alt+digit acting on rows scrolled out of sight by a filter is the bug that motivated the reset.
 A rename is the one identity *change* the selection follows on purpose: since a rename is a delete-of-old + add-of-new, the edit path remaps the selected (and cursor/anchor) identity old→new (`renameInSelection`) so a selected entry stays selected — and stays visibly marked as it re-sorts to its new spot — instead of silently deselecting one entry at a time as you rename through a batch.
+
+**Rows that repeat an entry select one by one.**
+A tool can show an entry once for each thing it highlights ([`pipeline.md`](pipeline.md) § *Repeated rows*), and each of those rows, a **marking**, has its own number, cursor and selection.
+Edits are still per entry: rescoring one row changes them all, two selected rows of an entry make one edit, and the entry panel's Prev/Next steps over an entry's other rows.
+Copy and the downloads list the entry once.
 
 **Batch actions ride one write-set and one undo.**
 A multi-row rescore or delete plans the N selected atoms, merges their write-sets into one, applies it optimistically once, ships a single `editEntry`, and shows one Undo toast ("Rescored 12 entries to 60").

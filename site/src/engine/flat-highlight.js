@@ -20,7 +20,7 @@ export function compileFlatHighlighters(stack, ctx) {
     const { def } = row;
     if (row.isInert() || row.kind() !== 'filter' || !row.inputHi() || row.inverted()) continue;
     const coord = def.matchOn === 'display' ? 'display' : 'norm';
-    out.push({ def, prepared: preparedSync(row, ctx), coord });
+    out.push({ def, prepared: preparedSync(row, ctx), coord, marksMany: row.marksMany() });
   }
   return out;
 }
@@ -58,12 +58,22 @@ function tagCoord(ranges, coord) {
   return ranges.map(r => r.coord ? r : { ...r, coord });
 }
 
-export function materializeFlatRow(wlEntry, highlighters) {
-  const atoms = [{ wlEntry, highlights: null, glyph: null }];
-  for (const { def, prepared, coord } of highlighters) {
-    const result = def.run(runInput(def, wlEntry), prepared, null);
-    const highlights = Array.isArray(result) ? tagCoord(result, coord) : [];
-    atoms.push({ wlEntry, highlights, glyph: null });
+// `markings` counts the entry's rows: the product of what each `marksMany` filter
+// returned. runToolStage numbers them with the last filter varying fastest, so the
+// digits come off in reverse.
+export function materializeFlatRow(wlEntry, highlighters, marking = 0) {
+  const results = highlighters.map(({ def, prepared }) => def.run(runInput(def, wlEntry), prepared, null));
+  let markings = 1, rest = marking;
+  for (let i = highlighters.length - 1; i >= 0; i--) {
+    if (!highlighters[i].marksMany || !results[i]) continue;
+    const n = results[i].length;
+    results[i] = results[i][rest % n];
+    rest = Math.floor(rest / n);
+    markings *= n;
   }
-  return { atoms: collapseRepeatAtoms(atoms) };
+  const atoms = [{ wlEntry, highlights: null, glyph: null }];
+  results.forEach((result, i) => atoms.push({
+    wlEntry, glyph: null, highlights: Array.isArray(result) ? tagCoord(result, highlighters[i].coord) : [],
+  }));
+  return { atoms: collapseRepeatAtoms(atoms), markings };
 }

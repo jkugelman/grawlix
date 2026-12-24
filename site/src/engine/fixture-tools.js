@@ -162,6 +162,18 @@ const held_pairs = {
   },
 };
 
+const each_letter = {
+  name: 'Each letter', icon: '🧪', category: 'transforms',
+  desc: 'Test fixture',
+  params: [{ key: 'letter' }],
+  kind: 'filter', input: 'highlight', marksMany: true,
+  isInert: params => !params?.letter,
+  run(entry, { letter }) {
+    const marks = [...entry].flatMap((c, i) => (c === letter ? [[{ start: i, end: i + 1, kind: 'search:0' }]] : []));
+    return marks.length > 0 && marks;
+  },
+};
+
 export function installFixtureTools() {
-  registerTools({ late_twin, echo, prefix_group, prefix_group_anchored, pair_map, throws, held_pairs, leading });
+  registerTools({ each_letter, late_twin, echo, prefix_group, prefix_group_anchored, pair_map, throws, held_pairs, leading });
 }

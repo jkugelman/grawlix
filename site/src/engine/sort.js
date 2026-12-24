@@ -493,7 +493,7 @@ export function chainRowComparator(sortList, stack, anchors = null) {
   if (!axis) return null;
   const dir = sortList[0].dir;
   const key = r => rowAtoms(r).map(a => a.wlEntry.norm).join('\0');
-  return (a, b) => compareItems(a, b, axis, dir) || key(a).localeCompare(key(b));
+  return (a, b) => compareItems(a, b, axis, dir) || key(a).localeCompare(key(b)) || (a.marking ?? 0) - (b.marking ?? 0);
 }
 
 export function sortChainRows(rows, sortList, stack, anchors = null) {

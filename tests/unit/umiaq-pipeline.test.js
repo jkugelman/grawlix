@@ -11,7 +11,7 @@ function toolRow(def, params) {
     isInert: () => (def.isInert ? def.isInert(params) : false),
     glyph: () => (def.glyph ? def.glyph(params) : null),
     inverted: () => false,
-    reversed: () => false,
+    reversed: () => false, marksMany: () => false,
     inputHi: () => def.input === 'highlight',
     outputHi: () => def.output === 'highlight',
     inputShown: () => def.input !== 'hidden',
@@ -22,7 +22,7 @@ function toolRow(def, params) {
 const inertSearch = {
   tool: 'search', def: { input: 'highlight' }, params: {}, grouped: false, invert: false,
   kind: () => 'filter', isInert: () => true, glyph: () => null, inverted: () => false,
-  reversed: () => false, inputHi: () => true, outputHi: () => false,
+  reversed: () => false, marksMany: () => false, inputHi: () => true, outputHi: () => false,
 };
 
 function mergedWordlist(norms) {

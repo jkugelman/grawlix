@@ -29,6 +29,7 @@ Filter and transform tools carry a `run`; a group tool carries a `group` instead
 
 - **Filter** (`kind: 'filter'`) keeps or drops the row.
   `run` returns `null`/`false` (drop), `true` (keep), or a `Range[]` (keep, highlighting the match); a highlighting filter's kept rows gain a same-word atom carrying those ranges.
+  A filter that declares `marksMany` returns a list of `Range[]` instead, and shows the entry once for each (§ *Repeated rows*).
 - **Transform** (`kind: 'transform'`) emits 0+ new entries; each output branches the row into a new chain row with an atom appended.
   `run` returns `TransformOutput[]` of `{ entry, coined?, inputHighlights?, outputHighlights? }`, where `entry` is a string (looked up in the merged wordlist's `norms` index) or `[string, score]` for a tool-synthesized entry not in any wordlist, and `coined` marks a synthesized entry whose score is carried but not shown.
 
@@ -127,6 +128,26 @@ A transform writes the dumb thing — one row per `(input, output)` it produces.
 Semordnilap emits a row whenever the reverse is also an entry, in *both* directions; the unification pass cleans that up afterward (§ Symmetric unification).
 The relation `glyph` (`→`, `↔`) is a static field on the tool, not a character the tool body picks.
 A transform that shows its input but declares no glyph gets `→`: a glyph-less output that equals its input would fold into it (`collapseRepeatAtoms`), leaving the row an atom short of `currentAtomCount`.
+
+### Repeated rows
+
+A filter can find several things to highlight in one entry, too tangled to read in one row.
+Declaring `marksMany: true` (with `input: 'highlight'`) gives each its own row: `run` returns a list of `Range[]`, one per row, or `false` to drop the entry.
+Each `Range[]` is a **marking**, and `row.marking` numbers an entry's rows from 0.
+
+- **Two such filters multiply.**
+  Three markings and then two make six rows, the last filter varying fastest.
+  `materializeFlatRow` takes the number apart in that order to repaint a row, so it must match how `runToolStage` builds it, or rows wear each other's highlights.
+- **A later stage can't split an entry's rows.**
+  A filter reads only the entry, so it keeps all of them or none.
+  Marking 0 therefore stands for the entry wherever repeats mean nothing: a group, a tuple tool's pool, a transform that hides its input, and every export (`distinctEntryRows`).
+- **Inverted, the filter shows each entry once**, with nothing to highlight.
+- **An entry's rows are always neighbors, in order.**
+  Every sort axis reads the entry, and the marking is the last tiebreak.
+- **The flat tier stores one number per row**, the corpus index with the marking above its low 32 bits ([`engine/flat-row.js`](../site/src/engine/flat-row.js)), so a row costs 8 bytes in the sorted view.
+
+The stats bar counts rows, as **Results**, whenever the stack has such a filter.
+How repeated rows select and edit is in [`design.md`](design.md) § *Keyboard navigation & multi-select*.
 
 ## The group-row model
 

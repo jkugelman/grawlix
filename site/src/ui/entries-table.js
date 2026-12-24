@@ -21,7 +21,7 @@ import { renderHighlightedText } from '../engine/search.js';
 import { FIND_MATCH_CAP } from '../engine/find.js';
 import { normalizeParams } from '../engine/tools.js';
 import {
-  isGroupChain, rowLastEntry, rowSetAtoms,
+  isGroupChain, rowLastEntry, distinctEntryRows, rowSetAtoms,
 } from '../engine/executor.js';
 import {
   compareItems, compareValues, activeGroupColumns, activeGroupAnchorLabel, activeToolColumn,
@@ -707,6 +707,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._workerChainCount = null;
     this._workerGroupCount = null;
     this._workerFlatCount = null;
+    this._repeats = null;          // rows that repeat an entry; null when no tool shows one twice
     this._capped = false;
     this._workerFiltered = false;
     this._ranAgainstOwned = false;
@@ -899,24 +900,32 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   // ─── Selection & keyboard navigation (flat tier) ──────────────────────────
 
-  _idKey(id) { return id.norm + '\x00' + (id.display ?? ''); }
+  // A row, not an entry: an entry shown once per marking (executor.js) selects row by
+  // row. Edits are per entry, so they go through _selectedEntries.
+  _idKey(id) { return this._entryKey(id) + (id.marking ? '\x00' + id.marking : ''); }
+  _entryKey(id) { return id.norm + '\x00' + (id.display ?? ''); }
+
+  _selectedEntries() {
+    return [...new Map([...this._selection.values()].map(id => [this._entryKey(id), id])).values()];
+  }
 
   _rowIdentity(idx) {
-    const wl = this._winCache.get(idx)?.atoms?.[0]?.wlEntry;
-    return wl ? { norm: wl.norm, display: wl.display ?? null } : null;
+    const row = this._winCache.get(idx), wl = row?.atoms?.[0]?.wlEntry;
+    return wl ? { norm: wl.norm, display: wl.display ?? null, marking: row.marking ?? 0 } : null;
   }
 
   // A transform chain row holds several atoms and the panel can open on any of
   // them, so the walk matches every atom (not just atoms[0]) and returns the
   // column, letting a step stay in it. Flat rows have one atom, so atom is 0.
+  // An id without a marking (the panel's) names an entry and matches its first row.
   _locateIdentity(id) {
-    const key = this._idKey(id);
+    const key = this._entryKey(id);
     for (const [i, decoded] of this._winCache) {
       const atoms = decoded.atoms;
-      if (!atoms) continue;
+      if (!atoms || (decoded.marking ?? 0) !== (id.marking ?? 0)) continue;
       for (let atom = 0; atom < atoms.length; atom++) {
         const wl = atoms[atom].wlEntry;
-        if (wl && this._idKey({ norm: wl.norm, display: wl.display ?? null }) === key) return { row: i, atom };
+        if (wl && this._entryKey(wl) === key) return { row: i, atom };
       }
     }
     return { row: -1, atom: 0 };
@@ -926,21 +935,19 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _setSelection(ids) {
     this._selection.clear();
-    for (const id of ids) if (id) this._selection.set(this._idKey(id), { norm: id.norm, display: id.display ?? null });
+    for (const id of ids) if (id) this._selection.set(this._idKey(id), id);
   }
 
   // A rename swaps an atom's (norm, display), which would drop the entry from the
   // identity-keyed selection. Carry it over — old→next in the set and on the cursor/
   // anchor — so a selected entry stays selected as it re-sorts to its new spot.
   renameInSelection(oldId, nextId) {
-    const oldKey = this._idKey(oldId);
-    const next = { norm: nextId.norm, display: nextId.display ?? null };
-    if (this._selection.has(oldKey)) {
-      this._selection.delete(oldKey);
-      this._selection.set(this._idKey(next), next);
-    }
-    if (this._cursor && this._idKey(this._cursor) === oldKey) this._cursor = next;
-    if (this._anchor && this._idKey(this._anchor) === oldKey) this._anchor = next;
+    const oldKey = this._entryKey(oldId);
+    const renamed = id => (id && this._entryKey(id) === oldKey
+      ? { ...id, norm: nextId.norm, display: nextId.display ?? null } : id);
+    this._setSelection([...this._selection.values()].map(renamed));
+    this._cursor = renamed(this._cursor);
+    this._anchor = renamed(this._anchor);
   }
 
   _selectSingleAt(idx) {
@@ -956,7 +963,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (id) {
       const key = this._idKey(id);
       if (this._selection.has(key)) this._selection.delete(key);
-      else this._selection.set(key, { norm: id.norm, display: id.display ?? null });
+      else this._selection.set(key, id);
     }
     this._cursorIndex = idx; this._cursor = id;
     this._anchorIndex = idx; this._anchor = id;
@@ -975,7 +982,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (n === 0) return;
     const reply = await fetchWorkerAllRows(this._currentStreamRunId());
     if (!reply) return;
-    this._setSelection(reply.rows.map(r => ({ norm: r.norm, display: r.display ?? null })));
+    this._setSelection(reply.rows.map(r => ({ norm: r.norm, display: r.display ?? null, marking: r.marking ?? 0 })));
     this._render();
   }
 
@@ -1073,7 +1080,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // reading the cached row: a second seed path would silently drift from the single-
   // rescore one, writing subtly wrong scores/comments only for batches.
   async _batchRescoreSelection(score) {
-    const ids = [...this._selection.values()];
+    const ids = this._selectedEntries();
     if (!ids.length) return;
     const edits = getEditsWordlist();
     const seeds = (await Promise.all(ids.map(id => fetchWorkerEditSeed(id.norm, id.display ?? null)))).map(s => s.winner);
@@ -1096,7 +1103,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _deleteSelection() {
-    const targets = [...this._selection.values()].map(id => ({ norm: id.norm, display: id.display ?? id.norm }));
+    const targets = this._selectedEntries().map(id => ({ norm: id.norm, display: id.display ?? id.norm }));
     if (!targets.length) return;
     this._selection.clear();
     this._render();
@@ -1111,7 +1118,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     const rowEl = this._mounted.get(this._cursorIndex)?.node ?? null;
     // ≥2, not ≥1: a lone selected row walks the table rather than dead-ending as a
     // one-member walk with nothing to step to.
-    if (this._selection.size >= 2) EntryPanel.openSelectionWalk([...this._selection.values()], wlEntry, rowEl, this);
+    const picked = this._selectedEntries();
+    if (picked.length >= 2) EntryPanel.openSelectionWalk(picked, wlEntry, rowEl, this);
     else EntryPanel.open(wlEntry, rowEl, this, 'entry', 'edit', false);
   }
 
@@ -1120,16 +1128,27 @@ export class EntriesScroller extends BaseVirtualScroller {
   // panel's active identity, not _cursorIndex: not every open sets the cursor (a touch
   // tap and a Related-entry click don't) — and the transform tier never does, so its
   // walk relies entirely on locating the active atom here.
+  // The cursor wins when it already sits on that entry: locating finds only its first
+  // row, so a step off a later one would land back where it started.
   _walkBase(fromId) {
+    const atom = fromId ? (this._winCache.get(this._cursorIndex)?.atoms ?? [])
+      .findIndex(a => this._entryKey(a.wlEntry) === this._entryKey(fromId)) : -1;
+    if (atom >= 0) return { row: this._cursorIndex, atom };
     const loc = fromId ? this._locateIdentity(fromId) : { row: -1, atom: 0 };
     return loc.row >= 0 ? loc : { row: this._cursorIndex, atom: loc.atom };
+  }
+
+  // The panel walks entries, so a step leaves from the near edge of the entry's rows.
+  _walkEdge(row, delta) {
+    const { marking = 0, markings = 1 } = this._winCache.get(row) ?? {};
+    return row + (delta > 0 ? markings - 1 - marking : -marking);
   }
 
   async stepPanelCursor(delta, fromId) {
     const n = this._renderRowCount();
     const { row: base, atom } = this._walkBase(fromId);
     if (n === 0 || base < 0) return null;
-    const target = base + delta;
+    const target = this._walkEdge(base, delta) + delta;
     if (target < 0 || target >= n) return null;
     // Flat 'replace' tracks the walked row in the table selection (a visible anchor,
     // and Esc-then-Enter reopens it); the transform tier has no selection, so 'move'
@@ -1150,7 +1169,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   panelWalkEdges(fromId) {
     const n = this._renderRowCount();
     const base = this._walkBase(fromId).row;
-    return { atFirst: base <= 0, atLast: base >= n - 1 };
+    return { atFirst: this._walkEdge(base, -1) <= 0, atLast: this._walkEdge(base, 1) >= n - 1 };
   }
 
   // The walk steps the cursor, then the panel adopts the new active identity; re-
@@ -1437,7 +1456,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     }
     if (cached.length === hi - lo + 1) return cached;
     const reply = await fetchWorkerRows(this._currentStreamRunId(), lo, hi + 1);
-    return reply ? reply.rows.map(r => ({ norm: r.norm, display: r.display ?? null })) : [];
+    return reply ? reply.rows.map(r => ({ norm: r.norm, display: r.display ?? null, marking: r.marking ?? 0 })) : [];
   }
 
   async _selectRange(a, b) {
@@ -1538,7 +1557,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     clearTimeout(this._liveTimer);
     this._liveTimer = setTimeout(() => {
       const n = this._renderRowCount();
-      this._liveRegion.textContent = n === 0 ? 'No matches' : `${n} ${n === 1 ? 'entry' : 'entries'}`;
+      this._liveRegion.textContent = n === 0 ? 'No matches' : this._repeats == null ? `${n} ${n === 1 ? 'entry' : 'entries'}` : `${n} ${n === 1 ? 'result' : 'results'}`;
     }, 500);
   }
 
@@ -1653,6 +1672,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
     this._streamVersion = version;
     this._streamTotal = total;
+    this._repeats = batch.repeats ?? null;
     this._workerStats = stats ?? null;
     this._workerHistogramCounts = histogramCounts ?? null;
     this._workerFiltered = !!filtered;
@@ -1733,7 +1753,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // re-seed. firstChains arrive already decoded (pipeline-worker), unlike the flat tier.
   appendTransformStreamBatch(batch) {
     const { runId, version, windowStart = 0, atomCount, total, firstChains,
-            widthHints, stats, histogramCounts, filtered } = batch;
+            widthHints, stats, histogramCounts, filtered, repeats } = batch;
     const fresh = this._streamRunId !== runId;
     if (fresh) {
       GroupMorePopover.close();
@@ -1763,6 +1783,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
     this._streamVersion = version;
     this._workerChainCount = total;
+    this._repeats = repeats ?? null;
     this._workerStats = stats ?? null;
     this._workerHistogramCounts = histogramCounts ?? null;
     this._workerFiltered = !!filtered;
@@ -1805,6 +1826,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const windowStart = batch.windowStart ?? 0;
     if (tier === 'flat') {
       this._workerFlatCount = batch.total ?? 0;
+      this._repeats = batch.repeats ?? null;
       this._widthHints = batch.widthHints;
       this._firstRows = batch.firstRows ?? null;
       this._winCache.clear();
@@ -1823,6 +1845,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       this._groupWinCacheRunId = batch.runId;
     } else {
       this._workerChainCount = batch.total ?? 0;
+      this._repeats = batch.repeats ?? null;
       this._widthHints = batch.widthHints;
       this._firstChains = batch.firstChains ?? null;
       this._winCache.clear();
@@ -1881,6 +1904,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       this._workerHistogramCounts = result.histogramCounts ?? null;
       this._workerFiltered = !!result.filtered;
       this._workerFlatCount = result.count ?? 0;
+      this._repeats = result.repeats ?? null;
       this._ranAgainstOwned = !!result.ranAgainstOwned;
       this._existsInScope = result.existsInScope ?? null;
       this._rebindQuery = result.rebindQuery ?? null;
@@ -1899,6 +1923,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       this._workerHistogramCounts = result.histogramCounts ?? null;
       this._workerGroupWidthHints = null;
       this._workerChainCount = result.chainCount ?? 0;
+      this._repeats = result.repeats ?? null;
       this._workerGroupCount = null;
       this._workerFiltered = !!result.filtered;
       this._ranAgainstOwned = !!result.ranAgainstOwned;
@@ -2418,6 +2443,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     return {
       atoms: row.atoms.map(a => ({ wlEntry, highlights: a.highlights, glyph: a.glyph })),
       runStart: row.runStart,
+      marking: row.marking,
+      markings: row.markings,
       columnValue: row.columnValue,
     };
   }
@@ -2696,7 +2723,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     }
     if (this._transform) {
       const reply = await fetchWorkerAllTransformRows(runId);
-      return reply ? reply.rows : [];
+      return reply ? distinctEntryRows(reply.rows) : [];
     }
 
     // The flat tier holds only positions, so its rich rows come from the worker.
@@ -2706,7 +2733,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (!reply) return [];
 
     const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-    return reply.rows.map(r => this._richRowToChain(r, sourceById));
+    return distinctEntryRows(reply.rows).map(r => this._richRowToChain(r, sourceById));
   }
 
   // Transform is corpus-sized like flat, so both bound: a full fetch+format for a few
@@ -2714,14 +2741,20 @@ export class EntriesScroller extends BaseVirtualScroller {
   async exportPreviewRows(n) {
     if (isMultiLaneTier(this.sortTier)) return this.exportRows();
     const fetch = this._transform ? fetchWorkerTransformRows : fetchWorkerRows;
-    const reply = await fetch(this._currentStreamRunId(), 0, n);
-    if (!reply) return [];
-    if (this._transform) return reply.rows;   // transform windows arrive decoded
+    let rows = [];
+    for (let size = n; rows.length < n; size *= 4) {
+      const reply = await fetch(this._currentStreamRunId(), 0, size);
+      if (!reply) return [];
+      rows = distinctEntryRows(reply.rows);
+      if (reply.rows.length < size) break;
+    }
+    rows = rows.slice(0, n);
+    if (this._transform) return rows;   // transform windows arrive decoded
     const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-    return reply.rows.map(r => this._richRowToChain(r, sourceById));
+    return rows.map(r => this._richRowToChain(r, sourceById));
   }
 
-  resultRowCount() { return this._renderRowCount(); }
+  exportRowCount() { return this._renderRowCount() - (this._repeats ?? 0); }
 
   // The match guard is load-bearing: the shipped answer resolves whatever target
   // rode this run's dispatch, so on a mismatch (the panel re-targeted between

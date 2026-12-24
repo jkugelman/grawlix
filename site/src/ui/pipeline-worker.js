@@ -289,6 +289,7 @@ function onWorkerMessage({ data }) {
       version: data.version,
       windowStart: data.windowStart ?? 0,
       total: data.total,
+      repeats: data.repeats ?? null,
       firstRows: data.firstRows ?? null,
       widthHints: data.widthHints,
       stats: data.stats ?? null,
@@ -403,6 +404,7 @@ function materializeResult(data, stack, scope) {
     return {
       flat: true,
       count: payload.count,
+      repeats: payload.repeats ?? null,
       widthHints: payload.widthHints,
       stats: payload.stats ?? null,
       histogramCounts: payload.histogramCounts ?? null,
@@ -490,7 +492,9 @@ function decodeAtom(atom, sourceById) {
 function decodeChain(chain, sourceById) {
   const atoms = chain.atoms.map(a => decodeAtom(a, sourceById));
   const withColumn = atoms.find(a => a.column !== undefined);
-  return withColumn ? { atoms, columnValue: withColumn.column } : { atoms };
+  const out = withColumn ? { atoms, columnValue: withColumn.column } : { atoms };
+  if (chain.m) out.marking = chain.m;
+  return out;
 }
 
 function decodeGroupEnvelope(g, sourceById) {

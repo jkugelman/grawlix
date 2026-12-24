@@ -3,7 +3,7 @@
 import { MERGED_ID } from '../core/constants.js';
 import { TOOLS, makeToolRow, toolAssets, configureUmiaq, configureWeave } from './tools.js';
 import { installFixtureTools, releaseFixtureHold } from './fixture-tools.js';
-import { executePipeline, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
+import { executePipeline, hasMarkings, distinctEntryRows, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
 import { GdsCache, RoleCache } from './gds-cache.js';
 import { sortGroups, sortChainRows, activeGroupRow, activeFlatColumn, groupRowComparator, chainRowComparator, chainSortTier, defaultSortFor, entrySortKey, foldAnchor, foldChainAnchor, chainFamily, chainAnchors, usesEntryAxis, compareValues, collationKey } from './sort.js';
 import { PackedRecordJoin, packRecordJoin, materializeRecordRow, recordView, recordComparator, recordPasses, PackedGroupJoin, tryPackGroupJoin, buildGroupFlyweights, materializeGroupRow } from './packed-join.js';
@@ -30,6 +30,7 @@ import { SPELLINGS } from './spellings-data.js';
 import { SPACE_OUT_BIGRAMS } from './space-out-bigrams-data.js';
 import { getHistogramLayout, invalidateHistogramLayout, bucketCounts } from './histogram.js';
 import { computeStatsRaw } from './stats.js';
+import { rowCode, codeIndex, codeMarking, entryAt, countRepeats, FlatRowCodes } from './flat-row.js';
 import { makeWidthHintAcc, computeWidthHints, computeCorpusWidthBound } from './width-hints.js';
 import { compileFlatHighlighters, compileFlatColumn, materializeFlatRow } from './flat-highlight.js';
 import { serializeEntries } from './serialize.js';
@@ -435,7 +436,7 @@ async function runPrerollProbe(want) {
   };
   const emit = probe.flat ? batchRows => {
     if (probe.emitter) return probe.emitter(batchRows);
-    for (const row of batchRows) probe.join.push(rowLastEntry(row)._i);
+    for (const row of batchRows) probe.join.push(flatRowCode(row));
     if (_testPrerollHold?.armed) { _testPrerollHold.armed = false; return _testPrerollHold.promise; }
   } : null;
   let out;
@@ -670,7 +671,7 @@ async function runRepatch({ runId, reprojectId, stack: serialized, sort, scoreRa
   const { scope } = lastFlatResult;
   const prevVersion = lastFlatResult.version;
   const join = new Array(out.rows.length);
-  for (let i = 0; i < out.rows.length; i++) join[i] = rowLastEntry(out.rows[i])._i;
+  for (let i = 0; i < out.rows.length; i++) join[i] = flatRowCode(out.rows[i]);
   lastFlatResult = deriveFlatResult(runId, join, { sort, scoreRange, lengthRange }, scope, stack);   // fresh join, live corpus — drops the gap-cover pin
   lastGroupedResult = null;
   lastTransformResult = null;
@@ -709,14 +710,14 @@ function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, r
   if (resumeCtx) {   // seed width hints from the painted prefix so post-crossover snapshots match a cold run
     const seed = parseViewFilter(viewSpec);
     const seedOk = seed && entryPredicate(seed);
-    for (const i of join) { const e = ownedCorpus.entries[i]; if (!seedOk || seedOk(e)) widthAcc.add(e); }
+    for (const code of join) { const e = entryAt(ownedCorpus.entries, code); if (!seedOk || seedOk(e)) widthAcc.add(e); }
   }
   return batchRows => {
     if (signal.aborted) return;
     if (!caughtUp) {
       let k = 0;
       for (; k < batchRows.length; k++) {
-        if (rowLastEntry(batchRows[k])._i !== resumeCtx.join[cursor]) throw new PartialDivergence();
+        if (flatRowCode(batchRows[k]) !== resumeCtx.join[cursor]) throw new PartialDivergence();
         if (++cursor === resumeCtx.len) { caughtUp = true; streamState.resuming = false; k++; break; }
       }
       if (!caughtUp) return;
@@ -738,10 +739,10 @@ function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, r
     const anchors = usesEntryAxis(viewSpec.sort) ? (mine?.anchors ?? new Map()) : null;
     const batchIdx = [];
     for (const row of batchRows) {
-      const e = rowLastEntry(row);
-      join.push(e._i);
+      const e = rowLastEntry(row), code = flatRowCode(row);
+      join.push(code);
       if (rowOk && !rowOk(e)) continue;
-      batchIdx.push(e._i);
+      batchIdx.push(code);
       widthAcc.add(e);
       if (anchors) foldAnchor(anchors, e);
     }
@@ -754,7 +755,7 @@ function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, r
     const placed = mine?.indices;
 
     batchIdx.sort(cmp);
-    const batchIndices = Int32Array.from(batchIdx);
+    const batchIndices = FlatRowCodes.from(batchIdx);
 
     if (!streamState.streamed) {
       streamState.streamed = true;
@@ -782,7 +783,7 @@ function postFlatSnapshot(type, runId, reprojectId) {
   const r = lastFlatResult;
   const { lo, hi } = streamWindow(runId, r.indices.length, FIRST_WINDOW);
   postMessage({
-    type, runId, reprojectId, version: r.version, total: r.indices.length, windowStart: lo,
+    type, runId, reprojectId, version: r.version, total: r.indices.length, repeats: repeatsOf(r), windowStart: lo,
     firstRows: buildFlatRows(lo, hi),
     widthHints: r.widthHints,
     stats: r.stats,
@@ -807,13 +808,14 @@ function flatViewIndices(join, viewSpec, corpus, column) {
   // Anchors over the FILTERED view, never the join: a family must collate at a member
   // the filter actually left on screen, and the emitter's map is view-scoped too.
   const anchors = usesEntryAxis(viewSpec.sort) ? new Map() : null;
-  for (const i of join) {
-    if (rowOk && !rowOk(entries[i])) continue;
-    arr.push(i);
-    if (anchors) foldAnchor(anchors, entries[i]);
+  for (const code of join) {
+    const e = entryAt(entries, code);
+    if (rowOk && !rowOk(e)) continue;
+    arr.push(code);
+    if (anchors) foldAnchor(anchors, e);
   }
   arr.sort(flatComparator(viewSpec.sort, corpus, anchors, column));
-  return { indices: Int32Array.from(arr), anchors };
+  return { indices: FlatRowCodes.from(arr), anchors };
 }
 
 // Histogram over the UNFILTERED join scores (out-of-range bars stay clickable), so
@@ -827,7 +829,7 @@ function flatHistogram(join, filter, scope, corpus) {
   const scores = new Int32Array(join.length);
   let n = 0;
   for (let i = 0; i < join.length; i++) {
-    const e = entries[join[i]];
+    const e = entryAt(entries, join[i]);
     if (lenOk && !lenOk(e)) continue;
     scores[n++] = e.score;
   }
@@ -844,12 +846,12 @@ function histogramLengthOk(filter) {
 function flatViewStats(view, corpus) {
   const entries = corpus.entries;
   const scores = new Int32Array(view.length);
-  for (let i = 0; i < view.length; i++) scores[i] = entries[view[i]].score;
+  for (let i = 0; i < view.length; i++) scores[i] = entryAt(entries, view[i]).score;
   return computeStatsRaw(scores);
 }
 
 function mergeSortedIndices(a, b, cmp) {
-  const out = new Int32Array(a.length + b.length);
+  const out = new a.constructor(a.length + b.length);
   let i = 0, j = 0, k = 0;
   while (i < a.length && j < b.length) out[k++] = cmp(a[i], b[j]) <= 0 ? a[i++] : b[j++];
   while (i < a.length) out[k++] = a[i++];
@@ -1123,9 +1125,9 @@ function makeTransformStreamEmitter(runId, viewSpec, scope, stack, signal, strea
     const newInRange = [];
     let swapped = false;
     for (const raw of batchRows) {
-      const row = { atoms: collapseRepeatAtoms(raw.atoms), matched: raw.matched };
-      const fwd = chainKey(row.atoms);
-      const rev = mirrorKey(row.atoms);
+      const row = { atoms: collapseRepeatAtoms(raw.atoms), matched: raw.matched, marking: raw.marking };
+      const fwd = chainKey(row);
+      const rev = mirrorKey(row);
       let folded = false;
       if (fwd !== rev) {
         const mirror = seen.get(rev);
@@ -1217,6 +1219,7 @@ function postTransformSnapshot(type, runId, reprojectId) {
     laneKind: 'single', atomCount: currentAtomCount(r.stack),
     total: r.chains.length, windowStart: lo,
     firstChains: r.chains.slice(lo, hi).map(encodeChain),
+    repeats: repeatsOf(r),
     ...r.summaries,
   });
 }
@@ -1318,9 +1321,18 @@ function resultTier({ laneKind }, stack) {
   return stack.some(r => !r.isInert() && r.kind() === 'transform') ? 'transform' : 'flat';
 }
 
+// Null, not 0, when no tool can show an entry twice: main labels the count from it, and
+// a 0 that later grew would flip the label mid-stream.
+function repeatsOf(r) {
+  if (!hasMarkings(r.stack)) return null;
+  return r.chains ? r.chains.length - distinctEntryRows(r.chains).length : countRepeats(r.indices);
+}
+
+const flatRowCode = row => rowCode(rowLastEntry(row)._i, row.marking);
+
 function flatJoinFromRows(rows) {
   const join = new Array(rows.length);
-  for (let i = 0; i < rows.length; i++) join[i] = rowLastEntry(rows[i])._i;
+  for (let i = 0; i < rows.length; i++) join[i] = flatRowCode(rows[i]);
   return join;
 }
 
@@ -1376,6 +1388,7 @@ function shipResult(runId, tier, r, laneKind, atomCount, capped, viewSpec, exist
     postMessage({ ...base, payload: {
       firstChains: r.chains.slice(0, FIRST_WINDOW).map(encodeChain),
       chainCount: r.chains.length,
+      repeats: repeatsOf(r),
       ...r.summaries,
       ...resolveRebindExists(existsQuery, rebindQuery),
       rebindQuery: rebindQuery || null,
@@ -1384,7 +1397,7 @@ function shipResult(runId, tier, r, laneKind, atomCount, capped, viewSpec, exist
   }
   const { existsInScope, rebindEntry, rebindExists } = resolveRebindExists(existsQuery, rebindQuery);
   postMessage({ ...base, payload: {
-    count: r.indices.length, widthHints: r.widthHints, stats: r.stats,
+    count: r.indices.length, repeats: repeatsOf(r), widthHints: r.widthHints, stats: r.stats,
     histogramCounts: r.histogram.counts, histogramLayout: r.histogram.layout,
     existsInScope, rebindQuery: rebindQuery || null, rebindEntry, rebindExists,
     filtered: !!parseViewFilter(viewSpec),
@@ -1697,7 +1710,7 @@ function armPartialResume(runId, cacheKey, tier, viewSpec, scope, stack, streamS
 
 function transformSurvivorKeys(rows) {
   const keys = new Set();
-  for (const row of rows) keys.add(chainKey(rowAtoms(row)));
+  for (const row of rows) keys.add(chainKey(row));
   return keys;
 }
 
@@ -1779,22 +1792,23 @@ function buildFlatRows(lo, hi) {
   const entries = corpusFor(lastFlatResult).entries;
   const rows = [];
   for (let i = lo; i < hi; i++) {
-    const e = entries[indices[i]];
+    const e = entryAt(entries, indices[i]), marking = codeMarking(indices[i]);
     // Multiple stacked highlighting searches materialize one atom slot each (all
     // the same word), so ship the full atom sequence — taking only atoms[0] would
     // silently drop the extra highlight lines a 3-search row renders.
-    const atoms = materializeFlatRow(e, highlighters).atoms
-      .map(a => ({ highlights: a.highlights, glyph: a.glyph }));
+    const { atoms: lines, markings } = materializeFlatRow(e, highlighters, marking);
+    const atoms = lines.map(a => ({ highlights: a.highlights, glyph: a.glyph }));
     const { sourceIds, activeIds } = shipContributors(e);
     const row = {
       norm: e.norm, display: e.display, score: e.score, rawScore: e.rawScore,
       comment: e.comment, sourceId: e.wordlist.dbKey, sourceIds, activeIds, atoms,
     };
+    if (markings > 1) { row.marking = marking; row.markings = markings; }
     if (column) row.columnValue = column.value(e);
     // Per-row run-boundary flag for the demarcation bracket — set only under a sort
     // whose equal keys are contiguous (Entry's families, the tool column's values);
     // under any other sort it would mark false runs. The client reads it off each row.
-    if (bracketKey) row.runStart = i === 0 || bracketKey(e) !== bracketKey(entries[indices[i - 1]]);
+    if (bracketKey) row.runStart = i === 0 || bracketKey(e) !== bracketKey(entryAt(entries, indices[i - 1]));
     rows.push(row);
   }
   return rows;
@@ -1917,7 +1931,7 @@ function scanFlatForFind(matcher, commentNeedle) {
   const entries = corpusFor(lastFlatResult).entries;
   const matches = [];
   for (let i = 0; i < indices.length; i++) {
-    const e = entries[indices[i]];
+    const e = entryAt(entries, indices[i]);
     for (const { start, end } of findEntryOccurrences(matcher, e)) {
       matches.push({ row: i, atom: 0, field: 'entry', start, end });
       if (matches.length >= FIND_MATCH_CAP) return { matches, capped: true };
@@ -1996,7 +2010,7 @@ function locateFlatRow(norm, display) {
   const entries = corpusFor(lastFlatResult).entries;
   let fallback = -1;
   for (let i = 0; i < indices.length; i++) {
-    const e = entries[indices[i]];
+    const e = entryAt(entries, indices[i]);
     if (e.norm !== norm) continue;
     if ((e.display ?? null) === display) return i;
     if (fallback < 0) fallback = i;
@@ -2156,7 +2170,7 @@ function handleFetchWinners({ requestId, ids }) {
     const wanted = new Set(ids.map(id => id.norm + '\x00' + (id.display ?? '')));
     // Emit in result order, dropping any pick the current view filters out.
     for (let i = 0; i < indices.length && wanted.size; i++) {
-      const e = entries[indices[i]];
+      const e = entryAt(entries, indices[i]);
       const key = e.norm + '\x00' + (e.display ?? '');
       if (wanted.has(key)) {
         members.push({ norm: e.norm, display: e.display ?? null, score: e.score, comment: e.comment || '', sourceId: e.wordlist.dbKey });
@@ -2370,7 +2384,7 @@ const FLAT_SORT_AXES = {
 const cmpVal = compareValues;
 // Parallel copy of composeSortAxis's composition (FLAT_SORT_AXES has a different
 // axis shape): drift from it and the flat tier sorts unlike the group/single
-// tiers with no error to catch it. The `ia - ib` final tiebreak is load-bearing,
+// tiers with no error to catch it. The final index tiebreak is load-bearing,
 // not cosmetic: without a total order the streaming emitter's incremental merge
 // is batch-order dependent, so the rendered sort would shift with scan timing.
 function flatComparator(sort, runCorpus, anchors = null, column = null) {
@@ -2382,7 +2396,7 @@ function flatComparator(sort, runCorpus, anchors = null, column = null) {
   const tiebreakers = axisOf(list[0].key).tiebreakers;
   const entries = runCorpus.entries;
   return (ia, ib) => {
-    const a = entries[ia], b = entries[ib];
+    const a = entryAt(entries, ia), b = entryAt(entries, ib);
     for (const k of keyed) {
       const c = cmpVal(k.p(a, anchors), k.p(b, anchors)) * k.dir;
       if (c !== 0) return c;
@@ -2391,7 +2405,7 @@ function flatComparator(sort, runCorpus, anchors = null, column = null) {
       const c = cmpVal(tb.p(a), tb.p(b)) * (tb.dir ?? primaryDir);
       if (c !== 0) return c;
     }
-    return ia - ib;
+    return codeIndex(ia) - codeIndex(ib) || ia - ib;
   };
 }
 
@@ -2435,7 +2449,9 @@ function encodeAtom(atom) {
 }
 
 function encodeChain(chain) {
-  return { atoms: rowAtoms(chain).map(encodeAtom) };
+  const out = { atoms: rowAtoms(chain).map(encodeAtom) };
+  if (chain.marking) out.m = chain.marking;
+  return out;
 }
 
 // Must exceed the most chains a COLLAPSED group row can ever fit (the slot-fill

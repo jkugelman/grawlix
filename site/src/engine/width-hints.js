@@ -1,5 +1,7 @@
 'use strict';
 
+import { entryAt } from './flat-row.js';
+
 // ─── Column-width hints ───────────────────────────────────────────────────────
 // One accumulator folds the per-column max widths whether a flat result is built
 // whole (completion) or grown survivor by survivor (stream): a separate stream-only
@@ -26,7 +28,7 @@ export function makeWidthHintAcc() {
 
 export function computeWidthHints(indices, runCorpus) {
   const acc = makeWidthHintAcc();
-  for (let i = 0; i < indices.length; i++) acc.add(runCorpus.entries[indices[i]]);
+  for (let i = 0; i < indices.length; i++) acc.add(entryAt(runCorpus.entries, indices[i]));
   return acc.hints();
 }
 

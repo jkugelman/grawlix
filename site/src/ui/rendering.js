@@ -344,6 +344,7 @@ export function buildStatsBarHTML() {
     ? (scroller ? scroller._visibleGroupChainCount() : 0)
     : tuple ? scroller._groupCount()
     : (scroller ? scroller._renderRowCount() : 0);
+  const results = tuple || (!grouped && scroller?._repeats != null);
   const layout = scopedHistogramLayout();
 
   const isEmpty = !countValue;
@@ -360,7 +361,7 @@ export function buildStatsBarHTML() {
 
   const bars = layout.slots.map((s, i) => {
     const c = counts[i];
-    const title = `${pluralize(c, 'entry', 'entries')} scored ${s.label} • Click to filter`;
+    const title = `${results ? pluralize(c, 'result', 'results') : pluralize(c, 'entry', 'entries')} scored ${s.label} • Click to filter`;
     const { bg } = scoreColor((s.lo + s.hi) / 2);
     return `<div class="histogram-col" title="${title}"><div class="histogram-bar" data-lo="${s.lo}" data-hi="${s.hi}" style="--score-bg:${bg}; height:${barH(c)}px"></div></div>`;
   }).join('');
@@ -370,7 +371,7 @@ export function buildStatsBarHTML() {
   const countsHTML = groupCount != null
     ? buildStatItemHTML('Entries', countValue.toLocaleString(), null, 'stat-entries') +
       buildStatItemHTML('Groups', groupCount.toLocaleString())
-    : buildStatItemHTML(tuple ? 'Results' : 'Entries', countText, incomplete ? 'Results incomplete' : null, 'stat-entries');
+    : buildStatItemHTML(results ? 'Results' : 'Entries', countText, incomplete ? 'Results incomplete' : null, 'stat-entries');
 
   const rangeHTML = _buildScoreRangeInputHTML('score-range-input', AppView.scoreRange, 'AppView');
   const lengthHTML = _buildLengthRangeInputHTML('length-range-input', AppView.lengthRange, 'AppView');

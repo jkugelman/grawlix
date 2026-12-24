@@ -15,6 +15,13 @@ const ZERO_SCORE = { score: 0 };
 // object + atoms array + atom object per row (~45 MB).
 // Every reader that can see a pre-decoration row goes through these two accessors;
 // unify/collapse run only post-decoration, so they read `.atoms` directly.
+// A filter that `marksMany` shows an entry once per marking, numbering that entry's
+// rows 0, 1, 2… across the whole stack. Every marking of an entry survives a later
+// filter or none does, so marking 0 stands for the entry where repeats mean nothing.
+const withMarking = (row, marking) => { if (marking) row.marking = marking; return row; };
+export const distinctEntryRows = rows => (rows.some(r => r.marking) ? rows.filter(r => !r.marking) : rows);
+export const hasMarkings = stack => stack.some(row => !row.isInert() && row.marksMany());
+
 export const rowLastEntry = r => r.atoms ? r.atoms[r.atoms.length - 1].wlEntry : r;
 export const rowAtoms = r => r.atoms ?? [{ wlEntry: r, highlights: null, glyph: null }];
 
@@ -423,10 +430,11 @@ async function runStackRow(stackRow, state, wordlist, vocab, signal, y, emit = n
     if (stackRow.kind() === 'group') {
       const params = normalizeParams(stackRow.params, def.params);
       const ctx = makeCtx(wordlist, vocab, signal, y, stackRow.grouped);
+      const members = distinctEntryRows(state.groups[0].chains);
       const prepared = def.group.prepare
-        ? await def.group.prepare(params, ctx, makeWorkingSetView(state.groups[0].chains))
+        ? await def.group.prepare(params, ctx, makeWorkingSetView(members))
         : params;
-      state.groups = await bucketize(state.groups[0].chains, def, ctx, prepared, bucketPasses(stackRow));
+      state.groups = await bucketize(members, def, ctx, prepared, bucketPasses(stackRow));
       state.grouped = true;
       state.laneKind = 'set';
       return;
@@ -434,7 +442,7 @@ async function runStackRow(stackRow, state, wordlist, vocab, signal, y, emit = n
 
     if (stackRow.kind() === 'tuple') {
       const params = normalizeParams(stackRow.params, def.params);
-      const poolRows = state.grouped ? state.groups.flatMap(g => g.chains) : state.groups[0].chains;
+      const poolRows = distinctEntryRows(state.grouped ? state.groups.flatMap(g => g.chains) : state.groups[0].chains);
       const prepared = def.prepare(params);
       const onBatch = emit ? await makeTupleEmit(emit, downstream, wordlist, vocab, signal, y) : null;
       const { tuples, capped, truncated, retained } = await def.findTuples(poolRows.map(rowLastEntry), prepared, { wordlist, vocab, cache: y.cache, y, signal, onBatch });
@@ -542,6 +550,7 @@ async function runToolStage(rows, stackRow, prepared, wordlist, y, emit = null, 
   const invert = stackRow.inverted();
   const glyph = stackRow.glyph();
   const inputHi = stackRow.inputHi(), outputHi = stackRow.outputHi(), showInput = stackRow.inputShown();
+  const marksMany = stackRow.marksMany();
   const matchOn = def.matchOn || 'norm';
   const coord = matchOn === 'display' ? 'display' : 'norm';
   const next = [];
@@ -561,15 +570,18 @@ async function runToolStage(rows, stackRow, prepared, wordlist, y, emit = null, 
         // tool declares. currentAtomCount agrees via inverted() — disagree and rows overlap.
         if (!result) next.push(row);
       } else if (result) {
-        if (inputHi) {
+        if (marksMany) {
+          result.forEach((ranges, k) => next.push(withMarking({ atoms: [...rowAtoms(row),
+            { wlEntry: tailEntry, highlights: tagCoord(ranges, coord), glyph }] }, (row.marking ?? 0) * result.length + k)));
+        } else if (inputHi) {
           const highlights = Array.isArray(result) ? tagCoord(result, coord) : [];
-          next.push({ atoms: [...rowAtoms(row),
-            { wlEntry: tailEntry, highlights, glyph }] });
+          next.push(withMarking({ atoms: [...rowAtoms(row),
+            { wlEntry: tailEntry, highlights, glyph }] }, row.marking));
         } else {
           next.push(row);
         }
       }
-    } else {
+    } else if (showInput || !row.marking) {
       for (const out of (result || [])) {
         const synthetic = Array.isArray(out.entry);
         const text = synthetic ? out.entry[0] : out.entry;
@@ -594,7 +606,7 @@ async function runToolStage(rows, stackRow, prepared, wordlist, y, emit = null, 
           };
           if (out.column !== undefined) atom.column = out.column;
           atoms.push(atom);
-          next.push({ atoms });
+          next.push(withMarking({ atoms }, row.marking));
         }
       }
     }
@@ -635,7 +647,8 @@ async function runGroupFilterStage(rows, stackRow, prepared, wordlist, y) {
       : matchOn === 'display' ? displayOf(tailEntry)
       : tailEntry.norm;
     const result = def.run(inputText, prepared, wordlist);
-    results[i] = result;
+    // A cluster or a tuple's lane lists its member once, so it wears the first marking.
+    results[i] = result && stackRow.marksMany() ? result[0] : result;
     if (result) anyMatch = true;
     if (y.due()) await y.yield();
   }
@@ -831,16 +844,16 @@ export function cacheGroupStats(g) {
 // Per spelling, not per norm: rows are per (norm, display), so a norm-only key lets
 // `ate → ETA` overwrite `ate → eta` and its mirror fold into the wrong row.
 const atomKey = a => a.wlEntry.norm + '\u0001' + (a.wlEntry.display ?? '');
-export const chainKey = atoms => atoms.map(atomKey).join('\0');
-export const mirrorKey = atoms => atoms.map(atomKey).reverse().join('\0');
+export const chainKey = row => rowAtoms(row).map(atomKey).join('\0') + (row.marking ? '\0\0' + row.marking : '');
+export const mirrorKey = row => chainKey({ atoms: rowAtoms(row).toReversed(), marking: row.marking });
 
 export async function unify(rows, y) {
   const seen = new Map();   // entry-chain key → { row, index } of its slot in `out`
   const out = [];
   for (let i = 0; i < rows.length; i++) {
-    const row = { atoms: collapseRepeatAtoms(rows[i].atoms), matched: rows[i].matched };
-    const fwd = chainKey(row.atoms);
-    const rev = mirrorKey(row.atoms);
+    const row = withMarking({ atoms: collapseRepeatAtoms(rows[i].atoms), matched: rows[i].matched }, rows[i].marking);
+    const fwd = chainKey(row);
+    const rev = mirrorKey(row);
     let folded = false;
     if (fwd !== rev) {
       const mirror = seen.get(rev);

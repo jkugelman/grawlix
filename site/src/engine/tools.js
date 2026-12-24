@@ -226,6 +226,8 @@ export function makeToolRow(tool, params = {}, grouped = false, invert = false, 
     outputSide() { return row.side(row.reversed() ? def.input : def.output); },
     inputHi() { return row.inputSide() === 'highlight'; },
     outputHi() { return row.outputSide() === 'highlight'; },
+    // Such a filter must declare `input: 'highlight'`: its rows differ only by their marks.
+    marksMany() { return !!def.marksMany && row.kind() === 'filter' && !row.inverted(); },
     inputShown() { return row.inputSide() !== 'hidden'; },
     outputShown() { return row.outputSide() !== 'hidden'; },
     isInert() {

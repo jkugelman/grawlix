@@ -1549,7 +1549,7 @@ export const openCopyPopover = (() => {
     const scroller = getEntriesScroller();
     if (!scroller) { fieldEl('results').value = ''; return; }
     const grouped = isMultiLaneTier(scroller.sortTier);
-    const total = scroller.resultRowCount();
+    const total = scroller.exportRowCount();
     const rows = await scroller.exportPreviewRows(COPY_PREVIEW_ROWS);
     if (mySeq !== seq) return;   // superseded by a reopen
     fieldEl('results').value = capLines(buildCopyResults(rows, grouped), COPY_PREVIEW_ROWS, total);
