@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp, expectVisible, expectGroups } from './helpers.js';
+import { stubPublisherFetches, gotoApp, expectGroups } from './helpers.js';
 
 // Fictional words: with real ones the suite would silently pass against the
 // live dictionary instead of the stub.
@@ -25,22 +25,13 @@ test.beforeEach(async ({ page }) => {
   }));
 });
 
-test('typing either entry finds the other', async ({ page }) => {
-  // ZREE VOLE trades its ZR into VEEZ ROLE, whose Z and R sit in different
-  // words and can't trade back.
-  for (const [typed, other] of [['zree vole', 'veez role'], ['veez role', 'zree vole']]) {
-    await page.evaluate(t => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { entry: t, match: 'loose' } }]), typed);
-    await expectVisible(page, [other]);
-  }
-});
-
-test('all mode groups each pair', async ({ page }) => {
-  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', grouped: true, params: { match: 'loose' } }]));
+test('groups each pair', async ({ page }) => {
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'loose' } }]));
   await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['flutterzy', 'zutterfly'], ['veez role', 'zree vole']]);
 });
 
 test('an added entry pairs once the edit rebuilds the index', async ({ page }) => {
-  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', grouped: true, params: { match: 'loose' } }]));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'loose' } }]));
   const pairs = gs => gs.map(g => g.chains.map(c => c[0]).sort()).sort();
   await expectGroups(page, pairs, [['flutterzy', 'zutterfly'], ['veez role', 'zree vole']]);
   // MAY ZO sorts ahead of the other pairs, shifting their rows: an index kept
@@ -51,10 +42,8 @@ test('an added entry pairs once the edit rebuilds the index', async ({ page }) =
 
 test('strict is the default, and its slider explains loose', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.saveMyEdit('may zo', 'may zo', 50));
-  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', grouped: true }]));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms' }]));
   await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['may zo', 'zay mo']]);
-  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { entry: 'zay mo' } }]));
-  await expectVisible(page, ['may zo']);
   await page.locator('.tool-row input[type="range"]').focus();
   await expect(page.locator('.popup-help.open')).toContainText('across the spaces');
 });

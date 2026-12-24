@@ -52,7 +52,7 @@ test('every text param matches on letters alone, or is listed as reading more', 
   assert.deepEqual(other.sort(), [
     'assonance/entry', 'back_off/pattern', 'consonance/entry', 'head_off/pattern',
     'phone_search/entry', 'phone_search/replace', 'rebus/symbol', 'regex/pattern',
-    'regex/replace', 'rhymes/entry', 'search/pattern', 'search/replace', 'spoonerisms/entry',
-    'twins/entry', 'umiaq/query',
+    'regex/replace', 'rhymes/entry', 'search/pattern', 'search/replace', 'twins/entry',
+    'umiaq/query',
   ], 'Flag a param that holds only letters `norm: true`; list one whose spaces or symbols matter.');
 });

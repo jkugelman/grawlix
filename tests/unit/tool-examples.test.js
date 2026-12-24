@@ -39,7 +39,7 @@ function setup(tool, { in: input = '', note }, out) {
       return { params: {}, entries: [uncircled(outs[0]), outs[0].replace(circled(outs[0]), '')] };
     case 'space_out': return { params: {}, entries: [...ins, ...outs[0].split(' ')] };
     case 'semordnilap': return { params: {}, entries: [...ins, ...outs] };
-    case 'spoonerisms': return { params: { [key]: input, match: note?.startsWith('loose') ? 'loose' : 'strict' }, entries: outs };
+    case 'spoonerisms': return { params: { match: note?.startsWith('loose') ? 'loose' : 'strict' }, entries: outs };
     case 'twins': return { params: { [key]: input }, entries: TWINS_LIST };
     case 'double_date': {
       // The … stands where the phrase's word goes: `blue…` is a partner before it.

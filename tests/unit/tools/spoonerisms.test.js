@@ -5,10 +5,7 @@ import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { readEntry, prepReading } from '../../../site/src/engine/twins-sound.js';
 import { tableSplits } from '../../../site/src/engine/phone-reading.js';
 import { tradesOf, makeTrades, sameSounds, sharedSuffix, spoonKey } from '../../../site/src/engine/spoonerisms.js';
-import { TOOLS } from '../../../site/src/engine/tools.js';
-import { rowAtoms } from '../../../site/src/engine/executor.js';
-import { displayOf } from '../../../site/src/engine/norm.js';
-import { run, groups, merged } from './harness.js';
+import { groups } from './harness.js';
 
 const DICT = {
   TREE: 'T R IY1', POSE: 'P OW1 Z', PETE: 'P IY1 T', ROSE: 'R OW1 Z',
@@ -67,60 +64,25 @@ const PAIRS = [
 ];
 const STRICT = [['TV vole', 'veevee tole'], ['pie tin', 'tie pin'], ['new you', 'you knew']];
 
-async function typed(text, match = 'loose') {
-  const out = await run(LIST, [{ tool: 'spoonerisms', params: { entry: text, match } }]);
-  return out.rows.map((r) => displayOf(rowAtoms(r)[0].wlEntry));
+const sorted = (pairs) => pairs.map((p) => [...p].sort()).sort();
+async function pairsOf(list, params) {
+  invalidateUnigramCorpus();
+  setCmuDict(DICT);
+  return sorted((await groups(list, [{ tool: 'spoonerisms', params }])).map((g) => g.chains.map((c) => c[0])));
 }
 
-test('typing either entry of a pair finds the other', async () => {
-  invalidateUnigramCorpus();
-  setCmuDict(DICT);
-  for (const [a, b] of PAIRS) {
-    assert.deepEqual(await typed(a), [b], a);
-    assert.deepEqual(await typed(b), [a], b);
-  }
-  // Typed text arrives lowercased, and lowercase TV no longer reads as letters.
-  assert.deepEqual(await typed('tv vole'), ['veevee tole']);
-  assert.deepEqual(await typed('tin pin'), [], 'the same words spelled the same are a reorder');
-  assert.deepEqual(await typed('keery'), []);
-  assert.deepEqual(await typed('pestered'), [], 'the S ends PES-');
-  assert.deepEqual(await typed('brushland'), [], 'the SH ends BRUSH-');
-  assert.deepEqual(await typed('cold sores'), [], 'the K leaves its own onset to join SCORES\' S: a sound shift');
+// The misses are in LIST: TIN PIN / PIN TIN is the same words reordered, KEERY /
+// RICKEY recolors a vowel, PESTERED's S and BRUSHLAND's SH end their syllables,
+// and COLD SORES / OLD SCORES is a sound shift.
+test('loose groups every spoonerism pair once', async () => {
+  assert.deepEqual(await pairsOf(LIST, { match: 'loose' }), sorted(PAIRS));
 });
 
-test('all mode groups every spoonerism pair once', async () => {
-  invalidateUnigramCorpus();
-  setCmuDict(DICT);
-  const gs = await groups(LIST, [{ tool: 'spoonerisms', grouped: true, params: { match: 'loose' } }]);
-  assert.deepEqual(gs.map((g) => g.chains.map((c) => c[0]).sort()).sort(), PAIRS.map((p) => [...p].sort()).sort());
+test('strict, the default, keeps only two words trading their openings in place', async () => {
+  assert.deepEqual(await pairsOf(LIST, { match: 'strict' }), sorted(STRICT));
+  assert.deepEqual(await pairsOf(LIST), sorted(STRICT));
 });
 
-test('a row the index never saw, as from an upstream transform, still pairs', async () => {
-  invalidateUnigramCorpus();
-  setCmuDict(DICT);
-  const wl = merged(LIST);
-  const ctx = { wordlist: wl, vocab: wl, cache: { get: () => null, peek: () => null, put() {} }, forEach: async (items, fn) => { let i = 0; for (const x of items) fn(x, i++); } };
-  const { pairsWith } = await TOOLS.spoonerisms.prepare({ entry: 'tree pose', match: 'loose' }, ctx);
-  assert.equal(pairsWith({ norm: 'peterose', display: 'PETE ROSE' }), true);
-  assert.equal(pairsWith({ norm: 'zebra', display: 'ZEBRA' }), false);
-});
-
-test('typed accents and punctuation are ignored, and a listed entry needs no spaces', async () => {
-  invalidateUnigramCorpus();
-  setCmuDict(DICT);
-  const find = async (list, entry) => (await run(list, [{ tool: 'spoonerisms', params: { entry, match: 'loose' } }])).rows.map((r) => displayOf(rowAtoms(r)[0].wlEntry));
-  assert.deepEqual(await find(['Pete Rose', 'zebra'], 'Trée-pose!'), ['Pete Rose']);
-  assert.deepEqual(await find(['Pete Rose', 'tree pose'], 'treepose'), ['Pete Rose']);
-});
-
-test('strict keeps only two words trading their openings in place', async () => {
-  invalidateUnigramCorpus();
-  setCmuDict(DICT);
-  for (const [a, b] of PAIRS) {
-    const want = STRICT.some((p) => p.includes(a)) ? [b] : [];
-    assert.deepEqual(await typed(a, 'strict'), want, a);
-    assert.deepEqual(await typed(b, 'strict'), want.length ? [a] : [], b);
-  }
-  const gs = await groups(LIST, [{ tool: 'spoonerisms', grouped: true, params: { match: 'strict' } }]);
-  assert.deepEqual(gs.map((g) => g.chains.map((c) => c[0]).sort()).sort(), STRICT.map((p) => [...p].sort()).sort());
+test('every spelling of an entry joins its group', async () => {
+  assert.deepEqual(await pairsOf(['pie tin', 'Pie Tin', 'tie pin']), [['Pie Tin', 'pie tin', 'tie pin']]);
 });

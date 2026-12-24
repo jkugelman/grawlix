@@ -349,9 +349,11 @@ CMU's own wrinkles come through: it lists ELEVEN, EMOTION, and ERODE with an EE-
 ## Spoonerisms
 
 Spoonerisms ([`engine/tools/spoonerisms.js`](../site/src/engine/tools/spoonerisms.js)) finds pairs of entries where trading two consonant runs of one gives the sounds of the other: LIGHT RAIN / RIGHT LANE, TREE POSE / PETE ROSE, MACH ONE / WALKMAN.
-Typed, it keeps the rows that pair with the typed entry; in all-mode (`✱`) it lists every pair in the wordlist, one group each, holding every spelling of the two entries.
-Unlike Twins, it doesn't rank its pairs: a row either is a spoonerism or isn't.
-A **Match** slider picks **Strict** (the default) or **Loose**, in both modes.
+It lists every pair in the wordlist, one group each, holding every spelling of the two entries.
+It is group-only, with no typed input ([`pipeline.md`](pipeline.md) § *Group-only tools*): on the full list fewer than one entry in a thousand has a Strict partner and under 2% a Loose one, so nearly every typed entry would come up empty.
+A Search after it finds a listed entry's pairs.
+Unlike Twins, it doesn't rank its pairs: two entries either make a spoonerism or don't.
+A **Match** slider picks **Strict** (the default) or **Loose**.
 Strict is what most people mean by a spoonerism; Loose is wordplay in the same spirit, so the slider's help popup and the notes on the card's examples explain it.
 
 **The trades are Twins'.**
@@ -382,22 +384,17 @@ The same words remade count when the spelling changes (NEW YOU / YOU KNEW).
 Loose allows all of these, and they make up most pairs: at 40 and up, Strict keeps 31 of 1,647, and on the full list 337 of 6,194.
 Allowing swaps within one word as long as the spaces hold would keep nearly all single words rearranged (DOSES / SODAS, BOLO / LOBO).
 
-**Either entry finds the other.**
+**Both sides of a pair are tried.**
 Runs stay within a word, so a trade can work from one side only: TREE POSE trades its TR into PETE ROSE, but PETE ROSE's T and R sit in different words.
-So both sides of a pair are tried.
-A typed entry that's in the wordlist is read as each of its listed spellings, as all-mode reads them: typed text arrives lowercased, and read as typed, lowercase CDE is no longer letters and misses DEECE.
-Typed text the list lacks gets Phone search's wider splits.
-On the full wordlist, typing each entry of each all-mode pair finds its partner, Strict or Loose.
 
 **No letter gate.**
 Twins scores a spoonerism only when the pair rhymes or passes its letter filter, which keeps its scans fast; Spoonerisms has no such gate.
 On entries scored 40 and up it finds 1,647 pairs; Twins' gate loses a handful of these, which neither rhyme nor pass its letter filter (LIKE SO / CYCLO).
 
 **A trade keeps a reading's phones, only in another order.**
-So two entries can pair only when some reading of each holds the same phones, its *bag*, and every search starts there.
-`prepare` reads every entry once and keeps, for each reading, a hash of its sorted phones, a hash of its phones and its entry's index, sorted by bag in typed arrays.
-Typed, the tool looks up the typed entry's bags and tries only the entries sharing one, so after the first query a query takes about 20 ms.
-A row the index never saw, such as one an upstream transform respaced, is read and checked when it arrives.
-All-mode trades only the bags holding two different readings, keys each pair by its two norms, and finds both sliders' pairs in one pass.
-On the full 752k-row merge, reading takes about 9 seconds in Node and keeps 13.3 MB; pairing takes 3 seconds more and finds 6,194 pairs.
-The reading index holds row indices, so an edit purges it rather than patching it.
+So two entries can pair only when some reading of each holds the same phones, its *bag*, and the search starts there.
+`prepare` reads every entry once and buckets the readings by a hash of their sorted phones.
+It then tries trades only within the buckets holding two different readings, keys each pair by its two norms, and finds both sliders' pairs in one pass.
+Only the pairs are cached.
+On the full 752k-row merge, reading takes about 9 seconds in Node, and pairing takes 3 seconds more and finds 6,194 pairs.
+An edit purges them, since a new entry can pair with any other.
