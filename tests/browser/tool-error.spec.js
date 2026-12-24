@@ -172,3 +172,29 @@ test('an invalid regex explains the reason in the panel without the engine boile
   await expect(error).not.toContainText('Invalid regular expression');
   await expect(page.locator('.tool-row-error-btn')).toBeHidden();
 });
+
+test('removing a failed tool sizes the columns while the next run streams', async ({ page }) => {
+  await gotoApp(page);
+  await addLoaderFixture(page);
+  await page.evaluate(async throwing => {
+    const T = window.__grawlixTest;
+    await T.setStack([throwing, { tool: 'search', params: { pattern: 'w*' } }]);
+    const entries = Array.from({ length: 3000 }, (_, i) => `widely spaced word ${i}`);
+    await T.addCustomWordlist({ name: 'Wide', entries, scores: entries.map(() => 50) });
+    T.setWorkerYieldIntervalForTest(1);
+    T.holdRunAtTotalForTest(500);
+  }, THROWING);
+  const entryTrack = () => page.locator('.entry-row').first().evaluate(row =>
+    getComputedStyle(row).gridTemplateColumns.match(/\[entry\] (\S+)/)[1]);
+
+  await page.locator('.tool-row').first().locator('.tool-row-remove').click();
+  await expect.poll(() => page.evaluate(() => window.__grawlixTest.scrollerRowCount())).toBeGreaterThanOrEqual(500);
+  await expect(page.locator('#entries-table-panel')).toHaveClass(/pipeline-streaming/);
+  const streaming = await entryTrack();
+
+  await page.evaluate(async () => {
+    window.__grawlixTest.releaseRunForTest();
+    await window.__grawlixTest.pipelineIdle();
+  });
+  expect(streaming).toBe(await entryTrack());
+});

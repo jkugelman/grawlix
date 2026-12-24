@@ -1973,6 +1973,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.lengthRange = activeLengthRange();
     this._lengthIntervals = this.lengthRange ? parseRanges(this.lengthRange) : null;
     this._resolved = true;
+    this._errored = false;   // a run after a failed one would stream into unsized columns
     return tierChanged;
   }
 
