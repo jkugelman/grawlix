@@ -542,5 +542,5 @@ export async function renderMergedDetail() {
   }
   const result = await run;
   if (result.aborted) return;
-  entriesScroller.setEntries(result, result.atomCount, chainSortTier(stack));
+  entriesScroller.updateEntries(result, result.atomCount, chainSortTier(stack));
 }

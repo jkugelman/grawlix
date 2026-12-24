@@ -166,3 +166,75 @@ test('a wordlist rebuild landing mid-run restarts the run once the lists are rea
   expect(undisturbed).toBeGreaterThan(HOLD_AT);
   expect(interrupted).toBe(undisturbed);
 });
+
+// ─── Selecting mid-stream ────────────────────────────
+
+const holdRun = page => page.evaluate(HOLD_AT => {
+  const T = window.__grawlixTest;
+  T.setWorkerYieldIntervalForTest(1);
+  T.holdRunAtTotalForTest(HOLD_AT);
+  window.__cap = T.captureWorkerPartialsForTest();
+}, HOLD_AT);
+const heldRun = (page, total = HOLD_AT) => page.waitForFunction(n => window.__cap.peek().some(p => p.total >= n), total);
+const letGo = page => page.evaluate(async () => {
+  const T = window.__grawlixTest;
+  T.releaseRunForTest();
+  await T.pipelineIdle();
+  window.__cap.stop();
+  T.setWorkerYieldIntervalForTest(30);
+});
+const selected = page => page.locator('.entry-row.selected .atom-entry').allTextContents();
+
+test('a row selected during a newly opened wordlist\'s first run stays selected', async ({ page }) => {
+  await gotoApp(page);
+  await seed(page);
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'search', params: { pattern: 'W*' } }]));
+  await settle(page);
+
+  await holdRun(page);
+  await page.evaluate(() => { window.__grawlixTest.setScope('Big'); });
+  await heldRun(page);
+  await page.locator('.entry-row[data-idx="3"] .atom-len').click();
+  await expect(page.locator('#entries-table-panel')).toHaveClass(/pipeline-streaming/);
+  const picked = await selected(page);
+  expect(picked).toHaveLength(1);
+
+  await letGo(page);
+  await expect(page.locator('#entries-table-panel')).not.toHaveClass(/pipeline-streaming/);
+  expect(await selected(page)).toEqual(picked);
+});
+
+test('the cursor stays with its row as better rows stream in above it', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(async filler => {
+    const entries = Array.from({ length: filler }, (_, i) => 'W' + String(i).padStart(5, '0'));
+    const scores = entries.map((_, i) => (i >= 11000 && i < 11005 ? 60 : i < 10 ? 50 : 20));
+    await window.__grawlixTest.addCustomWordlist({ name: 'Big', entries, scores });
+    await window.__grawlixTest.syncWorkerConfig();
+    window.__grawlixTest.applySort('score', 'desc');
+  }, FILLER);
+  await settle(page);
+
+  await holdRun(page);
+  await page.evaluate(() => { window.__grawlixTest.setStack([{ tool: 'search', params: { pattern: 'W*' } }]); });
+  await heldRun(page);
+  await page.locator('.entry-row[data-idx="3"] .atom-len').click();
+  const picked = await selected(page);
+  expect(picked).toEqual(['w00003']);
+  const expectMoved = async () => {
+    await expect(page.locator('.entry-row.cursor')).toHaveAttribute('data-idx', '8');
+    await expect(page.locator('.entry-row.cursor .atom-entry')).toHaveText(picked);
+    expect(await selected(page)).toEqual(picked);
+  };
+
+  await page.evaluate(() => {
+    window.__grawlixTest.releaseRunForTest();
+    window.__grawlixTest.holdRunAtTotalForTest(11500);
+  });
+  await heldRun(page, 11500);
+  await expect(page.locator('#entries-table-panel')).toHaveClass(/pipeline-streaming/);
+  await expectMoved();
+
+  await letGo(page);
+  await expectMoved();
+});

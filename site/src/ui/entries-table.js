@@ -696,7 +696,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.sortTier = 'single';
     this.allEntries = [];
     this.entries = [];
-    // The ResizeObserver renders the empty scroller before the first setEntries,
+    // The ResizeObserver renders the empty scroller before the first updateEntries,
     // so the footer needs to tell pending from empty — false until a run lands.
     this._resolved = false;
     this._flat = false;
@@ -1066,6 +1066,19 @@ export class EntriesScroller extends BaseVirtualScroller {
       this._anchorIndex = idx >= 0 ? idx : Math.min(Math.max(0, this._anchorIndex), n - 1);
     }
     return this._cursorIndex !== before;
+  }
+
+  // Only the window just shipped: the cache also holds older windows, whose copy of
+  // the row is at its old place.
+  _followSelection(start, count) {
+    const indexOf = id => {
+      const key = id && this._idKey(id);
+      for (let i = start; key && i < start + count; i++) if (this._idKey(this._rowIdentity(i)) === key) return i;
+      return -1;
+    };
+    const cursor = indexOf(this._cursor), anchor = indexOf(this._anchor);
+    if (cursor >= 0) this._cursorIndex = cursor;
+    if (anchor >= 0) this._anchorIndex = anchor;
   }
 
   rescoreSelectionByDigit(digit) {
@@ -1476,6 +1489,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (!this._winCache.has(target)) await this.windowIdle();
     if (token !== this._navToken) return;
     const id = this._rowIdentity(target);
+    this._cursorIndex = target;   // a streamed batch may have put it back on the old row
     if (id) this._cursor = id;
     if (mode === 'replace') {
       this._anchorIndex = target; this._anchor = id;
@@ -1559,20 +1573,6 @@ export class EntriesScroller extends BaseVirtualScroller {
       const n = this._renderRowCount();
       this._liveRegion.textContent = n === 0 ? 'No matches' : this._repeats == null ? `${n} ${n === 1 ? 'entry' : 'entries'}` : `${n} ${n === 1 ? 'result' : 'results'}`;
     }, 500);
-  }
-
-  setEntries(result, atomCount = this.atomCount, sortTier = this.sortTier) {
-    GroupMorePopover.close();
-    ScorePicker.close();
-    SortMenu.close();
-    this._setChainShape(atomCount, sortTier);
-    this._ingestResult(result);
-    this._invalidateSortCache();
-    // Reset (not reconcile like updateEntries): setEntries means a fresh corpus, so
-    // a preserved selection would silently carry one scope's picks into another.
-    this._resetSelectionState();
-    this._sortAndRender();
-    this._consumePendingReveal();
   }
 
   updateEntries(result, atomCount = this.atomCount, sortTier = this.sortTier) {
@@ -1686,6 +1686,8 @@ export class EntriesScroller extends BaseVirtualScroller {
       firstRows.forEach((row, k) =>
         this._winCache.set(windowStart + k, this._richRowToChain(row, sourceById)));
     }
+
+    this._followSelection(windowStart, firstRows?.length ?? 0);
 
     this._widthHints = widthHints;
     this._invalidateSortCache();
@@ -2490,6 +2492,7 @@ export class EntriesScroller extends BaseVirtualScroller {
           this._richRowsConsumed++;
           this._winCache.set(reply.start + k, this._richRowToChain(reply.rows[k], sourceById));
         }
+        this._followSelection(reply.start, reply.rows.length);
       } else {
         for (let k = 0; k < reply.rows.length; k++) {
           this._winCache.set(reply.start + k, reply.rows[k]);
@@ -3770,6 +3773,7 @@ export const EntryPanel = (() => {
       lastProvHTML = provWrapHTML();
       lastNoteHTML = renderNotesHTML();
       wireFields();
+      setSeedPending(false);   // new inputs cancel the seed lookup that would have cleared it
       const inp = el.querySelector('.entry-input');
       armLocalTier(
         renderFamily(activeWlEntry.norm, activeWlEntry.display ?? null),
