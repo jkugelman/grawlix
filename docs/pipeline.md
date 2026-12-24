@@ -134,6 +134,7 @@ A transform that shows its input but declares no glyph gets `→`: a glyph-less 
 A filter can find several things to highlight in one entry, too tangled to read in one row.
 Declaring `marksMany: true` (with `input: 'highlight'`) gives each its own row: `run` returns a list of `Range[]`, one per row, or `false` to drop the entry.
 Each `Range[]` is a **marking**, and `row.marking` numbers an entry's rows from 0.
+Spoonerisms' DIY uses it, with a row for each pair of words that can swap.
 
 - **Two such filters multiply.**
   Three markings and then two make six rows, the last filter varying fastest.
@@ -226,9 +227,14 @@ This is the one spot flat and grouped diverge — a filter trims per *chain* whe
 (The score range, applied post-pipeline by `applyViewFilterToRows`, is the exception that still trims members per chain — it's a score-validity lens, not a locate filter, so an out-of-range member is genuinely excluded from the cluster; and if the range hides *every* member that matched the grouped filter, the cluster drops rather than lingering on an invisible match — see § Pipeline execution.)
 
 **Group-only tools.**
-A tool whose static `kind` is `'group'` (Stress shift, Spoonerisms) has no flat mode, so it shows no `✱` affordance (`hasAllToggle`) and takes no typed input; its params, if any, configure the grouping.
+A tool whose static `kind` is `'group'` (Stress shift) has no flat mode, so it shows no `✱` affordance (`hasAllToggle`) and takes no typed input; its params, if any, configure the grouping.
 `makeToolRow` marks its rows `grouped` unconditionally, which keeps every one-at-a-time gate that reads `row.grouped` working unchanged: the index and tool bar grey it out while another `✱` row is active, adding it is refused, and the URL decoder drops it past the first group row.
 Its URL carries no `all`, since the slug alone means grouped (`?stress_shift=homophones`).
+
+**Grouping by params.**
+A tool that declares `groupedWhen(params)` groups or not by its params, with no `✱`.
+Spoonerisms does: Strict and Loose group pairs, while DIY is a filter.
+The row's `grouped` reads the declaration live, so the gates above follow the slider; moving it to a grouping stop while another `✱` row is active is refused.
 
 **At most one group tool per pipeline.**
 A second has nothing well-defined to cluster — the first already replaced the entries with group rows — so the `✱` toggle on every other groupable row greys out once one is active, the toggle handler refuses to flip a second on, and the URL decoder ignores group tools past the first.

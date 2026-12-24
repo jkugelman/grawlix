@@ -7,6 +7,7 @@ import { prep, prepServices, boring } from '../twins.js';
 import { readEntry, canon } from '../twins-sound.js';
 import { tableSplits } from '../phone-reading.js';
 import { makeTrades } from '../spoonerisms.js';
+import { WORDS_PASS, prepareSwaps, replaySwaps, swapsOf } from '../spoonerize.js';
 import { phoneticSpacing } from './shared.js';
 import { buildHelpHTML } from '../../core/util.js';
 
@@ -113,27 +114,36 @@ async function pairIndex(ctx, reader) {
 export default {
   name: 'Spoonerisms', icon: '🥄', category: 'phonetics', released: '2026-12-24',
   desc: 'Entries that trade their opening sounds',
-  details: 'Compares sounds, not spelling. Strict swaps the opening sounds of two words. Loose is more playful: sounds can also swap inside a word, or the spaces can move.',
-  keywords: 'swap switch exchange consonant sound phonetic slip tongue',
+  details: 'Compares sounds, not spelling. Strict swaps the opening sounds of two words. Loose is more playful: sounds can also swap inside a word, or the spaces can move. DIY finds phrases you could spoonerize yourself: each row marks two words that make new words when they swap opening sounds. Join the pieces of one color to hear them.',
+  keywords: 'diy invent generate new swap switch exchange consonant sound phonetic slip tongue',
   examples: [
     { out: ['light rain · right lane', 'cat flap · flat cap', 'gas main · mass gain'] },
     { out: ['demo · meadow'], note: 'loose, inside a word' },
     { out: ['tree pose · Pete Rose'], note: 'loose, spaces move' },
     { out: ['lettuce · tell us'], note: 'loose' },
+    { out: ['[1:f][ace] [p][1:ainting]'], note: 'DIY: pace fainting' },
   ],
   assets: ['cmudict', 'cmuSupplement', 'unigrams'],
   params: [
-    { key: 'match', type: 'range', default: 'strict',
+    { key: 'match', type: 'range', default: 'diy',
       help: buildHelpHTML([
         ['Strict', 'two words swap their opening sounds: light rain → right lane'],
         ['Loose', 'also swaps sounds inside a word (demo → meadow) or across the spaces (tree pose → Pete Rose)'],
+        ['DIY', 'phrases to spoonerize yourself. Matching colors make the new words: face painting (pace fainting)'],
       ], { cols: 1 }),
       choices: [
         { value: 'strict', label: 'Strict' },
         { value: 'loose', label: 'Loose' },
+        { value: 'diy', label: 'DIY' },
       ] },
   ],
-  kind: 'group',
+  kind: (params, grouped) => (grouped ? 'group' : 'filter'),
+  matchOn: 'both', input: 'highlight', marksMany: true,
+  groupedWhen: params => params.match !== 'diy',
+  passes: [SPACING_PASS, WORDS_PASS],
+  prepare: (params, ctx) => prepareSwaps(ctx),
+  replay: (params, ctx) => replaySwaps(ctx),
+  run: swapsOf,
   group: {
     passes: [SPACING_PASS, READ_PASS, PAIR_PASS],
     weights: { keys: 0.5, groups: 0.5 },

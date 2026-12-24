@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setCmuDict } from '../../../site/src/engine/phonetics.js';
+import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
+import { displayOf } from '../../../site/src/engine/norm.js';
+import { rowAtoms } from '../../../site/src/engine/executor.js';
+import { makeToolRow, hasAllToggle } from '../../../site/src/engine/tools.js';
+import { encodeRow } from '../../../site/src/app/url-codec.js';
+import { run } from './harness.js';
+
+const DICT = {
+  LIGHT: 'L AY1 T', RAIN: 'R EY1 N', RIGHT: 'R AY1 T', WRITE: 'R AY1 T', LANE: 'L EY1 N',
+  RACE: 'R EY1 S', FAIN: 'F EY1 N', LACE: 'L EY1 S', FIGHT: 'F AY1 T',
+  FACE: 'F EY1 S', PAINTING: 'P EY1 N T IH0 NG', PACE: 'P EY1 S', FAINTING: 'F EY1 N T IH0 NG',
+  FAT: 'F AE1 T', CAT: 'K AE1 T', THE: 'DH AH0', PEEK: 'P IY1 K', PEAK: 'P IY1 K',
+};
+async function results(words) {
+  invalidateUnigramCorpus();
+  setCmuDict(DICT);
+  const { rows } = await run(words, [{ tool: 'spoonerisms', params: { match: 'diy' } }]);
+  return rows.map((r) => {
+    const { wlEntry, highlights } = rowAtoms(r).at(-1), text = displayOf(wlEntry);
+    return [text, ...highlights.map((h) => `${text.slice(h.start, h.end)} ${h.kind.at(-1)}`)];
+  }).sort();
+}
+
+test('an original shows with each new word in one color, whatever its punctuation', async () => {
+  assert.deepEqual(await results(['The face-painting!', 'pace', 'fainting']), [['The face-painting!', 'f 1', 'ace 0', 'p 0', 'ainting 1']]);
+});
+
+test('an entry has a row for each pair of words that can trade', async () => {
+  assert.deepEqual(await results(['light rain face', 'right', 'lane', 'race', 'fain', 'reign', 'lace', 'fight']), [
+    ['light rain face', 'l 1', 'ight 0', 'f 0', 'ace 1'],
+    ['light rain face', 'l 1', 'ight 0', 'r 0', 'ain 1'],
+    ['light rain face', 'r 1', 'ain 0', 'f 0', 'ace 1'],
+  ]);
+});
+
+test('spellings of one entry each keep their own marks', async () => {
+  assert.deepEqual(await results(['light rain', 'LIGHT-RAIN', 'right', 'lane']), [
+    ['LIGHT-RAIN', 'L 1', 'IGHT 0', 'R 0', 'AIN 1'], ['light rain', 'l 1', 'ight 0', 'r 0', 'ain 1'],
+  ]);
+});
+
+test('both new words must be listed', async () => {
+  assert.deepEqual(await results(['face painting', 'pace']), []);
+});
+
+test('reordered words are no trade', async () => {
+  assert.deepEqual(await results(['fat cat', 'fat', 'cat']), []);
+});
+
+test('identical openings trade nothing', async () => {
+  assert.deepEqual(await results(['peek pace', 'peak', 'pace']), []);
+});
+
+test('the mode decides whether the row groups, and no ✱ is offered', () => {
+  const row = makeToolRow('spoonerisms');
+  assert.deepEqual([row.grouped, row.kind()], [false, 'filter']);
+  assert.deepEqual(encodeRow(row), ['spoonerisms=diy']);
+  row.params = { match: 'strict' };
+  assert.deepEqual([row.grouped, row.kind()], [true, 'group']);
+  assert.deepEqual(encodeRow(row), ['spoonerisms=strict']);
+  assert.equal(hasAllToggle(row.def), false);
+});

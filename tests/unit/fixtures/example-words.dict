@@ -49,6 +49,8 @@ ego IY1 G OW0
 enemy EH1 N AH0 M IY0
 event IH0 V EH1 N T
 event(2) IY0 V EH1 N T
+face F EY1 S
+fainting F EY1 N T IH0 NG
 fire F AY1 ER0
 fire(2) F AY1 R
 flap F L AE1 P
@@ -115,12 +117,16 @@ on(2) AO1 N
 outhouse AW1 T HH AW2 S
 p P IY1
 p.s P IY1 Z
+pace P EY1 S
+painting P EY1 N T IH0 NG
 pass P AE1 S
 penny P EH1 N IY0
 pete P IY1 T
+pies P AY1 Z
 pillows P IH1 L OW0 Z
 pizza P IY1 T S AH0
 pose P OW1 Z
+power P AW1 ER0
 pretty P R IH1 T IY0
 profit P R AA1 F AH0 T
 profit(2) P R AA1 F IH0 T
@@ -158,11 +164,13 @@ theresa(2) T ER0 EY1 S AH0
 thoreau TH ER0 OW1
 thorough TH ER1 OW0
 thorough(2) TH AO1 R OW0
+ties T AY1 Z
 time T AY1 M
 to T UW1
 to(2) T IH0
 to(3) T AH0
 tourette's T ER0 EH1 T S
+tower T AW1 ER0
 town T AW1 N
 tracks T R AE1 K S
 train T R EY1 N

@@ -1,0 +1,106 @@
+'use strict';
+
+import { soundsOf, UNSTRESSED_IN_PHRASE } from './phonetics.js';
+import { displayOf } from './norm.js';
+import { canon, PHONES } from './twins-sound.js';
+import { itemsOf, soundsOrSpelled, tableSplits } from './phone-reading.js';
+import { alignmentOf, lettersForPhones } from './phone-align.js';
+import { spoonKey } from './spoonerisms.js';
+import { spacingReader } from './space-out.js';
+import { phoneticSpacing } from './tools/shared.js';
+
+// ─── Words by sound ──────────────────────────────────
+
+const WORDS_KEY = 'spoonerize/words';
+export const WORDS_PASS = { key: WORDS_KEY, weight: 2 };
+const BYTES_PER_SOUND = 160;
+
+const phonesOf = (sounds) => {
+  const byKey = new Map();
+  for (const { toks, phones } of sounds) {
+    const p = [...canon([toks], false).p];
+    byKey.set(spoonKey(p), { p, phones });
+  }
+  return [...byKey.values()];
+};
+
+function addWord(words, norm) {
+  const sounds = norm.length > 1 ? soundsOf(norm) : null;
+  if (!sounds) return;
+  for (const { p } of phonesOf(sounds)) {
+    const key = spoonKey(p), list = words.get(key);
+    if (list) list.push(norm); else words.set(key, [norm]);
+  }
+}
+
+function wordCollector() {
+  const words = new Map();
+  let prev = null;
+  return { words, add({ norm }) { if (norm !== prev) addWord(words, norm); prev = norm; } };
+}
+
+async function wordsBySound(ctx) {
+  const cached = ctx.cache.get(WORDS_KEY);
+  if (cached) return cached;
+  const { words, add } = wordCollector();
+  await ctx.forEach(ctx.vocab.entries, add, WORDS_PASS);
+  ctx.cache.put(WORDS_KEY, words, words.size * BYTES_PER_SOUND);
+  return words;
+}
+
+// ─── Swaps ───────────────────────────────────────────
+
+const isVowelPhone = PHONES.map((p) => /^[AEIOU]/.test(p));
+const openingOf = (p) => { let k = 0; while (k < p.length && !isVowelPhone[p[k]]) k++; return k; };
+
+export async function prepareSwaps(ctx) {
+  const spacing = await phoneticSpacing(ctx);
+  return { splits: tableSplits(spacing), words: await wordsBySound(ctx) };
+}
+
+// The cache can refuse or drop the words, and repainting can't wait for a build.
+export function replaySwaps(ctx) {
+  let words = ctx.cache.get(WORDS_KEY);
+  if (!words) {
+    const collector = wordCollector();
+    ctx.vocab.entries.forEach(collector.add);
+    words = collector.words;
+  }
+  return { splits: tableSplits(spacingReader(ctx)), words };
+}
+
+function tradeOf(a, b, sidesA, sidesB, words) {
+  for (const x of sidesA) for (const y of sidesB) {
+    const openX = x.p.slice(0, x.n), openY = y.p.slice(0, y.n);
+    if (spoonKey(openX) === spoonKey(openY)) continue;
+    const firsts = words.get(spoonKey([...openY, ...x.p.slice(x.n)]));
+    if (!firsts || firsts.includes(a)) continue;
+    const seconds = words.get(spoonKey([...openX, ...y.p.slice(y.n)]));
+    if (seconds && !(firsts.includes(b) && seconds.includes(a))) return [x, y];
+  }
+  return null;
+}
+
+const STAYS = ['search:0', 'search:1'];
+
+function rangesOf({ letters, at }, { phones, n }, side) {
+  const [, cut] = lettersForPhones(alignmentOf(letters, phones), 0, n, letters.length);
+  const range = (from, to, kind) => ({ start: at[from], end: at[to - 1] + 1, kind, coord: 'display' });
+  const opening = range(0, cut, STAYS[1 - side]);
+  return cut < letters.length ? [opening, range(cut, letters.length, STAYS[side])] : [opening];
+}
+
+export function swapsOf(wlEntry, { splits, words }) {
+  const { items } = itemsOf(displayOf(wlEntry), splits, soundsOrSpelled);
+  if (items.length < 2 || items.includes(null)) return false;
+  const sides = items.map(({ letters }) => {
+    const sounds = letters.length > 1 && !UNSTRESSED_IN_PHRASE.has(letters) ? soundsOf(letters) : null;
+    return sounds ? phonesOf(sounds).map((s) => ({ ...s, n: openingOf(s.p) })).filter((s) => s.n) : [];
+  });
+  const out = [];
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+    const trade = tradeOf(items[i].letters, items[j].letters, sides[i], sides[j], words);
+    if (trade) out.push([...rangesOf(items[i], trade[0], 0), ...rangesOf(items[j], trade[1], 1)]);
+  }
+  return out.length > 0 && out;
+}

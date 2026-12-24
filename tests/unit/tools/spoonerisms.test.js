@@ -78,11 +78,10 @@ test('loose groups every spoonerism pair once', async () => {
   assert.deepEqual(await pairsOf(LIST, { match: 'loose' }), sorted(PAIRS));
 });
 
-test('strict, the default, keeps only two words trading their openings in place', async () => {
+test('strict keeps only two words trading their openings in place', async () => {
   assert.deepEqual(await pairsOf(LIST, { match: 'strict' }), sorted(STRICT));
-  assert.deepEqual(await pairsOf(LIST), sorted(STRICT));
 });
 
 test('every spelling of an entry joins its group', async () => {
-  assert.deepEqual(await pairsOf(['pie tin', 'Pie Tin', 'tie pin']), [['Pie Tin', 'pie tin', 'tie pin']]);
+  assert.deepEqual(await pairsOf(['pie tin', 'Pie Tin', 'tie pin'], { match: 'strict' }), [['Pie Tin', 'pie tin', 'tie pin']]);
 });

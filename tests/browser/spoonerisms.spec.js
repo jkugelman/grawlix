@@ -40,10 +40,41 @@ test('an added entry pairs once the edit rebuilds the index', async ({ page }) =
   await expectGroups(page, pairs, [['flutterzy', 'zutterfly'], ['may zo', 'zay mo'], ['veez role', 'zree vole']]);
 });
 
-test('strict is the default, and its slider explains loose', async ({ page }) => {
+test('strict pairs whole words, and the slider explains loose', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.saveMyEdit('may zo', 'may zo', 50));
-  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms' }]));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'strict' } }]));
   await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['may zo', 'zay mo']]);
   await page.locator('.tool-row input[type="range"]').focus();
   await expect(page.locator('.popup-help.open')).toContainText('across the spaces');
+});
+
+test('DIY is the default and marks the letters that can trade, and the slider switches back to groups', async ({ page }) => {
+  await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
+    name: 'Words', entries: ['may', 'zo'], scores: [50, 30],
+  }));
+  await page.evaluate(() => window.__grawlixTest.saveMyEdit('may zo', 'may zo', 50));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms' }]));
+  const slider = page.locator('.tool-row input[type="range"]');
+  await expect(slider).toHaveValue('2');
+  await expect(page.locator('.atom-entry')).toHaveText(['zay mo']);
+  await expect(page.locator('.atom-entry mark, .atom-entry [class^="hl-"]')).toHaveText(['z', 'ay', 'm', 'o']);
+  await slider.fill('0');
+  await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['may zo', 'zay mo']]);
+});
+
+test('the slider refuses a grouping stop while another tool groups', async ({ page }) => {
+  await page.evaluate(() => window.__grawlixTest.setStack([
+    { tool: 'spoonerisms', params: { match: 'diy' } }, { tool: 'anagrams', grouped: true }]));
+  const slider = page.locator('.tool-row input[type="range"]');
+  await slider.fill('0');
+  await expect(slider).toHaveValue('2');
+  await expect(page.getByText('Only one ✱ tool at a time')).toBeVisible();
+});
+
+test('"not" lists the phrases with no swap to make', async ({ page }) => {
+  await page.evaluate(() => window.__grawlixTest.addCustomWordlist({ name: 'Words', entries: ['may', 'zo'], scores: [50, 30] }));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'diy' } }]));
+  await expect(page.locator('.atom-entry')).toHaveText(['zay mo']);
+  await page.locator('.tool-row .tool-row-invert').first().click();
+  await expect(page.locator('.atom-entry')).toHaveText(['flutterzy', 'may', 'veez role', 'zo', 'zork', 'zree vole', 'zutterfly']);
 });

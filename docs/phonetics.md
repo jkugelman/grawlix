@@ -353,7 +353,7 @@ It lists every pair in the wordlist, one group each, holding every spelling of t
 It is group-only, with no typed input ([`pipeline.md`](pipeline.md) § *Group-only tools*): on the full list fewer than one entry in a thousand has a Strict partner and under 2% a Loose one, so nearly every typed entry would come up empty.
 A Search after it finds a listed entry's pairs.
 Unlike Twins, it doesn't rank its pairs: two entries either make a spoonerism or don't.
-A **Match** slider picks **Strict** (the default) or **Loose**.
+A **Match** slider picks **Strict**, **Loose** or **DIY** (the default, below).
 Strict is what most people mean by a spoonerism; Loose is wordplay in the same spirit, so the slider's help popup and the notes on the card's examples explain it.
 
 **The trades are Twins'.**
@@ -383,6 +383,15 @@ So is a sound from inside a word, even a separate one (BILL BAILEY / LIL BABY ta
 The same words remade count when the spelling changes (NEW YOU / YOU KNEW).
 Loose allows all of these, and they make up most pairs: at 40 and up, Strict keeps 31 of 1,647, and on the full list 337 of 6,194.
 Allowing swaps within one word as long as the spaces hold would keep nearly all single words rearranged (DOSES / SODAS, BOLO / LOBO).
+
+**DIY marks swaps to make yourself** ([`engine/spoonerize.js`](../site/src/engine/spoonerize.js); `diy` in the URL).
+It lists the entries where two words can trade whole openings, as in Strict, and leave two listed words.
+Pieces of one color make a new word: in FACE PAINTING, P and ACE share a color (PACE), as do F and AINTING (FAINTING).
+An entry has a row for each pair of words that can trade, so A BAD PENNY ALWAYS TURNS UP has three ([`pipeline.md`](pipeline.md) § *Repeated rows*).
+Inverted, it lists the entries with no swap to make.
+The new phrase is left to the reader because each swap has several spellings: about 137,000 swaps on the full 752k-row merge spell 900,000 phrases, and no rule for picking one homophone kept more than 60% of 206 published jokes.
+The letter–sound alignment decides which letters are the opening (QU of QUICK, KN of KNIGHT).
+Single letters and unstressed words (THE, OF) never trade, nor do identical openings.
 
 **Both sides of a pair are tried.**
 Runs stay within a word, so a trade can work from one side only: TREE POSE trades its TR into PETE ROSE, but PETE ROSE's T and R sit in different words.

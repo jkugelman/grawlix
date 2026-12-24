@@ -184,10 +184,11 @@ export function toolAssets(def, params) {
   return assets || [];
 }
 
+// A tool with `groupedWhen(params)` groups by its params instead of a ✱ (Spoonerisms).
 // A group-only tool (static `kind: 'group'`, like Stress shift) has no flat mode
 // and so no ✱ toggle. Its rows are always grouped, which is what keeps it under
 // the one-✱-per-stack rule that every gate reads off `row.grouped`.
-export const isGroupOnly = def => def.kind === 'group';
+export const isGroupOnly = def => def.kind === 'group' || !!def.groupedWhen;
 export const hasAllToggle = def => !!def.group && !isGroupOnly(def);
 
 export function makeToolRow(tool, params = {}, grouped = false, invert = false, reverse = false) {
@@ -242,5 +243,8 @@ export function makeToolRow(tool, params = {}, grouped = false, invert = false, 
       return row.kind() === 'transform' && row.inputShown() ? '→' : null;
     },
   };
+  if (def.groupedWhen) {
+    Object.defineProperty(row, 'grouped', { enumerable: true, get: () => def.groupedWhen(row.params), set() {} });
+  }
   return row;
 }
