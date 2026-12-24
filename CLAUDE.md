@@ -243,7 +243,7 @@ My Edits edits apply optimistically via `applyEditsChange` (write-set into `rawE
 Never re-derive that pick at a call site, and never reach for a row when membership is the question.
 
 **Virtual scroller** — `BaseVirtualScroller` renders only visible rows (`EntriesScroller` extends it).
-Row height is fixed.
+Row height is fixed, except that the selected row can open one extra line.
 
 **Event delegation** — wordlist-card interactions use delegated listeners, and the bound object is stashed on the DOM element at render time rather than encoded in HTML attributes; handlers retrieve it via `e.target.closest('.wordlist-card')`.
 No wordlist ID or `dbKey` appears in HTML attributes.

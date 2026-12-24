@@ -22,7 +22,7 @@ import { matchesRange, parseViewFilter } from './range.js';
 import { compileRescoreRules } from './rescore.js';
 import { countRules } from './rule-counts.js';
 import { sourceAccessor, invalidateSourceAccessor, parseWordlistColumns, columnsFromEntries, rescoreColumns, colsToRecord, colsFromRecord } from './sources.js';
-import { buildCorpus, assignFamilies, scopeSourceIds, mergedContributors, resolveEditSeedWinner, findRow, familyOf, bestRowForNorm, mergedNormLowerBound, mergedRowsForNorm, computeBucket, computeMergedBucket, diffWordlistEntries, isDistinguishing, concreteDisplay, winsMergedRow } from './corpus.js';
+import { buildCorpus, assignFamilies, scopeSourceIds, mergedContributors, resolveEditSeedWinner, findRow, familyOf, bestRowForNorm, mergedNormLowerBound, mergedRowsForNorm, preferRow, computeBucket, computeMergedBucket, diffWordlistEntries, isDistinguishing, concreteDisplay, winsMergedRow } from './corpus.js';
 import { familyKey, generateRelativeNorms, configureCommonWords, configureSpellings,
          nameParts, nameAnchorRun, NAME_RELATIVE_CAP } from './morphology.js';
 import { COMMON_WORDS, LEMMA_BASES } from './common-words-data.js';
@@ -32,7 +32,7 @@ import { getHistogramLayout, invalidateHistogramLayout, bucketCounts } from './h
 import { computeStatsRaw } from './stats.js';
 import { rowCode, codeIndex, codeMarking, entryAt, countRepeats, neighborRows, FlatJoin, FlatRowCodes } from './flat-row.js';
 import { makeWidthHintAcc, computeWidthHints, computeCorpusWidthBound } from './width-hints.js';
-import { compileFlatHighlighters, compileFlatColumn, materializeFlatRow } from './flat-highlight.js';
+import { compileFlatHighlighters, compileFlatColumn, replayFlatRow } from './flat-highlight.js';
 import { serializeEntries } from './serialize.js';
 import { prerollContext, withRolledEntry } from './preroll.js';
 import { threeWayMergeEdits, sameEditsEntries } from './edits-merge.js';
@@ -1790,6 +1790,15 @@ function shipContributors(e) {
     : { sourceIds: scopeSourceIds(e.norm, ownedBuilt, ownedScope), activeIds: [e.wordlist.dbKey] };
 }
 
+// Judged like needsPredicate, or a visible row could have no phrase to show.
+const scoredWords = score => norms => norms.flatMap(n => {
+  let best = null;
+  for (const r of mergedRowsForNorm(ownedMerged, n)) {
+    if ((!score || matchesRange(r.score, score)) && (!best || preferRow(r, best))) best = r;
+  }
+  return best ?? [];
+}).sort((a, b) => b.score - a.score);
+
 // ─── Windowed row fetch ── see docs/worker-protocol.md ───────────────────────
 // Shared by windowed `fetchRows` and unwindowed `fetchAllRows` so the two can't
 // diverge — export bytes would silently drift from the rendered table otherwise.
@@ -1797,7 +1806,8 @@ function shipContributors(e) {
 // for a window whose ownedCorpus is no longer fresh+scope-matched is dropped
 // upstream (fetchResultFresh) rather than shipping un-decodable indices here.
 function buildFlatRows(lo, hi) {
-  const { indices, highlighters, column, bracketKey } = lastFlatResult;
+  const { indices, highlighters, column, bracketKey, viewSpec } = lastFlatResult;
+  const wordsInRange = scoredWords(parseViewFilter(viewSpec)?.score);
   const entries = corpusFor(lastFlatResult).entries;
   const rows = [];
   for (let i = lo; i < hi; i++) {
@@ -1805,7 +1815,7 @@ function buildFlatRows(lo, hi) {
     // Multiple stacked highlighting searches materialize one atom slot each (all
     // the same word), so ship the full atom sequence — taking only atoms[0] would
     // silently drop the extra highlight lines a 3-search row renders.
-    const { atoms: lines } = materializeFlatRow(e, highlighters, marking);
+    const { atoms: lines, phrases } = replayFlatRow(e, highlighters, marking);
     const atoms = lines.map(a => ({ highlights: a.highlights, glyph: a.glyph }));
     const { sourceIds, activeIds } = shipContributors(e);
     const row = {
@@ -1813,6 +1823,7 @@ function buildFlatRows(lo, hi) {
       comment: e.comment, sourceId: e.wordlist.dbKey, sourceIds, activeIds, atoms,
     };
     if (marking) row.marking = marking;
+    if (phrases) row.phrases = phrases(wordsInRange);
     const { before, after } = neighborRows(indices, i);
     if (before) row.before = before;
     if (after) row.after = after;

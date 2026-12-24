@@ -391,7 +391,8 @@ An entry has a row for each pair of words that can trade, so A BAD PENNY ALWAYS 
 Inverted, it lists the entries with no swap to make.
 The score filter hides a swap whose new words are out of range, though they aren't shown: at 50+, ACE PRIDE FLAG goes because PRAG scores 20.
 A word that sounds like several passes when any of them is in range.
-The new phrase is left to the reader because each swap has several spellings: about 137,000 swaps on the full 752k-row merge spell 900,000 phrases, and no rule for picking one homophone kept more than 60% of 206 published jokes.
+Selecting a row spells out its new phrases on a line beneath it, the best-scoring words first and only words the score filter lets through.
+They aren't rows of their own because each swap has several spellings: about 137,000 swaps on the full 752k-row merge spell 900,000 phrases, and no rule for picking one homophone kept more than 60% of 206 published jokes.
 A new word must be a single word: when every spelling in the merged list has a space, it doesn't count.
 CMU knows DOI, so without this A BOY AND HIS DOG would become A DO I AND HIS BOG.
 No list of common words is consulted, since wordlists are full of fresh words and names; the cost is that BACKUP is missed when every list has only "back up".

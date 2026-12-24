@@ -78,3 +78,47 @@ test('"not" lists the phrases with no swap to make', async ({ page }) => {
   await page.locator('.tool-row .tool-row-invert').first().click();
   await expect(page.locator('.atom-entry')).toHaveText(['flutterzy', 'may', 'veez role', 'zo', 'zork', 'zree vole', 'zutterfly']);
 });
+
+// ─── The selected row's phrases ──────────────────────
+
+const row = (page, i) => page.locator(`.entry-row[data-idx="${i}"]`);
+const rowGaps = page => page.locator('.entry-row').evaluateAll(els => {
+  const boxes = els.map(e => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+  return boxes.slice(1).map((b, i) => Math.round(b.top - boxes[i].bottom));
+});
+
+async function diy(page) {
+  await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
+    name: 'Words', entries: ['may', 'zo', 'vee', 'rezz', 'may zo', 'zay mo zork'], scores: [50, 30, 50, 50, 50, 50],
+  }));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'diy' } }]));
+  await page.evaluate(() => window.__grawlixTest.pipelineIdle());
+}
+
+test('the selected row opens a line with its new phrases, and the arrows carry it along', async ({ page }) => {
+  await diy(page);
+  await expect(page.locator('.entry-row .atom-entry')).toHaveText(['zay mo', 'zay mo zork']);
+  await expect(page.locator('.row-phrases')).toHaveCount(0);
+
+  await row(page, 0).locator('.atom-len').click();
+  await expect(page.locator('.row-phrase')).toHaveText(['may zo']);
+  await expect(page.locator('.row-phrase [class^="hl-"], .row-phrase mark')).toHaveText(['may', 'zo']);
+  expect(await rowGaps(page)).toEqual([0]);
+
+  await page.keyboard.press('ArrowDown');
+  await expect(row(page, 1).locator('.row-phrase')).toHaveText(['may zo zork']);
+  await expect(page.locator('.row-phrases')).toHaveCount(1);
+  expect(await rowGaps(page)).toEqual([0]);
+
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect(page.locator('.entry-row.selected')).toHaveCount(2);
+  await expect(page.locator('.row-phrases')).toHaveCount(0);
+});
+
+test('a click on the phrase line stays on its row', async ({ page }) => {
+  await diy(page);
+  await row(page, 0).locator('.atom-len').click();
+  await page.locator('.row-phrase').click();
+  await expect(row(page, 0)).toHaveClass(/selected/);
+  await expect(page.locator('.entry-row.selected')).toHaveCount(1);
+});

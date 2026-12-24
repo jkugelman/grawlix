@@ -745,6 +745,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._selection = new Map();   // idKey -> { norm, display }
     this._cursor = null;           // { norm, display } | null
     this._cursorIndex = -1;
+    this._openIndex = -1;   // the row showing its phrases
     this._anchor = null;           // range-select base identity
     this._anchorIndex = -1;
     this._navToken = 0;            // supersedes a stale async cursor move
@@ -956,6 +957,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._anchorIndex = idx; this._anchor = id;
     this._setSelection(id ? [id] : []);
     this._render();
+    if (idx === this._openIndex) this._scrollCursorIntoView();
   }
 
   _toggleSelectionAt(idx) {
@@ -1024,7 +1026,11 @@ export class EntriesScroller extends BaseVirtualScroller {
   _rowIndexAtPoint(clientY) {
     const n = this._renderRowCount();
     if (n === 0) return null;
-    const idx = Math.floor((clientY - this.host.getBoundingClientRect().top) / this._rowStride());
+    const y = clientY - this.host.getBoundingClientRect().top;
+    const past = this._openIndex >= 0 && y >= this._rowTop(this._openIndex) + this._rowStride();
+    const idx = past
+      ? Math.max(this._openIndex, Math.floor((y - ROW_HEIGHT) / this._rowStride()))
+      : Math.floor(y / this._rowStride());
     return Math.max(0, Math.min(n - 1, idx));
   }
 
@@ -1211,20 +1217,20 @@ export class EntriesScroller extends BaseVirtualScroller {
   // page, so scrollIntoView on an off-window (unmounted) row would no-op.
   _scrollIndexIntoView(i) {
     if (i < 0) return;
-    const stride = this._rowStride();
-    const rowTop = this.host.getBoundingClientRect().top + i * stride;
+    const height = this._rowSpan(i);
+    const rowTop = this.host.getBoundingClientRect().top + this._rowTop(i);
     const top = this._stickyOffsetPx();
     if (rowTop < top) window.scrollBy({ top: rowTop - top - 4 });
-    else if (rowTop + stride > window.innerHeight) window.scrollBy({ top: rowTop + stride - window.innerHeight + 8 });
+    else if (rowTop + height > window.innerHeight) window.scrollBy({ top: rowTop + height - window.innerHeight + 8 });
   }
 
   _scrollIndexToCenter(i) {
     if (i < 0) return;
-    const stride = this._rowStride();
-    const rowTop = this.host.getBoundingClientRect().top + i * stride;
+    const height = this._rowSpan(i);
+    const rowTop = this.host.getBoundingClientRect().top + this._rowTop(i);
     const top = this._stickyOffsetPx();
-    if (rowTop >= top && rowTop + stride <= window.innerHeight) return;
-    window.scrollBy({ top: (rowTop + stride / 2) - (top + (window.innerHeight - top) / 2) });
+    if (rowTop >= top && rowTop + height <= window.innerHeight) return;
+    window.scrollBy({ top: (rowTop + height / 2) - (top + (window.innerHeight - top) / 2) });
   }
 
   // ─── Find in page ── see docs/design.md ─────────────────────────────────────
@@ -1424,9 +1430,9 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _rowInView(i) {
-    const stride = this._rowStride();
-    const rowTop = this.host.getBoundingClientRect().top + i * stride;
-    return rowTop >= this._stickyOffsetPx() && rowTop + stride <= window.innerHeight;
+    const height = this._rowSpan(i);
+    const rowTop = this.host.getBoundingClientRect().top + this._rowTop(i);
+    return rowTop >= this._stickyOffsetPx() && rowTop + height <= window.innerHeight;
   }
 
   _updateFindBar() {
@@ -1494,6 +1500,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (mode === 'replace') {
       this._anchorIndex = target; this._anchor = id;
       this._setSelection(id ? [id] : []);
+      this._settleOpenRow();
+      this._scrollCursorIntoView();
     } else if (mode === 'extend') {
       await this._selectRange(this._anchorIndex < 0 ? target : this._anchorIndex, target);
       if (token !== this._navToken) return;
@@ -2171,6 +2179,41 @@ export class EntriesScroller extends BaseVirtualScroller {
     return this.atomCount * ROW_HEIGHT;
   }
 
+  _rowTop(i) { return i * this._rowStride() + (this._openIndex >= 0 && i > this._openIndex ? ROW_HEIGHT : 0); }
+  _rowSpan(i) { return this._rowStride() + (i === this._openIndex ? ROW_HEIGHT : 0); }
+
+  // An unfetched row keeps the line open, or paging through rows would flap it.
+  _settleOpenRow() {
+    const i = this._flat && this._selection.size === 1 ? this._cursorIndex : -1;
+    const row = this._winCache.get(i);
+    const opens = row ? row.phrases?.total && this._selection.has(this._idKey(this._rowIdentity(i))) : this._openIndex >= 0;
+    this._openIndex = i >= 0 && opens ? i : -1;
+  }
+
+  _applyPhrases(row, i) {
+    const phrases = i === this._openIndex ? this._winCache.get(i)?.phrases : null;
+    row.classList.toggle('open', i === this._openIndex);
+    let line = row.querySelector('.row-phrases');
+    if (!phrases) { line?.remove(); return; }
+    const sig = JSON.stringify(phrases) + row.clientWidth;
+    if (line?._sig === sig) return;
+    line?.remove();
+    line = document.createElement('div');
+    line.className = 'row-phrases';
+    line._sig = sig;
+    line.innerHTML = phrases.phrases.map(p => `<span class="row-phrase">${renderHighlightedText(p.text, p.ranges)}</span>`).join('') +
+      '<span class="row-phrases-more"></span>';
+    row.appendChild(line);
+    const shown = [...line.querySelectorAll('.row-phrase')], more = line.lastChild;
+    const label = () => {
+      const hidden = phrases.total - shown.length;
+      more.textContent = hidden > 0 ? `+${hidden.toLocaleString()} more` : '';
+    };
+    label();
+    while (shown.length > 1 && line.scrollWidth > line.clientWidth) { shown.pop().remove(); label(); }
+    line.classList.toggle('single', shown.length === 1);
+  }
+
   isStreaming() {
     return this._streamRunId != null || this._streamPending;
   }
@@ -2207,14 +2250,14 @@ export class EntriesScroller extends BaseVirtualScroller {
   _render() {
     const plan = this._renderPlan();
     const n = plan.rowCount();
-    const stride = this._rowStride();
-    this.sizer.style.height = this._sizerHeightFor(n * stride) + 'px';
     this._renderFooter(n);
 
     const { start, end } = this._visibleRange(n);
     this._reportViewport(start, end);
 
     plan.invalidateCache();
+    this._settleOpenRow();
+    this.sizer.style.height = this._sizerHeightFor(this._rowTop(n)) + 'px';
 
     const ctx = plan.buildRenderCtx();
     let nextActiveRow = null;
@@ -2250,7 +2293,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
       // Re-derived every render even on a kept node — position, active, and the
       // family bracket key off stride/active-entry/neighbors, not row content.
-      node.style.top = (i * stride) + 'px';
+      node.style.top = this._rowTop(i) + 'px';
       if (built) {
         if (built.dataEntry !== undefined) node.dataset.entry = built.dataEntry;
         if (built.wlEntry !== undefined) node._wlEntry = built.wlEntry;
@@ -2264,6 +2307,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       }
       prev = node;
     }
+    if (this._flat) for (const [i, m] of this._mounted) this._applyPhrases(m.node, i);
 
     for (const [i, m] of this._mounted) {
       if (i < start || i >= end) { m.node.remove(); this._mounted.delete(i); }
@@ -2450,6 +2494,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       marking: row.marking,
       before: row.before,
       after: row.after,
+      phrases: row.phrases,
       columnValue: row.columnValue,
     };
   }

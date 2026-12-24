@@ -7,7 +7,7 @@ import { prep, prepServices, boring } from '../twins.js';
 import { readEntry, canon } from '../twins-sound.js';
 import { tableSplits } from '../phone-reading.js';
 import { makeTrades } from '../spoonerisms.js';
-import { WORDS_PASS, prepareSwaps, replaySwaps, swapsOf } from '../spoonerize.js';
+import { WORDS_PASS, prepareSwaps, replaySwaps, swapsOf, phrasesOf } from '../spoonerize.js';
 import { phoneticSpacing } from './shared.js';
 import { buildHelpHTML } from '../../core/util.js';
 
@@ -144,6 +144,7 @@ export default {
   prepare: (params, ctx) => prepareSwaps(ctx),
   replay: (params, ctx) => replaySwaps(ctx),
   run: swapsOf,
+  phrases: phrasesOf,
   group: {
     passes: [SPACING_PASS, READ_PASS, PAIR_PASS],
     weights: { keys: 0.5, groups: 0.5 },

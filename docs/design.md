@@ -853,7 +853,15 @@ The picker's badge column is measured to the widest tier (`badgeWidthPx`) so the
 
 **Virtual scrolling.**
 Rows are absolute-positioned inside a height-sized `.entries-table-rows` container; the scroller materializes only rows in the current viewport ± a buffer.
-Each row's `top` is `i ×` the row stride (atom count × `ROW_HEIGHT`).
+Each row's `top` is `i ×` the row stride (atom count × `ROW_HEIGHT`), plus one line below an open row.
+
+**The selected row can open a line beneath it.**
+In Spoonerisms' DIY it spells out the new phrases the row's swap makes ([`phonetics.md`](phonetics.md) § *Spoonerisms*).
+It's always exactly one line, so arrowing from row to row closes one and opens the next while the rest of the table holds still.
+Phrases that don't fit are dropped whole and counted in **+N more**.
+It shows only while a single row is selected, and never on a phone, where a tap opens the entry panel instead of selecting.
+Nothing animates: with a slide, the two rows trading the line appeared to bounce.
+`_rowTop` and `_rowSpan` own the offset; anything that maps between rows and pixels goes through them.
 
 **Scroller on a shared base class.**
 `BaseVirtualScroller` owns the shared mechanics — sizer DOM, capture-mode window scroll listener, ResizeObserver, the visible-range math, destroy.
@@ -894,7 +902,7 @@ What resets it is any change to **which entries the table shows** — whether th
 Each can drop a selected row out of the visible result, so a preserved set would leave it an invisible Alt+digit / Delete target the user can't see to deselect: a scope change carries one scope's picks into another, and a rescore-rule edit can push a selected score past the range filter and out of sight.
 That the `cacheVersion$` path also fires for a background disk-sync merge into My Edits — clearing a hand-built batch with no user gesture behind it — is an accepted cost: the merge rewrites the very entries the batch names, so a full re-render dropping the highlight is the lesser surprise.
 The one reproject that *doesn't* reset is a pure **sort** — it reorders the same rows, so the selection stays valid — and neither does an **edit-driven refresh**, since the user is acting *on* the selection and expects to rescore it again (and it bumps neither signal); both route through `updateEntries`, which **reconciles** (re-derives the cursor/anchor indices against the new window, membership untouched) rather than resetting.
-Rows are clickable while a run streams, so each streamed or fetched window re-derives them too (`_followSelection`); otherwise the cursor ring would sit on whatever row took the old index.
+Rows are clickable while a run streams, so each streamed or fetched window re-derives them too (`_followSelection`); otherwise the cursor ring and the open line would sit on whatever row took the old index.
 Keeping the batch sticky as the filter narrows — pick a batch, then type to whittle it down — was considered and rejected: a selection scoped to a result the user has replaced shouldn't silently outlive it, and Alt+digit acting on rows scrolled out of sight by a filter is the bug that motivated the reset.
 A rename is the one identity *change* the selection follows on purpose: since a rename is a delete-of-old + add-of-new, the edit path remaps the selected (and cursor/anchor) identity old→new (`renameInSelection`) so a selected entry stays selected — and stays visibly marked as it re-sorts to its new spot — instead of silently deselecting one entry at a time as you rename through a batch.
 

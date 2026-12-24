@@ -87,7 +87,7 @@ const union = (lists) => (lists.length > 1 ? [...new Set(lists.flat())] : lists[
 
 function tradeOf(a, b, sidesA, sidesB, words) {
   let shown = null;
-  const news = [[], []];
+  const news = [[], []], pairs = [];
   for (const x of sidesA) for (const y of sidesB) {
     const openX = x.p.slice(0, x.n), openY = y.p.slice(0, y.n);
     if (spoonKey(openX) === spoonKey(openY)) continue;
@@ -98,8 +98,9 @@ function tradeOf(a, b, sidesA, sidesB, words) {
     shown ??= [x, y];
     news[0].push(firsts);
     news[1].push(seconds);
+    pairs.push([firsts, seconds]);
   }
-  return shown && { shown, needs: news.map(union) };
+  return shown && { shown, needs: news.map(union), pairs };
 }
 
 const STAYS = ['search:0', 'search:1'];
@@ -118,12 +119,48 @@ export function swapsOf(wlEntry, { splits, words }) {
     const sounds = letters.length > 1 && !UNSTRESSED_IN_PHRASE.has(letters) ? soundsOf(letters) : null;
     return sounds ? phonesOf(sounds).map((s) => ({ ...s, n: openingOf(s.p) })).filter((s) => s.n) : [];
   });
-  const out = [];
+  const out = [], spans = items.map(({ at }) => [at[0], at[at.length - 1] + 1]);
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
     const trade = tradeOf(items[i].letters, items[j].letters, sides[i], sides[j], words);
     if (!trade) continue;
-    const { shown: [x, y], needs } = trade;
-    out.push({ ranges: [...rangesOf(items[i], x, 0), ...rangesOf(items[j], y, 1)], needs });
+    const { shown: [x, y], needs, pairs } = trade;
+    out.push({ ranges: [...rangesOf(items[i], x, 0), ...rangesOf(items[j], y, 1)], needs, swap: { spans, at: [i, j], pairs } });
   }
   return out.length > 0 && out;
+}
+
+// ─── New phrases ─────────────────────────────────────
+
+const PHRASES_SHOWN = 8;
+
+function phraseOf(display, { spans, at }, words) {
+  let text = '', from = 0;
+  const ranges = [];
+  spans.forEach(([start, end], i) => {
+    text += display.slice(from, start) || (i > 0 ? ' ' : '');
+    const side = at.indexOf(i), word = side < 0 ? display.slice(start, end) : words[side];
+    if (side >= 0) ranges.push({ start: text.length, end: text.length + word.length, kind: STAYS[side] });
+    text += word;
+    from = end;
+  });
+  return { text: text + display.slice(from), ranges };
+}
+
+const wordOf = (wlEntry) => (isSpaced(displayOf(wlEntry)) ? wlEntry.norm : displayOf(wlEntry));
+
+// `lookup` gives the words of a list that the score filter lets through, best first.
+export function phrasesOf(wlEntry, { swap }, lookup) {
+  const found = new Map();
+  let total = 0;
+  for (const pair of swap.pairs) {
+    const [firsts, seconds] = pair.map(lookup);
+    total += firsts.length * seconds.length;
+    for (const a of firsts.slice(0, PHRASES_SHOWN)) for (const b of seconds.slice(0, PHRASES_SHOWN)) {
+      const key = `${a.norm} ${b.norm}`;
+      if (found.has(key)) total--;
+      else found.set(key, { words: [wordOf(a), wordOf(b)], low: Math.min(a.score, b.score), sum: a.score + b.score });
+    }
+  }
+  const best = [...found.values()].sort((a, b) => b.low - a.low || b.sum - a.sum).slice(0, PHRASES_SHOWN);
+  return { phrases: best.map(({ words }) => phraseOf(displayOf(wlEntry), swap, words)), total };
 }

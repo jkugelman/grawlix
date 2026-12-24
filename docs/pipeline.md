@@ -150,6 +150,10 @@ Spoonerisms' DIY uses it, with a row for each pair of words that can swap.
   The tool names them in `needs`, a list of lists of norms, without looking at any score, and `needsPredicate` hides the row unless each list has a word in range.
   A list holds words that would serve equally well, such as the homophones RIGHT and WRITE.
   Only the flat tier checks them: under a transform or a group the range judges what's on screen.
+- **A tool can spell out what a marking makes.**
+  Its `phrases(wlEntry, item, lookup)` gets one item from its own `run` and returns `{ phrases: [{ text, ranges }], total }`, listing only the best few.
+  `lookup` turns a list of norms into the merged rows in the score range, best first, so the tool still never judges a score.
+  The worker calls it for each flat row it ships, and the table shows it under the selected one ([`design.md`](design.md) § *Entries table*).
 - **Any of an entry's rows can be hidden, the first included.**
   Counting and exporting the entries in view therefore go by neighboring rows (`countRepeats`, `before`), never by marking 0.
 - **The flat tier stores one number per row**, the corpus index with the marking above its low 32 bits ([`engine/flat-row.js`](../site/src/engine/flat-row.js)), so a row costs 8 bytes in the sorted view.

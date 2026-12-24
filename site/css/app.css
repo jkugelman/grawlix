@@ -396,6 +396,15 @@ mark.find-hit:last-child,
 .entry-row.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .entry-row.selected { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .entry-row.selected:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.row-phrases {
+  grid-column: entry / -1;
+  display: flex; gap: 18px;
+  min-width: 0; overflow: hidden;
+  color: var(--muted);
+}
+.row-phrase { flex: none; }
+.row-phrases.single .row-phrase { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row-phrases-more { flex: none; color: var(--faint); font-family: var(--font-sans); font-size: 12px; }
 /* Focus lives on the listbox but is shown on the cursor row (aria-activedescendant),
    so the container's own outline is suppressed in favor of the row ring below. */
 .entries-table-rows:focus, .entries-table-rows:focus-visible { outline: none; }
