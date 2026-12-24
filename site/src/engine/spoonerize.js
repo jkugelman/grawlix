@@ -33,17 +33,31 @@ function addWord(words, norm) {
   }
 }
 
+const isSpaced = (text) => /\s/.test(text);
+
+// CMU knows DOI, but a wordlist whose only spelling is "do I" has no word that says "doy".
 function wordCollector() {
   const words = new Map();
-  let prev = null;
-  return { words, add({ norm }) { if (norm !== prev) addWord(words, norm); prev = norm; } };
+  let norm = null, solid = false;
+  const finish = () => {
+    if (solid) addWord(words, norm);
+    return words;
+  };
+  return {
+    finish,
+    add(wlEntry) {
+      if (wlEntry.norm !== norm) { finish(); norm = wlEntry.norm; solid = false; }
+      solid ||= !isSpaced(displayOf(wlEntry));
+    },
+  };
 }
 
 async function wordsBySound(ctx) {
   const cached = ctx.cache.get(WORDS_KEY);
   if (cached) return cached;
-  const { words, add } = wordCollector();
+  const { add, finish } = wordCollector();
   await ctx.forEach(ctx.vocab.entries, add, WORDS_PASS);
+  const words = finish();
   ctx.cache.put(WORDS_KEY, words, words.size * BYTES_PER_SOUND);
   return words;
 }
@@ -64,7 +78,7 @@ export function replaySwaps(ctx) {
   if (!words) {
     const collector = wordCollector();
     ctx.vocab.entries.forEach(collector.add);
-    words = collector.words;
+    words = collector.finish();
   }
   return { splits: tableSplits(spacingReader(ctx)), words };
 }

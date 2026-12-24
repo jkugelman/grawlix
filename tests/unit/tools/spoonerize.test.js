@@ -70,3 +70,9 @@ test('a row reports every word that could be either new one', async () => {
   const { rows } = await run(['light rain', 'right', 'write', 'lane'], [{ tool: 'spoonerisms', params: { match: 'diy' } }]);
   assert.deepEqual(rows.map((r) => r.needs), [[['right', 'write'], ['lane']]]);
 });
+
+test('a phrase spelled only with a space is no new word, though its sound is known', async () => {
+  const words = ['light rain', 'lane'];
+  assert.deepEqual(await results([...words, 'ri ght']), []);
+  assert.equal((await results([...words, 'ri ght', 'right'])).length, 1);
+});
