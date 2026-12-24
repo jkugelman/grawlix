@@ -1047,6 +1047,8 @@ This is how the worker gets its corpus — it never receives the corpus as bulk 
   A build superseded by a newer `syncConfig` discards its result (`ownedCorpusFresh` stays `false`).
   A build **failure** in the latest sync nulls `ownedBuilt`/`ownedMerged`/`ownedCorpus`.
   Either way the `.finally` replies `selfReady` (echoing `configId`) once the build settles — even when superseded or failed (so the bridge's `await` always resolves).
+- **A run in flight starts over.**
+  The rebuild frees the corpus the run is reading, so the worker drops the run without a reply, and `syncWorkerConfig` puts it back in the deferred slot (`requeueRun`) for `selfReady` to dispatch again.
 - **Supersession (`latestConfigToken`, `latestSyncToken`).**
   A single config change can fire two re-syncs — the premature completeness hook (stale text) and the post-write re-sync (fresh text).
   Each `syncConfig` captures `myConfig = ++latestConfigToken` synchronously at handler start; only the build whose `myConfig` is still the latest commits.

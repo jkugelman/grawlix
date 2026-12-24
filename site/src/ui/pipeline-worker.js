@@ -237,6 +237,16 @@ function drainDeferred() {
   dispatchRun(stack, sort, scope).then(resolve);
 }
 
+// The worker drops its run when a rebuild frees the corpus, and never replies to it, so
+// the run must wait for the new corpus here or its awaiter hangs.
+function requeueRun(scope) {
+  if (!pendingRun) return;
+  const { stack, sort, scope: runScope, resolve } = pendingRun;
+  pendingRun = null;
+  if (deferredRun || runScope !== scope) resolve({ aborted: true });
+  else deferredRun = { stack, sort, scope, resolve };
+}
+
 let reprojectCounter = 0;
 let pendingReproject = null;   // { reprojectId, resolve } for the latest in-flight reproject
 
@@ -655,6 +665,7 @@ export function syncWorkerConfig(sources) {
   // (e.g. a just-added source missing), so clear the mirror to force a defer until
   // this sync's selfReady re-confirms freshness (settle paths 1/3 drain it).
   ownedFreshScope = null;
+  requeueRun(scope);
   const configId = ++configRequestId;
   const payload = {
     type: 'syncConfig',

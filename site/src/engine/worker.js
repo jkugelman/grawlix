@@ -3584,6 +3584,9 @@ onmessage = ({ data }) => {
       // A newer syncConfig started while this one's async build was in flight —
       // discard the older build (it read stale IDB text); only the latest commits.
       const myConfig = ++latestConfigToken;
+      // A run reading the corpus when it goes would throw; main sends it again.
+      latestRunId++;
+      if (pending?.type === 'run') pending = null;
       releasePriorCorpus();
       buildLatestConfig(data, myConfig)
         .then(built => {

@@ -139,3 +139,30 @@ test('scrolling mid-stream paints real rows, and the run still settles correctly
   expect(new Set(out.mid).size).toBe(out.mid.length);
   expect(out.settled).toBe(FILLER);
 });
+
+test('a wordlist rebuild landing mid-run restarts the run once the lists are ready', async ({ page }) => {
+  await gotoApp(page);
+  await seed(page);
+
+  const interrupted = await page.evaluate(async HOLD_AT => {
+    const T = window.__grawlixTest;
+    T.setWorkerYieldIntervalForTest(1);
+    T.holdRunAtTotalForTest(HOLD_AT);
+    const run = T.setStack([{ tool: 'search', params: { pattern: 'W*' } }]);
+    while (T.scrollerRowCount() < HOLD_AT) await new Promise(r => setTimeout(r, 1));
+    const synced = T.syncWorkerConfig();
+    T.releaseRunForTest();
+    await Promise.all([run, synced]);
+    await T.pipelineIdle();
+    return T.scrollerRowCount();
+  }, HOLD_AT);
+
+  const undisturbed = await page.evaluate(async () => {
+    const T = window.__grawlixTest;
+    await T.setStack([{ tool: 'search', params: { pattern: 'W*' } }]);
+    await T.pipelineIdle();
+    return T.scrollerRowCount();
+  });
+  expect(undisturbed).toBeGreaterThan(HOLD_AT);
+  expect(interrupted).toBe(undisturbed);
+});
