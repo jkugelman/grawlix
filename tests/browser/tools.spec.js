@@ -695,12 +695,11 @@ test('Entry sort holds row order when a 1-output transform is added', async ({ p
 
 // ─── Atom rendering ─────────────────────────────────────────────────────────
 
-test('atoms truncate long entries with ellipsis + full-text title', async ({ page }) => {
+test('atoms truncate long entries with an ellipsis', async ({ page }) => {
   await gotoApp(page);
   // The originator entry is way over the 20-char ENTRY_SLOT_CAP; its beheaded
   // form is too. The atom must clip to its track via CSS ellipsis rather than
-  // spilling into the score column — and the full text must live in a `title`
-  // attribute so the user can hover to see it.
+  // spilling into the score column.
   await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
     name: 'LongChain',
     entries: ['shejustsayingwhatweveallbeenthinking', 'hejustsayingwhatweveallbeenthinking'],
@@ -709,9 +708,9 @@ test('atoms truncate long entries with ellipsis + full-text title', async ({ pag
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'head_off', params: { pattern: '?' } }]));
 
   const originatorAtom = page.locator('.entry-row .atom').first().locator('.atom-entry');
-  await expect(originatorAtom).toHaveAttribute('title', 'shejustsayingwhatweveallbeenthinking');
+  await expect(originatorAtom).toHaveText('shejustsayingwhatweveallbeenthinking');
   // Poll, don't read once: webkit applies the grid track width a beat after the
-  // title lands, so a single read races the layout and flakes on loaded CI only.
+  // text lands, so a single read races the layout and flakes on loaded CI only.
   await expect.poll(() => originatorAtom.evaluate(el => el.scrollWidth > el.offsetWidth)).toBe(true);
 });
 

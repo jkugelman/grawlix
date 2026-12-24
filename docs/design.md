@@ -783,7 +783,7 @@ Count and length use the sans-serif font; word and score-badge use monospace so 
 
 **Pseudo-column alignment, fixed widths from data.**
 Each row is its own grid container, with count, entry, length, and score tracks sized by `--count-w`, `--entry-w`, `--len-w`, and `--score-w`, and `grid-auto-rows` for stacked atoms.
-The four CSS variables are computed once per filter/sort pass from the entire result set: count digits, max entry length across every atom (capped at `ENTRY_SLOT_CAP`, 28 chars; longer entries truncate with ellipsis + tooltip), max length-number digits, max score digits.
+The four CSS variables are computed once per filter/sort pass from the entire result set: count digits, max entry length across every atom (capped at `ENTRY_SLOT_CAP`, 28 chars; longer entries truncate with an ellipsis), max length-number digits, max score digits.
 Rows and headers share one `grid-template-columns` at every screen size; a column that doesn't apply (count on a phone, comment and source on narrow screens, the tool column without a tool that has one) has an empty track variable.
 Where the tracks don't all fit, entry shrinks and the rest keep their width, so score stays on screen on a phone.
 They stay fixed across scroll.
@@ -820,6 +820,11 @@ The score badges are already tier-colored, so within a bracketed family a scorin
 
 **Search and Regex highlights** mark pattern matches in the entry slot via `<mark>` spans, colored per literal run or capture group.
 Ellipsis truncation respects the markup.
+
+**Hovering a cut-off entry shows all of it.**
+A copy with its highlights opens exactly over the cell ([`ui/entry-peek.js`](../site/src/ui/entry-peek.js)), covering what's to its right and leaving the columns where they are.
+Clicks and drags pass through to the row.
+It works in every tier, a grouped row's clipped chains included, and it's mouse-only: on a touch screen a tap opens the entry panel, which shows the entry whole.
 
 **Sorting is on the column headers, not the stats bar.**
 The bar's right region holds the score-range input and the Share control; there's no Sort-by control here.

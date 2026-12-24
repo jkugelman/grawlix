@@ -26,6 +26,7 @@ import { configureEntriesTable, GroupMorePopover, ErrorPopover } from './ui/entr
 import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
 import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
+import { EntryPeek } from './ui/entry-peek.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
 import { mountHistogramPointer, onHistogramPointerDown } from './ui/histogram-view.js';
 import {
@@ -190,6 +191,7 @@ export function boot({ workerURL, siteRoot }) {
   ManagePanel.mount();
   ToolIndex.mount();
   ToolTip.mount();
+  EntryPeek.mount();
   DiscoveryBanner.mount();
 
   // The signal hop (vs. disk-sync calling renderSyncIndicators directly) is what

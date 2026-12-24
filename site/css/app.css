@@ -429,6 +429,14 @@ mark.find-hit:last-child,
 .atom { display: contents; }
 .entry-row .atom-count { grid-column: count; grid-row: 1; text-align: right; color: var(--faint); font-family: var(--font-sans); font-size: 12px; }
 .entry-row .atom-entry { grid-column: entry; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; min-width: 0; cursor: pointer; }
+.entry-peek {
+  position: fixed; inset: auto; margin: 0; padding: 3px 6px;
+  overflow-wrap: anywhere;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 4px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
 .entry-row .atom-len { grid-column: len; text-align: right; font-family: var(--font-sans); font-size: 12px; }
 .entry-row .atom-score { grid-column: score; cursor: pointer; justify-self: end; }
 .atom-score-raw { color: var(--muted); }

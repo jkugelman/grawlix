@@ -39,6 +39,7 @@ import { ToolStack } from './tool-stack.js';
 import { buildWordlistNameIconHTML } from './scope-selector.js';
 import { getWordlistIcon } from './icons.js';
 import { buildTrashIconHTML, positionPopover, positionMenu, onViewportMove } from './components.js';
+import { EntryPeek } from './entry-peek.js';
 import { LookupSection, STALE_GRACE_MS } from './lookup.js';
 import { resolveEntryCanonical } from './canonical.js';
 import { isRicher } from '../engine/canonical.js';
@@ -436,11 +437,10 @@ function estimateChainWidth(chain, ctx) {
 function buildGroupAnchorHTML(anchor, findRanges = null) {
   if (!anchor) return `<span class="group-anchor"></span>`;
   const displayed = displayOf(anchor);
-  const truncTitle = displayed.length > ENTRY_SLOT_CAP ? ` title="${esc(displayed)}"` : '';
   const text = findRanges ? renderHighlightedText(displayed, findRanges) : esc(displayed);
   return `<span class="group-anchor">` +
     `<span class="atom" data-atom-role="anchor">` +
-      `<span class="atom-entry"${truncTitle}>${text}</span>` +
+      `<span class="atom-entry">${text}</span>` +
       `<span class="atom-score">${buildScoreBadgeHTML(anchor.score)}</span>` +
     `</span>` +
   `</span>`;
@@ -455,11 +455,10 @@ function buildGroupChainHTML(chain, ci, memberFind = null) {
     const displayed = displayOf(wlEntry);
     const projected = projectRangesToDisplay(highlights, wlEntry);
     const glyphHTML = glyph ? `<span class="atom-glyph">${glyph} </span>` : '';
-    const truncTitle = displayed.length > ENTRY_SLOT_CAP ? ` title="${esc(displayed)}"` : '';
     const noedit = wlEntry.wordlist === null ? ' atom-noedit' : '';
     const findRanges = memberFind?.get(ai);
     const text = renderHighlightedText(displayed, findRanges ? [...(projected || []), ...findRanges] : projected);
-    const entryCell = `<span class="atom-entry${noedit}"${truncTitle}>${glyphHTML}${text}</span>`;
+    const entryCell = `<span class="atom-entry${noedit}">${glyphHTML}${text}</span>`;
     const scoreCell = isRepeat
       ? `<span class="atom-score"></span>`
       : `<span class="atom-score${noedit}">${buildScoreCellHTML(wlEntry)}</span>`;
@@ -2071,7 +2070,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // Slot widths derived from the longest values across the full result set, then
   // fixed during scroll. Capping the entry slot at ENTRY_SLOT_CAP keeps one outlier
   // from blowing out layout for every other row; longer entries truncate with an
-  // ellipsis (full text in the atom's title attribute). Min widths floor each
+  // ellipsis (EntryPeek shows the rest on hover). Min widths floor each
   // track to its column-header label so the sticky headers fit. Vars are written
   // to #detail-panel so both .entry-row and the .entry-headers (which lives in
   // .sticky-stack, a sibling of the scroller's host) inherit the same values.
@@ -2268,6 +2267,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     }
 
     if (nextActiveRow) EntryPanel.rebindRow(nextActiveRow);
+    EntryPeek.refresh();
 
     this._applyListboxRole();
     if (this._flat && this._cursorIndex >= start && this._cursorIndex < end) {
@@ -2552,9 +2552,8 @@ export class EntriesScroller extends BaseVirtualScroller {
       // lights every line; transform lanes are distinct, so it's filtered to its atom.
       const entryFind = this._findRanges(rowMatches, m => m.field === 'entry' && (this._flat || m.atom === ai));
       const glyphHTML = glyph ? `<span class="atom-glyph">${glyph} </span>` : '';
-      const truncTitle = displayed.length > ENTRY_SLOT_CAP ? ` title="${esc(displayed)}"` : '';
       const entryCell =
-        `<span class="atom-entry"${truncTitle}>${glyphHTML}${renderHighlightedText(displayed, entryFind ? [...(projected || []), ...entryFind] : projected)}</span>`;
+        `<span class="atom-entry">${glyphHTML}${renderHighlightedText(displayed, entryFind ? [...(projected || []), ...entryFind] : projected)}</span>`;
       const scoreInner = buildScoreCellHTML(wlEntry);
       const commentText = wlEntry.comment || '';
       const commentFind = this._findRanges(rowMatches, m => m.field === 'comment' && (this._flat || m.atom === ai));

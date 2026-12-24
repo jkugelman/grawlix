@@ -75,6 +75,8 @@ Small, stable, cross-cutting — reuse rather than reimplement:
 - **Toasts** — [`ui/toasts.js`](../site/src/ui/toasts.js): `showToast`, `showActionToast`, `showUndoToast`.
 - **Tool tips** — [`ui/tool-tip.js`](../site/src/ui/tool-tip.js): `ToolTip`, the hover card explaining a tool, on stack-row names and favorites, with Add or Remove and the Favorite star.
   `buildToolInfoHTML(slug, { action, descId })` ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) fills both it and the index's card: description, examples, and buttons, styled by `.tool-info`.
+- **Entry peek** — [`ui/entry-peek.js`](../site/src/ui/entry-peek.js): `EntryPeek` shows the whole of a cut-off `.atom-entry` in `.entries-table-rows` on hover, in place and with its highlights.
+  It finds the cells itself, so a new row shape needs only that class.
 - **Text** — [`core/util.js`](../site/src/core/util.js): `esc` (escape for interpolation into HTML — use it on every interpolated value), `pluralize`, `plural`, `timeAgo`, `formatBytes`, `buildHelpHTML`.
 
 ## Shared CSS vocabulary
