@@ -5,7 +5,7 @@ import { hasUnigramCorpus } from '../segmenter.js';
 import { buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from '../space-out.js';
 import { displayOf } from '../norm.js';
 import { buildSearchPattern } from '../search.js';
-import { makeScorer, prep, prepServices, configureRelation, configureRunModel, configureSwapTable } from '../twins.js';
+import { makeScorer, prep, prepServices } from '../twins.js';
 import { makeWordTable } from '../twins-swap.js';
 import { letterModel, letterCounts, mayShareRun } from '../twins-run.js';
 import { rhymeMatch } from '../twins-sound.js';
@@ -13,7 +13,6 @@ import { letterFilter } from '../twins-filter.js';
 import { wordnetAsset } from '../twins-wordnet.js';
 
 const CUTOFF = 0.4;
-let scorer = null;
 const related = (q, e) => wordnetAsset.get()?.(q, e) ?? null;
 
 // One query's hits, keyed by row object: the flat column and the highlight
@@ -144,11 +143,10 @@ function slotFor(text, ctx, spacing, index, fresh = false) {
 }
 
 function makeSlot(text, ctx, spacing, index) {
-  const { model, rhymes, words } = index ?? { model: letterModel(ctx.vocab.norms), rhymes: null, words: null };
-  scorer ??= makeScorer();
-  configureRelation(related);
-  configureRunModel(model);
-  configureSwapTable(words);
+  let model = index?.model;
+  const runBits = (run, atStart) => (model ??= letterModel(ctx.vocab.norms))(run, atStart);
+  const rhymes = index?.rhymes ?? null, words = index?.words ?? null;
+  const scorer = makeScorer({}, { relationOf: related, runBits, swapTable: words });
   const svc = prepServices(ctx.vocab, spacing);
   const q = prep({ display: text }, svc);
   q.sound = svc.sound(text, true);

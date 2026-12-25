@@ -8,7 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import { loadCorpus, makeScorer, normOf } from './lib.mjs';
+import { loadCorpus, makeScorer } from './lib.mjs';
+import { toNorm } from '../../site/src/engine/norm.js';
 import { loadAll } from './readings.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -22,7 +23,7 @@ if (!isMainThread) {
     const scorer = makeScorer(overrides);
     let out;
     if (job.kind === 'case') {
-      const q = asQuery(job.a), target = byNorm.get(normOf(job.b));
+      const q = asQuery(job.a), target = byNorm.get(toNorm(job.b));
       if (!target) out = { status: 'absent' };
       else {
         const h = scorer.score(q, target, Infinity) ?? scorer.detail(q, target);

@@ -5,16 +5,22 @@ import fs from 'node:fs';
 import { configureCommonWords, configureSpellings, collectRowVocab } from '../../site/src/engine/morphology.js';
 import { COMMON_WORDS, LEMMA_BASES } from '../../site/src/engine/common-words-data.js';
 import { SPELLINGS } from '../../site/src/engine/spellings-data.js';
-import { prep as prepWith, prepServices, normOf, configureRelation, configureRunModel } from '../../site/src/engine/twins.js';
+import { prep as prepWith, prepServices, makeScorer as scorerWith } from '../../site/src/engine/twins.js';
+import { toNorm } from '../../site/src/engine/norm.js';
 import { letterModel } from '../../site/src/engine/twins-run.js';
 import { initSegmenter } from './segment.mjs';
 import { parseRelations, makeRelations } from '../../site/src/engine/twins-wordnet.js';
 
-export { DEFAULTS, makeScorer, normOf, collapse, sharedAffixLen, affixed } from '../../site/src/engine/twins.js';
+export { DEFAULTS, collapse, sharedAffixLen, affixed } from '../../site/src/engine/twins.js';
 
 configureCommonWords(COMMON_WORDS, LEMMA_BASES);
 configureSpellings(SPELLINGS);
-configureRelation(makeRelations(parseRelations(fs.readFileSync(new URL('../../site/data/twins-wordnet.txt', import.meta.url), 'utf8'))));
+
+// loadCorpus and loadAll fill in the rest, so make scorers after loading.
+export const scorerServices = {
+  relationOf: makeRelations(parseRelations(fs.readFileSync(new URL('../../site/data/twins-wordnet.txt', import.meta.url), 'utf8'))),
+};
+export const makeScorer = (overrides) => scorerWith(overrides, scorerServices);
 
 export const LIST = `${os.homedir()}/wordlist/all-wordlists.txt`;
 
@@ -24,7 +30,7 @@ export function loadCorpus(minScore = 40, file = LIST) {
     const [display, sc] = line.split(';');
     const score = +sc;
     if (!display) continue;
-    const norm = normOf(display);
+    const norm = toNorm(display);
     if (!norm) continue;
     const prev = byNorm.get(norm);
     if (!prev || score > prev.score || (score === prev.score && /\s/.test(display) && !/\s/.test(prev.display)))
@@ -34,7 +40,7 @@ export function loadCorpus(minScore = 40, file = LIST) {
   // Segmentation and family keys read the whole list, as the tool reads the
   // merged corpus; only the scored entries are floored.
   wordlist = { norms: new Set(byNorm.keys()), vocab: collectRowVocab(all) };
-  configureRunModel(letterModel(wordlist.norms));
+  scorerServices.runBits = letterModel(wordlist.norms);
   const segmented = initSegmenter();
   svc = prepServices(wordlist);
   if (!segmented) svc.segment = null;

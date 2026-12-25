@@ -2,6 +2,8 @@
 // an unlikely sequence, recur across a word break in a phrase
 // (PSILOCYBIN / PS I LOVE YOU, ATMOSPHERE / AT MOST).
 
+import { toNorm } from './norm.js';
+
 const PREFIXES = new Set('in un re de dis mis non pre sub over under anti co ex en em im ir il'.split(' '));
 const RUN_MIN = 5;
 
@@ -39,8 +41,8 @@ export function letterCounts() {
 
 // ─── Matching ────────────────────────────────────────
 
-function written(display, normOf) {
-  const words = display.split(/[\s\-\/&]+/).map(normOf).filter(Boolean);
+function written(display) {
+  const words = display.split(/[\s\-\/&]+/).map(toNorm).filter(Boolean);
   const breaks = new Set();
   let n = 0;
   for (const w of words) { if (n) breaks.add(n); n += w.length; }
@@ -50,8 +52,8 @@ function written(display, normOf) {
 // The phrase's piece inside the run must not be a word or prefix: without
 // that check compounds (EGGNOG / EGG NOODLE, BRICKLAYERS / THICK LAYERS)
 // outnumber the finds more than twenty to one.
-export function sharedRun(q, e, { normOf, isWord, wordOf }) {
-  const a = written(q.display, normOf), b = written(e.display, normOf);
+export function sharedRun(q, e, { isWord, wordOf }) {
+  const a = written(q.display), b = written(e.display);
   const shorter = Math.min(a.t.length, b.t.length);
   for (const atStart of [true, false]) {
     let L = 0;

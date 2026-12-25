@@ -2,7 +2,7 @@
 //   node filter/bench.mjs truth.json
 import fs from 'node:fs';
 import { loadAll } from '../readings.mjs';
-import { normOf } from '../lib.mjs';
+import { toNorm } from '../../../site/src/engine/norm.js';
 import { letterSig, phoneSigs, letterPair, phonePair } from './feats.mjs';
 
 const truth = JSON.parse(fs.readFileSync(process.argv[2]));
