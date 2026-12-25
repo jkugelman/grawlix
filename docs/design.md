@@ -1010,7 +1010,7 @@ Three visible fields carry no state and read at a glance — worth a slightly ta
 
 **Instant preview, fetch-on-copy.**
 The full result set lives in the worker and can be the whole merged corpus, so the popover never fetches or formats all of it just to open.
-It shows a bounded first-window preview (`exportPreviewRows` — a small windowed fetch on the flat and transform tiers, either of which can run the whole merged corpus; grouped/tuple results are few enough to fetch whole) capped to a few rows, the last reading `+N more` when the result runs longer — that overflow count comes from the result's resident total (`resultRowCount`), no round-trip.
+It shows a bounded first-window preview (`exportPreviewRows` — a small windowed fetch on the flat and transform tiers, either of which can run the whole merged corpus; grouped/tuple results are few enough to fetch whole) capped to a few rows, the last reading `+N more` when the result runs longer — that overflow count comes from the result's resident total (`exportRowCount`), no round-trip.
 The Results **Copy** button is what pulls the full set (`exportRows`) and writes it — the same fetch-then-write the copy has always done — after which a toast confirms with the count; the two link fields copy synchronously.
 A sequence token drops a preview fill superseded by a reopen.
 Every copy confirms with a toast rather than mutating its button.
@@ -1107,7 +1107,7 @@ The downside is that `grawlix-search-ice.txt` can't distinguish `?ICE` from `*IC
 
 ## Help
 
-The header `?` button opens the **Help** dialog (`FaqDialog`) directly — there is no menu.
+The header `?` button opens the **Help** dialog (`HelpDialog`) directly — there is no menu.
 It is one scrollable dialog that gathers everything help-shaped:
 
 - An **FAQ** of collapsible (`<details>`) questions grouped into sections, content authored inline in the module (it can't be sourced from `docs/`: dev serves the raw module graph and `docs/` sits outside `site/`).
@@ -1321,7 +1321,7 @@ These are local-only:
 
 ## Code structure
 
-The app is authored as ES modules under [`site/src/`](../site/src/) — one entry, `main.js`, and a graph of ~75 small modules below it.
+The app is authored as ES modules under [`site/src/`](../site/src/) — one entry, `main.js`, and a graph of about 170 small modules below it.
 Lab pages (§ *Lab pages*) add an entry of their own each.
 `site/index.html` is just a shell: a synchronous `<head>` FOUC script (sets the dark/light class before first paint — it must stay a plain non-module inline script, since module scripts are deferred and would reintroduce the flash), `<link>`s to `css/`, and a single `<script type="module" src="src/main.js">`.
 
@@ -1357,7 +1357,7 @@ The dev artifact and the shipped artifact are deliberately different, and that s
 There is no build step, no watch process, no bundler in the local loop: edit a file, refresh.
 **Deploy bundles.**
 `npm run build` runs esbuild from `main.js`, following every `import` into one tree-shaken, minified file; the HTML shell is copied as is, and esbuild touches `dist/` only.
-The reason to bundle is cold-load performance — the unbundled graph waterfalls through ~75 small HTTP requests, while the bundle is one cacheable request.
+The reason to bundle is cold-load performance — the unbundled graph waterfalls through about 170 small HTTP requests, while the bundle is one cacheable request.
 The reason to bundle *only at deploy* is that dev doesn't pay the cold-load cost and benefits from editing the exact files the browser runs.
 Bundling is behavior-preserving (concatenation, renaming, dead-code removal — never a semantic change), and the seam is continuously verified: [`playwright.config.js`](../playwright.config.js) parameterizes the served directory via `GRAWLIX_SITE_DIR`, and **CI runs the full suite against the bundled `dist/`** (`GRAWLIX_SITE_DIR=dist`) — the divergence is tested, not trusted.
 
@@ -1553,7 +1553,6 @@ The caches are scoped to the live scroller instance and a per-request sequence n
 
 **Read live, don't snapshot.**
 A rendered row holds a `wordlist` reference (resolved from the shipped `sourceId`), not copied-out display fields like `name`, so a rename propagates through the cosmetic effect without invalidating any data cache.
-The virtual scroller follows the same convention — `currentWordlist` is a ref, not a name string.
 
 **Canonical keys throughout.**
 `_rescoredByNorm` and the worker's `norms` are keyed by `wlEntry.norm`, the canonical letter form computed once at parse, so construction allocates no extra strings and lookups never re-normalize; an exact (norm, display) row is found by `findRow`, a binary search over the norm-sorted entries.

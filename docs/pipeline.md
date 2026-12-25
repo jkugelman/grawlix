@@ -787,14 +787,14 @@ A user's group N colors by its number (`kindForGroup`), so a group that sat out 
 A match reports no offsets for what a backreference `\N` matched, so `trackBackrefs` wraps each backreference in a group of its own, renumbers the pattern's backreferences around the inserted groups, and colors each inserted group as group N: the repeated text lights up in its group's color.
 
 The Regex tool reuses the `search:N` channel on both sides rather than minting its own kinds.
-As a replace transform it builds the output itself (`runRegexReplace`, not `String.replace`, so it can record output offsets), and which side carries which color follows the same group/no-group split the filter side uses.
+As a replace transform it builds the output itself (`runReplace`, not `String.replace`, so it can record output offsets), and which side carries which color follows the same group/no-group split the filter side uses.
 **With capture groups**, it colors each capture group on the input atom and its `$N`/`$&` echoes on the output atom with the *same* color — rearranged letters visibly move between the two — and literal replacement text stays dark.
 **With no capture groups**, there is no cross-side flow to trace, so each side falls back to literal-run highlighting: the pattern's literal runs on the input atom, the replacement string's literal runs on the output atom, both cycling `search:N`.
 The input runs come from a separate run-wrapped highlight regex (`hlRe`) built alongside the functional one — the functional regex can't be run-wrapped because synthetic groups would renumber the user's `$N`.
 A pattern with backreferences gets an `hlRe` too, the `trackBackrefs` rewrite, for the same reason.
 A `$&`/`$N` echo on the output stays dark in this regime: with nothing to pair it to, the literal text is what carries meaning.
 
-Search-replace highlights differently from its filter mode: `runSearchReplace` does a literal whole-span substitution, so there are no literal runs to segment within a match.
+Search-replace highlights differently from its filter mode: its replace does a literal whole-span substitution, so there are no literal runs to segment within a match.
 It marks the whole matched span on the input atom and the whole replacement span on the output atom — one `search:N` color per match, paired across the two so the swap reads at a glance.
 
 The kind registry is open-ended — adding a new tool highlight kind is one (kind name, CSS rule) pair.
