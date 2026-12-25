@@ -19,8 +19,11 @@ async function openPanelOnEntry(page, entryText) {
   const row = page.locator('#vs-host .entry-row', {
     has: page.locator('.atom-entry', { hasText: new RegExp(`^${entryText}$`) }),
   }).first();
+  const answers = () => page.evaluate(() => window.__grawlixTest.entryPanelProvenanceDebug().provRepliesApplied);
+  const before = await answers();
   await row.locator('.atom-entry').click();
   await expect(page.locator('#entry-panel')).toBeVisible();
+  await expect.poll(answers).toBeGreaterThan(before);
 }
 
 // The provenance table as ordered [entry, score, comment, source] tuples,
