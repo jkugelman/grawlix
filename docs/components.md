@@ -73,6 +73,7 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   Never store the generated markup.
 - **Score badges** — [`model/score-display.js`](../site/src/model/score-display.js): `buildScoreBadgeHTML(score)` and `buildScoreCellHTML(wlEntry, showRaw)` — the cell builder draws `raw → rescored` when `showRaw` is set (the entry panel's provenance), and a faint em dash (`.score-none`) in place of the badge for a coined entry, the table's one "no value" placeholder.
 - **Toasts** — [`ui/toasts.js`](../site/src/ui/toasts.js): `showToast`, `showActionToast`, `showUndoToast`.
+  `showNotice(id, msg, actionLabel, onAction)` looks the same but stays until `clearNotice(id)`, for a problem that lasts, such as edits that aren't being saved.
 - **Tool tips** — [`ui/tool-tip.js`](../site/src/ui/tool-tip.js): `ToolTip`, the hover card explaining a tool, on stack-row names and favorites, with Add or Remove and the Favorite star.
   `buildToolInfoHTML(slug, { action, descId })` ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) fills both it and the index's card: description, examples, and buttons, styled by `.tool-info`.
 - **Entry peek** — [`ui/entry-peek.js`](../site/src/ui/entry-peek.js): `EntryPeek` shows the whole of a cut-off `.atom-entry` in `.entries-table-rows` on hover, in place and with its highlights.
@@ -106,6 +107,7 @@ If you're styling one of these, the rule already exists — extend it rather tha
 | `.score-none` | `buildScoreCellHTML` |
 | `.wordlist-icon` | `buildIconHTML` |
 | `.toast` | `showToast` |
+| `.notice` | `showNotice` |
 
 And the element-level chrome, which means a plain `<button>` or `<input>` needs no styling of its own:
 

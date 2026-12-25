@@ -6,10 +6,10 @@ import { effect } from './core/signals.js';
 import { TOOLS } from './engine/tools.js';
 import { syncStatus$, state, getEditsWordlist } from './data/state.js';
 import { fetchStatus$ } from './data/fetch-status.js';
-import { Storage } from './data/storage.js';
+import { Storage, configureStorage } from './data/storage.js';
 import { serializeEntries } from './engine/serialize.js';
 import { getOutputFormat, setOutputFormat } from './data/serialize.js';
-import { persistMeta } from './data/persist.js';
+import { persistMeta, persistScoring } from './data/persist.js';
 import { configureSyncDialogs, configureMirrorSerializer, configureEditsMerger } from './data/disk-sync.js';
 import { mountClearableInputs, buildClearableInputHTML, toggleSplitMenu, mountMenus } from './ui/components.js';
 import { mountPatternAssist } from './ui/pattern-assist.js';
@@ -35,15 +35,17 @@ import {
 } from './ui/rescore-editor.js';
 import { WordlistSelector, renderSyncIndicators } from './ui/scope-selector.js';
 import { renderFetchStatus } from './ui/fetch-status.js';
-import { configurePipelineWorker, fetchWorkerSerialize, fetchWorkerMergeDisk } from './ui/pipeline-worker.js';
+import { configurePipelineWorker, fetchWorkerSerialize, fetchWorkerMergeDisk, retryEditsSave } from './ui/pipeline-worker.js';
 import { configureManagePanel, ManagePanel } from './ui/manage-panel.js';
 import { configureDiscoveryBanner, DiscoveryBanner } from './ui/discovery-banner.js';
 import {
   configureRendering, renderAll, renderMergedDetail, mountStatsBarOverflowObservers, attachHelpPopups,
 } from './ui/rendering.js';
+import { showToast, showNotice, clearNotice } from './ui/toasts.js';
+import { startTabSync } from './app/tab-sync.js';
 import { Router } from './app/router.js';
 import {
-  WordlistActions, init, regenerateFillOutputs, persistEdits, bakeMenuOpts, bakeRescoring, applyWordlistText, fetchWordlist, checkForUpdates, ingestFile, getAutoUpdate, addNewWordlist, deleteWordlist, deleteFromEdits, saveEdit, attachExternalEditHandlers, refreshDerivedDisplays, downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel, buildShareControlHTML, buildWordlistText, openCopyPopover, exportWordlist, exportCSV, exportJSON,
+  WordlistActions, init, regenerateFillOutputs, adoptStoredEdits, bakeMenuOpts, bakeRescoring, applyWordlistText, fetchWordlist, checkForUpdates, ingestFile, getAutoUpdate, addNewWordlist, deleteWordlist, deleteFromEdits, saveEdit, attachExternalEditHandlers, refreshDerivedDisplays, downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel, buildShareControlHTML, buildWordlistText, openCopyPopover, exportWordlist, exportCSV, exportJSON,
 } from './app/actions.js';
 
 // ─── Components ──────────────────────────────────────────────────────────────
@@ -81,7 +83,7 @@ function exposeWindowGlobals() {
     makeRescorePermanent,
     openCopyPopover, exportWordlist, exportCSV, exportJSON,
     state, Router, ToolStack, SettingsDialog, Storage, TOOLS,
-    getOutputFormat, setOutputFormat, persistMeta, persistEdits,
+    getOutputFormat, setOutputFormat, persistMeta,
     downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel, checkForUpdates, saveEdit,
     serializeEntries, buildWordlistText, applyWordlistText, renderMergedDetail,
     getEditsWordlist,
@@ -93,6 +95,20 @@ function exposeWindowGlobals() {
 function maybeRemoveSplashEarly() {
   const meta = Storage.readMeta() || [];
   if (!meta.some(l => l.lastUpdated)) document.getElementById('splash-screen')?.remove();
+}
+
+function showReloadNotice(msg) {
+  showNotice('reload', msg, 'Reload', () => location.reload());
+}
+
+function reportEditsSaved(ok) {
+  if (ok) clearNotice('edits');
+  else showNotice('edits', 'Couldn’t save your latest edits. Keep this tab open.', 'Retry', retryEditsSave);
+}
+
+function reportSettingsSaved(ok) {
+  if (ok) clearNotice('settings');
+  else showNotice('settings', 'Couldn’t save your settings. Your browser’s storage may be full.', 'Retry', () => { persistMeta(); persistScoring(); });
 }
 
 // Module evaluation only *defines*; the side effects run here, and their order
@@ -108,7 +124,17 @@ export function boot({ workerURL, siteRoot }) {
   exposeWindowGlobals();
 
   configureSite({ root: siteRoot });
-  configurePipelineWorker({ workerURL });
+  configurePipelineWorker({
+    workerURL,
+    hooks: {
+      onEditsChanged: adoptStoredEdits,
+      onEditsSaved: reportEditsSaved,
+      onWorkerLost: () => showReloadNotice('Grawlix stopped working.'),
+      onBuildFailed: () => showReloadNotice('Grawlix couldn’t load your wordlists.'),
+      onRunFailed: () => showToast('Something went wrong getting the results. Try again.'),
+    },
+  });
+  configureStorage({ onSettingsSaved: reportSettingsSaved });
 
   configureSyncDialog({ WordlistActions });
   configureAddWordlist({ addNewWordlist, fetchWordlist, ingestFile });
@@ -182,7 +208,7 @@ export function boot({ workerURL, siteRoot }) {
 
   // Injected (not imported) so data/disk-sync stays off the ui/ worker client.
   configureEditsMerger({
-    mergeDisk: (fileText, choice) => fetchWorkerMergeDisk(fileText, choice),
+    mergeDisk: fetchWorkerMergeDisk,
   });
 
   // App-shell components must exist before init()'s renderAll: the render
@@ -202,5 +228,5 @@ export function boot({ workerURL, siteRoot }) {
   mountStatsBarOverflowObservers();
 
   maybeRemoveSplashEarly();
-  init();
+  init().then(startTabSync);
 }

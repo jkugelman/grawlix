@@ -409,7 +409,7 @@ The whole executor (`executePipeline` and every tool's `run`/`prepare`/`group`) 
 The worker is the *sole* owner of the wordlist data — it reads each source's text from IndexedDB, parses, rescores, and merges it, builds every scoped view, runs the pipeline, and computes the stats/histograms.
 Main holds **no** merged or scoped corpus: only `state` (the small per-wordlist config — metadata, rescore rules, scoring tiers, enabled/order), the DOM, and the per-config summaries the worker ships.
 It syncs the config the worker needs (`syncConfig`) and **requests the rows it needs to render**.
-Because there is exactly one owner, there's no two-copy synchronization problem — the silent-divergence danger a "both sides keep a full copy" model carries simply doesn't exist; a mutation is a *command* to the one owner (`editEntry`/`deleteEntry`/`applyFetched`), not a reconciliation between two authorities.
+Because there is exactly one owner, there's no two-copy synchronization problem — the silent-divergence danger a "both sides keep a full copy" model carries simply doesn't exist; a mutation is a *command* to the one owner (`editEntry`/`applyFetched`), not a reconciliation between two authorities.
 This avoids the three freezes a main-resident corpus causes: cold boot doesn't read/parse/merge every wordlist on main (the splash covers the worker doing it), a scope switch doesn't re-ship a corpus across the boundary (the worker rebuilds the scope from its resident sources synchronously), and a fetch/import doesn't freeze the tab rebuilding on main (the worker absorbs the change off-thread — splicing just the changed norms in place for a typical update, see [`worker-protocol.md`](worker-protocol.md) § *`applyFetched`*).
 It also empties main's heap of the bulk data, relieving the stale-tab GC jank — a *main-thread* problem, since GC pauses freeze the UI — at the cost of roughly **1×** peak corpus memory living in the worker, where GC doesn't jank the UI.
 (Total cross-thread footprint is about what a main-resident corpus costs; main's is what matters.)
@@ -435,7 +435,7 @@ Because the worker owns the sort and the filter, a **sort-axis or score-range ch
 See § *Streaming results*, "Sort and score-range are view refinements".
 
 **A re-fetch costs the diff, not the wordlist.**
-The worker applies a corpus mutation **in place**, splicing only the affected norms: a My Edits edit, add, or delete (`editEntry`/`deleteEntry`) re-merges its one or two norms, and a re-fetch or re-import (`applyFetched`) diffs the new text against the resident copy and splices the changed norms as one batch, so a publisher's periodic update leaves the current search, scroll, and on-screen rows undisturbed.
+The worker applies a corpus mutation **in place**, splicing only the affected norms: a My Edits edit, add, or delete (`editEntry`) re-merges its one or two norms, and a re-fetch or re-import (`applyFetched`) diffs the new text against the resident copy and splices the changed norms as one batch, so a publisher's periodic update leaves the current search, scroll, and on-screen rows undisturbed.
 The diff, the 256-add/delete cap past which it rebuilds the merge wholesale, and the refresh-on-consent fork are specified in [`worker-protocol.md`](worker-protocol.md) § *`applyFetched`*; how updates are detected and reported is [`wordlists.md`](wordlists.md) § *Fetching & updates*.
 
 ## Streaming results

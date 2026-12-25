@@ -107,6 +107,10 @@ The native file pickers and permission prompts can't be driven headless.
 `tests/browser/disk-sync.spec.js` installs an in-memory fake for `showOpenFilePicker` / `showSaveFilePicker` / the handle, so the app's own attach/reconcile/write code is exercised, but the picker UI, permission grant, and boot reconnect-splash flow stay manual.
 [`tests/browser/disk-sync-stalled.spec.js`](../tests/browser/disk-sync-stalled.spec.js) covers boot against a wedged backend: it stores real OPFS handles as sync targets (a fake loses its methods to IDB's structured clone) and, after a reload, swaps every `FileSystemHandle` method for one that never settles.
 WebKit can't store a handle in IDB, so it skips there.
+
+**Failures and second tabs.**
+[`tests/browser/data-safety.spec.js`](../tests/browser/data-safety.spec.js) covers what happens to the user's data when a save, a read, or the worker fails, and when two tabs are open.
+Its `faultyWorker` helper rewrites the worker script in flight to add a switch that aborts database writes or breaks the next result, so the app ships no hook for it.
 Run it headed (`npm run test:browser -- disk-sync-stalled --project=chromium --headed --debug`) to poke at the stalled state by hand.
 The 3-way merge — the deletion-resurrection risk — is also covered directly via `sync.merge3`, which needs no fake at all.
 The action-row **sync pill** is asserted at the DOM level against the same fake — that it reflects sync state (the synced filename) once a list is attached.
@@ -244,6 +248,7 @@ Small and stable; routes through real internal codepaths.
 | `sync.merge3(base, file, idb)` | Run the pure My Edits 3-way merge over three wordlist-text inputs. Returns `{resolved: [...], conflicts: [...]}` for asserting deletion-doesn't-resurrect and conflict detection without any file I/O. |
 | `setDiceQuietMs(ms)` / `dicePrerollView()` | Shorten the quiet spell before 🎲 rolls ahead (`null` restores 1.5 s), and read what a click would take: `{ queue, head, strong, probing, tried, gaveUp, adoptions }`. |
 | `holdPreroll()` / `releasePreroll()` | Park the next 🎲 probe after its first batch of rows, so a test can click the die mid-roll, then let it finish. |
+| `runStackOnWorker(stack)` | Run a stack on the worker outside the UI and return `{ aborted, errored, norms }`. It dispatches at once, so a test can crash the worker mid-run. |
 | `releaseWorkerBuildForTest()` | Release a corpus build held open by the `__grawlixStallBuild` flag (below). |
 | `sync.attachMirror(name, {existing}?)` / `attachEditsExisting()` / `attachEditsNew()` / `reconcileEdits()` / `isSynced(name)` / `filename(name)` / `flushWrites()` | Drive the real disk-sync attach/reconcile/write paths against the fake File System Access layer the test installs (`name === 'All Wordlists'` targets the merged mirror; `attachMirror`'s `{existing: true}` exercises the write-to-existing-file door). See [`tests/browser/disk-sync.spec.js`](../tests/browser/disk-sync.spec.js). |
 

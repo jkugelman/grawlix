@@ -2760,6 +2760,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._groupGlyphPx = measureAtomGlyphPx();
   }
 
+  // Resolves null when the worker can't supply the rows; an empty list would download as
+  // an empty file that looks like a good one.
   async exportRows() {
     // Name the in-flight run, not lastCompletedRunId(): mid-stream the latter points
     // at the prior run, whose snapshot the worker dropped, so the export silently empties.
@@ -2769,18 +2771,15 @@ export class EntriesScroller extends BaseVirtualScroller {
     // truncated — data loss on an explicit export with no visible symptom.
     if (isMultiLaneTier(this.sortTier)) {
       const reply = await fetchWorkerAllGroups(runId);
-      return reply ? reply.groups : [];
+      return reply && reply.groups;
     }
     if (this._transform) {
       const reply = await fetchWorkerAllTransformRows(runId);
-      return reply ? distinctEntryRows(reply.rows) : [];
+      return reply && distinctEntryRows(reply.rows);
     }
 
-    // The flat tier holds only positions, so its rich rows come from the worker.
-    // A null reply (timeout) leaves nothing to format — main has no corpus to
-    // fall back on — so export the empty set rather than throwing.
     const reply = await fetchWorkerAllRows(runId);
-    if (!reply) return [];
+    if (!reply) return null;
 
     const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
     return reply.rows.filter(r => !r.before).map(r => this._richRowToChain(r, sourceById));
@@ -2789,7 +2788,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // Transform is corpus-sized like flat, so both bound: a full fetch+format for a few
   // preview lines stalls. Grouped/tuple are few enough that exportRows stays cheap.
   async exportPreviewRows(n) {
-    if (isMultiLaneTier(this.sortTier)) return this.exportRows();
+    if (isMultiLaneTier(this.sortTier)) return await this.exportRows() ?? [];
     const fetch = this._transform ? fetchWorkerTransformRows : fetchWorkerRows;
     let rows = [];
     for (let size = n; rows.length < n; size *= 4) {

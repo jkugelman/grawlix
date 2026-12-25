@@ -61,6 +61,7 @@ The header gear opens the **Settings** dialog (`ui/dialogs/settings.js`), one ro
 - **Auto-update wordlists** — [`wordlists.md`](wordlists.md) § *Fetching & updates*.
 - **Output format** — [`wordlists.md`](wordlists.md) § *Output format*.
 - **Reset browser data** — a **Reset** button that, behind a confirm, wipes Grawlix's localStorage keys and IndexedDB and reloads (`resetAllDataAndReload`).
+  It empties the database rather than deleting it, because a delete waits for the worker to close its connection.
 
 **The wordmark is the start-over button.**
 It's a real `<a>` pointing at the bare URL — the affordance every site trains you to expect — but a plain click doesn't reload.
@@ -1409,7 +1410,8 @@ The worker-side seams are wired at the top of `engine/worker.js` or on its `conf
 
 | Seam | Module | Injected | Default before injection |
 |---|---|---|---|
-| `configurePipelineWorker` | `ui/pipeline-worker.js` | `workerURL`, from the entry module | `null`: spawning the worker throws |
+| `configurePipelineWorker` | `ui/pipeline-worker.js` | `workerURL`, from the entry module, and `hooks` for what the worker reports unasked (My Edits changed elsewhere, saved or not, a failed run or build, the worker lost) | `null`: spawning the worker throws; hooks no-op |
+| `configureStorage` | `data/storage.js` | `onSettingsSaved`, told whether every setting is stored | no-op |
 | `configureSite` | `core/site.js` | `root`, the site root, from the entry module | `null`: `siteURL` throws |
 | `configureSyncDialog` | `ui/dialogs/sync.js` | `WordlistActions` | no-op |
 | `configureAddWordlist` | `ui/dialogs/add-wordlist.js` | `addNewWordlist`, `fetchWordlist`, `ingestFile` | no-op |
@@ -1446,7 +1448,7 @@ Carving those together with circular imports is a deliberate choice over force-i
 The `engine/` layer being DOM-free is what lets the pipeline executor run in the worker: the worker `import`s `engine/` directly and runs the identical module text the main thread would, so a tool can't drift between threads.
 The concrete main↔worker interface — data ownership, the message protocol, and the cancellation policy — is specified in [`worker-protocol.md`](worker-protocol.md).
 The one function that straddles the DOM line is the unigram-corpus loader: it mixes pure decode with I/O, and `localStorage` isn't worker-safe.
-Rather than let the engine reach into `data/storage` (an engine→data upward edge), `engine/segmenter.js` takes its I/O **injected** — `configureIO({ idbGet, idbPut })`, which `engine/worker.js` imports as `configureSegmenterIO` and calls once at startup with its own handle on the same IndexedDB store; the loader closes over the stashed deps and records the fetched size itself (`UNIGRAM_CORPUS_SIZE_KEY`).
+Rather than let the engine reach into `data/storage` (an engine→data upward edge), `engine/segmenter.js` takes its I/O **injected** — `configureIO({ idbGet, idbPut })`, which `engine/worker.js` imports as `configureSegmenterIO` and calls once at startup with `core/idb.js`'s functions, made to shrug off errors since the assets are only cached; the loader closes over the stashed deps and records the fetched size itself (`UNIGRAM_CORPUS_SIZE_KEY`).
 `engine/phonetics.js` takes the CMU dictionary's I/O the same way, plus the supplement's URL: the worker resolves it against its own `import.meta.url`, since it sits at `src/engine/worker.js` in both builds, while the main bundle inlines `phonetics.js` at `src/`, where the same relative path lands outside the site.
 A tool's `prepare` then calls the segmenter's own loader (an engine-internal call), never `data/`.
 The corpus *mutators* — `setUnigramCorpus` / `invalidateUnigramCorpus` — are exported setters because ES modules forbid reassigning another module's `let` from outside.
@@ -1567,7 +1569,7 @@ Rule edits stage in Manage wordlists and reach the worker once, on Save, however
 
 **Hot path: editing My Edits.**
 A score/comment edit, a new-entry add, or a delete routes through `applyEditsChange(edits, mutate)`: it applies the mutation to My Edits' resident `rawEntries`, drops My Edits' own derived caches (`invalidateRescoredCache`), and refreshes the count/legend displays — main holds no merged corpus to patch (the worker's prefix cache is invalidated worker-side by the splice's corpus-identity purge, not from here).
-The corpus update is the **worker's**: the caller fires an `editEntry`/`deleteEntry` command alongside, and the worker splices the affected norms into `ownedMerged` (and the scoped `ownedCorpus` when scoped to My Edits) in O(affected norms), writes the My Edits IDB itself, and ships back the refreshed per-config summaries on the ack ([`worker-protocol.md`](worker-protocol.md)).
+The corpus update is the **worker's**: the caller fires an `editEntry` command alongside, and the worker splices the affected norms into `ownedMerged` (and the scoped `ownedCorpus` when scoped to My Edits) in O(affected norms), saves My Edits itself, and ships back the refreshed per-config summaries on the ack ([`worker-protocol.md`](worker-protocol.md)).
 When the edit leaves each norm's variant set intact (a score/comment change), the splice reconciles fields onto the existing row objects in place and keeps the worker's prefix tiles, so the re-run reuses the cached tool output instead of re-running the stack.
 A **respelling** — spacing, case, or punctuation, same norm — patches in place too when the displayed result is a Search-only flat list and the worker proves (by re-testing the respelled row against the search, and reading the old verdict off the retained join) that no row joins or leaves the result: the worker swaps the new rows into the norm's existing slots, so positions hold, and main reprojects exactly as for a score edit.
 The patch is what keeps the reader's place: a re-run re-streams the search, and a first streamed snapshot shorter than the scroll position shrinks the page and clamps the scroll.
@@ -1650,9 +1652,19 @@ Per-wordlist field categories beyond the cosmetic four:
   Freshly built rows (panel mount, tool add/remove/reorder) self-init their marks at build time; the effect covers the state changes that *don't* rebuild the DOM.
 
 **The edit path repaints directly, not through `cacheVersion$`.**
-`applyEditsChange` doesn't bump `cacheVersion$`: a per-entry My Edits change drives the worker `editEntry`/`deleteEntry` command (an O(affected-norms) splice, not a config rebuild), and the ack's refreshed summaries repaint via `configSummary$`.
+`applyEditsChange` doesn't bump `cacheVersion$`: a per-entry My Edits change drives the worker `editEntry` command (an O(affected-norms) splice, not a config rebuild), and the ack's refreshed summaries repaint via `configSummary$`.
 Routing the edit through the render effect would `resyncWorkerConfig` — a full off-thread corpus rebuild from IDB — for a change the command already applied surgically.
 So the edit path invalidates My Edits' own caches and refreshes the derived displays directly, and lets the command + ack carry the corpus and the summaries.
+
+### Several tabs at once
+
+Every tab holds the settings in memory and `persistMeta()` writes all of them, so a tab with old ones would undo another tab's changes.
+`app/tab-sync.js` adopts what other tabs save, on the browser's `storage` event, and again when a tab is shown, since a sleeping tab can miss events.
+It updates each wordlist object in place, because the open panel and dialogs hold it, and it never saves: two tabs answering each other's saves would loop.
+A tab reloads when another one has reset or migrated the data.
+Manage wordlists keeps its unsaved changes and applies them to the adopted lists on Save.
+
+My Edits' entries take a different path, since the worker saves them: [`worker-protocol.md`](worker-protocol.md) § *The My Edits store*.
 
 ### Mutation helpers
 

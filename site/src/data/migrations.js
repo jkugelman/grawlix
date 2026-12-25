@@ -2,7 +2,8 @@
 
 // ─── Migrations ─────────────────────────────────────────────────────────────
 
-import { Storage, lsLoad, lsLoadArray, lsSave, lsDel, idbGet, idbPut, idbDel, idbGetAllKeys } from './storage.js';
+import { idbGet, idbPut, idbDel, idbGetAllKeys } from '../core/idb.js';
+import { Storage, lsLoad, lsLoadArray, lsSave, lsDel } from './storage.js';
 import { URL_REMAPS } from '../core/constants.js';
 import { scoreQuery } from '../core/util.js';
 

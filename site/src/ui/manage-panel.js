@@ -333,7 +333,18 @@ export const ManagePanel = (() => {
 
   // ─── Mount ──────────────────────────────────────────────────────────────
 
+  function forget(wl) {
+    shadow.order = shadow.order.filter(w => w !== wl);
+    shadow.enabled.delete(wl);
+    shadow.rules.delete(wl);
+    shadow.general.delete(wl);
+  }
+
   function absorb() {
+    const reordered = shadow.order.some((wl, i) => wl !== shadow.committedOrder[i]);
+    for (const wl of shadow.order.filter(wl => !state.sources.includes(wl))) forget(wl);
+    shadow.committedOrder = [...state.sources];
+    if (!reordered) shadow.order = state.sources.filter(wl => shadow.order.includes(wl));
     for (const wl of state.sources) {
       if (shadow.order.includes(wl)) continue;
       // Stays out of shadow.enabled: an added list's async force-enable must
@@ -346,10 +357,7 @@ export const ManagePanel = (() => {
   async function deleteSelected() {
     const wl = sel;
     if (!await _deleteWordlist(wl) || !shadow) return;
-    shadow.order = shadow.order.filter(w => w !== wl);
-    shadow.enabled.delete(wl);
-    shadow.rules.delete(wl);
-    shadow.general.delete(wl);
+    forget(wl);
     showList();
   }
 
@@ -460,6 +468,7 @@ export const ManagePanel = (() => {
       configSummary$.get();   // a fetch content-diff bumps this, not cacheVersion$, but still changes the per-row entry count
       if (!shadow) return;
       absorb();
+      if (sel && sel !== MERGED_ID && !shadow.order.includes(sel)) { showList(); return; }
       const reseeded = reseedClean();
       renderList();
       if (reseeded && sel) renderPage();
@@ -471,7 +480,8 @@ export const ManagePanel = (() => {
   function open(scope = null) {
     shadow = {
       order: [...state.sources],
-      enabled: new Map(state.sources.map(wl => [wl, wl.enabled])),
+      committedOrder: [...state.sources],
+      enabled: new Map(),   // staged toggles only, so another tab's change can't read as one
       rules: new Map(),
       general: new Map(),
       mergeMode: getMergeMode(),

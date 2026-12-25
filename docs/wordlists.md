@@ -331,7 +331,7 @@ The converse holds too: a question genuinely about a *source's raw holdings* —
 The rule governs rendered-display questions, not a blanket "always go through the merge."
 
 The worker's merged corpus exposes `norms` (a membership `Set`, the existence test tools use) and `findRow(corpus, norm, display)` (a binary search over the norm-sorted entries) for an exact row.
-A My Edits edit splices just the affected norms' rows into that corpus in place rather than rebuilding it — the `editEntry`/`deleteEntry` command does this worker-side; see [`design.md`](design.md) § *Caches*, *Hot path: editing My Edits*.
+A My Edits edit splices just the affected norms' rows into that corpus in place rather than rebuilding it — the `editEntry` command does this worker-side; see [`design.md`](design.md) § *Caches*, *Hot path: editing My Edits*.
 
 **Non-Edits sources are stored columnar in the worker** (`cols`, [`engine/sources.js`](../site/src/engine/sources.js)): parallel typed arrays and packed string buffers sorted by norm, read through `sourceAccessor` ([`worker-protocol.md`](worker-protocol.md) § *Building the corpus*).
 Two of its invariants fail silently when broken:
@@ -375,9 +375,7 @@ There is no Grawlix-owned folder, no global storage mode, no `grawlix.json`.
 **IDB is always canonical; sync is a per-list layer.**
 IndexedDB holds every wordlist's text and localStorage holds metadata/settings — that never changes, whether or not anything is synced.
 Sync is not a backend you swap in; it's an optional *layer on top* of IDB, attached per list.
-A synced list owns a **sync target**, split across two IDB records keyed by the *thread that owns each piece*: a main-written `sync_main_<key>` holding the `FileSystemFileHandle` (IDB persists handles via structured clone), and — for My Edits only — a worker-written `sync_worker_<key>` holding the **baseline snapshot** (`<key>` is the list's `dbKey` or `__merged__`).
-They're two records, not one, because the pieces belong to different threads: the handle must stay main-side (re-granting file permission needs a document gesture a worker can't make), while the baseline belongs with the corpus it's merged against, which the worker owns ([`pipeline.md`](pipeline.md) § *Cooperative runtime*).
-One record per owner means each thread writes only its own key and the two never collide — the worker is the baseline's sole writer, main only deletes it on detach.
+A synced list owns a **sync target**, held in two IDB records written by `disk-sync.js` (`<key>` is the list's `dbKey` or `__merged__`): `sync_main_<key>` holds the `FileSystemFileHandle` (IDB persists handles via structured clone), and — for My Edits only — `sync_worker_<key>` holds the **baseline snapshot**.
 The split arrived as the first IDB-record migration: a `SCHEMA_VERSION` bump whose runner grew a second, worker-record phase alongside the localStorage-settings phase (see [`migration.md`](migration.md)).
 The single `Storage` object is the IDB venue and nothing else — there is no `Storage === DiskBackend` dispatch, no `NullBackend`, no folder identity.
 
@@ -398,13 +396,23 @@ A two-way union merge resurrects deletions — with no common ancestor it can't 
 The fix is the **baseline**: the last text IDB and the file agreed on, the common ancestor.
 On any observed file change — connect, boot resume, or a poll tick — the *same* `reconcile` runs: file-vs-baseline and IDB-vs-baseline, keyed by norm.
 One-sided changes apply silently; delete-vs-untouched deletes; only the same entry changed on both sides since the baseline is a true conflict and routes to the resolver dialog.
-The merge runs **on the worker** — it owns both the My Edits corpus and the baseline, so `reconcile` ships the file text over a `mergeDisk` message and the worker merges, applies the result, and advances the baseline; main only reads the file, surfaces conflicts, and writes the merged text back through the handle.
-The worker advances the baseline in **both** directions — the inbound merge and the outbound push, which is the *same* reconcile against the file (corpus-wins when it's unchanged since the baseline, a merge when it diverged externally — never a blind write that clobbers a concurrent external edit).
+The merge runs **on the worker**, which owns the My Edits corpus: `reconcile` ships the file text and the baseline over a `mergeDisk` message, the worker merges and stores the result, and main writes the merged text back through the handle.
+**The baseline advances last, once the file holds the merged text.**
+A baseline ahead of the file makes the next merge read the new entries as deleted from the file, and delete them from My Edits too.
+An outbound push is the *same* reconcile against the file (corpus-wins when it's unchanged since the baseline, a merge when it diverged externally — never a blind write that clobbers a concurrent external edit).
 This is what keeps a locally-edited-then-flushed entry, later changed in the file, auto-merging instead of falsely conflicting (a stale ancestor would see both sides diverge and prompt).
 The conflict dialog (`ui/dialogs/confirm.js`) offers **Keep this device** or **Keep the file**.
-Because the conflict choice is a main-thread dialog, a conflict takes a two-phase round-trip: the worker reports it without applying, then re-merges with the user's choice once it's made.
+The file can change while the dialog is open, so after a choice `reconcile` reads the file again and merges again; the choice covers only the values the user saw, and anything newly in conflict is asked about.
+Picking a file always starts from an empty baseline, since the old one describes a different file.
 **Baseline bookkeeping is the heart of correctness** — `threeWayMergeEdits` defaults conflicting norms to the device (IDB) side, the dialog's "keep the file" choice swaps them, and the baseline advances after every own-write, every applied external change, and every resolved conflict.
 The dialog is rare: it fires only on a genuine conflict, so polling every 2s does not mean prompting every 2s.
+**Tabs take turns.**
+Several tabs can sync the same file, so each merge holds a `navigator.locks` lock from reading the file to storing the baseline, and lets go while the dialog is open.
+Each attempt first checks that the sync still exists, since another tab may have turned it off.
+
+**A failed write shows "Couldn't save"** (status `failed`) on the list's sync sign and in its sync dialog, and is tried again: My Edits on the next poll, a mirror after `MIRROR_RETRY_DELAY`.
+My Edits itself is safe in IDB throughout.
+
 First-attach to an existing file is the same reconcile with an empty baseline (a 2-way union); same-norm-different-value pairs surface as conflicts.
 
 **The watcher's own-write race.**

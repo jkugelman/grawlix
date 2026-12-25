@@ -1,6 +1,7 @@
 // ─── Pipeline worker host ── see docs/worker-protocol.md ─────────────────────
 
 import { MERGED_ID } from '../core/constants.js';
+import { idbGet, idbPut, idbDel, idbHasKey, idbUpdate } from '../core/idb.js';
 import { TOOLS, makeToolRow, toolAssets, configureUmiaq, configureWeave } from './tools.js';
 import { installFixtureTools, releaseFixtureHold } from './fixture-tools.js';
 import { executePipeline, hasMarkings, distinctEntryRows, needsPredicate, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
@@ -52,70 +53,17 @@ configureExecutorYield({
   intervalMs: 30,
 });
 
-// Data IDB access. idbGet/idbPut/readWordlist live in data/storage.js, a layer
-// the engine can't import, so the worker opens the SAME DB/store itself for both
-// the segmenter's unigram corpus and wordlist text. name/version/store MUST track
-// storage.js's openDB, else it silently opens a different or wrong-version DB and
-// the shared cache stops being shared (a re-fetch, not an error).
-const DATA_IDB_NAME = 'grawlix';
-const DATA_IDB_STORE = 'data';
-let _dataDb = null;
-function dataDb() {
-  if (_dataDb) return _dataDb;
-  _dataDb = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DATA_IDB_NAME, 1);
-    req.onupgradeneeded = e => e.target.result.createObjectStore(DATA_IDB_STORE);
-    req.onsuccess = e => resolve(e.target.result);
-    req.onerror = () => reject(req.error);
-  });
-  return _dataDb;
-}
-function idbGet(key) {
-  return dataDb().then(db => new Promise(resolve => {
-    const req = db.transaction(DATA_IDB_STORE, 'readonly').objectStore(DATA_IDB_STORE).get(key);
-    req.onsuccess = () => resolve(req.result ?? null);
-    req.onerror = () => resolve(null);
-  }));
-}
-// Must write the SAME record Storage.writeWordlist would (key 'data_' + dbKey,
-// the serialized text): main skips its own My Edits write, so any divergence here
-// silently becomes the persisted My Edits truth, surfacing only on reload.
-async function idbPut(key, val) {
-  const db = await dataDb();
-  return new Promise(resolve => {
-    const tx = db.transaction(DATA_IDB_STORE, 'readwrite');
-    tx.objectStore(DATA_IDB_STORE).put(val, key);
-    tx.oncomplete = resolve;
-    tx.onerror = resolve;
-  });
-}
-function idbDelete(key) {
-  return dataDb().then(db => new Promise(resolve => {
-    const tx = db.transaction(DATA_IDB_STORE, 'readwrite');
-    tx.objectStore(DATA_IDB_STORE).delete(key);
-    tx.oncomplete = resolve;
-    tx.onerror = resolve;
-  }));
-}
-// getKey reports presence without deserializing the value — the asset record can
-// be megabytes, and the freshness check must not pull it just to ask "is it cached?"
-function idbHasKey(key) {
-  return dataDb().then(db => new Promise(resolve => {
-    const req = db.transaction(DATA_IDB_STORE, 'readonly').objectStore(DATA_IDB_STORE).getKey(key);
-    req.onsuccess = () => resolve(req.result !== undefined);
-    req.onerror = () => resolve(false);
-  }));
-}
-// Mirrors storage.js's Storage.readWordlist: wordlist text is keyed 'data_' + dbKey.
-function readWordlistText(sourceId) {
-  return idbGet('data_' + sourceId);
-}
-configureSegmenterIO({ idbGet, idbPut });
+// The assets are only cached here, so a failure means a re-download, not lost data.
+const cacheIO = {
+  idbGet: key => idbGet(key).catch(() => null),
+  idbPut: (key, value) => idbPut(key, value).catch(() => {}),
+};
+configureSegmenterIO(cacheIO);
 // Resolved here, not in phonetics.js: main.js bundles that module too, at src/,
 // where the same relative path lands outside the site. A lab page's worker
 // (lab/<name>/worker.js) sits at this module's depth, so the path holds there too.
-configurePhoneticsIO({ idbGet, idbPut, supplementUrl: new URL('../../data/cmu-supplement.dict', import.meta.url).href });
-configureRelationsIO({ idbGet, idbPut, url: new URL('../../data/twins-wordnet.txt', import.meta.url).href });
+configurePhoneticsIO({ ...cacheIO, supplementUrl: new URL('../../data/cmu-supplement.dict', import.meta.url).href });
+configureRelationsIO({ ...cacheIO, url: new URL('../../data/twins-wordnet.txt', import.meta.url).href });
 
 async function handleCheckAssets() {
   for (const asset of DATA_ASSETS) {
@@ -132,8 +80,8 @@ async function handleCheckAssets() {
       if (remote === stored) continue;
       const wasLoaded = asset.has();
       asset.invalidate();
-      await idbDelete(asset.dataIdbKey);
-      await idbDelete(asset.sizeIdbKey);
+      await idbDel(asset.dataIdbKey);
+      await idbDel(asset.sizeIdbKey);
       // Refetch now only when it was in active use; otherwise leave it cleared so
       // the next on-demand load fetches it, rather than forcing an unused download.
       if (wasLoaded) await asset.load();
@@ -253,6 +201,13 @@ function drainDeferredCorpusOps() {
   while (deferredCorpusOps.length) deferredCorpusOps.shift()();
 }
 
+// Without a reply the page waits on the run forever, showing it as busy.
+function postRunFailure({ type, runId, reprojectId }, err) {
+  console.error('run failed', err);
+  if (type === 'repatch') postMessage({ type: 'reprojectStale', runId, reprojectId });
+  else postMessage({ type: 'error', runId, stackRowIndex: null, message: err?.message || String(err) });
+}
+
 async function drainRuns() {
   if (running) return;
   running = true;
@@ -266,7 +221,8 @@ async function drainRuns() {
       if (!pending) break;
       const req = pending;
       pending = null;
-      await (req.type === 'repatch' ? runRepatch(req) : runOne(req));
+      try { await (req.type === 'repatch' ? runRepatch(req) : runOne(req)); }
+      catch (err) { postRunFailure(req, err); }
     }
   } finally {
     running = false;
@@ -500,6 +456,8 @@ function finishAdoptedProbe(p, out, err) {
     }
     const { tier, r } = postResult(runId, out, viewSpec, p.scope, p.stack, data.existsQuery, data.rebindQuery, streamState.streamed);
     admitResultToCache(p.key, tier, r, out, p.scope, lastPipelineTailMs());
+  } catch (failure) {
+    postRunFailure({ runId }, failure);
   } finally {
     running = false;
     drainRuns();   // a run that arrived meanwhile queued behind this one
@@ -1854,11 +1812,11 @@ function handleFetchRows({ requestId, runId, start, end }) {
 }
 
 // ─── Full-result row fetch (export) ── see docs/worker-protocol.md ───────────
+// Always replies: the page waits for these with no timeout.
 function handleFetchAllRows({ requestId, runId }) {
-  if (!fetchResultFresh(runId)) return;
   postMessage({
     type: 'allRows', requestId, runId,
-    rows: buildFlatRows(0, lastFlatResult.indices.length),
+    rows: fetchResultFresh(runId) ? buildFlatRows(0, lastFlatResult.indices.length) : null,
   });
 }
 
@@ -1900,10 +1858,9 @@ function handleFetchGroups({ requestId, runId, start, end }) {
 
 // ─── Full-result group fetch (export) ── see docs/worker-protocol.md ─────────
 function handleFetchAllGroups({ requestId, runId }) {
-  if (!groupedResultFresh(runId)) return;
   postMessage({
     type: 'allGroups', requestId, runId,
-    groups: encodeGroupAllFull(lastGroupedResult),
+    groups: groupedResultFresh(runId) ? encodeGroupAllFull(lastGroupedResult) : null,
   });
 }
 
@@ -1927,10 +1884,9 @@ function handleFetchTransformRows({ requestId, runId, start, end }) {
 }
 
 function handleFetchAllTransformRows({ requestId, runId }) {
-  if (!transformResultFresh(runId)) return;
   postMessage({
     type: 'allTransformRows', requestId, runId,
-    chains: lastTransformResult.chains.map(encodeChain),
+    chains: transformResultFresh(runId) ? lastTransformResult.chains.map(encodeChain) : null,
   });
 }
 
@@ -2802,7 +2758,7 @@ function applyOwnedEdit(source, affectedNorms, mutate) {
   // the one that wins — the latestSyncToken bumps in the handlers guard that.
   ownedCorpusFresh = true;
 
-  // editEntry/deleteEntry skip the resync that recomputed these, so a stale
+  // editEntry skips the resync that recomputed these, so a stale
   // axis/counts would silently outlive the edit unless refreshed here.
   ownedConfigVersion++;
   ownedAllSourcesAxis = computeAllSourcesAxis(ownedBuilt);
@@ -2820,82 +2776,158 @@ function applyOwnedEdit(source, affectedNorms, mutate) {
   return { replaced, axis: ownedAllSourcesAxis, counts };
 }
 
-// The worker owns the My Edits IDB write (main holds no rawEntries to serialize
-// post-flip). Callers post the ack BEFORE awaiting this so ack consumption isn't
-// gated on disk I/O.
-async function persistEditsCorpus(edits) {
-  await idbPut('data_' + edits.dbKey, serializeEntries(edits.rawEntries));
-}
-
-// Gate on ownedBuilt, NOT ownedMerged/ownedCorpus: releasePriorCorpus frees the latter
-// for a syncConfig's async-rebuild gap, and gating on them there made edit/merge handlers
-// silently no-op and drop the change. ownedBuilt is spared, so ensureOwnedCorpus rebuilds.
-function ownedCorpusReady(edits) {
-  return !!(edits && ownedBuilt);
-}
-
 // Rebuild from the resident ownedBuilt if a syncConfig gap freed the corpus. Safe because
 // the handlers bump latestSyncToken first, so the superseded in-flight build then discards.
 function ensureOwnedCorpus() {
   if (ownedBuilt && (!ownedMerged || !ownedCorpus)) rebuildOwnedFromBuilt(ownedScope);
 }
 
-async function handleEditEntry(data) {
-  const { editId, writes } = data;
-  // Bump at the TOP so an older in-flight syncConfig build (started before this
-  // edit, reading pre-edit rawEntries) discards via its commit guard rather than
-  // overwriting the edit with stale data — half of the P6d edit-race harden.
+function handleEditEntry({ editId, writes }) {
+  // An in-flight syncConfig build read My Edits before this edit, so it must not commit.
   latestSyncToken++;
+  unsavedWrites.push({ editId, writes });
   const edits = editsWordlist();
-  // Reply even when there's nothing to splice, else the bridge's await hangs.
-  if (!ownedCorpusReady(edits)) {
+  if (edits) {
+    ensureOwnedCorpus();
+    const affected = [...new Set([...(writes.deletes || []), ...(writes.upserts || [])].map(w => w.norm))];
+    const ack = applyOwnedEdit(edits, affected, () => applyEditsWriteSet(edits.rawEntries, writes));
+    postMessage({ type: 'editAck', editId, ...ack });
+  } else {
+    // Reply even with no corpus to splice, else the bridge waits out its timeout. The
+    // write is still saved, and the build in progress picks it up.
     postMessage({ type: 'editAck', editId, axis: ownedAllSourcesAxis, counts: null });
-    return;
   }
-  ensureOwnedCorpus();
-
-  const affected = [...new Set([...(writes.deletes || []), ...(writes.upserts || [])].map(w => w.norm))];
-  const ack = applyOwnedEdit(edits, affected, () => applyEditsWriteSet(edits.rawEntries, writes));
-  postMessage({ type: 'editAck', editId, ...ack });
-  await persistEditsCorpus(edits);
-  // Bump AGAIN after the IDB write so a syncConfig that read the pre-write text
-  // (started between the ack and the write landing) discards too — the second
-  // half of the edit-race harden.
-  latestSyncToken++;
+  handleSaveEdits();
 }
 
-async function handleDeleteEntry(data) {
-  const { editId, norm, display } = data;
+// ─── My Edits store ── see docs/worker-protocol.md § *The My Edits store* ─
+
+// Applied in memory but not yet committed. A failed save leaves them here, and every
+// read of the stored text gets them re-applied.
+let unsavedWrites = [];   // { editId, writes }
+
+// The stored text the page's copy of My Edits matches, by hash. A build that reads any
+// other text sends the page the entries.
+let pageEditsHash;
+const PAGE_BEHIND = 'behind';
+
+// Missing on old Safari, where a tab catches up when it is next shown or saves.
+const tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('grawlix');
+if (tabs) tabs.onmessage = ({ data }) => { if (data.editsKey === editsKey()) pullEdits(); };
+
+function editsKey() {
+  return selfConfig?.sources.find(s => s.type === 'edits')?.sourceId ?? null;
+}
+
+function withUnsavedWrites(entries) {
+  for (const { writes } of unsavedWrites) applyEditsWriteSet(entries, writes);
+  return entries;
+}
+
+const hashStored = text => (text === null ? null : hashText(text));
+
+function handleSaveEdits() {
+  saveEdits().catch(err => {
+    console.error('saving My Edits failed', err);
+    postMessage({ type: 'editsSaveFailed' });
+  });
+}
+
+function pullEdits() {
+  saveEdits().catch(err => console.error('reading My Edits failed', err));
+}
+
+let storeQueue = Promise.resolve();
+function saveEdits(merge) {
+  const turn = storeQueue.then(() => commitEdits(merge));
+  storeQueue = turn.catch(() => {});
+  return turn;
+}
+
+// One transaction, or a second tab's save lands between the read and the write and is
+// lost. `merge` must return the same array for "no change".
+async function commitEdits(merge = entries => entries) {
+  const key = editsKey();
+  if (!key) throw new Error('no My Edits list yet');
+  let outcome;
+  await idbUpdate('data_' + key, stored => {
+    const edits = editsWordlist();
+    const current = !!edits && (stored === null || hashText(stored) === edits.textHash);
+    const base = current ? edits.rawEntries : withUnsavedWrites(parseWordlist(stored ?? ''));
+    const entries = merge(base);
+    const wrote = unsavedWrites.length > 0 || entries !== base;
+    // Untouched text stays as it is: an imported file keeps its own formatting.
+    const text = wrote ? serializeEntries(entries) : stored;
+    outcome = { wrote, text, savedCount: unsavedWrites.length, foreign: entries === edits?.rawEntries ? null : entries };
+    return wrote ? text : undefined;
+  });
+
+  // A build that read the old text while this was committing must not win.
   latestSyncToken++;
+  const editIds = unsavedWrites.splice(0, outcome.savedCount).map(w => w.editId);
+  if (editIds.length) postMessage({ type: 'editsSaved', editIds });
+  if (outcome.wrote) tabs?.postMessage({ editsKey: key });
+
   const edits = editsWordlist();
-  if (!ownedCorpusReady(edits)) {
-    postMessage({ type: 'editAck', editId, axis: ownedAllSourcesAxis, counts: null });
-    return;
-  }
+  if (!edits) { pageEditsHash = PAGE_BEHIND; return; }
+  if (outcome.foreign) adoptEdits(edits, withUnsavedWrites(outcome.foreign));
+  edits.textHash = pageEditsHash = hashStored(outcome.text);
+}
 
+function adoptEdits(edits, entries) {
+  if (sameEditsEntries(entries, edits.rawEntries)) return;
   ensureOwnedCorpus();
+  const diff = diffForFetch(edits.rawEntries, entries);
+  const ack = applySourceDiff(edits, diff, () => {
+    edits.rawEntries = entries;
+    invalidateRescoredCacheFor(edits);
+  });
+  postEditsChanged(edits, ack);
+}
 
-  // Re-derive the index against the worker's OWN rawEntries — a caller-supplied
-  // array index would misindex (the worker owns its rawEntries order).
-  const idx = edits.rawEntries.findIndex(e => e.norm === norm && displayOf(e) === display);
-  if (idx === -1) {
-    postMessage({ type: 'editAck', editId, axis: ownedAllSourcesAxis, counts: null });
-    return;
-  }
-  const ack = applyOwnedEdit(edits, [norm], () => edits.rawEntries.splice(idx, 1));
-  postMessage({ type: 'editAck', editId, ...ack });
-  await persistEditsCorpus(edits);
-  latestSyncToken++;   // post-write bump — see handleEditEntry
+function postEditsChanged(edits, { replaced, axis, counts }) {
+  postMessage({ type: 'editsChanged', sourceId: edits.dbKey, rawEntries: edits.rawEntries, replaced, axis, counts });
+}
+
+// The page stored a whole new list (an import, a clear), so writes that were waiting to
+// go on the old one are void.
+function handleEditsReplaced() {
+  unsavedWrites = [];
+  tabs?.postMessage({ editsKey: editsKey() });
 }
 
 // ─── My Edits disk merge ── see docs/worker-protocol.md ──────────────────────
-// The worker owns this baseline record; the literal must match disk-sync.js's
-// SYNC_WORKER_PREFIX, or the two silently key different records and the 3-way
-// merge runs against an absent (empty) ancestor.
-const SYNC_WORKER_PREFIX = 'sync_worker_';
 
-// A reconcile may rewrite arbitrarily many norms, so it rebuilds the owned corpus
-// WHOLESALE (a per-norm splice silently desyncs against a merge that large).
+// Applies nothing while a conflict lacks a choice; the page asks, re-reads the file, and
+// sends every choice so far. A choice is keyed to the exact pair of values the user saw,
+// so an entry that changed again behind the dialog comes back as a new conflict.
+async function handleMergeDisk({ requestId, fileText, baseline, choices }) {
+  let undecided = [], mergedText = null;
+  try {
+    const fileEntries = parseWordlist(fileText), baseEntries = parseWordlist(baseline);
+    await saveEdits(current => {
+      const { resolved, conflicts } = threeWayMergeEdits(baseEntries, fileEntries, current);
+      undecided = conflicts.filter(c => !(c.id in choices));
+      if (undecided.length) return current;
+      for (const c of conflicts) {
+        if (choices[c.id] !== 'file') continue;
+        if (c.file) resolved.set(c.key, c.file); else resolved.delete(c.key);
+      }
+      const merged = [...resolved.values()];
+      const result = sameEditsEntries(merged, current) ? current : merged;
+      mergedText = serializeEntries(result);
+      return result;
+    });
+  } catch (err) {
+    console.error('merging the synced file failed', err);
+    postMessage({ type: 'mergeResult', requestId, failed: true });
+    return;
+  }
+  postMessage({ type: 'mergeResult', requestId, mergedText, conflicts: undecided });
+}
+
+// ─── Corpus rebuild ──────────────────────────────────────────────────────────
+
 // Mirrors syncConfig's commit body but synchronous off the resident ownedBuilt.
 function rebuildOwnedFromBuilt(scope) {
   ownedConfigVersion++;
@@ -2915,57 +2947,6 @@ function rebuildOwnedFromBuilt(scope) {
       version: ownedConfigVersion,
     },
   };
-}
-
-async function handleMergeDisk({ requestId, fileText, conflictChoice }) {
-  // Edit-race harden (as editEntry): an older in-flight syncConfig build must
-  // discard rather than overwrite the reconciled corpus with stale data.
-  latestSyncToken++;
-  const edits = editsWordlist();
-  if (!ownedCorpusReady(edits)) {
-    postMessage({ type: 'mergeResult', requestId, mergedText: null, corpusChanged: false, conflicts: [] });
-    return;
-  }
-
-  const brec = await idbGet(SYNC_WORKER_PREFIX + edits.dbKey);
-  const baseline = brec?.baseline ?? '';
-  const { resolved, conflicts } = threeWayMergeEdits(
-    parseWordlist(baseline), parseWordlist(fileText), edits.rawEntries);
-
-  // Phase 1 of the two-phase round-trip: report conflicts and apply NOTHING (no
-  // corpus mutation, no baseline write) — applying here would double-apply when
-  // phase 2 re-merges with the choice. Re-running statelessly is sound because
-  // baseline/fileText/corpus are stable while main's modal dialog is open.
-  if (conflicts.length && conflictChoice === undefined) {
-    postMessage({ type: 'mergeResult', requestId, conflicts, mergedText: null, corpusChanged: false });
-    return;
-  }
-  if (conflictChoice === 'file') {
-    for (const c of conflicts) { if (c.file) resolved.set(c.key, c.file); else resolved.delete(c.key); }
-  }
-
-  const merged = [...resolved.values()];
-  const outText = serializeEntries(merged);
-  const corpusChanged = !sameEditsEntries(merged, edits.rawEntries);
-
-  let axis, counts;
-  if (corpusChanged) {
-    edits.rawEntries = merged;
-    invalidateRescoredCacheFor(edits);
-    ({ axis, counts } = rebuildOwnedFromBuilt(ownedScope));
-    await idbPut('data_' + edits.dbKey, outText);
-  } else {
-    // The top-of-handler token bump discarded any in-flight syncConfig, so an
-    // unchanged merge in its gap must still leave the corpus rebuilt, not freed.
-    ensureOwnedCorpus();
-  }
-  await idbPut(SYNC_WORKER_PREFIX + edits.dbKey, { baseline: outText });
-  latestSyncToken++;   // post-write bump — see handleEditEntry
-
-  postMessage({
-    type: 'mergeResult', requestId, mergedText: outText, corpusChanged, conflicts: [],
-    rawEntries: corpusChanged ? merged : undefined, axis, counts,
-  });
 }
 
 // ─── Fetch content-diff ── see docs/worker-protocol.md ──────────────────────
@@ -3017,6 +2998,13 @@ function refreshFork(structural, preSplice) {
   return { repatch, stale: structural && !lastFlatResult };
 }
 
+function applySourceDiff(source, diff, swap) {
+  if (diff.addedCount + diff.deletedCount <= ADD_DELETE_REBUILD_CAP) return applyOwnedEdit(source, diff.affectedNorms, swap);
+  swap();
+  if (running) latestRunId++;   // as applyOwnedEdit: the run is reading the old corpus
+  return { ...rebuildOwnedFromBuilt(ownedScope), replaced: true, rebuilt: true };
+}
+
 function handleApplyFetched(data) {
   if (running) {
     // Defer past the live run (see deferredCorpusOps). The interim `deferred` ack is
@@ -3061,8 +3049,10 @@ function applyFetchedNow({ requestId, sourceId, text, background }) {
   // Re-importing My Edits keeps it object-backed (the edit splice mutates
   // rawEntries); a non-Edits re-import rebuilds the columnar store.
   const swap = () => {
-    if (source.type === 'edits') source.rawEntries = newEntries;
-    else {
+    if (source.type === 'edits') {
+      source.rawEntries = newEntries;
+      source.textHash = pageEditsHash = hashText(text);
+    } else {
       source.cols = columnsFromEntries(newEntries, source.rescoreRules);
       adoptSwappedColumns(source, text);
     }
@@ -3088,14 +3078,9 @@ function applyFetchedNow({ requestId, sourceId, text, background }) {
 
   // Fallback rebuild is still cheaper than syncConfig — the OTHER sources stay
   // resident in ownedBuilt rather than being re-read from IDB and re-parsed.
-  const rebuild = (diff.addedCount + diff.deletedCount) > ADD_DELETE_REBUILD_CAP;
-  let ack;
-  if (rebuild) {
-    swap();
-    ack = rebuildOwnedFromBuilt(ownedScope);
-  } else ack = applyOwnedEdit(source, diff.affectedNorms, swap);
+  const ack = applySourceDiff(source, diff, swap);
 
-  const { stale, repatch } = refreshFork(background && scopeAffected && (rebuild || ack.replaced), preSplice);
+  const { stale, repatch } = refreshFork(background && scopeAffected && ack.replaced, preSplice);
 
   // Mint a diffId only for a viewable change: main frees it via its toast/dialog, so
   // a diffId with no such owner (a no-op re-import → "up to date" alert) would never
@@ -3107,7 +3092,7 @@ function applyFetchedNow({ requestId, sourceId, text, background }) {
   }
 
   postMessage({
-    type: 'fetchApplied', requestId, applied: true, mode: rebuild ? 'rebuild' : 'splice', stale, repatch,
+    type: 'fetchApplied', requestId, applied: true, mode: ack.rebuilt ? 'rebuild' : 'splice', stale, repatch,
     axis: ack.axis, counts: ack.counts, rescoreChanges: rescoreChangesFrom(ownedBuilt),
     wasEmpty: false, oldCount: oldEntries.length, newCount: newEntries.length, diffId,
     added: diff.added.slice(0, DIFF_SHIP_CAP),
@@ -3163,14 +3148,16 @@ async function buildAllSourcesWordlists(config = selfConfig, stale = () => false
   }
   const built = [];
   for (const { sourceId, enabled, type, rescoreRules } of config.sources) {
-    const text = await readWordlistText(sourceId);
+    const text = await idbGet('data_' + sourceId);
     if (stale()) return null;
     const wl = { dbKey: sourceId, enabled, type: type ?? null, rescoreRules };
     compileRescoreRules(wl);
     // My Edits stays object-backed because the edit splice mutates rawEntries in
     // place each keystroke; every other source is the lean columnar cold store.
-    if (wl.type === 'edits') wl.rawEntries = text ? parseWordlist(text) : [];
-    else if (await loadColumns(wl, text ?? '', latestCols.get(sourceId), stale)) latestCols.set(sourceId, wl);
+    if (wl.type === 'edits') {
+      wl.textHash = hashStored(text);
+      wl.rawEntries = withUnsavedWrites(parseWordlist(text ?? ''));
+    } else if (await loadColumns(wl, text ?? '', latestCols.get(sourceId), stale)) latestCols.set(sourceId, wl);
     else return null;
     built.push(wl);
   }
@@ -3229,7 +3216,7 @@ async function loadColumns(wl, text, prev, stale = () => false) {
     } else { wl.cols = rescoreColumns(prev.cols, wl.rescoreRules); colsStats.rescored++; queueColsWrite(wl); }
     return true;
   }
-  const rec = PARSE_BUILD_ID ? await idbGet(COLS_PREFIX + wl.dbKey) : null;
+  const rec = PARSE_BUILD_ID ? await cacheIO.idbGet(COLS_PREFIX + wl.dbKey) : null;
   if (stale()) return false;
   if (rec && rec.v === COLS_CACHE_VERSION && rec.buildId === PARSE_BUILD_ID && rec.textHash === textHash) {
     const cols = colsFromRecord(rec);
@@ -3590,8 +3577,16 @@ onmessage = ({ data }) => {
       handleEditEntry(data);
       break;
 
-    case 'deleteEntry':
-      handleDeleteEntry(data);
+    case 'saveEdits':
+      handleSaveEdits();
+      break;
+
+    case 'pullEdits':
+      pullEdits();
+      break;
+
+    case 'editsReplaced':
+      handleEditsReplaced();
       break;
 
     case 'mergeDisk':
@@ -3611,6 +3606,7 @@ onmessage = ({ data }) => {
       latestRunId++;
       if (pending?.type === 'run') pending = null;
       releasePriorCorpus();
+      let failed = false;
       buildLatestConfig(data, myConfig)
         .then(built => {
           if (!built) return;
@@ -3626,9 +3622,15 @@ onmessage = ({ data }) => {
             ? ownedMerged
             : buildScopeCorpus(built, data.scope);
           setOwnedCorpus(scopeCorpus, data.scope ?? MERGED_ID);
+          const edits = editsWordlist();
+          if (!edits) return;
+          if (pageEditsHash !== undefined && pageEditsHash !== edits.textHash) postEditsChanged(edits, { replaced: true, axis: null, counts: null });
+          pageEditsHash = edits.textHash;
         })
-        .catch(() => {
+        .catch(err => {
           if (myConfig !== latestConfigToken) return;
+          console.error('building the wordlists failed', err);
+          failed = true;
           ownedBuilt = null; ownedMerged = null; clearOwnedCorpus();
         })
         // Reply even on build failure, else the bridge's `await selfReady` hangs
@@ -3644,7 +3646,7 @@ onmessage = ({ data }) => {
         // trap). Reads the committed state at settle, not this build's own outcome.
         .finally(scheduleWarm)
         .finally(() => postMessage({
-          type: 'selfReady', configId: data.configId, count: data.sources.length,
+          type: 'selfReady', configId: data.configId, count: data.sources.length, failed,
           scope: data.scope ?? MERGED_ID,
           built: ownedCorpusFresh && ownedScope === (data.scope ?? MERGED_ID),
           axis: ownedAllSourcesAxis, version: ownedConfigVersion,

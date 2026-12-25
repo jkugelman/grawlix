@@ -1773,6 +1773,8 @@ button.assist-cheat-row:hover:not(:disabled) { background: var(--hover); color: 
 .icon-trash  { width: 14px; height: 14px; display: inline-block; vertical-align: middle; }
 
 /* Toast undo link */
+
+.notice { order: 3; }
 .toast .toast-action { margin-left: 10px; color: #90caf9; text-decoration: underline; cursor: pointer; }
 
 /* ─── New-tools reveal ──────────────────────────────────────────────────────── */

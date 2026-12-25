@@ -10,7 +10,7 @@ import {
   readOutputFormatControls, wireOutputFormatControls,
 } from '../components.js';
 import { createDialog, showDialog } from './dialog.js';
-import { showConfirm } from './confirm.js';
+import { showConfirm, showAlert } from './confirm.js';
 
 const OUTPUT_FORMAT_REGEN_DELAY = 1000;
 
@@ -119,7 +119,8 @@ export const SettingsDialog = (() => {
 
     el.querySelector('#btn-reset').onclick = async () => {
       if (!await showConfirm('Reset all wordlists and settings? This cannot be undone.', { confirmText: 'Reset' })) return;
-      await resetAllDataAndReload();
+      try { await resetAllDataAndReload(); }
+      catch (err) { console.error('reset failed', err); showAlert("Couldn't reset Grawlix. Reload the page and try again."); }
     };
   }
 
