@@ -19,6 +19,12 @@ function editsEntryEqual(a, b) {
     && (a.display ?? a.norm) === (b.display ?? b.norm);
 }
 
+// Holds both values, so a choice can't be applied to values the user never saw.
+function conflictId(key, device, file) {
+  const side = e => e && [e.display ?? e.norm, e.score, e.comment || ''];
+  return JSON.stringify([key, side(device), side(file)]);
+}
+
 // Conflicting norms default to the IDB/device side in `resolved`; the dialog's
 // "keep the file" choice swaps them. One-sided changes are already applied here.
 function threeWayMergeEdits(base, file, idb) {
@@ -35,7 +41,7 @@ function threeWayMergeEdits(base, file, idb) {
     else {
       if (i) resolved.set(key, i);
       const ref = i || f || b;
-      conflicts.push({ key, norm: ref.norm, display: ref.display ?? null, device: i, file: f });
+      conflicts.push({ id: conflictId(key, i, f), key, norm: ref.norm, display: ref.display ?? null, device: i, file: f });
     }
   }
   return { resolved, conflicts };

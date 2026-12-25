@@ -10,6 +10,7 @@ import {
   toNorm, displayOf, parseWordlist,
 } from '../engine/norm.js';
 import { applyEditsWriteSet } from '../engine/edit-plan.js';
+import { sameEditsEntries } from '../engine/edits-merge.js';
 import { parseRanges } from '../engine/range.js';
 import { isLiteralQuery } from '../engine/search.js';
 import { TOOLS } from '../engine/tools.js';
@@ -20,8 +21,9 @@ import {
   sources$, state, wrapWordlist, newDbKey, getEditsWordlist, setResultsStale,
 } from '../data/state.js';
 import {
-  lsLoad, lsSave, idbGet, idbGetAllKeys, Storage, openDB, requestPersistentStorage, resetAllDataAndReload,
+  lsLoad, lsSave, Storage, requestPersistentStorage, resetAllDataAndReload,
 } from '../data/storage.js';
+import { idbGet, idbGetAllKeys, openDB } from '../core/idb.js';
 import {
   SCHEMA_VERSION, canMigrate, migrateLocalStorage, migrateIdbRecords, remapStoredUrls,
 } from '../data/migrations.js';
@@ -73,7 +75,7 @@ import {
 } from '../ui/rendering.js';
 import {
   syncWorkerConfig, resyncWorkerConfig,
-  sendEditEntry, sendDeleteEntry, sendApplyFetched, fetchWorkerSerialize,
+  sendEditEntry, sendEditsReplaced, sendApplyFetched, fetchWorkerSerialize,
   fetchWorkerEditPlan, whenWorkerCommitted, beginPendingEdit, endPendingEdit,
   checkWorkerAssets, sendFreeDiff,
 } from '../ui/pipeline-worker.js';
@@ -158,6 +160,17 @@ export function parseInto(wordlist, text, m) {
 let _signalReady;
 export const _ready = new Promise(r => { _signalReady = r; });
 
+// Going on without the stored lists would show My Edits as empty, and the next edit
+// would save it that way.
+function orStopLoading(promise) {
+  return promise.catch(async err => {
+    console.error('reading the stored wordlists failed', err);
+    await showAlert("Grawlix couldn't read your saved wordlists. Nothing has been changed. Reload to try again.");
+    location.reload();
+    return new Promise(() => {});
+  });
+}
+
 export async function init() {
   const storedSchema = Storage.schemaVersion();
   const hasOldData   = Storage.hasData();
@@ -170,18 +183,18 @@ export async function init() {
         { confirmText: 'Reset', cancelText: 'I\'ll take my chances' }
       );
       if (reset) {
-        await resetAllDataAndReload();
+        await orStopLoading(resetAllDataAndReload());
       }
     }
   }
 
-  await openDB();
+  await orStopLoading(openDB());
 
   // Stamp only after BOTH phases (settings-blob pre-open, IDB-records here): a
   // stamp between them would let a crash strand half-migrated IDB records on the
   // new version, so neither idempotent phase re-runs to finish them next boot.
   if (schemaOk) {
-    if (Number.isFinite(storedSchema) && storedSchema < SCHEMA_VERSION) await migrateIdbRecords(storedSchema);
+    if (Number.isFinite(storedSchema) && storedSchema < SCHEMA_VERSION) await orStopLoading(migrateIdbRecords(storedSchema));
     if (storedSchema !== SCHEMA_VERSION) Storage.setSchemaVersion(SCHEMA_VERSION);
   }
 
@@ -231,12 +244,12 @@ export async function init() {
   // surviving `lastUpdated`: localStorage (meta) and IndexedDB (text) evict independently, so a
   // list whose data the browser dropped must read as unpopulated, or the re-fetch gate below
   // trusts the stale flag and strands it on "No data" forever with no recovery.
-  const dataKeys = new Set(await idbGetAllKeys());
-  await Promise.all(toParse.map(async ({ wordlist, m }) => {
+  const dataKeys = new Set(await orStopLoading(idbGetAllKeys()));
+  await orStopLoading(Promise.all(toParse.map(async ({ wordlist, m }) => {
     if (wordlist.type !== 'edits') { wordlist.populated = dataKeys.has('data_' + wordlist.dbKey); return; }
     const text = await Storage.readWordlist(m) ?? await idbGet('data_' + m.id);
-    parseInto(wordlist, text, m);
-  }));
+    if (!wordlist.populated) parseInto(wordlist, text, m);   // else adoptStoredEdits has filled it with newer text
+  })));
 
   AppView.show();
   Router.navigate();
@@ -251,7 +264,11 @@ export async function init() {
 
   await Promise.all([firstPaint, workerReady]);
 
-  await loadSyncTargets();
+  try { await loadSyncTargets(); }
+  catch (err) {
+    console.error('loading the synced files failed', err);
+    showToast('Couldn’t resume disk sync. Reload to try again.');
+  }
   const { granted, prompt } = await partitionSyncPermissions();
   const isReturning = !!lsLoad('returningVisitor');
   lsSave('returningVisitor', '1');
@@ -396,25 +413,47 @@ export async function regenerateFillOutputs() {
   } finally { _regenInFlight = false; }
 }
 
-// The per-entry edit paths persist meta only: the worker owns the IDB write and
-// its editAck keeps ownedCorpus fresh, so main must do NEITHER — a resync here
-// would read IDB before the worker's write lands (a read-before-write race).
-export function persistEditsMetaOnly(edits) {
-  persistMeta();
+// The per-entry edit paths stop here: the worker owns the IDB write and its editAck
+// keeps ownedCorpus fresh, so main must do NEITHER — a resync here would read IDB
+// before the worker's write lands (a read-before-write race).
+export function scheduleEditsSync() {
   EditsSync.scheduleWrite();
+  MirrorSync.scheduleMerged();
 }
 
-export async function persistEdits(edits) {
-  await Storage.writeWordlist(edits, serializeEntries(edits.rawEntries));
-  persistEditsMetaOnly(edits);
-  // My Edits mutations ship a `patch`, never a cacheVersion$ bump, so the
-  // completeness hook never fires for them — this post-write re-sync, reading the
-  // now-fresh IDB text, is their only path back to a fresh ownedCorpus.
-  resyncWorkerConfig();
+// Every whole-list save goes through here, before anything in memory changes, so a
+// failed save leaves the list as it was.
+export async function storeWordlistText(wordlist, text) {
+  await Storage.writeWordlist(wordlist, text);
+  if (wordlist.type === 'edits') sendEditsReplaced();
+}
+
+async function trySave(wordlist, text) {
+  try { await storeWordlistText(wordlist, text); return true; }
+  catch (err) { showSaveFailure(wordlist, err); return false; }
+}
+
+function showSaveFailure(wordlist, err) {
+  console.error('saving a wordlist failed', err);
+  showToast(`Couldn’t save ${esc(wordlist.name)}. Your browser’s storage may be full.`);
+}
+
+export function adoptStoredEdits({ sourceId, rawEntries, replaced, axis, counts }) {
+  const edits = getEditsWordlist();
+  if (edits?.dbKey !== sourceId) return;
+  if (counts) applyConfigAck({ axis, counts });
+  if (sameEditsEntries(rawEntries, edits.rawEntries)) return;
+  edits.rawEntries = rawEntries;
+  edits.populated = true;
+  invalidateWordlistCaches(edits);
+  scheduleEditsSync();
+  repaintAfterConfigChange();
+  if (replaced) refreshMergedScroller();
+  else reprojectMergedScroller(true);
 }
 
 // An in-place worker command's stand-in for a resync: the command (editEntry,
-// deleteEntry, or applyFetched) already recomputed the axis + config counts, so
+// or applyFetched) already recomputed the axis + config counts, so
 // main adopts the shipped values instead of rebuilding. Mirrors syncWorkerConfig's
 // selfReady consumption.
 function applyConfigAck(ack) {
@@ -474,36 +513,31 @@ export async function bakeRescoring(wordlist) {
     ? getRescoredEntries(wordlist)
     : applyRescoring(parseWordlist(await Storage.readWordlist(wordlist) ?? ''), wordlist.rescoreRules);
   const baked = source.map(e => ({ ...e }));
+  if (!await trySave(wordlist, serializeEntries(baked))) return;
   batchUpdate(() => {
     invalidateWordlistCaches(wordlist);
     if (wordlist.type === 'edits') wordlist.rawEntries = baked;   // only My Edits retains entries
     resetRescoreRulesAfterBake(wordlist, baked);
     forgetRescoreChanges(wordlist);
     compileRescoreRules(wordlist);
+    persistMeta();
     repaintAfterCacheChange();
   });
-
-  if (wordlist.type === 'edits') {
-    await persistEdits(wordlist);
-  } else {
-    await Storage.writeWordlist(wordlist, serializeEntries(baked));
-    persistMeta();
-    MirrorSync.schedule(wordlist);
-    resyncWorkerConfig();
-  }
+  if (wordlist.type === 'edits') EditsSync.scheduleWrite();
+  else MirrorSync.schedule(wordlist);
 }
 
 export async function clearEdits() {
   const edits = getEditsWordlist();
   if (!edits.rawEntries.length) return;
   if (!await showConfirm(`Clear all ${pluralize(edits.rawEntries.length, 'entry', 'entries')} from "${esc(edits.name)}"?`, { confirmText: 'Clear' })) return;
+  if (!await trySave(edits, serializeEntries([]))) return;
   batchUpdate(() => {
     edits.rawEntries = [];
     invalidateWordlistCaches(edits);
-    compileRescoreRules(edits);
     repaintAfterCacheChange();
   });
-  await persistEdits(edits);
+  scheduleEditsSync();
 }
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
@@ -555,7 +589,8 @@ export async function saveEntry(mode, clicked, { raw, score, comment }, refreshF
     // the no-op guard above; it plans through the edit branch.
     const planMode = mode === 'adopt' || mode === 'rescore' ? 'edit' : mode;
     const plan = await planForSave({ mode: planMode, clicked, typed: { raw, score, comment }, trashScore: getTrashScore() });
-    if (!plan || plan.blockedReason || (!plan.deletes.length && !plan.upserts.length)) { refreshFn?.(); return; }
+    if (!plan) { showToast('Couldn’t save that edit. Reload and try again.'); return; }
+    if (plan.blockedReason || (!plan.deletes.length && !plan.upserts.length)) { refreshFn?.(); return; }
 
     const writes = { deletes: plan.deletes, upserts: plan.upserts, primary: plan.primary };
     let inverse;
@@ -566,7 +601,7 @@ export async function saveEntry(mode, clicked, { raw, score, comment }, refreshF
       EntryPanel.renameActive(from, plan.primary);
     }
     const ack = sendEditEntry(writes).then(a => { applyConfigAck(a); return a; });
-    persistEditsMetaOnly(edits);
+    scheduleEditsSync();
     refreshAfterEdit(refreshFn, ack);
 
     const msg = mode === 'rescore' ? `Rescored ${esc(raw)} to ${score}` : undoToastMessage(mode, plan, clicked);
@@ -580,7 +615,7 @@ export async function saveEntry(mode, clicked, { raw, score, comment }, refreshF
           EntryPanel.renameActive(plan.primary, back);
         }
         const undoAck = sendEditEntry(undoWrites).then(a => { applyConfigAck(a); return a; });
-        persistEditsMetaOnly(edits);
+        scheduleEditsSync();
         refreshAfterEdit(refreshFn, undoAck);
       });
     }
@@ -619,16 +654,18 @@ async function batchRescore(targets, score, refreshFn) {
   if (!edits || !targets.length) { refreshFn?.(); return; }
   beginPendingEdit();
   try {
-    const plans = (await Promise.all(targets.map(t =>
+    const replies = await Promise.all(targets.map(t =>
       planForSave({ mode: 'edit', clicked: t.clicked, typed: { raw: t.raw, score, comment: t.comment }, trashScore: getTrashScore() })
-    ))).filter(p => p && !p.blockedReason && (p.deletes.length || p.upserts.length));
+    ));
+    if (replies.includes(null)) { showToast('Couldn’t save those edits. Reload and try again.'); return; }
+    const plans = replies.filter(p => !p.blockedReason && (p.deletes.length || p.upserts.length));
     if (!plans.length) { refreshFn?.(); return; }
 
     const writes = mergeWriteSets(plans);
     let inverse;
     applyEditsChange(edits, () => { inverse = applyEditsWriteSet(edits.rawEntries, writes); });
     const ack = sendEditEntry(writes).then(a => { applyConfigAck(a); return a; });
-    persistEditsMetaOnly(edits);
+    scheduleEditsSync();
     refreshAfterEdit(refreshFn, ack);
 
     const first = esc(displayOf(plans[0].primary));
@@ -639,7 +676,7 @@ async function batchRescore(targets, score, refreshFn) {
       const undoWrites = { deletes: inverse.deletes, upserts: inverse.upserts, primary: null };
       applyEditsChange(edits, () => applyEditsWriteSet(edits.rawEntries, undoWrites));
       const undoAck = sendEditEntry(undoWrites).then(a => { applyConfigAck(a); return a; });
-      persistEditsMetaOnly(edits);
+      scheduleEditsSync();
       refreshAfterEdit(refreshFn, undoAck);
     });
   } finally {
@@ -649,7 +686,7 @@ async function batchRescore(targets, score, refreshFn) {
 
 // Refreshes directly, not via refreshAfterEdit: a delete is always structural, and
 // refreshAfterEdit's reproject branch would leave the deleted rows on screen.
-async function batchDelete(targets, refreshFn) {
+async function batchDelete(targets, refreshFn, label = null) {
   const edits = getEditsWordlist();
   if (!edits || !targets.length) { refreshFn?.(); return; }
   const deletes = targets
@@ -661,14 +698,14 @@ async function batchDelete(targets, refreshFn) {
   let inverse;
   applyEditsChange(edits, () => { inverse = applyEditsWriteSet(edits.rawEntries, writes); });
   sendEditEntry(writes).then(applyConfigAck);
-  persistEditsMetaOnly(edits);
+  scheduleEditsSync();
   refreshFn?.();
 
-  showUndoToast(`Deleted ${pluralize(deletes.length, 'entry', 'entries')} from ${buildWordlistNameHTML(edits)}`, () => {
+  showUndoToast(`Deleted ${label ?? pluralize(deletes.length, 'entry', 'entries')} from ${buildWordlistNameHTML(edits)}`, () => {
     const undoWrites = { deletes: inverse.deletes, upserts: inverse.upserts, primary: null };
     applyEditsChange(edits, () => applyEditsWriteSet(edits.rawEntries, undoWrites));
     sendEditEntry(undoWrites).then(applyConfigAck);
-    persistEditsMetaOnly(edits);
+    scheduleEditsSync();
     refreshFn?.();
   });
 }
@@ -700,6 +737,7 @@ export async function applyWordlistText(wordlist, text, { fetchedSize = null, or
   // worker's resident copy stale, so the content-diff can't apply — fall back to the
   // full resync below. wasEmpty is no longer a main-side signal: the worker holds the
   // old entries, handles empty→full via its rebuild path, and reports it on the ack.
+  await storeWordlistText(wordlist, text);
   const wasEnabled = wordlist.enabled;
   const beforeRules = JSON.stringify(wordlist.rescoreRules ?? []);
 
@@ -722,7 +760,6 @@ export async function applyWordlistText(wordlist, text, { fetchedSize = null, or
     persistMeta();
   });
 
-  await Storage.writeWordlist(wordlist, text);
   if (isEdits) EditsSync.scheduleWrite();
   else         MirrorSync.schedule(wordlist);
 
@@ -906,8 +943,23 @@ export function ingestFile(file, wordlist, nameOverride) {
   const reader = new FileReader();
   reader.onerror = () => { showToast('Error reading file'); loadSettled(); };
   reader.onabort = () => { showToast('File read cancelled'); loadSettled(); };
-  reader.onload = e => ingestText(e.target.result, file, wordlist, nameOverride).finally(loadSettled);
+  reader.onload = e => ingestText(e.target.result, file, wordlist, nameOverride)
+    .catch(err => showSaveFailure(wordlist, err))
+    .finally(loadSettled);
   reader.readAsText(file);
+}
+
+function compareWithFile(current, fileEntries) {
+  const byKey = new Map(current.map(e => [mergeKey(e.norm, e.display), e]));
+  const added = [], conflicts = [];
+  let unchanged = 0;
+  for (const entry of fileEntries) {
+    const mine = byKey.get(mergeKey(entry.norm, entry.display));
+    if (!mine) added.push(entry);
+    else if (mine.score !== entry.score || mine.comment !== entry.comment) conflicts.push(entry);
+    else unchanged++;
+  }
+  return { added, conflicts, unchanged };
 }
 
 async function ingestText(text, file, wordlist, nameOverride) {
@@ -921,42 +973,26 @@ async function ingestText(text, file, wordlist, nameOverride) {
 
   // My Edits: always combine instead of replace
   if (wordlist.type === 'edits' && wordlist.rawEntries.length > 0) {
-    const existingMap = new Map(wordlist.rawEntries.map(e => [mergeKey(e.norm, e.display), e]));
-    const newEntries = [], conflicts = [];
-    let unchanged = 0;
-
-    for (const wlEntry of entries) {
-      const existing = existingMap.get(mergeKey(wlEntry.norm, wlEntry.display));
-      if (!existing) {
-        newEntries.push(wlEntry);
-      } else if (existing.score !== wlEntry.score || existing.comment !== wlEntry.comment) {
-        conflicts.push({ existing, incoming: wlEntry });
-      } else {
-        unchanged++;
-      }
+    let { added, conflicts, unchanged } = compareWithFile(wordlist.rawEntries, entries);
+    let resolution = null;
+    if (conflicts.length) {
+      resolution = await showMergeConflict(conflicts.length);
+      if (resolution === null) return; // cancelled
+      // My Edits can change behind the dialog: another tab, or the synced file.
+      ({ added, conflicts, unchanged } = compareWithFile(wordlist.rawEntries, entries));
     }
 
-    let conflictResolution = null;
-    if (conflicts.length > 0) {
-      conflictResolution = await showMergeConflict(conflicts.length);
-      if (conflictResolution === null) return; // cancelled
+    const merged = wordlist.rawEntries.map(e => ({ ...e }));
+    applyEditsWriteSet(merged, { deletes: [], upserts: resolution === 'file' ? [...conflicts, ...added] : added });
+    await storeWordlistText(wordlist, serializeEntries(merged));
 
-      if (conflictResolution === 'file') {
-        for (const { existing, incoming } of conflicts) {
-          existing.score   = incoming.score;
-          existing.comment = incoming.comment;
-        }
-      }
-    }
-
-    wordlist.rawEntries.push(...newEntries);
+    wordlist.rawEntries = merged;
     wordlist.lastUpdated = Date.now();
     reconcileEditsRulesAfterImport(wordlist);
     invalidateWordlistCaches(wordlist);
     compileRescoreRules(wordlist);
-
-    await Storage.writeWordlist(wordlist, serializeEntries(wordlist.rawEntries));
     persistMeta();
+    EditsSync.scheduleWrite();
     DiscoveryBanner.dismissMyEdits();
     // This My Edits combine path bumps no cacheVersion$ (it repaints directly),
     // so the completeness hook never fires — this post-write re-sync is its only
@@ -967,8 +1003,8 @@ async function ingestText(text, file, wordlist, nameOverride) {
     renderMergedDetail();
 
     const parts = [];
-    if (newEntries.length) parts.push(`${newEntries.length.toLocaleString()} new`);
-    if (conflicts.length) parts.push(`${conflicts.length.toLocaleString()} ${conflictResolution === 'file' ? 'updated from file' : 'conflicts kept'}`);
+    if (added.length)     parts.push(`${added.length.toLocaleString()} new`);
+    if (conflicts.length) parts.push(`${conflicts.length.toLocaleString()} ${resolution === 'file' ? 'updated from file' : 'conflicts kept'}`);
     if (unchanged)        parts.push(`${unchanged.toLocaleString()} unchanged`);
     showToast(parts.length ? `Merged — ${parts.join(', ')}` : 'File already merged — no changes');
     return;
@@ -980,35 +1016,13 @@ async function ingestText(text, file, wordlist, nameOverride) {
 
 // ─── My Edits: add entry & delete ────────────────────────────────────────────
 
-export function deleteFromEdits(target, refreshFn) {
-  const edits = getEditsWordlist();
-  const norm = target.norm;
-  const display = target.display;
-  const idx = edits.rawEntries.findIndex(e => e.norm === norm && displayOf(e) === display);
-  if (idx === -1) return;
-
+export function deleteFromEdits({ norm, display }, refreshFn) {
   const refresh = refreshFn ?? (() => {
     const scroller = getEntriesScroller();
     scroller._invalidateSortCache();
     scroller._sortAndRender();
   });
-
-  let deleted;
-  applyEditsChange(edits, () => { [deleted] = edits.rawEntries.splice(idx, 1); });
-  sendDeleteEntry({ norm, display }).then(applyConfigAck);
-  persistEditsMetaOnly(edits);
-  refresh();
-
-  showUndoToast(`Deleted ${esc(displayOf(deleted))} from ${buildWordlistNameHTML(edits)}`, () => {
-    applyEditsChange(edits, () => { edits.rawEntries.splice(idx, 0, deleted); });
-    sendEditEntry({
-      deletes: [],
-      upserts: [{ norm, display: deleted.display ?? null, score: deleted.score, comment: deleted.comment ?? '' }],
-      primary: { norm, display: displayOf(deleted) },
-    }).then(applyConfigAck);
-    persistEditsMetaOnly(edits);
-    refresh();
-  });
+  return batchDelete([{ norm, display }], refresh, esc(display));
 }
 
 export async function deleteWordlist(wordlist, event) {
@@ -1149,7 +1163,7 @@ function toggleMatchMode() {
 // ─── Merge & Download ─────────────────────────────────────────────────────────
 
 // Main keeps only My Edits rawEntries; the merged-corpus splice is the worker's,
-// via the sendEditEntry/sendDeleteEntry command the caller fires alongside.
+// via the sendEditEntry command the caller fires alongside.
 export function applyEditsChange(edits, mutate) {
   mutate();
   invalidateRescoredCache(edits);
@@ -1198,16 +1212,18 @@ export function triggerDownload(text, filename) {
   URL.revokeObjectURL(url);
 }
 
+function readForDownload(wordlist) {
+  return Storage.readWordlist(wordlist).catch(err => { console.error('reading a wordlist failed', err); return null; });
+}
+
 export async function downloadSourceWordlist(wordlist) {
   if (!wordlist || !sourceTotal(wordlist)) return;
-  // The worker serialize is primary; on a miss (retry/timeout) the fallback re-reads the
-  // IDB text for a non-Edits source (no resident rawEntries) — else a miss downloads empty.
+  // On a miss (retry, or a dead worker) this re-reads the stored text, else it downloads empty.
   let text = (await fetchWorkerSerialize(wordlist.dbKey, getOutputFormat()))?.text;
   if (text == null) {
-    const entries = wordlist.type === 'edits'
-      ? getRescoredEntries(wordlist)
-      : applyRescoring(parseWordlist(await Storage.readWordlist(wordlist) ?? ''), wordlist.rescoreRules || []);
-    text = serializeEntries(entries, getOutputFormat());
+    const stored = await readForDownload(wordlist);
+    if (stored == null) { showToast(`Couldn’t read ${esc(wordlist.name)}. Try again.`); return; }
+    text = serializeEntries(applyRescoring(parseWordlist(stored), wordlist.rescoreRules || []), getOutputFormat());
   }
   triggerDownload(text, rescoredFilename(wordlist));
   showToast(`Downloaded ${pluralize(sourceTotal(wordlist), 'entry', 'entries')}`);
@@ -1218,7 +1234,7 @@ export async function downloadOriginalWordlist(wordlist) {
   // Serve the imported file verbatim from IndexedDB — reconstructing from parsed
   // wlEntries would lose the comment formatting, line endings, and ordering the
   // user's file had, none of which round-trip through serializeEntries.
-  const text = await Storage.readWordlist(wordlist);
+  const text = await readForDownload(wordlist);
   if (!text) { showToast('Original file not available'); return; }
   triggerDownload(text, `${sanitizeFilenameStem(wordlist.name)}.txt`);
   showToast(`Downloaded ${pluralize(sourceTotal(wordlist), 'entry', 'entries')}`);
@@ -1505,7 +1521,8 @@ export const openCopyPopover = (() => {
     let text, toast;
     if (kind === 'results') {
       const scroller = getEntriesScroller();
-      const rows = scroller ? await scroller.exportRows() : [];
+      const rows = scroller ? await rowsToExport(scroller) : [];
+      if (!rows) return;
       text = buildCopyResults(rows, scroller ? isMultiLaneTier(scroller.sortTier) : false);
       toast = `Copied ${exportCountPhrase(rows, scroller?.sortTier)}`;
     } else if (kind === 'mdlink') { text = fieldEl(kind).value; toast = 'Markdown link copied'; }
@@ -1599,12 +1616,20 @@ function excludedKinds(fmt) {
   return [!fmt.digits && 'digits', !fmt.symbols && 'symbols'].filter(Boolean).join(' or ');
 }
 
+async function rowsToExport(scroller) {
+  const rows = await scroller.exportRows();
+  if (!rows) showToast('Couldn’t get the results. Try again.');
+  return rows;
+}
+
 export async function exportWordlist() {
   const scroller = getEntriesScroller();
   if (!scroller) return;
   const grouped = isMultiLaneTier(scroller.sortTier);
+  const rows = await rowsToExport(scroller);
+  if (!rows) return;
   const fmt = getOutputFormat();
-  const { text, count, skipped, emptied, excluded } = buildWordlistText(await scroller.exportRows(), grouped, fmt, getTrashScore());
+  const { text, count, skipped, emptied, excluded } = buildWordlistText(rows, grouped, fmt, getTrashScore());
   triggerDownload(text, exportFilename(ToolStack.getStack(), 'txt'));
   const notes = [];
   if (skipped) notes.push(`${pluralize(skipped, 'entry', 'entries')} skipped due to semicolons`);
@@ -1705,7 +1730,8 @@ export async function exportCSV() {
   const scroller = getEntriesScroller();
   if (!scroller) return;
   const tier = scroller.sortTier;
-  const rows = await scroller.exportRows();
+  const rows = await rowsToExport(scroller);
+  if (!rows) return;
   const fmt = getOutputFormat();
   const { text, excluded } = buildCSVText(rows, isMultiLaneTier(tier), ToolStack.getStack(), tier === 'tuple', fmt);
   triggerDownload(text, exportFilename(ToolStack.getStack(), 'csv'));
@@ -1763,7 +1789,8 @@ export async function exportJSON() {
   const scroller = getEntriesScroller();
   if (!scroller) return;
   const grouped = isMultiLaneTier(scroller.sortTier);
-  const rows = await scroller.exportRows();
+  const rows = await rowsToExport(scroller);
+  if (!rows) return;
   const obj = buildExportJSONObject(rows, grouped, ToolStack.getStack(), scroller.sortTier === 'tuple');
   triggerDownload(JSON.stringify(obj, null, 2) + '\n', exportFilename(ToolStack.getStack(), 'json'));
   showToast(`Downloaded ${exportCountPhrase(rows, scroller.sortTier)}`);

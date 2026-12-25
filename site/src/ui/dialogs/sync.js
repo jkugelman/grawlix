@@ -55,6 +55,7 @@ export const SyncDialog = (() => {
           ? `<strong>${name}</strong> is shared by Grawlix and your construction software. It will stay up to date as you make changes.`
           : `<strong>${name}</strong> is shared between Grawlix and your construction software. Edit in either place — changes flow both ways.`}</p>
         ${status === 'unavailable' ? syncNote(`Grawlix can't find <strong>${name}</strong> — it may have been moved or deleted, so syncing is paused.`) : ''}
+        ${status === 'failed' ? syncNote(`Grawlix couldn't save to <strong>${name}</strong>. Your changes are safe in Grawlix, and it will keep trying.`) : ''}
         ${status === 'stalled' ? syncNote(`${esc(getBrowser().name)} isn't responding when Grawlix asks about <strong>${name}</strong>, so syncing is paused. Restarting ${esc(getBrowser().name)} usually fixes this.`) : ''}
         <div class="sync-dialog-actions"><button type="button" class="danger" onclick="SyncDialog.act('stopSync')">Turn off</button></div>
         ${walkthrough}`;

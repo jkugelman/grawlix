@@ -4,13 +4,11 @@
 
 import { MERGED_ID, MERGED_NAME } from '../core/constants.js';
 import { state, syncKey, getEditsWordlist, bumpSyncStatus } from './state.js';
-import { idbGet, idbPut, idbDel } from './storage.js';
+import { idbGet, idbPut, idbDel } from '../core/idb.js';
 import { serializeEntries } from '../engine/serialize.js';
 import { getOutputFormat } from './serialize.js';
-import { applyRescoring, compileRescoreRules } from '../engine/rescore.js';
+import { applyRescoring } from '../engine/rescore.js';
 import { parseWordlist } from '../engine/norm.js';
-import { invalidateWordlistCaches } from './invalidate.js';
-import { batchUpdate, persistMeta, repaintAfterCacheChange } from './persist.js';
 
 const SYNC_MAIN_PREFIX       = 'sync_main_';
 const SYNC_WORKER_PREFIX     = 'sync_worker_';
@@ -18,6 +16,7 @@ const EDITS_DEFAULT_FILENAME = 'My Edits.txt';
 const DISK_SYNC_POLL_INTERVAL = 2000;
 const MIRROR_WRITE_DELAY      = 500;
 const PERMISSION_CHECK_TIMEOUT = 2000;
+const MIRROR_RETRY_DELAY      = 30_000;
 
 // Dialog callbacks injected by the app layer (configureSyncDialogs). Keeping the
 // references here instead of importing the ui dialogs is what lets data/ avoid an
@@ -37,13 +36,13 @@ let _mirrorSerializer = null;
 export function configureMirrorSerializer(fn) { _mirrorSerializer = fn; }
 
 // Injected like the dialog/serializer hooks above: the worker runs the My Edits
-// 3-way merge (it holds the corpus + baseline), and data/ can't import ui/, so the
+// 3-way merge (it holds the corpus), and data/ can't import ui/, so the
 // app layer injects the bridge. Both sync directions route through mergeDisk — the
 // outbound push is a reconcile against the unchanged file (see _flushWrite).
 let _editsMerger = { mergeDisk: async () => null };
 export function configureEditsMerger(fns) { _editsMerger = fns; }
 
-// key → { handle }. The My Edits 3-way-merge baseline lives in the worker's
+// key → { handle }. The My Edits 3-way-merge baseline lives in the
 // sync_worker_<editsKey> record, not in this map.
 const syncTargets = new Map();
 const syncStatus  = new Map();
@@ -70,17 +69,39 @@ async function loadSyncTargets() {
   }
 }
 
+// Called when a list's file is picked or dropped. The baseline goes either way: against a
+// different file it makes every entry that file lacks look deleted.
 async function persistSyncTarget(key) {
   const t = syncTargets.get(key);
-  // Detach teardown deletes BOTH the handle and the worker's baseline. Main is the
-  // only deleter of sync_worker_; the worker (its only writer) never races, since a
-  // merge runs only while synced and this delete fires only on teardown.
-  if (!t) {
-    await idbDel(SYNC_MAIN_PREFIX + key);
-    await idbDel(SYNC_WORKER_PREFIX + key);
-    return;
-  }
+  await idbDel(SYNC_WORKER_PREFIX + key);
+  if (!t) { await idbDel(SYNC_MAIN_PREFIX + key); return; }
   await idbPut(SYNC_MAIN_PREFIX + key, { handle: t.handle });
+}
+
+function dropSyncTarget(key) {
+  if (key === editsSyncKey()) EditsSync.stop();
+  syncTargets.delete(key);
+  SyncStatus.clear(key);
+}
+
+// Another tab may have turned this sync off, which deletes the baseline. Merging
+// without one brings back every entry deleted on either side.
+async function stillSynced(key) {
+  if (!syncTargets.has(key)) return false;
+  if (await idbGet(SYNC_MAIN_PREFIX + key)) return true;
+  dropSyncTarget(key);
+  return false;
+}
+
+// Tabs share the file and its baseline, so only one may be between reading the file and
+// recording what it wrote.
+function withSyncLock(fn) {
+  return navigator.locks ? navigator.locks.request('grawlix_disk_sync', fn) : fn();
+}
+
+function reportSyncFailure(key, err) {
+  console.error('disk sync failed', err);
+  SyncStatus.set(key, err?.name === 'NotFoundError' ? 'unavailable' : 'failed');
 }
 
 // InvalidStateError means a cloud-sync client (Dropbox, OneDrive) touched the file
@@ -162,9 +183,9 @@ const MirrorSync = {
     if (!syncTargets.has(MERGED_ID) || isStalled(MERGED_ID)) return;
     this._debounce(MERGED_ID, () => this._flush(MERGED_ID));
   },
-  _debounce(key, fn) {
+  _debounce(key, fn, delay = MIRROR_WRITE_DELAY) {
     clearTimeout(this._timers.get(key));
-    this._timers.set(key, setTimeout(fn, MIRROR_WRITE_DELAY));
+    this._timers.set(key, setTimeout(fn, delay));
   },
 
   async _flush(key) {
@@ -173,20 +194,21 @@ const MirrorSync = {
     // Above the serialize, not below: serializing All Wordlists is the expensive
     // half of a save, so flagging only Disk.write makes it look instantaneous.
     SyncStatus.set(key, 'writing');
-    const res = await this._serialize(key);
-    // Never write a retry as empty: that zeroes the synced file. Re-arm instead, so a
-    // later refresh writes real content rather than leaving the file stale — staying
-    // 'writing' across the re-arm, since the save is still outstanding.
-    if (res.retry) {
-      this._debounce(key, () => this._flush(key));
-      return;
-    }
     try {
+      if (!await stillSynced(key)) return;
+      const res = await this._serialize(key);
+      // Never write a retry as empty: that zeroes the synced file. Re-arm instead, so a
+      // later refresh writes real content rather than leaving the file stale — staying
+      // 'writing' across the re-arm, since the save is still outstanding.
+      if (res.retry) {
+        this._debounce(key, () => this._flush(key));
+        return;
+      }
       await Disk.write(t.handle, res.text);
       SyncStatus.set(key, 'synced');
     } catch (err) {
-      console.error('mirror write failed', err);
-      SyncStatus.set(key, 'unavailable');
+      reportSyncFailure(key, err);
+      if (SyncStatus.get(key) === 'failed') this._debounce(key, () => this._flush(key), MIRROR_RETRY_DELAY);
     }
   },
   async _serialize(key) {
@@ -194,26 +216,11 @@ const MirrorSync = {
     if (res?.text != null) return res;              // worker shipped text (possibly "")
     if (key === MERGED_ID) return { retry: true };  // no resident main corpus to fall back to
     const list = listForSyncKey(key);
-    const entries = list.type === 'edits'
-      ? list.rawEntries
-      : parseWordlist(await idbGet('data_' + list.dbKey) ?? '');
-    return { text: serializeEntries(applyRescoring(entries, list.rescoreRules || []), getOutputFormat()) };
+    const stored = await idbGet('data_' + list.dbKey);
+    if (stored === null) return { retry: true };
+    return { text: serializeEntries(applyRescoring(parseWordlist(stored), list.rescoreRules || []), getOutputFormat()) };
   },
 };
-
-// Deliberately does NOT persist: the worker owns the data_<editsKey> IDB write, so
-// a main-side write here would race it and could clobber the worker's truth. This
-// only seeds main's resident copy (for the editor/legend) from the merged entries.
-function applyReconciledSeed(edits, mergedEntries) {
-  batchUpdate(() => {
-    invalidateWordlistCaches(edits);
-    edits.rawEntries = mergedEntries;
-    edits.lastUpdated = Date.now();
-    compileRescoreRules(edits);
-    persistMeta();
-    repaintAfterCacheChange();
-  });
-}
 
 const EditsSync = {
   _pollId: null,
@@ -268,18 +275,15 @@ const EditsSync = {
   async _flushWrite() {
     if (!syncTargets.get(editsSyncKey()) || isStalled(editsSyncKey())) return;
     if (this._reconcileInFlight) { this.scheduleWrite(); return; }
-    this._reconcileInFlight = true;
-    try { await this.reconcile(); }
-    finally { this._reconcileInFlight = false; }
+    await this.reconcile();
   },
   // `_held` skips ticks for the whole write so the watcher can't read a half-written
   // file; `_ownWritePending` consumes the mtime bump the write causes so the next
   // tick doesn't mistake it for an external edit and reconcile against itself.
-  async _ownWrite(text) {
-    const t = syncTargets.get(editsSyncKey());
+  async _ownWrite(handle, text) {
     this._held++;
     try {
-      await Disk.write(t.handle, text);
+      await Disk.write(handle, text);
       this._ownWritePending = true;
     } finally {
       this._held--;
@@ -290,43 +294,58 @@ const EditsSync = {
     if (document.visibilityState === 'hidden' || this._held > 0 || this._reconcileInFlight) return;
     const t = syncTargets.get(editsSyncKey());
     if (!t) return;
-    const mtime = await Disk.lastModified(t.handle);
+    const retrying = SyncStatus.get(editsSyncKey()) === 'failed';
+    let mtime;
+    try { mtime = await Disk.lastModified(t.handle); }
+    catch (err) { reportSyncFailure(editsSyncKey(), err); return; }
     if (mtime === null) { SyncStatus.set(editsSyncKey(), 'unavailable'); return; }
-    if (this._snapshotMtime === null) { this._snapshotMtime = mtime; return; }
-    if (mtime === this._snapshotMtime) return;
+    if (!retrying) {
+      if (this._snapshotMtime === null) { this._snapshotMtime = mtime; return; }
+      if (mtime === this._snapshotMtime) return;
+    }
     this._snapshotMtime = mtime;
-    if (this._ownWritePending) { this._ownWritePending = false; return; }
-    this._reconcileInFlight = true;
-    try { await this.reconcile(); }
-    finally { this._reconcileInFlight = false; }
+    if (this._ownWritePending && !retrying) { this._ownWritePending = false; return; }
+    await this.reconcile();
   },
 
   async reconcile() {
     const key = editsSyncKey();
-    const t = syncTargets.get(key);
-    if (!t) return;
-    const edits = getEditsWordlist();
-    const fileText = await Disk.read(t.handle);
-    if (fileText === null) { SyncStatus.set(key, 'unavailable'); return; }
-
-    // Two-phase on conflict: the first mergeDisk returns conflicts WITHOUT applying;
-    // the second re-runs deterministically with the user's choice. Statelessly safe
-    // because corpus/baseline/file are stable while the modal dialog is open — the
-    // worker holds no pending merge state between the two calls.
-    let res = await _editsMerger.mergeDisk(fileText);
-    if (res == null) { SyncStatus.set(key, 'unavailable'); return; }
-    if (res.conflicts?.length) {
-      SyncStatus.set(key, 'conflict');
-      const choice = await _resolveConflict(t.handle.name, res.conflicts);
-      res = await _editsMerger.mergeDisk(fileText, choice);
-      if (res == null) { SyncStatus.set(key, 'unavailable'); return; }
+    const choices = {};   // conflict id → 'file' | 'device'
+    this._reconcileInFlight = true;
+    try {
+      for (;;) {
+        const conflicts = await withSyncLock(() => this._mergeWithFile(key, choices));
+        if (!conflicts) return;
+        SyncStatus.set(key, 'conflict');
+        const choice = await _resolveConflict(syncFilename(key), conflicts);
+        for (const c of conflicts) choices[c.id] = choice;
+      }
+    } catch (err) {
+      reportSyncFailure(key, err);
+    } finally {
+      this._reconcileInFlight = false;
     }
+  },
 
-    // A null mergedText is the worker's not-ready no-op: leave the file alone.
-    if (res.mergedText == null) { SyncStatus.set(key, 'unavailable'); return; }
-    if (res.corpusChanged) applyReconciledSeed(edits, res.rawEntries);
-    if (res.mergedText !== fileText) await this._ownWrite(res.mergedText);
+  // Resolves with the conflicts that still need a choice, or null when there are none.
+  // The file can change while the user is choosing, so each attempt reads it again.
+  async _mergeWithFile(key, choices) {
+    if (!await stillSynced(key)) return null;
+    const { handle } = syncTargets.get(key);
+    const fileText = await Disk.read(handle);
+    if (fileText === null) { SyncStatus.set(key, 'unavailable'); return null; }
+    const baseline = (await idbGet(SYNC_WORKER_PREFIX + key))?.baseline ?? '';
+
+    const res = await _editsMerger.mergeDisk(fileText, baseline, choices);
+    if (!res) throw new Error('My Edits could not be merged with the synced file');
+    if (res.conflicts.length) return res.conflicts;
+
+    if (res.mergedText !== fileText) await this._ownWrite(handle, res.mergedText);
+    // Only once the file holds these entries: a baseline ahead of the file makes the next
+    // merge read them as deleted from it, and delete them here too.
+    await idbPut(SYNC_WORKER_PREFIX + key, { baseline: res.mergedText });
     SyncStatus.set(key, 'synced');
+    return null;
   },
 };
 
@@ -369,11 +388,8 @@ async function attachEditsSync({ existing }) {
 async function detachSync(list) {
   const key = syncKey(list);
   if (!syncTargets.has(key)) return true;
-  if (!isMirrorList(list)) EditsSync.stop();
-  syncTargets.delete(key);
-  syncStatus.delete(key);
+  dropSyncTarget(key);
   await persistSyncTarget(key);   // no-target branch deletes both records
-  bumpSyncStatus();
   return true;
 }
 
@@ -436,8 +452,8 @@ export {
   FS_RETRY_ATTEMPTS, FS_RETRY_BASE_MS, RESERVED_DEVICE_NAMES,
   syncTargets, syncStatus,
   isMirrorList, editsSyncKey, listForSyncKey, syncFilename,
-  SyncStatus, loadSyncTargets, persistSyncTarget, withFsRetry, Disk, MirrorSync,
-  applyReconciledSeed, EditsSync,
+  SyncStatus, loadSyncTargets, persistSyncTarget, dropSyncTarget, withFsRetry, Disk, MirrorSync,
+  EditsSync,
   attachMirrorSync, attachEditsSync, detachSync, rescoredFilename, sanitizeFilenameStem,
   partitionSyncPermissions, activateSyncTarget,
 };

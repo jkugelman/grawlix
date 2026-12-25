@@ -193,7 +193,12 @@ Labeling is optional too — merged scores with no tier label still display, jus
   `persistMeta()` saves all wordlist metadata.
 - **IndexedDB**: raw wordlist text per wordlist (keyed `data_<dbKey>`) plus per-list disk-sync targets (keyed `sync_main_<dbKey | __merged__>`: a `FileSystemFileHandle`; `sync_worker_<editsKey>`: My Edits' baseline), plus the worker's derived per-source column cache (`cols_<dbKey>`; see [`worker-protocol.md`](docs/worker-protocol.md) § *Column cache*).
   Wordlists can be hundreds of thousands of entries, too large for localStorage.
-  `Storage.writeWordlist(wordlist, text)` saves one wordlist's text.
+  Main and the worker both go through `core/idb.js`, whose calls reject on failure: never turn a failed read into "no data", or the next save wipes the list.
+  `storeWordlistText(wordlist, text)` (`app/actions.js`) saves one wordlist's text, before anything in memory changes.
+
+**Several tabs can be open at once.**
+The worker merges each My Edits save into what is stored, and `app/tab-sync.js` adopts the settings other tabs save.
+See [`worker-protocol.md`](docs/worker-protocol.md) § *The My Edits store*.
 
 **Disk sync is a per-list layer on IDB, not a backend.**
 IDB is always canonical; `Storage` is the sole storage object — one venue, no backend abstraction to dispatch through.
@@ -236,7 +241,7 @@ It wins the merge whenever it's eligible, under every merge mode (`pickWinner`, 
 A global merge mode, set in Manage wordlists, picks the winner: **First wins** (the default, the highest-priority enabled source that contributes), **Highest score wins** (the highest rescored score, ties to the higher-priority list), or **Lowest score wins**; My Edits wins in every mode.
 Displayed as `All Wordlists` (the value of `MERGED_NAME`) at the top of the scope selector dropdown (`WordlistSelector`).
 The worker builds the merge (`buildCorpus`/`resolveCorpus`, `engine/corpus.js`), resolving the winner per `(norm, display)` with `pickWinner` while bucketing all enabled sources' rescored entries; main holds no merged corpus, only the already-resolved rows the worker ships, so the entries scroller has no raw-vs-effective distinction of its own.
-My Edits edits apply optimistically via `applyEditsChange` (write-set into `rawEntries` + cache invalidation) and drive an `editEntry`/`deleteEntry` worker command that splices the worker's owned corpus in O(affected norms); the merged view then refreshes by re-running the pipeline (`refreshMergedScroller`), not by patching a cached main-side merge.
+My Edits edits apply optimistically via `applyEditsChange` (write-set into `rawEntries` + cache invalidation) and drive an `editEntry` worker command that splices the worker's owned corpus in O(affected norms); the merged view then refreshes by re-running the pipeline (`refreshMergedScroller`), not by patching a cached main-side merge.
 
 **One spelling per norm** — a norm can carry several spellings (`eta`/`ETA`, `theirs`/`the IRS`), each with its own score and comment.
 `norms` (a `Set` on the corpus) answers existence only; anywhere one spelling must stand for all of them, call `bestRowForNorm(merged, norm)` — highest score, then the shorter spelling, then code-unit order.

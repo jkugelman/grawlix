@@ -60,6 +60,28 @@ export function showActionToast(msg, actionLabel, onAction, onExpire = null) {
 export function showUndoToast(msg, onUndo) {
   showActionToast(msg, 'Undo', onUndo);
 }
+
+// ─── Notices ──────────────────────────────────────────────────────────────────
+// Like an action toast, but it stays until the problem clears: a toast that faded would
+// leave the user working on something that isn't being saved.
+const notices = new Map();   // id → element
+
+export function showNotice(id, msg, actionLabel, onAction) {
+  clearNotice(id);
+  const el = document.createElement('div');
+  el.className = 'toast notice show';
+  el.setAttribute('role', 'alert');
+  el.innerHTML = msg + `<span class="toast-action">${esc(actionLabel)}</span>`;
+  el.querySelector('.toast-action').onclick = onAction;
+  notifyStack().appendChild(el);
+  notices.set(id, el);
+}
+
+export function clearNotice(id) {
+  notices.get(id)?.remove();
+  notices.delete(id);
+}
+
 function _dismissToast(el) {
   clearTimeout(el._timer);
   el.classList.add('dismissing');

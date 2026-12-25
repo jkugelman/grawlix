@@ -40,10 +40,11 @@ The client owns run-id tracking, settling a superseded run as aborted, dropping 
 The flat scroller requests its visible rows from the worker via `fetchRows`, rendering shimmer skeletons on a miss (rare, since the first window ships inline with the result) and serving ordinary scrolling from a bounded local cache.
 The grouped scroller windows the same way at two levels: the group-row list via `fetchGroups` (sized from the shipped `groupCount`), and a group's chains via `fetchGroupChains` when the "+N more" popover pages past the inline window.
 Export (`fetchAllRows` flat, `fetchAllGroups` grouped), serialize (`serializeFor`, merged or single-source, for download and the disk mirror), and the entry-panel bridges (`fetchEditSeed`/`fetchProvenance`/`fetchFamily`/`fetchSpaceOut`/`fetchWordCase`) read the owned corpus the same way.
-My Edits add, edit, and delete drive `editEntry`/`deleteEntry` commands that splice the owned corpus in place and write My Edits' IDB record from the worker, in O(affected norms).
+My Edits add, edit, and delete drive an `editEntry` command that splices the owned corpus in place, in O(affected norms), and saves My Edits from the worker (§ *The My Edits store*).
 A re-fetch or re-import of a populated source drives `applyFetched`, which diffs the new text against the worker's resident copy and splices the same way (batched over the changed norms), falling back to a wholesale rebuild only when the diff approaches the whole list.
 
-On a worker crash the client respawns the worker, which rebuilds the owned corpus from IDB, and re-dispatches the in-flight run and any deferred one; after `MAX_CRASHES` the client latches `workerUnavailable` and settles every run as gracefully errored (§ *Worker lifecycle*).
+On a worker crash the client respawns the worker, which rebuilds the owned corpus from IDB, and re-dispatches the in-flight run and any deferred one; after `MAX_CRASHES` within `CRASH_WINDOW_MS` the client latches `workerUnavailable`, settles every run as gracefully errored, and shows a notice with a Reload action (§ *Worker lifecycle*).
+Edits the worker hadn't stored yet are replayed to the new worker, or saved by main when there won't be one.
 There is no main-thread engine to fall back to, since main holds no corpus.
 
 ### Streaming is authoritative — completion is bookkeeping, never a recompute
@@ -141,7 +142,7 @@ Why one owner, and what it costs: [`pipeline.md`](pipeline.md) § *The worker ow
 | the executor + full tool catalog | `executePipeline` / `runToolStage` / `bucketize` / `unify` + every tool's `run`/`prepare`/`group` | imported directly from `engine/` (the worker runs the identical module text). The executor holds **no** cross-run cache state of its own — all pipeline reuse rides the worker-supplied `resume` seam into `prefixCache` (above) |
 | large data assets (unigram corpus, CMU dict, CMU supplement, Twins' WordNet extract) | `DATA_ASSETS` registry ([`engine/assets.js`](../site/src/engine/assets.js)); each loader's `configureIO({ idbGet, idbPut })` at worker boot | The worker is the **sole owner** of each large data asset: it fetches, parses, holds it in memory, IDB-caches it, *and* — for an `autoUpdate` asset (CMU, its supplement and the WordNet extract) — runs the freshness check itself (`check-assets`). Main never loads the corpus — no eager preload, no resident copy. An asset is **evicted the moment no row needs it** (`reapUnusedAssets`, run whenever the set of assets the stack needs changes — a declaration may depend on a row's params, via `toolAssets`, so the Search bar's match mode counts): each such run `invalidate()`s any loaded asset the stack no longer needs, reclaiming ~100 MB+ on iOS without a re-fetch on re-add (`invalidate()` drops only the in-memory copy; the IDB record survives). `idbGet`/`idbPut` live in `data/storage.js` (not importable from `engine/`), so the worker opens the **same** IndexedDB DB/store (`grawlix`/`data`, v1) directly — the cache is per-origin. The freshness check probes the cached map's key with `getKey` (never deserializing it) and keeps the content-length validator in a **separate** `sizeIdbKey` record, established on first check for a cache predating it. Also how the worker reads each source's wordlist text (`data_<dbKey>`) and writes the My Edits IDB |
 | the per-source **column cache** | `cols_<dbKey>` IDB record (§ *Column cache*) | the worker's derived copy of a non-Edits source's parsed columns. The worker is its **sole writer**; main only **deletes** it alongside `data_<dbKey>` (`Storage.deleteWordlist`). Losing it costs a re-parse, never data, so it needs no `SCHEMA_VERSION` bump |
-| the My Edits disk-merge **baseline** | `sync_worker_<editsKey>` IDB record `{ baseline }` | the 3-way-merge common ancestor. The worker is its **sole writer** — `mergeDisk` reads and advances it in **both** sync directions (inbound, and the outbound push, which is a reconcile against the unchanged file). Main keeps the file-handle I/O + watch loop + conflict dialog (`data/disk-sync.js`) but **never** writes this record; main only **deletes** it (alongside `sync_main_`) on detach teardown, which can't race the worker since a merge runs only while synced and the delete only on teardown |
+| the My Edits disk-merge **baseline** | `sync_worker_<editsKey>` IDB record `{ baseline }` | the 3-way-merge common ancestor. **Main** owns it: `data/disk-sync.js` sends it with each `mergeDisk`, and writes the merged text back to it only once the file holds that text |
 
 ### Building the corpus
 
@@ -428,9 +429,11 @@ The freshness guard above (`fetchResultFresh`) is what makes a rich-only reply s
 #### `fetchAllRows` (full-result row fetch, export)
 `{ type: 'fetchAllRows', requestId, runId }` — **request the ENTIRE retained flat result** (no window) so main can format it for **export** (Copy / .txt wordlist / CSV / JSON).
 It is `fetchRows` with `start = 0, end = indices.length` — same retention, same `fetchResultFresh` guard, same rich row shape (built by the shared `buildFlatRows`, so an export row encodes identically to the same entry's scroller row).
-- `requestId` — monotonic per client, in its **own request-id space** (independent of both `fetchRows`' and the run's id spaces), echoed on the `allRows` reply for stale-drop matching; a client-side timeout resolves `null` so main can recover rather than hanging.
-  (Grouped/transform export is **always** local — it formats resident `ChainRow[]`, not a flat result — and never issues this message.)
-- `runId` — which flat result to serve; the same `fetchResultFresh` guard as `fetchRows` (drop silently otherwise).
+- `requestId` — monotonic per client, in its **own request-id space** (independent of both `fetchRows`' and the run's id spaces), echoed on the `allRows` reply.
+  It goes through the client's `request()` helper, which has no deadline: a big result on a slow phone is slow, not missing.
+  A worker crash resolves it `null`.
+- `runId` — which flat result to serve; the same `fetchResultFresh` guard as `fetchRows`, but a stale run still gets a reply, with `rows: null`.
+  On `null` an export shows an error and downloads nothing.
 
 #### `allRows` (full-result row fetch reply)
 `{ type: 'allRows', requestId, runId, rows }` — reply to `fetchAllRows`.
@@ -484,10 +487,9 @@ The popover decodes them into its absolute-index chain cache.
 #### `fetchAllGroups` (full grouped-result fetch, export)
 `{ type: 'fetchAllGroups', requestId, runId }` — **request the ENTIRE retained grouped result** (every group with its FULL chains, no windowing) so main can format it for **export** (Copy / .txt / CSV / JSON).
 The grouped sibling of `fetchAllRows`: a one-round-trip full-result walk worker-side, restoring export completeness that windowing would otherwise cut (a windowed group ships only `firstChains`, so exporting from the windowed rows would silently drop every chain past the window).
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `allGroups` reply for stale-drop matching; a client-side timeout resolves `null` so main can recover rather than hang.
+- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `allGroups` reply; no deadline, as `fetchAllRows`.
 - `runId` — which grouped result to serve; the same `groupedResultFresh` guard.
-- **On receipt:** dropped silently unless `groupedResultFresh(runId)`.
-  Otherwise post `allGroups` with every group **encoded full** (`encodeGroupFull` — the summary envelope + the group's complete `chains`, not `firstChains`).
+- **On receipt:** post `allGroups`, with `groups: null` unless `groupedResultFresh(runId)`, else with every group **encoded full** (`encodeGroupFull` — the summary envelope + the group's complete `chains`, not `firstChains`).
 
 #### `allGroups` (full grouped-result fetch reply)
 `{ type: 'allGroups', requestId, runId, groups }` — reply to `fetchAllGroups`.
@@ -516,10 +518,9 @@ A reply for a superseded run (`runId !== lastResultRunId`) is dropped client-sid
 #### `fetchAllTransformRows` (full transform-result fetch, export)
 `{ type: 'fetchAllTransformRows', requestId, runId }` — **request the ENTIRE retained transform result** (no windowing) so main can format it for **export**.
 The transform sibling of `fetchAllRows`/`fetchAllGroups`: a one-round-trip full-result walk, restoring export completeness windowing would otherwise cut.
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `allTransformRows` reply for stale-drop matching; a client-side timeout resolves `null`.
+- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `allTransformRows` reply; no deadline, as `fetchAllRows`.
 - `runId` — which transform result to serve; the same `transformResultFresh` guard.
-- **On receipt:** dropped silently unless `transformResultFresh(runId)`.
-  Otherwise post `allTransformRows` with every chain encoded.
+- **On receipt:** post `allTransformRows`, with `chains: null` unless `transformResultFresh(runId)`, else with every chain encoded.
 
 #### `allTransformRows` (full transform-result fetch reply)
 `{ type: 'allTransformRows', requestId, runId, chains }` — reply to `fetchAllTransformRows`.
@@ -573,7 +574,7 @@ Main centers that row (`_scrollIndexToCenter`) unless it's already in view, then
 `{ type: 'serializeFor', requestId, scope, format }` — **serialize a worker-owned corpus to wordlist text** so a download or disk mirror needs no main-thread corpus read.
 `scope` discriminates the target: `MERGED_ID` serializes the deduped merge (`ownedMerged`) for the merged download (`downloadMergedWordlistFromPanel`) / merged disk mirror; any other `scope` is a **source `dbKey`**, serializing that one source's full rescored entry list for the individual download (`downloadSourceWordlist`) / per-source disk mirror (`MirrorSync._serialize`).
 A download and a disk mirror are the same artifact — a wordlist file for one scope + format — so they serialize **byte-identically**; there is no sort flag, the output is always `sortedEntries(...)` (norm asc, then score desc so a consumer that keeps the first line per norm gets the highest-scored variant).
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `serialized` reply for stale-drop matching; a client-side timeout resolves `null` (distinct from the worker's `retry`).
+- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `serialized` reply; no deadline, as `fetchAllRows`, and `null` after a crash (distinct from the worker's `retry`).
 - `scope` — `MERGED_ID` for the merge, else a source `dbKey`.
 - `format` — the output-format object (`{ spaces, digits, diacritics, punctuation, symbols, comments, case }`, from `getOutputFormat()`) that `serializeEntries` applies.
   Main sends the resolved format so the worker doesn't read localStorage.
@@ -839,7 +840,7 @@ The worker also **writes the My Edits IDB itself** (main holds no `rawEntries`-t
     `display` is `null` for a bare wildcard (a downscore trash override or a keep-bare copy), else the verbatim entry text (a typed entry or a keep-rich copy).
   - `primary` — `{ norm, display }`, the entry the panel re-anchors to (the renamed/created entry, never a side-effect write).
 - **On receipt:** **bump `latestSyncToken` at the top** — an older in-flight `syncConfig` build (started before this edit, reading pre-edit `rawEntries`) then discards via its commit guard rather than overwriting the edit with stale data.
-  Then: if there's no resident data at all (`!editsWordlist()`/`!ownedBuilt`, i.e. before the first `syncConfig`), reply a no-op `editAck` (so the bridge's await resolves).
+  Then: if there's no resident data at all (`!editsWordlist()`/`!ownedBuilt`, i.e. before the first build commits), reply a no-op `editAck` (so the bridge's await resolves) and still save the write; the build picks it up.
   Otherwise — **first `ensureOwnedCorpus()`: rebuild the merged/scoped corpus from `ownedBuilt` if a `syncConfig`'s async-rebuild gap freed it** (`releasePriorCorpus` nulls `ownedMerged`/`ownedCorpus` but spares `ownedBuilt`; the top-of-handler token bump makes the superseded in-flight build discard, so the edit isn't lost to the gap).
   Then:
   1. **Apply the write-set to the My Edits source's `rawEntries`** (the `type: 'edits'` source in `ownedBuilt`) via the shared `applyEditsWriteSet` — the same function main runs, so the two threads' My Edits never drift.
@@ -859,7 +860,7 @@ The worker also **writes the My Edits IDB itself** (main holds no `rawEntries`-t
      This same `replaced` signal rides the `editAck` (below): a `false` (set-preserving) ack lets main **reproject** the displayed result — the join stays valid, so the view re-derives with the new scores — rather than re-running.
   6. **Set `ownedCorpusFresh = true`** — the in-place mutation leaves the owned corpus coherent, so a subsequent run/`fetchRows` serves fresh rich rows with no resync.
   7. **Recompute the per-config summaries** — bump `ownedConfigVersion`, recompute `ownedAllSourcesAxis`, gather fresh `sourceCounts`/`mergedCount` — since `editEntry` skips the `syncConfig` that would otherwise refresh them; carry them on the ack.
-  8. **Post the `editAck` first, then `await` the IDB write** (`idbPut('data_' + edits.dbKey, serializeEntries(sortedEntries(edits.rawEntries)))` — byte-identical to main's `persistEdits` write), so ack consumption isn't delayed by disk I/O. **Then bump `latestSyncToken` again** — a `syncConfig` that read the pre-write IDB text (started between the ack and the write landing) discards too.
+  8. **Post the `editAck` first, then save** (§ *The My Edits store*), so ack consumption isn't delayed by disk I/O.
 
 #### `editAck` (My Edits edit/add reply)
 `{ type: 'editAck', editId, replaced, axis, counts }` — reply to `editEntry`.
@@ -873,61 +874,62 @@ The worker also **writes the My Edits IDB itself** (main holds no `rawEntries`-t
 - **On receipt:** `actions.js`'s `applyConfigAck` consumes it: `setShippedAllSourcesAxis(axis, counts?.version)` + `setShippedConfigCounts(sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version)` (version-guarded, mirroring `selfReady`'s consumption), then `refreshDerivedDisplays()` to repaint the X-of-Y meta + scoring legend with the fresh shipped values — so a per-entry edit needs no resync to keep those summaries current.
   The edited row itself updates instantly via the optimistic `applyEditsChange` path; the ack lands a few ms later to settle the steady state.
 
-#### `deleteEntry` (My Edits in-place delete)
-`{ type: 'deleteEntry', editId, norm, display }` — **remove one My Edits entry in place from the worker's owned corpus**, the removal-only sibling of `editEntry`.
-Runs the *same* O(affected-norms) owned-corpus update for the deleted norm, splices **only** the owned corpus, and writes the My Edits IDB itself.
-- `editId` — monotonic per client (shares `editEntry`'s id counter); echoed on the `editAck` reply.
-  Applies in FIFO order.
-- `norm` / `display` — the `(norm, display)` to remove.
-  The worker **re-derives the rawEntries index itself** (`findIndex(e => e.norm === norm && displayOf(e) === display)`) against its **own** copy of the source's `rawEntries` — it does not accept a caller-supplied array index, since the worker owns its own rawEntries order.
-- **On receipt:** bump `latestSyncToken` (same edit-race harden as `editEntry`, at the top and again after the IDB write).
-  If there's no resident data (no edits wordlist / `!ownedBuilt`), reply a no-op `editAck`; otherwise `ensureOwnedCorpus()` first (rebuild from `ownedBuilt` if a `syncConfig` gap freed the corpus, as `editEntry`).
-  If the entry isn't found (already gone), reply a no-op `editAck`.
-  Otherwise splice the record out of `rawEntries`, invalidate its rescored caches, then run the **shared owned-edit tail** (`applyOwnedEdit`): affected norms = `[norm]`; recompute that norm's merged bucket via `computeMergedBucket` (now without the deleted entry — it may keep other variants/lower-priority sources, or become empty → `norms.delete`) and splice `ownedMerged` (and the scoped `ownedCorpus` when scoped to My Edits); restamp `_i` and purge that corpus's prefix tiles **only when a norm reshaped its variant set** (a winner handoff that keeps the same spelling reconciles in place and keeps the tiles); recompute the per-config summaries; set `ownedCorpusFresh = true`.
-  Reply `editAck`, **then `await` the IDB write**.
-
-#### `editAck` (delete)
-A `deleteEntry` replies with the **same `editAck` shape** as `editEntry` — `editId` echoes; `axis`/`counts` carry the refreshed summaries.
-`applyConfigAck` consumes the axis/counts identically.
-(A delete is always structural, so its `replaced` is unused — the delete path re-runs rather than reprojecting.)
-
-**Undo needs no new command.**
-Both delete-undo and edit/create-undo are just another `editEntry` write-set: `deleteFromEdits`'s undo re-adds the record via `sendEditEntry({ upserts: [record], primary })`, and a multi-write gesture's undo ships the **inverse** write-set `applyEditsWriteSet` returned at save time (re-add deleted originals; delete added entries; restore changed values).
+**Undo and delete need no command of their own.**
+A delete is an `editEntry` write-set with only `deletes`, and an undo ships the **inverse** write-set `applyEditsWriteSet` returned at save time (re-add deleted originals; delete added entries; restore changed values).
 Because the corpus **sorts** everywhere it's built or serialized and `getRescoredByNorm` is a map, a re-added record's position in `rawEntries` (a plain `push`) is irrelevant — the post-undo corpus is byte-identical to the pre-edit corpus, including for a multi-variant norm.
 
-#### `mergeDisk` (My Edits inbound disk merge)
-`{ type: 'mergeDisk', requestId, fileText, conflictChoice? }` — **run the My Edits 3-way disk merge on the worker.**
-When a watched My Edits file changes underneath the sync, `disk-sync.js`'s `reconcile()` (main) reads the file and hands its text to the worker, which holds both the My Edits corpus and the 3-way-merge **baseline** (the common ancestor).
-Main keeps the file-handle I/O, the watch loop, and the conflict dialog; the *merge itself* — and ownership of the `sync_worker_<editsKey>` baseline record — lives on the worker.
-`requestId` rides its own request-id lane (independent of the run's `runId`), echoed on the `mergeResult` reply; a client-side timeout resolves `null` so `reconcile()` leaves the file alone rather than wedging the sync loop.
-- `fileText` — the raw text last read from the synced file (the **file side** of the 3-way merge), or whatever `reconcile()` read; the worker `parseWordlist`s it.
-- `conflictChoice` — `'file' | 'device' | undefined`.
-  **Undefined** is the first (phase-1) call: report conflicts, apply nothing.
-  **Defined** is the phase-2 call after main's dialog resolves: re-merge and apply with the choice (`'file'` swaps each conflicting norm to the file side — `if (c.file) resolved.set(c.norm, c.file); else resolved.delete(c.norm)`; `'device'` keeps the device default already in `resolved`).
-- **On receipt (`handleMergeDisk`):** **bump `latestSyncToken` at the top** (the same edit-race harden as `editEntry` — an older in-flight `syncConfig` build then discards via its commit guard rather than overwriting the reconciled corpus with stale data).
-  If there's no resident data (no `ownedBuilt` — true only before the first `syncConfig`), reply a no-op `mergeResult` (`mergedText: null, corpusChanged: false, conflicts: []`) and main leaves the file alone.
-  **Mid-`syncConfig`-gap the merged/scoped corpus may be freed, but `ownedBuilt` is not — so the merge proceeds and rebuilds from it (below) rather than no-opping and dropping a pending divergence (the device-side optimistic edit main has already applied).**
-  Otherwise read the worker-owned baseline (`idbGet('sync_worker_' + editsKey)`, `?? ''` for an absent record), `threeWayMergeEdits(parseWordlist(baseline), parseWordlist(fileText), edits.rawEntries)`, then:
-  - **Phase 1 (`conflicts.length && conflictChoice === undefined`):** reply `mergeResult` with the `conflicts` and **apply nothing** (no corpus mutation, no IDB write).
-    Main raises the dialog and re-posts with the choice.
-    Re-running statelessly in phase 2 is sound because baseline/fileText/corpus are stable while main's modal dialog is open — the worker holds **no** pending merge state between the two calls.
-  - **Phase 2 / no conflicts:** apply `conflictChoice === 'file'` to `resolved` (as above), then `merged = [...resolved.values()]`, `outText = serializeEntries(sortedEntries(merged))`, `corpusChanged = !sameEditsEntries(merged, edits.rawEntries)`.
-    **If `corpusChanged`:** set `edits.rawEntries = merged` and rebuild the owned corpus **WHOLESALE** from `ownedBuilt` (a reconcile may rewrite arbitrarily many norms — a per-norm splice would silently desync; the wholesale rebuild mirrors the `syncConfig` commit body, synchronous off the resident `ownedBuilt`), then persist the corpus (`idbPut('data_' + editsKey, outText)` — exactly what an edit's `persistEditsCorpus` writes).
-    **If unchanged but a gap freed the corpus, `ensureOwnedCorpus()` rebuilds it anyway** — the top-of-handler token bump discarded the in-flight build, so without this the worker would be left corpus-less.
-    **Always** advance + persist the baseline (`idbPut('sync_worker_' + editsKey, { baseline: outText })` — the baseline advances to the synced state every reconcile, conflict or not).
-    **Bump `latestSyncToken` again** after the IDB writes (the second half of the edit-race harden).
-    Reply `mergeResult` with `mergedText: outText, corpusChanged, conflicts: []`, plus `rawEntries`/`axis`/`counts` when `corpusChanged`.
+#### The My Edits store
+`commitEdits(merge)` in the worker is the one path that saves a change to My Edits, whether it came from an edit, another tab, or the synced file.
+It reads `data_<editsKey>`, works out the new list, and writes it, all in one IndexedDB transaction (`idbUpdate`, [`core/idb.js`](../site/src/core/idb.js)).
+Calls queue behind one another.
 
-#### `mergeResult` (My Edits inbound disk merge reply)
-`{ type: 'mergeResult', requestId, mergedText, corpusChanged, conflicts, rawEntries?, axis?, counts? }` — reply to `mergeDisk`.
-`requestId` echoes for matching.
-- `mergedText` — the serialized merged text (`null` on a not-ready no-op, or on a phase-1 conflict report).
-  `reconcile()` writes it to the file via `_ownWrite` when it differs from `fileText`.
-- `corpusChanged` — `true` when the merge changed the corpus (so main calls `applyReconciledSeed(edits, rawEntries)` to seed its resident My Edits copy for the editor/legend — **main does NOT write the `data_` IDB; the worker already did**).
-- `conflicts` — the phase-1 conflict list `[{ norm, device, file }]` (non-empty only on the phase-1 reply); `[]` otherwise.
-  When non-empty, `reconcile()` raises the dialog and re-posts `mergeDisk` with the user's `conflictChoice`.
-- `rawEntries` — the merged My Edits entries (present only when `corpusChanged`), so `applyReconciledSeed` re-seeds main's resident copy.
-  `axis`/`counts` — the refreshed all-sources axis + per-config summaries (present only when `corpusChanged`), same shape/role as the `editAck`'s.
+- **Unsaved writes.**
+  `editEntry` applies its write-set to memory and adds it to `unsavedWrites`; a commit clears it.
+  A failed commit leaves it there, and the next commit or build applies it again, so a failure costs nothing until the tab closes.
+- **Other tabs.**
+  `textHash` on the My Edits source is the hash of the stored text it matches.
+  When the stored text still has that hash, the commit writes the list in memory.
+  When it doesn't, another tab saved in between: the commit applies the unsaved writes to the *stored* list and adopts the result.
+  Both tabs' edits survive, and the later save wins an entry both changed.
+- **Telling the tabs.**
+  A commit that wrote posts `{ editsKey }` on the `grawlix` `BroadcastChannel`, and every other tab's worker runs a commit with nothing to save, which only reads.
+  Main asks for the same read (`pullEdits`) when a tab is shown again, for one that slept through the message.
+- **Text left alone.**
+  A commit with nothing to change writes nothing, so an imported file keeps its own formatting for Download original.
+
+Main writes `data_<editsKey>` only when it replaces the whole list (an import, Clear, a permanent rescore), and then posts `editsReplaced`.
+
+Messages from main, all without a reply of their own:
+- `{ type: 'saveEdits' }` — try the unsaved writes again (the notice's Retry).
+- `{ type: 'pullEdits' }` — read what other tabs stored.
+- `{ type: 'editsReplaced' }` — main stored a whole new list: forget the unsaved writes, which were for the old one, and tell the other tabs.
+
+Messages from the worker:
+- `{ type: 'editsSaved', editIds }` — these edits are stored.
+  Main keeps each edit in `unsavedEdits` until then, and after a crash replays them to the new worker.
+  When the worker is given up on, main saves them itself.
+- `{ type: 'editsSaveFailed' }` — main shows a "Couldn't save" notice with Retry, which stays until a save succeeds.
+- `{ type: 'editsChanged', sourceId, rawEntries, replaced, axis, counts }` — My Edits changed outside this tab, in another tab or the synced file.
+  Main applies its own edits the worker hasn't acked yet on top, adopts the list, and refreshes the result: a reproject when `replaced` is false, else a re-run.
+  `axis`/`counts` are null when a build found the change, since its `selfReady` carries them.
+
+#### `mergeDisk` (My Edits disk merge)
+`{ type: 'mergeDisk', requestId, fileText, baseline, choices }` — **run the My Edits 3-way disk merge on the worker**, as the `merge` step of a My Edits commit.
+Main keeps the file-handle I/O, the watch loop, the conflict dialog, and the baseline.
+- `fileText` — the synced file's text, read for this attempt.
+- `baseline` — the text the file and My Edits last agreed on (`''` on a first attach).
+- `choices` — `{ [conflictId]: 'file' | 'device' }`, every choice the user has made during this reconcile.
+- **On receipt:** `threeWayMergeEdits(baseline, file, current)`.
+  If any conflict has no choice, change nothing and report those conflicts.
+  Otherwise apply the choices and store the result; a changed list also posts `editsChanged`.
+
+#### `mergeResult` (My Edits disk merge reply)
+`{ type: 'mergeResult', requestId, mergedText, conflicts }` **or** `{ type: 'mergeResult', requestId, failed: true }` — reply to `mergeDisk`.
+- `mergedText` — the serialized result, stored in IDB by the time this posts.
+  Main writes it to the file when it differs from `fileText`.
+- `conflicts` — `[{ id, key, norm, display, device, file }]`, those still needing a choice.
+  `id` spells out both values, so a choice can only apply to the pair the user saw: if either side changes behind the dialog, the entry comes back as a new conflict.
+- `failed` — the merge couldn't be stored; main leaves the file and the baseline alone.
 
 There is no separate outbound-flush message.
 A local My Edits edit's debounced push (`disk-sync.js`'s `_flushWrite()`, main) is a `reconcile()` against the file as-is: when the file is unchanged since the baseline the 3-way merge resolves to corpus-wins, so `mergeDisk` writes the corpus out and advances the baseline (the outbound direction); when the file diverged externally it merges rather than clobbering it.
@@ -944,7 +946,7 @@ A fetch or import that also changes the source's config — its first population
 - `sourceId` — the changed wordlist's `dbKey`.
   The worker finds it in `ownedBuilt`; its resident store (columnar `cols` for a regular source, `rawEntries` for My Edits) is the **previous** version the new text is diffed against (the diff carries no old version — the worker already holds it).
 - `text` — the **raw new text** (the bytes main fetched/read), shipped whole as a structured-clone string.
-  Main also **owns the `data_` IDB write** of this text (it preserves the original formatting for Download original) — the worker does **not** write IDB here (unlike `editEntry`, where the worker is the sole writer); it only updates its in-memory corpus.
+  Main also **owns the `data_` IDB write** of this text (it preserves the original formatting for Download original) — the worker does **not** write IDB here (unlike an edit, § *The My Edits store*); it only updates its in-memory corpus.
 - **On receipt (`handleApplyFetched`):** **if a run is live** (`running`), the apply is **deferred** — the whole apply is queued as a `deferredCorpusOps` entry (the run loop drains the queue **before each run and at idle**, so the mutation lands between runs, never under the streaming run whose position-encoded rows it would tear) and an interim `fetchApplied { deferred: true }` is posted immediately so main's `sendApplyFetched` cancels its fallback timeout and awaits the real ack the drained op will post.
   When idle, the apply runs inline.
   **The apply proper (`applyFetchedNow`, SYNCHRONOUS):** bump `latestSyncToken` at the top (edit-race harden — an older in-flight `syncConfig` build reading pre-fetch IDB text discards via its commit guard).
@@ -956,7 +958,7 @@ A fetch or import that also changes the source's config — its first population
   - Otherwise compute the diff via `diffForFetch`, a thin lean-mapping wrapper over the **exported, unit-tested** `diffWordlistEntries` ([`corpus.js`](../site/src/engine/corpus.js)) — one keyed pass (entry identity `mergeKey(norm,display)`) yielding `affectedNorms` (every changed norm **including comment-only changes** — the comment is shown, so the bucket must recompute), the **full** sorted `added`/`deleted`/`rescored` arrays, and counts (= lengths; rescored = SCORE changes only, the dialog's notion).
     `diffWordlistEntries` is the single core: the dialog and the unit test exercise the same function the worker runs.
   - **The ADD+DELETE count exceeds `ADD_DELETE_REBUILD_CAP`** (256) → **`rebuildOwnedFromBuilt(ownedScope)`** — a wholesale merge rebuild off the resident `ownedBuilt` (still cheaper than `syncConfig`: the *other* sources aren't re-read from IDB or re-parsed).
-  - **Else** → **`applyOwnedEdit(source, affectedNorms, swap)`** — the *same* in-place per-norm splice tail `editEntry`/`deleteEntry` use, batched over the affected norms: re-merge each via `computeMergedBucket` over **all** sources, splice `ownedMerged` (and the scoped `ownedCorpus` when scoped to this source), restamp `_i` and purge that corpus's prefix tiles **only when a norm reshaped its variant set** (score-only changes reconcile in place and keep the tiles), set `ownedCorpusFresh = true`, recompute the per-config summaries.
+  - **Else** → **`applyOwnedEdit(source, affectedNorms, swap)`** — the *same* in-place per-norm splice tail `editEntry` uses, batched over the affected norms: re-merge each via `computeMergedBucket` over **all** sources, splice `ownedMerged` (and the scoped `ownedCorpus` when scoped to this source), restamp `_i` and purge that corpus's prefix tiles **only when a norm reshaped its variant set** (score-only changes reconcile in place and keep the tiles), set `ownedCorpusFresh = true`, recompute the per-config summaries.
   - **Refresh-on-consent fork (background structural only).**
     **Before** the splice, if `background` and a **flat** result is displayed in a scope this update affects (`MERGED`, or scoped to `sourceId`), snapshot `ownedCorpus.entries.slice()`.
     After applying, when the change was **structural** (`rebuild`, or `applyOwnedEdit` returned `replaced`), `refreshFork` splits by tier: a **flat** displayed result sets `repatch: true` and binds the snapshot to it (`pinnedCorpus`) — the pin here only bridges the gap until main's `repatch` re-derives it (a `fetchRows` against the shifted positions in that window would silently tear); a **combination-tier** result (grouped/transform, which hold entry-object refs and freeze on their own) sets `stale: true`.
@@ -1040,7 +1042,7 @@ This is how the worker gets its corpus — it never receives the corpus as bulk 
   - **The re-send on config changes (completeness).**
     A config change must always re-sync, or `ownedCorpus` goes stale-but-fresh and the worker enriches rows from stale data — silent corruption of every rendered row.
     Trigger sites: (1) the **completeness hook** — `resyncWorkerConfig()` in `rendering.js`'s render-effect cache branch, firing on every `cacheVersion$` bump (rules/enable/order/bake); (2) **post-IDB-write re-syncs** — `resyncWorkerConfig()` after the `Storage.writeWordlist` in the `ingestFile` My-Edits-combine branch and the non-edits `bakeRescoring` write, reading **fresh** IDB text.
-    A per-entry My Edits edit/delete instead refreshes via the `editEntry`/`deleteEntry` command + `editAck`, and a re-fetch/re-import of a populated source via the `applyFetched` content-diff (above) — both in place, neither bumping `cacheVersion$` nor resyncing (the fetch path falls back to `resyncWorkerConfig` only when the source's config *also* changed — an enable flip or an auto-seeded rule — or the worker has no build for it yet).
+    A per-entry My Edits edit/delete instead refreshes via the `editEntry` command + `editAck`, and a re-fetch/re-import of a populated source via the `applyFetched` content-diff (above) — both in place, neither bumping `cacheVersion$` nor resyncing (the fetch path falls back to `resyncWorkerConfig` only when the source's config *also* changed — an enable flip or an auto-seeded rule — or the worker has no build for it yet).
     A **first population is not a separate fall-back trigger**: the worker handles empty→full via its own rebuild path inside `applyFetched` and reports `wasEmpty` on the ack, so main posts `applyFetched` for it too (unless an enable flip / rule seed makes it config-changed).
     A completeness-hook resync that also does a post-write re-sync fires *prematurely* (before the write lands → stale text), made harmless by supersession (below).
 - **On receipt:** worker stores `selfConfig = data`, captures a fresh **`latestConfigToken`** (supersession key, below), clears `ownedCorpusFresh` synchronously (so a run dispatched in the rebuild gap defers rather than running against the stale corpus), and asynchronously builds the all-sources wordlists from IDB (retained as `ownedBuilt`, built by `buildLatestConfig` from this message's own config).
@@ -1054,7 +1056,7 @@ This is how the worker gets its corpus — it never receives the corpus as bulk 
   A single config change can fire two re-syncs — the premature completeness hook (stale text) and the post-write re-sync (fresh text).
   Each `syncConfig` captures `myConfig = ++latestConfigToken` synchronously at handler start; only the build whose `myConfig` is still the latest commits.
   Because the post-write re-sync is always posted after the premature hook one (FIFO), the committed build always read fresh IDB text.
-  Each build attempt also captures `++latestSyncToken`, which `editEntry`, `deleteEntry`, `mergeDisk`, and `applyFetched` bump too, because an attempt that read pre-change IDB text must not commit.
+  Each build attempt also captures `++latestSyncToken`, which `editEntry`, `mergeDisk`, `applyFetched`, and every My Edits save bump too, because an attempt that read pre-change IDB text must not commit.
   An attempt bails at its first await past either bump, so a burst of `syncConfig`s (a cold boot's publisher fetches) doesn't parse every source once per message.
   When only the sync token moved, the build **retries** against the new data rather than dropping: the edit handler's `ensureOwnedCorpus` rebuilds from the previous `ownedBuilt`, so a dropped build would silently keep the old enabled flags and rules until some later resync (`tests/browser/worker-build-supersede.spec.js`).
 - **Reply correlation (`configId`) — load-bearing.**
@@ -1309,10 +1311,12 @@ Posted for a stack of filters and transforms with at least one active transform;
   Main owns the per-run `_error` *reset* too — the client clears stale marks on every row at dispatch.
 
 #### `selfReady`
-`{ type: 'selfReady', configId, scope, count, built, axis, version, sourceCounts, sourceTotals, rescoreChanges, mergedCount, mergedWidthBound }` — reply to `syncConfig`.
+`{ type: 'selfReady', configId, scope, count, failed, built, axis, version, sourceCounts, sourceTotals, rescoreChanges, mergedCount, mergedWidthBound }` — reply to `syncConfig`.
 - `configId` — echoes the request's `configId` so the bridge resolves each `syncConfig`'s own reply (see `syncConfig` § *Reply correlation*).
 - `scope` — echoes the build's own scope (`scope ?? MERGED_ID`), so the durable `handleSelfReady` keys freshness off the message rather than a per-call closure.
 - `count` — the number of synced sources.
+- `failed` — the build threw, for example on a failed IDB read.
+  For the latest sync, main shows a notice with a Reload action.
 - `built` — `ownedCorpusFresh && ownedScope === (scope ?? MERGED_ID)`, read at settle (the **currently-committed** state, not this build's own outcome).
   It is the **deferred-run drain gate** on the client: `true` ⇒ a usable owned corpus committed for this sync's scope, so a deferred run for that scope can dispatch (no-hang settle paths 1/3); `false` (build failed, or this build was superseded by one for a different scope) ⇒ the client does **not** mark the worker fresh — for a genuinely failed *latest* build it settles the deferred run errored (path 4), for a superseded build it ignores the reply (a newer sync will drain).
 - `axis` — the per-config **all-sources histogram layout** (`{ mode, slots, min, max }`); see `syncConfig`.
@@ -1485,15 +1489,18 @@ An idle worker rolls 🎲 entries ahead of the click ([`design.md`](design.md) �
     The client wires `error` and `messageerror` listeners on the `Worker` at spawn, both → `onWorkerCrash`.
     (Both are catch-alls for a dead worker; neither carries a usable recovery payload.)
   - **Teardown.**
-    `onWorkerCrash` removes the dead worker's listeners, `terminate()`s it, nulls `worker`, **clears `ownedFreshScope`** (so in-flight/incoming runs defer until the respawn's `selfReady`), and increments `crashCount`.
+    `onWorkerCrash` removes the dead worker's listeners, `terminate()`s it, nulls `worker`, **clears `ownedFreshScope`** (so in-flight/incoming runs defer until the respawn's `selfReady`), and increments `crashCount`, which starts over when the last crash was more than `CRASH_WINDOW_MS` ago.
   - **Below `MAX_CRASHES` (respawn path).**
     Capture and clear both `pendingRun` and `deferredRun`, call `syncWorkerConfig(state.sources)` — which respawns the worker (`getWorker()`) and posts `syncConfig` so the fresh worker **rebuilds its owned corpus from IDB** — then re-dispatch the in-flight run **and** re-register the deferred run through the normal `runOnWorker(stack, sort)` path, chaining `.then(resolve)` onto each **original** awaiter.
     Re-dispatching through `runOnWorker` (not a bespoke post) is load-bearing: it keeps supersession intact (a newer run advances `runCounter` and settles this rescue `{aborted:true}`) and re-defers each run via the freshness mirror, so they drain on the respawn's `selfReady`.
+    Every edit not yet reported stored (`unsavedEdits`) is posted again too.
   - **At `MAX_CRASHES` (graceful latch).**
     There's no corpus to rescue onto, so latch `workerUnavailable = true` and resolve both the in-flight `pendingRun` and the `deferredRun` with the **errored shape** `{aborted:false, errored:true, rows:[], atomCount}`.
     `runOnWorker` short-circuits every subsequent run to that errored result on its first lines (also settling any prior deferral), so latched runs **settle gracefully and never hang**.
     The errored/empty result flows through the normal render path to an empty scroller.
-  - **`MAX_CRASHES = 2`** — a hard ceiling on a crash → respawn → recrash loop.
+    Main saves any edits still unstored itself, a notice offers Reload, and a new edit is refused with a toast.
+  - **`MAX_CRASHES = 2` within `CRASH_WINDOW_MS` (5 minutes)** — a hard ceiling on a crash → respawn → recrash loop.
+    Crashes further apart, as in a tab left open for days, don't add up.
   - **State.**
     `pipelineWorkerState()` returns `{ workerUnavailable, crashCount }`.
   - **Test hooks.**
@@ -1521,7 +1528,7 @@ An idle worker rolls 🎲 entries ahead of the click ([`design.md`](design.md) �
 4. **No structural corpus mutation while a run is live.**
    A run captures `ownedCorpus` by reference and its streaming emitter resolves position-encoded `_i` against the **live** corpus, so a splice/reindex (or `setOwnedCorpus` reassignment) mid-run silently shifts every already-produced row's identity — no crash, just plausibly-wrong rows.
    A mutation that does **not** also supersede the run must therefore defer until the run loop is between runs / idle (`applyFetched` → `deferredCorpusOps`).
-   Mutations that *do* supersede — a structural `editEntry`/`deleteEntry` restarts the run, so its splice only tears an already-doomed run — are safe to apply inline; a key-stable edit (`replaced: false`) is safe too because it shifts no `_i`.
+   Mutations that *do* supersede — a structural `editEntry` restarts the run, so its splice only tears an already-doomed run — are safe to apply inline; a key-stable edit (`replaced: false`) is safe too because it shifts no `_i`.
    The idle warm-up is not a run, so mutations apply inline under it; it aborts on the change instead (§ *Idle warm-up*).
 
 ---

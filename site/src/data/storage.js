@@ -3,6 +3,7 @@
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
 import { LS_PREFIX } from '../core/constants.js';
+import { idbGet, idbPut, idbDel, idbClear } from '../core/idb.js';
 
 export function lsSave(key, value) {
   try { localStorage.setItem(LS_PREFIX + key, value); return true; }
@@ -17,15 +18,6 @@ export function lsLoadArray(key) {
 }
 export function lsDel(key)  { localStorage.removeItem(LS_PREFIX + key); }
 
-// IndexedDB for large wordlist data (localStorage has ~5MB limit)
-export const IDB_NAME  = 'grawlix';
-export const IDB_STORE = 'data';
-let _db = null;
-
-// `_db` is reassigned after openDB() resolves; expose a live accessor so the
-// `window._db` test bridge reads the current value instead of a frozen null.
-export function getDb() { return _db; }
-
 export async function resetAllDataAndReload() {
   await Storage.reset();
   location.reload();
@@ -34,15 +26,6 @@ export async function resetAllDataAndReload() {
   // wiped (init() in particular would write a fresh `meta` back to localStorage
   // and leave the SCHEMA_VERSION warning re-armed for the next load).
   await new Promise(() => {});
-}
-
-export function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = e => e.target.result.createObjectStore(IDB_STORE);
-    req.onsuccess = e => { _db = e.target.result; resolve(); };
-    req.onerror   = () => reject(req.error);
-  });
 }
 
 // Ask for durable storage so a best-effort eviction can't silently drop the IDB
@@ -56,40 +39,13 @@ export async function requestPersistentStorage() {
   } catch { /* Storage API blocked/unavailable — best-effort remains the fallback */ }
 }
 
-export function idbPut(key, val) {
-  return new Promise(resolve => {
-    const tx = _db.transaction(IDB_STORE, 'readwrite');
-    tx.objectStore(IDB_STORE).put(val, key);
-    tx.oncomplete = resolve;
-    tx.onerror    = resolve;
-  });
-}
+let _onSettingsSaved = () => {};
+export function configureStorage({ onSettingsSaved }) { _onSettingsSaved = onSettingsSaved; }
 
-export function idbGet(key) {
-  return new Promise(resolve => {
-    const tx  = _db.transaction(IDB_STORE, 'readonly');
-    const req = tx.objectStore(IDB_STORE).get(key);
-    req.onsuccess = () => resolve(req.result ?? null);
-    req.onerror   = () => resolve(null);
-  });
-}
-
-export function idbDel(key) {
-  return new Promise(resolve => {
-    const tx = _db.transaction(IDB_STORE, 'readwrite');
-    tx.objectStore(IDB_STORE).delete(key);
-    tx.oncomplete = resolve;
-    tx.onerror    = resolve;
-  });
-}
-
-export function idbGetAllKeys() {
-  return new Promise(resolve => {
-    const tx  = _db.transaction(IDB_STORE, 'readonly');
-    const req = tx.objectStore(IDB_STORE).getAllKeys();
-    req.onsuccess = () => resolve(req.result ?? []);
-    req.onerror   = () => resolve([]);
-  });
+const unsavedSettings = new Set();
+function saveSetting(key, value) {
+  if (lsSave(key, value)) unsavedSettings.delete(key); else unsavedSettings.add(key);
+  _onSettingsSaved(!unsavedSettings.size);
 }
 
 export const Storage = {
@@ -103,7 +59,7 @@ export const Storage = {
     try { return JSON.parse(raw); }
     catch { return null; }
   },
-  writeMeta(sources) { lsSave('meta', JSON.stringify(sources)); },
+  writeMeta(sources) { saveSetting('meta', JSON.stringify(sources)); },
 
   readScoring() {
     const raw = lsLoad('scoring');
@@ -112,7 +68,7 @@ export const Storage = {
     catch { return null; }
   },
   writeScoring(scoring, dirty) {
-    lsSave('scoring', JSON.stringify(scoring));
+    saveSetting('scoring', JSON.stringify(scoring));
     lsSave('scoringDirty', dirty ? '1' : '0');
   },
 
@@ -120,20 +76,16 @@ export const Storage = {
     try { return JSON.parse(lsLoad('mergedSettings')) || {}; }
     catch { return {}; }
   },
-  writeMergedSettings(s) { lsSave('mergedSettings', JSON.stringify(s)); },
+  writeMergedSettings(s) { saveSetting('mergedSettings', JSON.stringify(s)); },
 
   async readWordlist(wordlist) { return idbGet('data_' + wordlist.dbKey); },
   async writeWordlist(wordlist, text) { await idbPut('data_' + wordlist.dbKey, text); },
   async deleteWordlist(wordlist) { await idbDel('data_' + wordlist.dbKey); await idbDel('cols_' + wordlist.dbKey); },
 
   async reset() {
+    // Emptied, not deleted: a delete waits for every other connection to close, and the
+    // worker's never does.
+    await idbClear();
     Object.keys(localStorage).filter(k => k.startsWith(LS_PREFIX)).forEach(k => localStorage.removeItem(k));
-    if (_db) { _db.close(); _db = null; }
-    await new Promise(resolve => {
-      const req = indexedDB.deleteDatabase(IDB_NAME);
-      req.onsuccess = resolve;
-      req.onerror   = resolve;
-      req.onblocked = resolve;
-    });
   },
 };

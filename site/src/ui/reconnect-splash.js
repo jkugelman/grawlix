@@ -14,8 +14,8 @@ async function regrantSyncTarget(key) {
   const t = syncTargets.get(key);
   if (!t) return false;
   if (await Disk.requestPermission(t.handle, 'readwrite') && await Disk.lastModified(t.handle) !== null) {
-    await activateSyncTarget(key);
     SyncStatus.set(key, 'synced');
+    await activateSyncTarget(key);
     return true;
   }
   return repickSyncTarget(key);
@@ -31,10 +31,10 @@ async function repickSyncTarget(key) {
     handle = await Disk.pickNew(syncFilename(key) || rescoredFilename(listForSyncKey(key)));
   }
   if (!handle) return false;
-  syncTargets.set(key, isEdits ? { handle, baseline: '' } : { handle });
+  syncTargets.set(key, { handle });
   await persistSyncTarget(key);
-  await activateSyncTarget(key);
   SyncStatus.set(key, 'synced');
+  await activateSyncTarget(key);
   return true;
 }
 

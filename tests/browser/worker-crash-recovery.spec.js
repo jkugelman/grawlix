@@ -5,11 +5,6 @@ import { stubPublisherFetches, gotoApp } from './helpers.js';
 // the client respawns the worker, has it rebuild its owned corpus from IDB, and
 // re-dispatches the in-flight run. After MAX_CRASHES it latches workerUnavailable
 // and resolves every run with a graceful errored/empty result — never a hang.
-//
-// The oracle dynamically imports the live client singleton, which exists only in
-// the unbundled tree → site/ only.
-test.skip(!!process.env.GRAWLIX_SITE_DIR && process.env.GRAWLIX_SITE_DIR !== 'site',
-  'imports unbundled /src modules; runs against site/ only');
 
 test.beforeEach(async ({ page }) => {
   await stubPublisherFetches(page);
@@ -26,29 +21,11 @@ async function seedTwoWordlists(page) {
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
 }
 
-// Runs a stack on the worker and returns its survivor norms — the only corpus
-// source post-flip (no main-thread executePipeline to diff against).
-async function workerNorms(page, stack) {
-  return page.evaluate(async (s) => {
-    const { makeToolRow } = await import('/src/engine/tools.js');
-    const { runOnWorker } = await import('/src/ui/pipeline-worker.js');
-    const { fetchWorkerAllRows, fetchWorkerAllTransformRows, lastCompletedRunId } = await import('/src/ui/pipeline-worker.js');
-    const rows = s.map(r => makeToolRow(r.tool, r.params || {}, false));
-    const result = await runOnWorker(rows);
-    if (result.aborted || result.errored) return { aborted: !!result.aborted, errored: !!result.errored, norms: [] };
-    let norms;
-    if (result.flat) {
-      const reply = await fetchWorkerAllRows(lastCompletedRunId());
-      norms = reply ? reply.rows.map(r => r.norm) : [];
-    } else if (result.transform) {
-      const reply = await fetchWorkerAllTransformRows(lastCompletedRunId());
-      norms = reply ? reply.rows.map(c => c.atoms[0].wlEntry.norm) : [];
-    } else {
-      norms = result.rows.map(r => r.atoms[0].wlEntry.norm);
-    }
-    return { aborted: false, errored: false, norms: norms.sort() };
-  }, stack);
-}
+const workerNorms = (page, stack) => page.evaluate(async s => {
+  const outcome = await window.__grawlixTest.runStackOnWorker(s);
+  outcome.norms.sort();
+  return outcome;
+}, stack);
 
 test('a single mid-flight crash respawns and re-dispatches, recovering the run', async ({ page }) => {
   await gotoApp(page);
@@ -61,23 +38,11 @@ test('a single mid-flight crash respawns and re-dispatches, recovering the run',
   // Crash mid-flight: the run must settle via respawn + re-dispatch, not hang.
   const outcome = await page.evaluate(async () => {
     const T = window.__grawlixTest;
-    const { makeToolRow } = await import('/src/engine/tools.js');
-    const { runOnWorker, fetchWorkerAllRows, lastCompletedRunId } = await import('/src/ui/pipeline-worker.js');
-    const rows = [makeToolRow('search', { pattern: '*A*' }, false)];
-    const runPromise = runOnWorker(rows);
+    const run = T.runStackOnWorker([{ tool: 'search', params: { pattern: '*A*' } }]);
     T.forceWorkerCrashForTest();   // crash before the worker replies
-    const result = await runPromise;   // must settle via respawn, not hang
+    const result = await run;      // must settle via respawn, not hang
     await T.pipelineIdle();
-    let norms = [];
-    if (!result.aborted && !result.errored) {
-      if (result.flat) {
-        const reply = await fetchWorkerAllRows(lastCompletedRunId());
-        norms = reply ? reply.rows.map(r => r.norm) : [];
-      } else {
-        norms = result.rows.map(r => r.atoms[0].wlEntry.norm);
-      }
-    }
-    return { aborted: !!result.aborted, errored: !!result.errored, norms: norms.sort(), state: T.pipelineWorkerState() };
+    return { ...result, norms: result.norms.sort(), state: T.pipelineWorkerState() };
   });
 
   expect(outcome.aborted).toBe(false);
@@ -98,9 +63,7 @@ test('a subsequent run on the respawned worker produces the correct result', asy
 
   // Crash mid-flight to force one respawn.
   await page.evaluate(async () => {
-    const { makeToolRow } = await import('/src/engine/tools.js');
-    const { runOnWorker } = await import('/src/ui/pipeline-worker.js');
-    const p = runOnWorker([makeToolRow('search', { pattern: '*A*' }, false)]);
+    const p = window.__grawlixTest.runStackOnWorker([{ tool: 'search', params: { pattern: '*A*' } }]);
     window.__grawlixTest.forceWorkerCrashForTest();
     await p;
     await window.__grawlixTest.pipelineIdle();
@@ -130,14 +93,8 @@ test('MAX_CRASHES latches workerUnavailable and runs resolve gracefully errored'
     .toMatchObject({ crashCount: 2, workerUnavailable: true });
 
   // A run after the latch resolves errored/empty — settles, does not hang.
-  const result = await page.evaluate(async () => {
-    const { makeToolRow } = await import('/src/engine/tools.js');
-    const { runOnWorker } = await import('/src/ui/pipeline-worker.js');
-    return await runOnWorker([makeToolRow('search', { pattern: '*A*' }, false)]);
-  });
-  expect(result.aborted).toBe(false);
-  expect(result.errored).toBe(true);
-  expect(result.rows).toEqual([]);
+  expect(await workerNorms(page, [{ tool: 'search', params: { pattern: '*A*' } }]))
+    .toEqual({ aborted: false, errored: true, norms: [] });
 
   // The full UI render path also settles (pipelineIdle resolves) and shows an
   // empty scroller rather than freezing.
@@ -145,4 +102,34 @@ test('MAX_CRASHES latches workerUnavailable and runs resolve gracefully errored'
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
   const rowCount = await page.evaluate(() => document.querySelectorAll('#vs-host .entry-row:not(.skeleton)').length);
   expect(rowCount).toBe(0);
+});
+
+test('giving up shows a Reload notice, refuses a new edit out loud, and Reload recovers', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => {
+    window.__grawlixTest.forceWorkerCrashForTest();
+    window.__grawlixTest.forceWorkerCrashForTest();
+  });
+  await expect(page.locator('.notice')).toContainText('Grawlix stopped working');
+
+  await page.evaluate(() => { window.__grawlixTest.saveMyEdit('BRAVO', 'BRAVO', 80); });
+  await expect(page.locator('#toast-container')).toContainText('Couldn’t save that edit');
+
+  await Promise.all([page.waitForEvent('load'), page.locator('.notice .toast-action').click()]);
+  await page.evaluate(() => window.__grawlixTest.whenReady());
+  expect(await page.evaluate(() => window.__grawlixTest.pipelineWorkerState().workerUnavailable)).toBe(false);
+  await expect(page.locator('.notice')).toHaveCount(0);
+});
+
+test('two crashes far apart do not give up on the worker', async ({ page }) => {
+  await gotoApp(page);
+  await seedTwoWordlists(page);
+  await page.evaluate(() => {
+    window.__grawlixTest.forceWorkerCrashForTest();
+    const now = Date.now;
+    Date.now = () => now() + 60 * 60 * 1000;
+    window.__grawlixTest.forceWorkerCrashForTest();
+  });
+  const got = await workerNorms(page, [{ tool: 'search', params: { pattern: 'CHAIR' } }]);
+  expect(got).toEqual({ aborted: false, errored: false, norms: ['chair'] });
 });
