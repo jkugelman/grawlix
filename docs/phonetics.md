@@ -26,6 +26,12 @@ An entry written without spaces has lost its apostrophes too, so when the segmen
 
 `N` is listed in the supplement as both the letter and "'n", since `HOT N COLD` and `GUNS N' ROSES` don't write it the way CMU does.
 
+**A word with a digit in it has no pronunciation.**
+CMU has no numerals, and dropping the digits reads `BUCK22` as "buck" and `1ST` as "street".
+Reading them aloud would take rules for each way they're said (`H2O`, `5TH`, `B52S`), so `H2O` doesn't rhyme with `SNOW`.
+
+**`&` is the word `AND`**, with or without spaces around it: `Q&A` ends in "ay".
+
 **`THE` is "thee" only before a vowel sound.**
 `THE APPLE` and `THE HOUR` can be read either way; `THE RACE` and `THE UNIVERSITY` are only "thuh".
 At the end of an entry, or before a word that can't be read, both readings stay.
@@ -84,6 +90,10 @@ Stress is stripped from the suffix so a secondary anchor still meets a primary o
 Loose and Strict look up only the last word.
 An entry whose last word is the target's last word is excluded, so a word never rhymes with itself or with a phrase ending in it (AGATHA and AUNT AGATHA).
 
+**Weak forms rhyme, abbreviations don't stand for their words.**
+`GET` said "git" can rhyme with `SIT`, so Rhymes keeps the weak forms the other sound tools drop (§ *Phone search and letter–sound alignment*).
+It drops expansions as they do: `IN` isn't "inch", a rhyme for `PINCH`, and `TV` isn't "television".
+
 **Unspaced entries are spaced out first.**
 An unspaced entry CMU doesn't know whole is read through the segmenter's `guess`, which forces a compound split where the corpus would call the entry one word (`RICKROLL` → `RICK ROLL`; [`segmenter.md`](segmenter.md) § *The compound reading*).
 Measured on XWI, Spread the Wordlist, and Broda, this takes the share of entries that can rhyme from 13–22% to 75–80%.
@@ -134,7 +144,7 @@ Entries are read as Rhymes reads them, unspaced ones through the spacing table a
 **Every word must be readable.**
 As in Whole rhyme, one word neither dictionary knows leaves the entry with no key.
 An entry gets one key per reading, the product of its words' pronunciations capped at 16, so LIVES sits in both the AY and the IH group.
-Unlike Whole rhyme, only citation pronunciations count (§ *Phone search and letter–sound alignment*): CMU's weak AND (AH N D) would file every *X and Y* entry under a second key.
+Unlike in Rhymes, only citation pronunciations count (§ *Phone search and letter–sound alignment*): CMU's weak AND (AH N D) would file every *X and Y* entry under a second key.
 THE is "thee" only before a vowel sound, as everywhere (`settleThe`).
 
 **Assonance keys every vowel and its stress.**
@@ -205,7 +215,7 @@ Each fold is written into the set in both directions, so a sound on either side 
 - **A secondary "ah" or "uh"** (AA2, AE2, AH2) becomes `[AA AE AH AO AX]`: CMU writes ACHOO's first vowel AA2, so without it ACHOO can't find MASSACHUSETTS (AH0) or STATUE (AE1).
   It stops there: an unstressed vowel widened the same way has TUBA find TOO BAD, and a secondary I has INSULT find CONSULT.
 - **The flap:** a T or D between a vowel (or R) and an unstressed vowel in the word becomes `[D T]`, so PUTTING finds TOFU PUDDING, but not before a syllabic N, so BURDEN doesn't find BURTON.
-- **AY and AW before R:** CMU writes TIRE AY ER but SPIRE AY R, so a word with either gets both as alternatives.
+- **AY and AW before R:** CMU writes TIRE AY ER but SPIRE AY R, so after AY or AW either one becomes `[ER R]`, and what's left of TIRE without its T finds IRE.
 - **-ing:** a query ending in an unstressed IY gets an alternative ending `IH (NG)`, so `tabby` finds STABBING and `lackey` finds BLACK INK, since many speakers say the IH of -ing and ink as IY before NG.
   Elsewhere IH is short, so MONEY doesn't find FEMINIST.
 - **YOU** runs into the consonant before it across a word break: T, D, S and Z become CH, JH, SH and ZH, and CH, JH, SH and ZH absorb the Y. A query gets the joined reading as an alternative, and an entry is read both ways, so ACHOO finds CATCH YOU LATER and ISSUE finds KISS YOU.
@@ -237,7 +247,7 @@ It applies to an alternative typed as words alone; sounds name no word to hide, 
 A word neither CMU nor the supplement knows is first tried as an inflection: morphology's `candidates` strips an *-s*, *-es*, *-ies*, *-ed*, *-ied* or *-ing*, and the longest stem CMU knows is read with the ending's sound after it.
 The ending's sound depends on the stem's last sound: *-s* is IH Z after a hissing sound, S after a voiceless one, and Z otherwise; *-ed* is IH D after T or D, T after a voiceless sound, and D otherwise.
 So FROGGED, ASTROTURFS and BAMBOOZLING read, and DIMED is read from DIME, not DIM.
-Only Phone search reads inflections this way.
+Rhymes, Assonance and Consonance read no inflections.
 A word neither dictionary knows that the rescore rules would call an initialism (`wordKinds`, so all-caps NCAA, MVPs, or IV but not II) is read letter by letter, with a plural *s* as its ending: ENVY finds NV.
 That comes after CMU, so NASA keeps its word reading, and before the segmenter, which would split NCAA into something else.
 It relies on the parser keeping only meaningful capitals (`detectCase`, [`wordlists.md`](wordlists.md) § *Rich wordlists*), so an all-caps wordlist's entries aren't spelled out.
@@ -293,7 +303,8 @@ Alignments are computed only for matching entries and are cached per word and pr
 The prices trade off against each other, so a tweak usually fixes some words and breaks others.
 [`scripts/phone-align-diff.js`](../scripts/phone-align-diff.js) aligns every CMU word with the working tree and with a git ref, and lists the words whose alignment changed; run it before committing a change.
 Highlights that have been checked by hand are rows in [`tests/unit/tools/phone_search.cases.js`](../tests/unit/tools/phone_search.cases.js), run offline against the real CMU lines in `tests/unit/fixtures/cmu-cases.dict`.
-After adding a row with new words, refresh that file with `node scripts/phone-cases-dict.js`.
+[`sound.cases.js`](../tests/unit/tools/sound.cases.js) does the same for what each sound tool finds and doesn't, with the supplement layered over.
+After adding a row with new words to either, refresh that file with `node scripts/phone-cases-dict.js`.
 
 ## Stress shift
 
@@ -397,7 +408,8 @@ A new word must be a single word: when every spelling in the merged list has a s
 CMU knows DOI, so without this A BOY AND HIS DOG would become A DO I AND HIS BOG.
 No list of common words is consulted, since wordlists are full of fresh words and names; the cost is that BACKUP is missed when every list has only "back up".
 The letter–sound alignment decides which letters are the opening (QU of QUICK, KN of KNIGHT).
-Single letters and unstressed words (THE, OF) never trade, nor do identical openings.
+Each word is read as the entry writes it, so WE'LL is never WELL.
+Single letters and unstressed words (THE, OF, WE'LL) never trade, nor do identical openings.
 
 **Both sides of a pair are tried.**
 Runs stay within a word, so a trade can work from one side only: TREE POSE trades its TR into PETE ROSE, but PETE ROSE's T and R sit in different words.

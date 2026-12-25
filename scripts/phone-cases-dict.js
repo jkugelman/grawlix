@@ -1,5 +1,5 @@
 // Refreshes tests/unit/fixtures/cmu-cases.dict: the real CMU lines for every word
-// in the Phone search highlight cases, so the test runs offline.
+// in the sound tools' case files, so their tests run offline.
 //
 //   node scripts/phone-cases-dict.js
 //
@@ -9,7 +9,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CMU_DICT_URL } from '../site/src/engine/phonetics.js';
-import { CASES } from '../tests/unit/tools/phone_search.cases.js';
+import { CASES as HIGHLIGHTS } from '../tests/unit/tools/phone_search.cases.js';
+import { CASES as SOUNDS } from '../tests/unit/tools/sound.cases.js';
 
 const cmuPath = join(tmpdir(), 'grawlix-cmudict.dict');
 if (!existsSync(cmuPath)) {
@@ -20,9 +21,11 @@ if (!existsSync(cmuPath)) {
 
 const key = w => w.toLowerCase().replace(/[^a-z]/g, '');
 const words = new Set();
-for (const [query, entry] of CASES) {
-  for (const w of `${query} ${entry}`.split(/[\s-]+/)) if (key(w)) words.add(key(w));
-}
+const texts = [
+  ...HIGHLIGHTS.flatMap(([query, entry]) => [query, entry]),
+  ...SOUNDS.flatMap(({ typed, finds, misses }) => [typed, ...finds, ...misses]),
+];
+for (const text of texts) for (const w of text.split(/[\s&-]+/)) if (key(w)) words.add(key(w));
 const lines = readFileSync(cmuPath, 'utf8').split('\n')
   .filter(line => words.has(key(line.split(' ')[0].replace(/\(\d+\)$/, ''))));
 const found = new Set(lines.map(line => key(line.split(' ')[0].replace(/\(\d+\)$/, ''))));

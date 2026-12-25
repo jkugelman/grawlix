@@ -106,11 +106,15 @@ export function setCmuDict(map, supplement = {}) {
   cmuSupplement.set(toMap(supplement));
 }
 
-const cmuSpelling = word => word.normalize('NFC').toUpperCase().replace(/’/g, "'").replace(/[^\p{L}'`]/gu, '');
+// A word with a digit in it has no spelling to look up: CMU has no numerals, and dropping
+// the digits reads H2O as "ho" and BUCK22 as "buck".
+const cmuSpelling = word => (/\p{N}/u.test(word) ? ''
+  : word.normalize('NFC').toUpperCase().replace(/’/g, "'").replace(/[^\p{L}'`]/gu, ''));
 const lettersOf = spelled => stripAccents(spelled).replace(/[^A-Z]/g, '');
 const cmuKey = word => lettersOf(cmuSpelling(word));
 
-const lastWord = text => splitWords(text).at(-1) ?? '';
+const spokenWords = text => splitWords(text.replaceAll('&', ' and '));
+const lastWord = text => spokenWords(text).at(-1) ?? '';
 
 // The cot–caught merger, deliberate: CMU records the AO/AA split arbitrarily —
 // CAUGHT both ways, GONE only AO, DON only AA, ON both — so honoring it tears one
@@ -158,7 +162,7 @@ export function rhymingPart(pron, mode = 'loose') {
 export function rhymingPartsOf(text, mode = 'loose') {
   if (!hasCmuDict()) return [];
   if (mode === 'whole') return wholeEntryParts(text);
-  const prons = pronsOf(lastWord(text));
+  const prons = rhymePronsOf(lastWord(text));
   if (!prons) return [];
   const parts = new Set();
   for (const pron of prons) parts.add(rhymingPart(pron, mode));
@@ -286,8 +290,8 @@ export function wholeEntryReadings(text) {
   const out = new Map();
   if (!hasCmuDict()) return out;
   const words = [];
-  for (const word of splitWords(text)) {
-    const prons = pronsOf(word);
+  for (const word of spokenWords(text)) {
+    const prons = rhymePronsOf(word);
     if (!prons) return out;
     words.push({ letters: cmuKey(word).toLowerCase(), sounds: prons.map(pron => ({ pron, phones: pron.split(' ') })) });
   }
@@ -336,12 +340,12 @@ function vowelSkeletonOf(pron, mode, unstressed = false) {
 // stresses them all: without this, WHERE YOU AT meets SARUMAN and HAPPY meets
 // AT EASE. A word on its own keeps CMU's stress. A contraction is written with its
 // apostrophe where the bare letters are another word: ILL and WELL stay stressed.
-export const UNSTRESSED_IN_PHRASE = new Set(`a an the of and or nor but to for from in on at by with as
+const UNSTRESSED_IN_PHRASE = new Set(`a an the of and or nor but to for from in on at by with as
 is are was were am be been it its i you he she we they me him her us them my your his our their do does did
 has have had can could would should will shall may might must im ive i'll i'd youre youve youll youd hes he'll
 hed shes she'll she'd we'll weve we'd theyre theyve theyll theyd 'em`.split(/\s+/));
 
-const isUnstressedInPhrase = word => {
+export const isUnstressedInPhrase = word => {
   const spelled = stripAccents(cmuSpelling(word)).toLowerCase();
   return UNSTRESSED_IN_PHRASE.has(spelled) || UNSTRESSED_IN_PHRASE.has(spelled.replaceAll("'", ''));
 };
@@ -374,13 +378,13 @@ const skeletonsOf = wordLookup(skeletonsOfProns(false));
 const unstressedSkeletonsOf = wordLookup(skeletonsOfProns(true));
 
 // A backtick spelling is two words (pronsOf), and only one may go unstressed: I'LL, not ILL.
-const spellingsOf = word => (word.includes('`') ? [word.replaceAll('`', "'"), word.replaceAll('`', '')] : [word]);
+export const spellingsOf = word => (word.includes('`') ? [word.replaceAll('`', "'"), word.replaceAll('`', '')] : [word]);
 
 // An empty skeleton is no key, or a typed OH would find every all-vowel entry
 // while All mode, whose bucketize drops an empty key, shows no such group.
 export function soundSkeletonsOf(text, kind, mode = 'loose') {
   if (!hasCmuDict()) return [];
-  const split = splitWords(text);
+  const split = spokenWords(text);
   const words = [];
   for (const word of split) {
     const sounds = spellingsOf(word).flatMap(spelled =>
@@ -468,6 +472,8 @@ const WEAK_FORMS = {
   JUST: ['JH IH S T'], DOES: ['D IH Z'], GOOD: ['G IH D'], YEARS: ['Y ER Z'], YOURS: ['Y ER Z'],
 };
 
+const isWeakForm = (key, pron) => !!WEAK_FORMS[key]?.includes(pron.replace(/\d/g, ''));
+
 // Longer than its letters by two sounds or more, "company" for CO. A short word gets no
 // leeway: IN is listed as "inch". Any other reading the letters don't suggest is a real
 // one, like JALAPENO's.
@@ -478,8 +484,7 @@ const couldExpand = (word, phones) => word.length <= 3 || phones.length > word.l
 // as long as something is left.
 function citationProns(key, prons) {
   if (prons.length < 2) return prons;
-  const weak = WEAK_FORMS[key];
-  let kept = weak ? prons.filter(pron => !weak.includes(pron.replace(/\d/g, ''))) : prons;
+  let kept = prons.filter(pron => !isWeakForm(key, pron));
   if (!kept.length) kept = prons;
   if (kept.length > 1) {
     const word = key.toLowerCase();
@@ -490,6 +495,14 @@ function citationProns(key, prons) {
     if (said.length) kept = said;
   }
   return kept;
+}
+
+// Citation pronunciations and weak forms: a phrase can rhyme on GET said "git".
+function rhymePronsOf(word) {
+  const prons = pronsOf(word);
+  if (!prons || prons.length < 2) return prons;
+  const key = cmuKey(word), cited = citationProns(key, prons);
+  return prons.filter(pron => cited.includes(pron) || isWeakForm(key, pron));
 }
 
 // THE is "thee" only before a vowel sound: THE APPLE and THE HOUR, not THE RACE or THE
