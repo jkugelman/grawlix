@@ -352,7 +352,7 @@ The affix path is contained in `umiaq.js` and transparent to the executor and th
 
 **A memory ceiling, not a UX cap.**
 The retained-tuple limit exists so the worker can keep every streamed tuple for the scroller to window the whole run — it is not a deliberate results cutoff.
-It is **device-split**: `UMIAQ_CAP_MOBILE` (~100k) and `UMIAQ_CAP_DESKTOP` (~500k).
+It is **device-split**: `TUPLE_CAP_MOBILE` (~100k) and `TUPLE_CAP_DESKTOP` (~500k).
 The cap is sized off the **eager** worst case — a measured ~0.9 KB per 4-lane tuple, so ~500k would be ~425 MB, exactly the jump that tips iOS's jetsam budget into a reload, hence the split.
 The **common** tuple retains far less than that: its result is **index-packed** ([`pipeline.md`](pipeline.md) § *Streaming results* / [`worker-protocol.md`](worker-protocol.md)), a lane kept as a corpus index rather than a materialized atom object graph, so ~500k packs to tens of MB and the ceiling only ever binds a *non-packable* tuple (a downstream highlighting filter or an upstream transform, which keeps the eager per-tuple cost).
 `main` picks the value from `isMobile()` and injects it into the worker via `configureUmiaq` (a `configTools` message sent on every worker spawn, FIFO-before the first run); the engine tool **defaults to the conservative mobile cap** so a worker that never hears the message — or the window before it arrives — under-retains rather than over-retaining, because the worker can't detect mobile itself (no `window.matchMedia`).

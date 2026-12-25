@@ -1,6 +1,6 @@
 # Phonetics (planned)
 
-Planned sound-based tools and the engine work they need: an eSpeak NG fallback for words the CMU Pronouncing Dictionary lacks, and tools built on it (spoonerisms, a slant-rhyme tier, homophone groups, phonetic substitution, and more).
+Planned sound-based tools and the engine work they need: an eSpeak NG fallback for words the CMU Pronouncing Dictionary lacks, and tools built on it (a slant-rhyme tier, homophone groups, meter filters, and more).
 The tool catalog lives in [`../tools.md`](../tools.md); this doc owns the *how*.
 
 What has shipped is recorded elsewhere: Rhymes, Assonance and Consonance, Phone search, Stress shift, Spoonerisms, and the CMU core they share are in [`phonetics.md`](../phonetics.md) § *Pronunciations*, § *Rhymes*, § *Assonance and Consonance*, § *Phone search and letter–sound alignment*, § *Stress shift*, and § *Spoonerisms*; the segmenter that reads unspaced entries for them is in [`segmenter.md`](../segmenter.md).
@@ -8,7 +8,7 @@ What has shipped is recorded elsewhere: Rhymes, Assonance and Consonance, Phone 
 > **Status: planned.**
 > The CMU-side syllabifier and schwa set ship ([`phonetics.md`](../phonetics.md) § *Rhymes*); nothing that needs eSpeak exists.
 > The rest is a plan to vet, ideally with an independent review pass, before any code.
-> The eSpeak capabilities, performance numbers, and spoonerism algorithm were validated empirically against eSpeak NG 1.50 (Ubuntu's `espeak-ng`); newer upstream releases improve letter-to-sound accuracy and speed. eSpeak was evaluated and is undecided; its costs are in the runtime and licensing sections below.
+> The eSpeak capabilities and performance numbers were validated empirically against eSpeak NG 1.50 (Ubuntu's `espeak-ng`); newer upstream releases improve letter-to-sound accuracy and speed. eSpeak was evaluated and is undecided; its costs are in the runtime and licensing sections below.
 
 ---
 
@@ -29,7 +29,7 @@ This is the **biggest practical win** — a crossword wordlist is wall-to-wall e
 Segmenting unspaced entries ([`segmenter.md`](../segmenter.md)) already recovers the *phrasal* half of that gap, since a run-together phrase is made of words CMU does know; what's left for eSpeak is the genuinely unknown single word, which no amount of spacing reaches.
 
 **Syllable boundaries** become derivable.
-Neither CMU nor eSpeak marks them, but eSpeak's clean phoneme stream plus stress marks let a syllabifier compute them (see [Spoonerisms](#spoonerisms)).
+Neither CMU nor eSpeak marks them, but eSpeak's clean phoneme stream plus stress marks let a syllabifier compute them.
 IPA output also exposes phonetic *features* (voicing, place, manner) more naturally than ARPABET — the raw material for a slant-rhyme consonant-similarity model.
 
 **Hybrid, not replacement.**
@@ -101,9 +101,9 @@ The planned tools converge on the same machinery, so they should share one phone
 
 - **A phonemizer** — CMU lookup with an eSpeak generative fallback, behind the injection seam described under Licensing.
 - **A syllabifier** — splits a phoneme stream into onset / nucleus / coda syllables via the Maximal Onset Principle.
-  The ARPABET one ships for whole-entry rhyme (`syllabify`, [`phonetics.md`](../phonetics.md) § *Rhymes*); spoonerisms and syllable-count or meter tools need it extended to IPA.
+  The ARPABET one ships for whole-entry rhyme (`syllabify`, [`phonetics.md`](../phonetics.md) § *Rhymes*); syllable-count and meter tools need it extended to IPA.
 - **Schwa-equivalence** — collapse unstressed reduced vowels to one class so weak syllables match by ear rather than by exact symbol.
-  The ARPABET set ships for whole-entry rhyme ([`phonetics.md`](../phonetics.md) § *Rhymes*, which also records why the set must stay restricted); slant rhyme and spoonerisms want the IPA equivalent {ə ɪ ᵻ ɐ}.
+  The ARPABET set ships for whole-entry rhyme ([`phonetics.md`](../phonetics.md) § *Rhymes*, which also records why the set must stay restricted); slant rhyme wants the IPA equivalent {ə ɪ ᵻ ɐ}.
 - **A Strict/Loose knob** — schwa-equivalence and slant matching are looseness dials, surfaced the way the shipped Rhymes Match slider already is.
   Looseness finds more (and ships more noise); it should be a control, not a hidden default.
 
@@ -127,46 +127,6 @@ This generalizes to **rhyme-quality tiers**: perfect → near/slant → assonanc
 The core design question is whether to *surface* slant matches as a weaker, ranked/labeled tier rather than mixing them in flat — a forced rhyme should be **flagged, not hidden**.
 (Assonance, vowels-only matching like CAT ~ CAB, is a *looser* stop than slant, not the same thing.)
 
-### Spoonerisms
-
-Spoonerize arbitrary input — one word or many — by swapping the **onsets** (leading consonants) of *any two syllables*, start-of-word or mid-word.
-Word boundaries are not preserved: one word can become several, or several collapse into one.
-
-**Algorithm — four stages:**
-
-1. **Phonemize** each word (CMU with eSpeak fallback).
-2. **Syllabify** via the Maximal Onset Principle: every vowel is a nucleus; the consonants between two vowels split so the longest *legal* English onset cluster attaches to the *following* syllable.
-   Boundaries come from the phoneme stream plus a legal-onset table — eSpeak need not mark syllables.
-3. **Swap the onsets** of two syllables in the stream.
-4. **Recover words** by segmenting the swapped phoneme stream against the phonemized wordlist (dynamic programming), which lets boundaries land wherever the new sounds allow.
-   Matching on *sound* means homophones resolve for free.
-
-The algorithm produces, for example:
-
-| input | onset swap | reads as |
-|---|---|---|
-| butterfly | b ↔ fl | flutter·by |
-| mad bunny | m ↔ b | bad money |
-| lighthouse | l ↔ h | height louse |
-| jelly beans | dʒ ↔ b | belly genes |
-| blue bird | bl ↔ b | boo blurred |
-| greek gift | ɡɹ ↔ ɡ | geek grift |
-| no service | n ↔ s | so nervous |
-
-**Design requirements this surfaces:**
-
-1. **Phoneme-inventory completeness** — the silent-failure prerequisite from the shared core.
-   The engine is wordlist-independent and correct, but a missing vowel symbol turns a word into an un-swappable onset blob with no error.
-2. **The readout is bounded by the wordlist.**
-   Stage 4 can only return words the wordlist contains; a constructor's wordlist — rich in slang, proper nouns, and phrases — is exactly the lexicon that makes these resolve (a plain spelling dictionary lacks "grift", capitalizes "Greek", and so on).
-   Two segmentation modes follow: **strict** (the whole stream must cover into known words — best for "show me only valid spoonerisms") and **best-effort** (resolved words plus the unresolved tail shown as IPA — useful when mining, since it flags "there's a spoonerism here if a word sounded like X").
-3. **Schwa-equivalence** — from the shared core.
-   A swap can inherit one reduced vowel where the target word has another (service's /vɪs/ vs nervous's /vəs/); collapsing unstressed {ə ɪ ᵻ ɐ} for matching recovers the pair, the same mechanism whole-entry rhyme uses and slant rhyme wants, on the same Strict/Loose dial.
-
-**Two modes.** (a) Spoonerize a *query* and look the results up; (b) **mine** the wordlist for entry-pairs whose onset-swap yields two *other* valid entries.
-Both are the same syllabify-and-swap engine over the phonemized, cached wordlist.
-Entry-to-entry spoonerisms, one entry trading into another, ship as the Spoonerisms tool on CMU readings ([`../phonetics.md`](../phonetics.md) § *Spoonerisms*); what remains here is spoonerizing text into words that aren't one entry.
-
 ### Other phonetic tools
 
 - **Homophone groups** — bucket entries by stress-stripped phoneme string: their/there, to/too/two, knight/night, flour/flower, and the cross-word-boundary "ice cream" = "i scream".
@@ -175,6 +135,8 @@ Entry-to-entry spoonerisms, one entry trading into another, ship as the Spooneri
   It needs reliable phonemization of arbitrary entries, including OOV ones.
 - **Syllable-count & meter filters** — count nuclei to filter by syllable count, or match a stress pattern (iambic/dactylic) over arbitrary phrases.
 - **Phonetic anagrams** — anagrams of phonemes, not letters.
+- **Spoonerizing typed text** — swap the onsets of any two syllables, mid-word ones included, and read the result back as listed words wherever the breaks land (JELLY BEANS → BELLY GENES, LIGHTHOUSE → HEIGHT LOUSE).
+  The shipped Spoonerisms tool covers listed entries only.
 
 Caveat across these: heteronyms (same spelling, different sound) actually want CMU's *multiple* pronunciations; eSpeak's single best guess is weaker there, so the hybrid phonemizer should prefer CMU's variants when present.
 
@@ -184,7 +146,6 @@ Caveat across these: heteronyms (same spelling, different sound) actually want C
 
 - **Independent vetting pass** before any implementation — this doc is feasibility-uncertain (rule-based stress, hand-tuned phonotactics) and should be reviewed first.
 - **Phoneme-inventory unit test** — the silent-failure guard described in the shared core.
-- **Segmentation mode** — strict vs best-effort for spoonerism mining (likely both, toggled).
-- **Strict/Loose default** for schwa-equivalence across rhyme and spoonerism tools.
-- **Per-word vs whole-phrase phonemization** — whole-phrase gives phrase stress (needed for a phrase-level suffix rhyme or meter) but merges the stream; per-word is cleaner for onset extraction but loses phrase stress.
+- **Strict/Loose default** for schwa-equivalence across the rhyme tools.
+- **Per-word vs whole-phrase phonemization** — whole-phrase gives phrase stress (needed for a phrase-level suffix rhyme or meter) but merges the stream; per-word keeps the word boundaries but loses phrase stress.
   Decide per tool.

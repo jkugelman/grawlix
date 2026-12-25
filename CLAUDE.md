@@ -58,7 +58,7 @@ Design (each doc holds both the user-visible behavior of its area and the whys b
 - [`docs/segmenter.md`](docs/segmenter.md) — **single source of truth for the segmenter**, which guesses where the spaces go in run-together entries: Norvig's algorithm, the wordfreq corpus, every scoring refinement with its measured tradeoff, and the spacing table that Rhymes, Phone search, Initialisms, Optional letters, and the word-relative match modes share.
   Opens with a human-readable overview worth linking to outsiders.
   Read before tuning segmentation.
-- [`docs/phonetics.md`](docs/phonetics.md) — the sound-based tools (Rhymes, Phone search, Stress shift, Spoonerisms) and their shared CMU pronunciation core: how words are read, Phone search's ARPABET sound dialect and the translation of typed words into it, matching and replace, and the letter–sound alignment behind highlights.
+- [`docs/phonetics.md`](docs/phonetics.md) — the sound-based tools and their shared CMU pronunciation core: how words are read, Phone search's ARPABET sound dialect and the translation of typed words into it, matching and replace, and the letter–sound alignment behind highlights.
   Read before touching `engine/phonetics.js`, `phone-*.js`, or any phonetic tool.
 - [`docs/cmu-supplement.md`](docs/cmu-supplement.md) — Grawlix's own pronunciation dictionary layered over CMU: what's in it, the tokens judged to need no entry, and the LLM passes and scripts (`scripts/cmu-supplement/`) for adding to it.
   Read before editing `site/data/cmu-supplement.dict`.
@@ -73,8 +73,8 @@ Plans (forward-looking, not yet shipped).
   The tool catalog itself lives in `docs/tools.md`.
 - [`docs/planned/editing.md`](docs/planned/editing.md) — entries-table editing, **forward-looking remainder only** (Phase 1 and the panel walk shipped → `design.md` § *Keyboard navigation & multi-select*).
   What's left: the parked extensions (multi-atom transform/group tiers, multi-entry panel editor, family-as-selection, type-ahead — all *additive* to the shipped atom-keyed selection) and the undesigned **bulk-editing stretch goal** with the motivating real-world cases captured verbatim (spacing out unspaced families, adding punctuation, conjugation-matched comments, name-variant comments).
-- [`docs/planned/phonetics.md`](docs/planned/phonetics.md) — planned sound-based tools: the CMU-vs-eSpeak NG engine question (eSpeak evaluated, not adopted), its runtime and GPLv3 licensing costs, spoonerisms, a slant-rhyme tier, homophone groups.
-  What shipped (Rhymes, Phone search, the CMU core) is in `design.md`.
+- [`docs/planned/phonetics.md`](docs/planned/phonetics.md) — planned sound-based tools: the CMU-vs-eSpeak NG engine question (eSpeak evaluated, not adopted), its runtime and GPLv3 licensing costs, a slant-rhyme tier, homophone groups.
+  What shipped is in `phonetics.md`.
 - [`docs/planned/settings-backup.md`](docs/planned/settings-backup.md) — deferred manual export/import of settings to a file (for users who version-control their config), the successor to the dropped `grawlix.json` mirror.
 - [`docs/planned/clue-lookup.md`](docs/planned/clue-lookup.md) — a Past clues section in the entry panel, fed by the xd crossword corpus: per-answer JSON files built nightly from gxd, served from Cloudflare R2 behind a rate-limited Worker on the free tier.
   Grawlix's first server-side component.

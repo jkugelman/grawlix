@@ -151,7 +151,7 @@ The definitions are pinned, and everything in code, UI, and docs follows from th
   Variable name when a record is in scope: `wlEntry` (singular) or just `e` for tight closures.
   The plural is *entries* (`rawEntries`, `allEntries`) — context disambiguates from string-entries.
 - **Word** (the English noun) — reserved for places where we literally mean an English word, not the data concept.
-  Allowed: the "Whole word" / "Spans words" match modes (they constrain matches against a phrase's literal words), tool descriptions like "drop the first letter to get a new word", the `getInitials` helper that splits a publisher name on whitespace.
+  Allowed: the "Whole word" / "Spans words" match modes (they constrain matches against a phrase's literal words), tool descriptions like "drop the first letter to get a new word", the `nameToInitials` helper that splits a publisher name on whitespace.
   Forbidden in record-data contexts.
 
 The mental model: a *wordlist* contains *wordlist entries*; each wordlist entry's primary value is its *entry* string.
