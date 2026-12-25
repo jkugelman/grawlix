@@ -8,17 +8,9 @@ import { spacedReading, tableSplits, typedReading, widerSplits } from './phone-r
 import { sharedRun, mayShareRun } from './twins-run.js';
 import { makeSoundScorer, readEntry, prepReading, rhymeKeys, rhymeMatch, canon } from './twins-sound.js';
 import { contentOf, shareKey } from './twins-swap.js';
+import { stripAccents, toNorm } from './norm.js';
 import { candidates, letterFilter } from './twins-filter.js';
 import { makeTrades, sharedSuffix } from './spoonerisms.js';
-
-// WordNet meaning links between two prepped entries, or null; the harness
-// and the tool each supply their own reader.
-let relationOf = () => null;
-export function configureRelation(fn) { relationOf = fn; }
-let runBits = null;
-export function configureRunModel(fn) { runBits = fn; }
-let swapTable = null;
-export function configureSwapTable(table) { swapTable = table; }
 
 const codeOf = (str, i, L) => { let c = 0; for (let k = 0; k < L; k++) c = c * 128 + str[i + k]; return c; };
 
@@ -78,7 +70,7 @@ export const DEFAULTS = {
   rhymeNear: 0.08, // added when one syllable's coda gains or loses a consonant
   rhymeStress: 2, // stressed syllables the rhyming readings need between two single words: one-stress words (CRAZING / BLAMING) rhyme by the hundred
   rhymeStressPhrase: 1, // …and when either entry is a phrase, which lands on the other's syllables (FAIREST / SWEAR IT)
-  wordSwap: 0.12, // two entries' two content words matching crosswise by sound (FRESH MEAT / MEET IN THE FLESH); Infinity disables. needs configureSwapTable
+  wordSwap: 0.12, // two entries' two content words matching crosswise by sound (FRESH MEAT / MEET IN THE FLESH); Infinity disables. needs a swapTable
   wordSwapPer: 0.5, // more per unit of the two word distances
   wordSwapWord: 0.3, // most either crosswise word pair may differ by sound
   wordSwapVowels: 0.08, // per changed word pair whose vowels differ: John rated swaps without assonance mostly OK or junk (PATTY-CAKE / TAKE PITY)
@@ -102,10 +94,10 @@ export const DEFAULTS = {
   reorder: 0.22, // the same words in another order (TIME TRAVEL / TRAVEL TIME); Infinity disables
   reorderGlued: 0.12, // two words glued in the other order (HOUSE CAT / CATHOUSE), which mostly makes a new word; Infinity disables
   reorderDull: 0.3, // a reorder keeping its meaning: coordination or a verb phrase's compound adjective (HITTING HARD / HARD-HITTING)
-  run: 0.36, // a single word's opening or closing letters recurring across a phrase's word break (twins-run.js); Infinity disables. needs configureRunModel
+  run: 0.36, // a single word's opening or closing letters recurring across a phrase's word break (twins-run.js); Infinity disables. needs runBits
   runCover: 0.1, // less as the run covers more of the shorter entry, from 40% to all of it
   runBits: 3, // least surprise per letter, in bits, the run must carry under the letter model
-  related: 1, // when WordNet links a word of one to a word of the other (configureRelation)
+  related: 1, // when WordNet links a word of one to a word of the other (relationOf)
   affix: 1, // when the pair differs only by known prefixes or suffixes on a shared stem
   abortSlack: 3, // how far over the cutoff an alignment may run before giving up, for refunds that come after it
   prefilterPhones: false, // the prefilter also keeps entries whose phones alone are close; off spares the tool a reading of every entry
@@ -123,10 +115,9 @@ const prefilterHolds = (overrides) => Object.entries(overrides).every(([k, v]) =
   k === 'prefilter' || k === 'prefilterPhones' || k.startsWith('rhyme') || k.startsWith('run') || k.startsWith('wordSwap') || k.startsWith('spoon') || k.startsWith('anagram') || k.startsWith('reorder') || k.startsWith('reversal') || k === 'toolCutoff' || v === DEFAULTS[k] || (STRICTER.up.includes(k) && v >= DEFAULTS[k]) || (STRICTER.down.includes(k) && v <= DEFAULTS[k]));
 
 // ─── Corpus ──────────────────────────────────────────
-export const normOf = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
 export const collapse = (s) => s.replace(/(.)\1+/g, '$1');
 const STOP = new Set('a an the and of in on to for at by or is it as with from'.split(' '));
-const tokensOf = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+const tokensOf = (s) => stripAccents(s).toLowerCase()
   .replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).map((w) => w.replace(/^'+|'+$/g, '')).filter(Boolean);
 
 // Prep's services over `wordlist` (the merged corpus: { norms, vocab }),
@@ -163,7 +154,7 @@ export function prepServices(wordlist, spacing = spacingReader({ cache: { get: (
 // `svc`: segment(norm) → word parts or null, vocab (collectRowVocab) for
 // family keys, isWord(norm) for dictionary words.
 export function prep(e, svc) {
-  const norm = e.norm ?? normOf(e.display);
+  const norm = e.norm ?? toNorm(e.display);
   const c = collapse(norm);
   const { spaced, ownSpaced, isWord } = spacedOf(norm, e.display, svc);
   const codes = Uint8Array.from(c, (ch) => ch.charCodeAt(0));
@@ -188,7 +179,7 @@ function spacedOf(norm, display, svc) {
 function breaksOf(display) {
   const out = [];
   let prev = '', idx = 0, pendingBreak = false;
-  for (const ch of display.toLowerCase().normalize('NFD')) {
+  for (const ch of stripAccents(display).toLowerCase()) {
     if (/[a-z0-9]/.test(ch)) {
       if (ch !== prev) {
         if (pendingBreak && idx > 0) out.push(idx);
@@ -202,7 +193,8 @@ function breaksOf(display) {
 }
 
 // ─── Scorer ──────────────────────────────────────────
-export function makeScorer(overrides = {}) {
+// A route whose service is missing stays off, with no error.
+export function makeScorer(overrides = {}, { relationOf = () => null, runBits = null, swapTable = null } = {}) {
   const K = { ...DEFAULTS, ...overrides };
   if (K.prefilter === 'auto') K.prefilter = prefilterHolds(overrides);
   const VOW = new Uint8Array(128);
@@ -480,7 +472,7 @@ export function makeScorer(overrides = {}) {
   const gluedOf = (q, e) => {
     const [s, g] = q.words && !e.words ? [q, e] : e.words && !q.words ? [e, q] : [];
     if (!s) return null;
-    const t = tokensOf(s.display ?? s.norm).map(normOf);
+    const t = tokensOf(s.display ?? s.norm).map(toNorm);
     return t.length === 2 && g.norm === t[1] + t[0] && g.norm !== t[0] + t[1] ? (dullReorder(s, g) ? 'dull' : 'glued') : null;
   };
   function gluedRoute(q, e, h, maxLoose) {
@@ -498,7 +490,7 @@ export function makeScorer(overrides = {}) {
   // Every content word of one inside the other's letters: the same words
   // glued in another order (FIGHTING WORDS / SWORDFIGHTING).
   const glued = (a, b) => {
-    const ws = (a.words?.split(' ') ?? []).map(normOf).filter((w) => w.length >= 3);
+    const ws = (a.words?.split(' ') ?? []).map(toNorm).filter((w) => w.length >= 3);
     return ws.length > 1 && ws.every((w) => b.norm.includes(w)) && ws.reduce((t, w) => t + w.length, 0) >= 0.7 * a.norm.length;
   };
   function anagramRoute(q, e, h, maxLoose) {
@@ -528,7 +520,7 @@ export function makeScorer(overrides = {}) {
     return { e, cost: loose * lenOf(q, e), loose, spoon: true, letters: h?.loose ?? null, diff: `⇄ ${kind}spoonerism` };
   }
 
-  const runServices = { normOf, isWord: isDictWord, wordOf: (x) => !/\s/.test(x.spaced.trim()) };
+  const runServices = { isWord: isDictWord, wordOf: (x) => !/\s/.test(x.spaced.trim()) };
   function runRoute(q, e, h, maxLoose) {
     if (K.run === Infinity || !runBits || !mayShareRun(q.norm, e.norm) || sharedOf(q, e).length) return h;
     const r = sharedRun(q, e, runServices);
@@ -807,7 +799,7 @@ export function affixed(a, b) {
 const normBreaks = (e) => {
   const out = new Set();
   let n = 0;
-  for (const w of e.spaced.split(/[\s\-\/&]+/)) { n += normOf(w).length; out.add(n); }
+  for (const w of e.spaced.split(/[\s\-\/&]+/)) { n += toNorm(w).length; out.add(n); }
   out.delete(n);
   return out;
 };

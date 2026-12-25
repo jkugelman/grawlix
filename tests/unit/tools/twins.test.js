@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setCmuDict, parseCmuDict } from '../../../site/src/engine/phonetics.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
-import { makeScorer, prep, prepServices, normOf, configureRunModel, configureSwapTable } from '../../../site/src/engine/twins.js';
+import { makeScorer, prep, prepServices } from '../../../site/src/engine/twins.js';
 import { makeWordTable, contentOf } from '../../../site/src/engine/twins-swap.js';
 import { sharedRun, letterModel } from '../../../site/src/engine/twins-run.js';
 import { rhymeKeys, readEntry, prepReading } from '../../../site/src/engine/twins-sound.js';
@@ -91,13 +91,11 @@ test('a swap partner missing from the word table is found and filed', () => {
   const svcS = prepServices({ norms: new Set(), vocab: null });
   const table = makeWordTable((w) => svcS.readWord(w));
   svcS.swap('zebra crossing', table);
-  configureSwapTable(table);
-  const scorer = makeScorer();
+  const scorer = makeScorer({}, { swapTable: table });
   const q = { ...prep({ display: 'fresh meat' }, svcS), swap: svcS.swap('fresh meat', table) };
   assert.equal(scorer.swapFinder(q)('meet in the flesh'), true);
   assert.equal(scorer.swapFinder(q)('zebra crossing'), false);
   assert.ok(table.has('flesh'));
-  configureSwapTable(null);
 });
 
 test('the tool keeps a word swap the letter filter rejects', async () => {
@@ -105,7 +103,6 @@ test('the tool keeps a word swap the letter filter rejects', async () => {
   setCmuDict(SWAP_DICT);
   const out = await visible(['meet in the flesh', 'zebra crossing'], [{ tool: 'twins', params: { entry: 'fresh meat' } }]);
   sameVisible(out, ['meet in the flesh']);
-  configureSwapTable(null);
 });
 
 test('a spoonerism scores near the top, shared words and all', () => {
@@ -199,7 +196,7 @@ test('one phone moved costs one edit while the rest matches', () => {
 
 test('a rare run one word shares with a phrase across a word break', () => {
   const words = new Set(['egg', 'noodle', 'eggnog', 'at', 'most']);
-  const services = { normOf, isWord: (w) => words.has(w), wordOf: (x) => !/\s/.test(x.display) };
+  const services = { isWord: (w) => words.has(w), wordOf: (x) => !/\s/.test(x.display) };
   const run = (a, b) => sharedRun({ display: a }, { display: b }, services);
   assert.deepEqual(run('psilocybin', 'PS I love you'), { run: 'psilo', atStart: true, cover: 0.5 });
   assert.equal(run('eggnog', 'egg noodle'), null, 'a compound, not a coincidence');
@@ -211,10 +208,8 @@ test('a rare run one word shares with a phrase across a word break', () => {
   const model = letterModel(['psilocybin', 'interact', 'internal', 'interview', 'into', 'intern', 'interim']);
   assert.ok(model('psilo', true) > model('inter', true), 'a common opening carries less surprise');
 
-  configureRunModel(() => 9);
-  const score = makeScorer().score(entry('psilocybin'), entry('PS I love you'), 0.4);
+  const score = makeScorer({}, { runBits: () => 9 }).score(entry('psilocybin'), entry('PS I love you'), 0.4);
   assert.equal(score?.run?.run, 'psilo');
-  configureRunModel(null);
 });
 
 test('the per-row letter filter keeps what the packed scan keeps', () => {
@@ -297,6 +292,28 @@ test('the tool keeps a shared run the letter filter rejects', async () => {
   setCmuDict({});
   const out = await visible(['Je suis Charlie', 'zebra crossing', 'interval'], [{ tool: 'twins', params: { entry: 'Jesuit' } }]);
   sameVisible(out, ['Je suis Charlie']);
+});
+
+test('letters that fold to others match them, and an accent breaks no word', async () => {
+  assert.equal(entry('Straße').norm, 'strasse');
+  assert.equal(entry('smørrebrød').norm, 'smorrebrod');
+  assert.deepEqual(contentOf('Pâté maison'), contentOf('Pate maison'));
+  assert.deepEqual(entry('Ægir rød').breaks, entry('Aegir rod').breaks);
+});
+
+test('a query on one wordlist leaves another query scoring as it did', async () => {
+  invalidateUnigramCorpus();
+  setCmuDict({});
+  const def = TOOLS.twins, prepare = def.prepare, prepared = [];
+  def.prepare = async (...args) => { const p = await prepare.apply(def, args); prepared.push(p); return p; };
+  try {
+    const twins = (words) => run(words, [{ tool: 'twins', params: { entry: 'Jesuit' } }]);
+    await twins(['zebra crossing', 'interval']);
+    await twins(Array.from({ length: 200 }, (_, i) => `jesuit ${String.fromCharCode(97 + i % 26)}${i}`));
+  } finally {
+    def.prepare = prepare;
+  }
+  assert.deepEqual(def.run({ norm: 'jesuischarlie', display: 'Je suis Charlie', score: 0, comment: '' }, prepared[0]), []);
 });
 
 const EXAMPLE_PAIRS = TOOLS.twins.examples.flatMap(e => e.out.map(out => [e.in, out]));

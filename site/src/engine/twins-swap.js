@@ -2,6 +2,7 @@
 // words match crosswise by sound, the first of one against the second of the
 // other (FRESH MEAT / MEET IN THE FLESH, BLUE CARBON / CORBIN BLEU).
 import { PHONES } from './twins-sound.js';
+import { stripAccents } from './norm.js';
 
 // ─── Content words ───────────────────────────────────
 
@@ -17,7 +18,7 @@ const MAX_TOKENS = 6;
 // entries made the swaps junk.
 export function contentOf(display) {
   if (!/[\s-]/.test(display.trim())) return null;
-  const toks = display.toLowerCase().normalize('NFD').replace(/[^a-z0-9' ]/g, ' ').trim().split(/\s+/)
+  const toks = stripAccents(display).toLowerCase().replace(/[^a-z0-9' ]/g, ' ').trim().split(/\s+/)
     .map((t) => t.replace(/^'+|'+$/g, '').replace(/'s$/, '')).filter(Boolean);
   if (toks.length < 2 || toks.length > MAX_TOKENS) return null;
   let w1 = -1, w2 = -1;

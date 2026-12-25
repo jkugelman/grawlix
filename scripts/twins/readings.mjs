@@ -2,13 +2,13 @@
 // each entry, cached on disk because reading 430k entries takes about a minute.
 import fs from 'node:fs';
 import os from 'node:os';
-import { loadCorpus, normOf, prep, services } from './lib.mjs';
+import { loadCorpus, prep, scorerServices, services } from './lib.mjs';
 import { initReader } from './cmu.mjs';
 import { prepReading } from '../../site/src/engine/twins-sound.js';
 import { makeWordTable } from '../../site/src/engine/twins-swap.js';
-import { configureSwapTable } from '../../site/src/engine/twins.js';
+import { toNorm } from '../../site/src/engine/norm.js';
 
-const CACHE = `${os.homedir()}/.cache/grawlix/twins-phon-reads-v6.json`;
+const CACHE = `${os.homedir()}/.cache/grawlix/twins-phon-reads-v7.json`;
 
 export function loadAll(minScore = 40) {
   const corpus = loadCorpus(minScore);
@@ -29,7 +29,7 @@ export function loadAll(minScore = 40) {
   const t0 = Date.now();
   const table = makeWordTable((w) => svc.readWord(w));
   for (const e of corpus.entries) e.swap = svc.swap(e.display, table);
-  configureSwapTable(table);
+  scorerServices.swapTable = table;
   if (process.env.TWINS_SWAP_STATS) console.error(`swap table: ${Date.now() - t0} ms, ${(table.bytes / 1e6).toFixed(1)} MB, ${corpus.entries.filter((e) => e.swap).length} entries`);
   for (const e of corpus.entries) {
     const r = readOf(e.display, e.norm);
@@ -40,7 +40,7 @@ export function loadAll(minScore = 40) {
   }
   if (dirty) fs.writeFileSync(CACHE, JSON.stringify(cache));
   const asEntry = (text) => {
-    const hit = corpus.byNorm.get(normOf(text));
+    const hit = corpus.byNorm.get(toNorm(text));
     if (hit) return hit;
     const e = prep({ display: text });
     e.read = svc.read(text, true);
