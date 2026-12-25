@@ -1,19 +1,11 @@
 import { readdir, readFile, writeFile, mkdir, copyFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join, extname, relative } from 'node:path';
-import { minify } from 'html-minifier-terser';
 import * as esbuild from 'esbuild';
 import { labNames, labShellHTML } from './lab.js';
 
 const SRC = 'site';
 const OUT = 'dist';
-
-const MINIFY_OPTS = {
-  collapseWhitespace: true,
-  removeComments: true,
-  minifyCSS: true,
-  minifyJS: true,
-};
 
 // Each outfile must keep its source's relative path so index.html's <script src>
 // resolves in both dev (site/) and prod (dist/) without rewriting the HTML.
@@ -94,16 +86,8 @@ async function walk(dir) {
     if (rel.startsWith('lab/') && (extname(entry.name) === '.js' || entry.name === 'index.html')) continue;
     const to = join(OUT, rel);
     await mkdir(join(to, '..'), { recursive: true });
-    if (extname(entry.name) === '.html') {
-      const src = await readFile(from, 'utf8');
-      const out = await minify(src, MINIFY_OPTS);
-      await writeFile(to, out);
-      const pct = ((1 - out.length / src.length) * 100).toFixed(1);
-      console.log(`minified ${rel}: ${kb(src.length)} → ${kb(out.length)} (−${pct}%)`);
-    } else {
-      await copyFile(from, to);
-      console.log(`copied   ${rel}`);
-    }
+    await copyFile(from, to);
+    console.log(`copied   ${rel}`);
   }
 }
 
@@ -111,7 +95,6 @@ await walk(SRC);
 
 const indexHTML = await readFile(join(SRC, 'index.html'), 'utf8');
 for (const name of LABS) {
-  const out = await minify(labShellHTML(indexHTML, name), MINIFY_OPTS);
-  await writeFile(join(OUT, 'lab', name, 'index.html'), out);
+  await writeFile(join(OUT, 'lab', name, 'index.html'), labShellHTML(indexHTML, name));
   console.log(`built    lab/${name}/index.html`);
 }

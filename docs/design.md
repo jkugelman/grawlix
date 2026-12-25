@@ -1356,7 +1356,7 @@ The dev artifact and the shipped artifact are deliberately different, and that s
 **Dev serves the raw module graph statically** — any static server hands the tree to the browser, which walks the `import` graph itself.
 There is no build step, no watch process, no bundler in the local loop: edit a file, refresh.
 **Deploy bundles.**
-`npm run build` runs esbuild from `main.js`, following every `import` into one tree-shaken, minified file, then minifies the HTML shell as before; esbuild touches `dist/` only.
+`npm run build` runs esbuild from `main.js`, following every `import` into one tree-shaken, minified file; the HTML shell is copied as is, and esbuild touches `dist/` only.
 The reason to bundle is cold-load performance — the unbundled graph waterfalls through ~75 small HTTP requests, while the bundle is one cacheable request.
 The reason to bundle *only at deploy* is that dev doesn't pay the cold-load cost and benefits from editing the exact files the browser runs.
 Bundling is behavior-preserving (concatenation, renaming, dead-code removal — never a semantic change), and the seam is continuously verified: [`playwright.config.js`](../playwright.config.js) parameterizes the served directory via `GRAWLIX_SITE_DIR`, and **CI runs the full suite against the bundled `dist/`** (`GRAWLIX_SITE_DIR=dist`) — the divergence is tested, not trusted.
