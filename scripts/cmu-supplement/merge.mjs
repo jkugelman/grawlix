@@ -6,7 +6,8 @@
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EXCLUDED, SUPPLEMENT, excluded, wordKinds, wordlistTokens } from './lib.mjs';
+import { parseCmuDict } from '../../site/src/engine/phonetics.js';
+import { EXCLUDED, SUPPLEMENT, cmuText, excluded, wordKinds, wordlistTokens } from './lib.mjs';
 
 const PHONE = /^((AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW)[012]|B|CH|D|DH|F|G|HH|JH|K|L|M|N|NG|P|R|S|SH|T|TH|V|W|Y|Z|ZH)$/;
 const isPron = text => text.trim().split(/\s+/).every(p => PHONE.test(p));
@@ -97,10 +98,19 @@ for (const { letters, written } of wordlistTokens()) {
   }
 }
 
+const cmu = parseCmuDict(await cmuText());
+let same = 0;
+for (const [word, list] of entries) {
+  if (cmu.get(word.toUpperCase()) === list.join('|')) {
+    entries.delete(word);
+    same++;
+  }
+}
+
 const dict = [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
   .flatMap(([word, list]) => list.map((p, i) => `${word}${i ? `(${i + 1})` : ''} ${p}`));
 writeFileSync(SUPPLEMENT, dict.join('\n') + '\n');
 writeFileSync(EXCLUDED, [...skip].sort(([a], [b]) => (a < b ? -1 : 1))
   .map(([token, { kind, spaced }]) => (kind === 'PHRASE' ? `${token}\tPHRASE\t${spaced}` : `${token}\t${kind}`))
   .join('\n') + '\n');
-console.log({ ...counts, lettered, words: entries.size });
+console.log({ ...counts, lettered, same, words: entries.size });
