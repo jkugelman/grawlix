@@ -75,7 +75,7 @@ function swapOf(a, b) {
 const GLIDING = new Set(['AY', 'EY', 'OY', 'AW']);
 const LONG = new Set([...GLIDING, 'IY', 'OW', 'UW']);
 
-export function soundsAlike(a, b, sameEntry = false) {
+function soundsAlike(a, b, sameEntry = false) {
   const i = swapOf(a, b);
   if (i === null) return false;
   if (i < 0) return true;
@@ -89,7 +89,7 @@ export function soundsAlike(a, b, sameEntry = false) {
 
 // Disjoint, not merely unequal: CMU marks some compounds' second stress as primary
 // (LAWMAKERS once each way), and that is no shift.
-export const stressShifts = (a, b) => !a.primary.some(i => b.primary.includes(i));
+const stressShifts = (a, b) => !a.primary.some(i => b.primary.includes(i));
 
 // ─── Highlighting ────────────────────────────────────────────────────────────
 

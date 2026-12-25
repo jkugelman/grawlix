@@ -45,7 +45,7 @@ export const AddWordlistDialog = (() => {
   function mount() {
     let body;
     ({ el, body } = createDialog('add-wordlist-dialog', { labelledby: 'add-wordlist-title', isDirty }));
-    form = new WordlistForm({ mode: 'add', preview: true });
+    form = new WordlistForm({ mode: 'add' });
     body.innerHTML = `
       <button type="button" class="dialog-close-btn" aria-label="Close">✕</button>
       <h2 id="add-wordlist-title">Add Wordlist</h2>

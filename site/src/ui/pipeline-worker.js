@@ -19,9 +19,6 @@ import { entryPanelRebindQuery, streamFlatBatchToScroller, streamGroupBatchToScr
 let workerURL = null;
 let worker = null;
 
-function workerOwnsCorpus() { return true; }
-export { workerOwnsCorpus };
-
 const MAX_CRASHES = 2;
 let crashCount = 0;
 let workerUnavailable = false;

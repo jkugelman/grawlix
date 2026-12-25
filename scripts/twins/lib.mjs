@@ -35,16 +35,14 @@ export function loadCorpus(minScore = 40, file = LIST) {
   // merged corpus; only the scored entries are floored.
   wordlist = { norms: new Set(byNorm.keys()), vocab: collectRowVocab(all) };
   configureRunModel(letterModel(wordlist.norms));
-  segmented = initSegmenter();
+  const segmented = initSegmenter();
   svc = prepServices(wordlist);
   if (!segmented) svc.segment = null;
   const entries = all.filter((e) => e.score >= minScore).map(prep);
   return { entries, allByNorm: byNorm, byNorm: new Map(entries.map((e) => [e.norm, e])), wordlist };
 }
 
-let wordlist = null, svc = null, segmented = false;
-export const segmenterReady = () => segmented;
-
+let wordlist = null, svc = null;
 
 export const prep = (e) => prepWith(e, svc);
 export const services = () => svc;

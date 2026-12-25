@@ -912,29 +912,6 @@ export function collapseRepeatAtoms(atoms) {
   return out;
 }
 
-// Flatten the chain rows to their atoms' wlEntries, row order. Feeds the stats
-// aggregates / histogram — a chain row contributes each distinct word's score.
-// Atoms that merely repeat the previous atom's word (a multi-search row stacks
-// the same word under several highlights) are skipped so one entry isn't
-// counted once per highlight.
-export function flattenAtoms(rows) {
-  const out = [];
-  const pushChain = chain => {
-    let prev = null;
-    for (const atom of rowAtoms(chain)) {
-      if (atom.wlEntry.norm === prev) continue;
-      out.push(atom.wlEntry);
-      prev = atom.wlEntry.norm;
-    }
-  };
-  for (const row of rows) {
-    if (row.chains) {
-      for (const chain of row.chains) pushChain(chain);
-    } else pushChain(row);
-  }
-  return out;
-}
-
 export function bottomLineAtoms(rows) {
   const out = [];
   for (const row of rows) {

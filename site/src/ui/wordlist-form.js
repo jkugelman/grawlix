@@ -8,7 +8,6 @@
 import { EMOJI_LIST, WORDLIST_PUBLISHERS } from '../core/constants.js';
 import { esc, nameFromPath, revalidatesOnGet } from '../core/util.js';
 import { validateWordlistChunk } from '../engine/norm.js';
-import { rescoreRulesEqual } from '../engine/rescore.js';
 import { buildInitialsIconHTML, buildIconHTML, colorSeed } from './icons.js';
 import { buildUrlInputHTML } from './components.js';
 import { buildRulesListHTML } from './rescore-editor.js';
@@ -18,23 +17,17 @@ const HTTP_REASON = { 400:'Bad Request', 401:'Unauthorized', 403:'Forbidden', 40
   405:'Method Not Allowed', 410:'Gone', 429:'Too Many Requests', 500:'Internal Server Error',
   502:'Bad Gateway', 503:'Service Unavailable', 504:'Gateway Timeout' };
 
-export function publisherRules(publisher, option) {
+function publisherRules(publisher, option) {
   if (!publisher || option === 'none') return null;
   if (option === 'levels') return publisher.defaultRules.filter(r => r.scoring !== false).map(r => ({ ...r, output: '' }));
   return publisher.defaultRules.map(r => ({ ...r }));
 }
 
 export class WordlistForm {
-  // rulesOption: false hides the publisher-rules picker, for a host (Manage)
-  // whose rule editor offers the same choices through Reset and Disable rescoring.
-  constructor({ mode, onChange = () => {}, preview = false, rulesOption = true, currentRules = () => [] }) {
+  constructor({ mode, onChange = () => {} }) {
     this.mode = mode;
-    this.showRulesOption = rulesOption;
     this.onChange = onChange;
-    this.preview = preview;
-    this.currentRules = currentRules;
     this.wordlist = null;
-    this.originalPublisher = null;
     this.publisher = null;
     this.icon = null;
     this.name = '';
@@ -123,13 +116,12 @@ export class WordlistForm {
     this.wire();
   }
 
-  load({ wordlist = null, name = '', icon = null, url = '', publisherId = null, rulesOption = 'none' } = {}) {
+  load({ wordlist = null, name = '', icon = null, url = '', publisherId = null } = {}) {
     this.wordlist = wordlist;
-    this.originalPublisher = wordlist ? WORDLIST_PUBLISHERS.find(p => p.id === wordlist.publisherId) ?? null : null;
     this.publisher = WORDLIST_PUBLISHERS.find(p => p.id === publisherId) ?? null;
     this.icon = icon;
     this.name = name;
-    this.rulesOption = rulesOption;
+    this.rulesOption = 'none';
     this.file = null;
     this.closePicker();
     this.nameInput.classList.remove('invalid');
@@ -151,7 +143,6 @@ export class WordlistForm {
       icon: this.icon,
       url: this.urlInput.value.trim() || null,
       publisherId: this.publisher?.id ?? null,
-      rulesOption: this.rulesOption,
       file: this.file,
     };
   }
@@ -324,42 +315,28 @@ export class WordlistForm {
         this.urlInput.value = publisher.url || '';
         this.setIcon(publisher.icon ? { ...publisher.icon } : null);
       }
-      this.rulesOption = this.mode === 'add' ? 'recommended' : 'none';
-    } else {
-      this.rulesOption = 'none';
     }
+    this.rulesOption = publisher ? 'recommended' : 'none';
     this.renderRulesOption();
     this.renderPreview();
     this.onChange();
   }
 
   renderRulesOption() {
-    if (!this.publisher || !this.showRulesOption) { this.rulesRow.hidden = true; return; }
-    const isAdd = this.mode === 'add';
-    const unchanged = !isAdd && this.publisher === this.originalPublisher;
-    const recommendedIsNoop = unchanged && rescoreRulesEqual(this.currentRules(), this.publisher.defaultRules);
-    const verb = isAdd ? 'Use' : unchanged ? 'Reapply' : 'Apply';
+    this.rulesRow.hidden = this.mode !== 'add' || !this.publisher;
+    if (this.rulesRow.hidden) return;
     const opts = [
-      { value: 'recommended', label: `${verb} recommended rules`, disabled: recommendedIsNoop && this.rulesOption !== 'recommended' },
-      { value: 'levels',      label: `${verb} scoring levels only` },
-      { value: 'none',        label: isAdd ? 'None' : 'Do not change rules' },
+      { value: 'recommended', label: 'Use recommended rules' },
+      { value: 'levels',      label: 'Use scoring levels only' },
+      { value: 'none',        label: 'None' },
     ];
     this.rulesSelect.innerHTML = opts.map(o =>
-      `<option value="${o.value}"${this.rulesOption === o.value ? ' selected' : ''}${o.disabled ? ' disabled' : ''}>${o.label}</option>`
+      `<option value="${o.value}"${this.rulesOption === o.value ? ' selected' : ''}>${o.label}</option>`
     ).join('');
-    this.rulesRow.hidden = false;
-  }
-
-  // Manage resets the option once the rules are edited by hand, so the select
-  // never claims a publisher's rules that the draft no longer holds.
-  setRulesOption(option) {
-    this.rulesOption = option;
-    this.renderRulesOption();
-    this.renderPreview();
   }
 
   renderPreview() {
-    const rules = this.preview ? this.rulesToApply() : null;
+    const rules = this.mode === 'add' ? this.rulesToApply() : null;
     this.previewWrap.hidden = !rules;
     if (!rules) return;
     this.previewWrap.innerHTML = buildRulesListHTML(rules, {

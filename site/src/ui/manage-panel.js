@@ -224,7 +224,6 @@ export const ManagePanel = (() => {
     const g = shadow.general.get(wl);
     form = new WordlistForm({
       mode: 'configure',
-      rulesOption: false,
       onChange: () => {
         const v = form.values();
         Object.assign(g, { name: v.name, icon: v.icon, url: v.url, publisherId: v.publisherId });

@@ -34,7 +34,7 @@ function onsetAt(v, p, { s, e, initial }) {
 // Runs stay within a word, so a trade can work from one side only: TREE
 // POSE trades into PETE ROSE, never back. A caller checking one side alone
 // silently misses spoonerisms; `pair` tries both.
-export function eachTrade(v, tiers, visit) {
+function eachTrade(v, tiers, visit) {
   const p = [...v.full], word = [], starts = [];
   for (let k = 0, at = 0; k < v.wl.length; at += v.wl[k++]) { starts.push(at); for (let x = 0; x < v.wl[k]; x++) word.push(k); }
   const runs = [];

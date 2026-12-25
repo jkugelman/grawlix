@@ -119,7 +119,7 @@ const STRICTER = {
   up: 'subVowel subSound1 subSound2 subLR subOther gapOpen extVowel extCons extSoft extHard swap blockSwap blockCross doubles copyBase copyPer chunkBase chunkPer moveBase movePer site edgeGap respace shared sharedPer affixPer sharedDilute affixDilute siteSq siteGap sound soundConsFloor soundMove soundSiteSq related affix abortSlack'.split(' '),
   down: ['sharedFloor', 'soundMoveRest'],
 };
-export const prefilterHolds = (overrides) => Object.entries(overrides).every(([k, v]) =>
+const prefilterHolds = (overrides) => Object.entries(overrides).every(([k, v]) =>
   k === 'prefilter' || k === 'prefilterPhones' || k.startsWith('rhyme') || k.startsWith('run') || k.startsWith('wordSwap') || k.startsWith('spoon') || k.startsWith('anagram') || k.startsWith('reorder') || k.startsWith('reversal') || k === 'toolCutoff' || v === DEFAULTS[k] || (STRICTER.up.includes(k) && v >= DEFAULTS[k]) || (STRICTER.down.includes(k) && v <= DEFAULTS[k]));
 
 // ─── Corpus ──────────────────────────────────────────
@@ -177,7 +177,7 @@ export function prep(e, svc) {
   return { ...e, norm, c, codes, content, words, fam, word, ownSpaced, variant: svc.vocab ? respellText(spaced, svc.vocab) : norm, hist, spaced, breaks: breaksOf(spaced), dbl: norm.length - c.length };
 }
 
-export function spacedOf(norm, display, svc) {
+function spacedOf(norm, display, svc) {
   const ownSpaced = /[\s\-\/&]/.test(display.trim());
   const isWord = svc.isWord(norm);
   const parts = svc.segment && !ownSpaced && norm.length >= 5 && !isWord ? svc.segment(norm) : null;
@@ -522,9 +522,9 @@ export function makeScorer(overrides = {}) {
     let loose = TRADES.pair(x, y);
     if (loose === Infinity || !spoonGate(x, y)) return h;
     if (loose > K.spoon && (q.sound.spelled || e.sound.spelled)) return h;
+    const kind = loose === K.spoon ? '' : loose === K.spoonLoose ? 'loose ' : loose === K.spoonPartial ? 'partial ' : 'inner ';
     if (sharedSuffix(q.norm, e.norm)) loose += K.spoonSuffix;
     if (loose > maxLoose || (h && h.loose <= loose)) return h;
-    const kind = loose === K.spoon ? '' : loose === K.spoonLoose ? 'loose ' : loose === K.spoonPartial ? 'partial ' : 'inner ';
     return { e, cost: loose * lenOf(q, e), loose, spoon: true, letters: h?.loose ?? null, diff: `⇄ ${kind}spoonerism` };
   }
 

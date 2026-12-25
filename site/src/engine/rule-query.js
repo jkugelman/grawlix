@@ -257,9 +257,6 @@ const FIELD_BY_NAME = new Map(FIELDS.map(f => [f.name, f]));
 const MULTIWORD_VALUES = IS_VALUES.filter(v => v.includes(' '));
 
 export const QUERY_FIELDS = FIELDS.map(({ name, type, where = null }) => ({ name, type, where }));
-export const QUERY_IS_VALUES = IS_VALUES;
-export const QUERY_WORD_CATEGORIES = WORD_CATEGORIES;
-export const QUERY_CHAR_CATEGORIES = Object.keys(CHAR_CATEGORIES);
 
 // ─── Lexer ────────────────────────────────────────────────────────────────────
 
@@ -523,10 +520,6 @@ export function compileQuery(str) {
   const { ast, errors } = parse(lex(query));
   if (errors.length || !ast) return { match: null, errors, scoreInterval: null };
   return { match: toPredicate(ast), errors, scoreInterval: topScoreInterval(ast) };
-}
-
-export function queryErrors(str) {
-  return compileQuery(str).errors;
 }
 
 export function analyzeQuery(str) {
