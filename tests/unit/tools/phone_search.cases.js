@@ -33,6 +33,7 @@ export const CASES = [
   ['tough', 'artificial', ['tif']],
   ['cough', 'Schwarzkopf', ['kopf']],
   ['cat', 'cattle', ['catt']],
+  ['stand', 'best & brightest', ['st', '&']],
   ['night', 'Bob Knight', ['Knight']],
 
   // A vowel letter keeps its vowel: -ian, -en, -ens aren't a syllabic n

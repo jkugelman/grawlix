@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setCmuDict } from '../../../site/src/engine/phonetics.js';
+import { parseCmuDict, setCmuDict } from '../../../site/src/engine/phonetics.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { displayOf } from '../../../site/src/engine/norm.js';
 import { rowAtoms } from '../../../site/src/engine/executor.js';
@@ -15,9 +15,9 @@ const DICT = {
   FACE: 'F EY1 S', PAINTING: 'P EY1 N T IH0 NG', PACE: 'P EY1 S', FAINTING: 'F EY1 N T IH0 NG',
   FAT: 'F AE1 T', CAT: 'K AE1 T', THE: 'DH AH0', PEEK: 'P IY1 K', PEAK: 'P IY1 K',
 };
-async function results(words) {
+async function results(words, dict = DICT) {
   invalidateUnigramCorpus();
-  setCmuDict(DICT);
+  setCmuDict(dict);
   const { rows } = await run(words, [{ tool: 'spoonerisms', params: { match: 'diy' } }]);
   return rows.map((r) => {
     const { wlEntry, highlights } = rowAtoms(r).at(-1), text = displayOf(wlEntry);
@@ -49,6 +49,13 @@ test('both new words must be listed', async () => {
 
 test('reordered words are no trade', async () => {
   assert.deepEqual(await results(['fat cat', 'fat', 'cat']), []);
+});
+
+test('a contraction is no plain word with its letters, and goes unstressed like any other', async () => {
+  const dict = parseCmuDict(['well W EH1 L', "we'll W IY1 L", "we'll(2) W IH1 L", 'see S IY1', 'sell S EH1 L', 'we W IY1', 'seal S IY1 L'].join('\n'));
+  const words = ['see', 'well', 'sell', 'we', 'seal'];
+  assert.deepEqual(await results(["We'll see", ...words], dict), []);
+  assert.equal((await results(['well see', ...words], dict)).length, 1);
 });
 
 test('identical openings trade nothing', async () => {

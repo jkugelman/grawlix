@@ -30,6 +30,9 @@ const printSet = names => (names.length === 1 ? names[0] : `[${names.join(' ')}]
 // Folds look only inside the word: across a break, WE RACE would lose its IY.
 export function wordAtoms(toks) {
   return toks.map((tok, i) => {
+    // CMU writes the R after AY and AW as its own syllable or not on a whim: TIRE AY
+    // ER, SPIRE AY R, WIRE both.
+    if ((tok === 'R' || tok === 'ER0') && /^A[YW]\d$/.test(toks[i - 1] ?? '')) return '[ER R]';
     if (!isVowel(tok)) return (tok === 'T' || tok === 'D') && flapsAt(toks, i) ? '[D T]' : tok;
     const bare = tok.slice(0, 2), stress = tok.slice(2);
     const names = new Set([bare]);
@@ -48,27 +51,16 @@ export function wordAtoms(toks) {
   });
 }
 
-// CMU writes the R after AY and AW as its own syllable or not on a whim: TIRE AY
-// ER, SPIRE AY R, WIRE both.
-function pronVariants(toks) {
-  const out = [toks];
-  const i = toks.findIndex((t, k) => /^A[YW]\d$/.test(t) && (toks[k + 1] === 'ER0' || toks[k + 1] === 'R'));
-  if (i >= 0) out.push([...toks.slice(0, i + 1), toks[i + 1] === 'R' ? 'ER0' : 'R', ...toks.slice(i + 2)]);
-  return out;
-}
-
 function runReadings(items) {
   let combos = [[]];
   for (const item of items) {
     const next = [];
     for (const words of combos) {
-      for (const sound of item.sounds) {
-        for (const toks of pronVariants(sound.toks)) {
-          if (next.length < MAX_READINGS) next.push([...words, toks]);
-          const prev = words.at(-1);
-          const merged = prev && toks[0] === 'Y' && toks.length > 1 && coalescedWithY(prev.at(-1), item.letters);
-          if (merged && next.length < MAX_READINGS) next.push([...words.slice(0, -1), [...prev.slice(0, -1), merged], toks.slice(1)]);
-        }
+      for (const { toks } of item.sounds) {
+        if (next.length < MAX_READINGS) next.push([...words, toks]);
+        const prev = words.at(-1);
+        const merged = prev && toks[0] === 'Y' && toks.length > 1 && coalescedWithY(prev.at(-1), item.letters);
+        if (merged && next.length < MAX_READINGS) next.push([...words.slice(0, -1), [...prev.slice(0, -1), merged], toks.slice(1)]);
       }
     }
     combos = next;

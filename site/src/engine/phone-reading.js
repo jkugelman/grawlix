@@ -14,7 +14,7 @@ import { wordKinds } from './rule-query.js';
 // WELL), then without them, case and accents intact in both.
 
 // Apostrophes join, or DON'T reads as DON plus a letter-name T. A digit makes the
-// token unreadable: CMU has no numerals, and dropping them would read B52S as BS.
+// token unreadable, as in phonetics.js cmuSpelling, and "&" is a token of its own, AND.
 export function tokensOf(display) {
   const tokens = [];
   let cur = null, broke = false, quotes = '';
@@ -32,6 +32,12 @@ export function tokensOf(display) {
   for (let i = 0; i < display.length; i++) {
     const ch = display[i];
     if (ch === '\'' || ch === '’') { quotes += "'"; continue; }
+    if (ch === '&') {
+      close();
+      tokens.push({ letters: 'and', said: 'and', at: [i, i, i], digits: false, wordStart: broke });
+      broke = false;
+      continue;
+    }
     const folded = stripAccents(ch).toLowerCase();
     let letter = false;
     for (const c of folded) {
@@ -86,7 +92,7 @@ function unitsOfParts(token, parts, lookup) {
     if (!isWordPart(part)) return null;
     const sounds = lookup(said[i]);
     if (!sounds) return null;
-    units.push({ letters: part, at: token.at.slice(off, off + part.length), sounds });
+    units.push({ letters: part, said: said[i], at: token.at.slice(off, off + part.length), sounds });
     off += part.length;
   }
   return units;
@@ -95,7 +101,7 @@ function unitsOfParts(token, parts, lookup) {
 function unitsOf(token, splitsOf, lookup, display) {
   if (token.digits || !token.letters) return null;
   const sounds = lookup(token.said, token.at.map(i => display[i]).join(''));
-  if (sounds) return [{ letters: token.letters, at: token.at, sounds }];
+  if (sounds) return [{ letters: token.letters, said: token.said, at: token.at, sounds }];
   for (const parts of splitsOf(token.letters)) {
     const units = unitsOfParts(token, parts, lookup);
     if (units) return units;
@@ -169,7 +175,7 @@ export function soundsOrSpelled(said, written) {
 
 // ─── Reading ─────────────────────────────────────────────────────────────────
 
-// One item per word read: { letters, at, sounds }, or null for a word that can't be.
+// One item per word read: { letters, said, at, sounds }, or null for a word that can't be.
 // An item boundary isn't always a word break: tokens split at every punctuation mark
 // so U.S.A. reads as three letters, but Whole word must agree with Search that U.S.A.
 // is one word. starts[k] marks a WORD_BREAK_RE gap or a split inside a token.

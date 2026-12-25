@@ -285,6 +285,13 @@ test('a blank replacement deletes the sounds and finds entries that sound like w
   assert.deepEqual(rows[0].atoms.map(highlightTexts), [['ar'], []]);
 });
 
+test('a deletion that leaves an R after AY meets it written either way', async () => {
+  invalidateUnigramCorpus();
+  setCmuDict({ TIRE: ['T AY1 ER0'], IRE: ['AY1 R'], SPIRE: ['S P AY1 R'], PYRE: ['P AY1 ER0'] });
+  sameVisible(await visible(['tire', 'ire', 'spire', 'pyre'], replace('T', '')), [['tire', 'ire']]);
+  sameVisible(await visible(['tire', 'ire', 'spire', 'pyre'], replace('S', '')), [['spire', 'pyre']]);
+});
+
 test('a filled replacement swaps in its sounds, marked on the output', async () => {
   seed();
   const { rows } = await run(['tee', 'knee'], replace('tea', 'knee'));

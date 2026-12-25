@@ -4,6 +4,10 @@ a. EY1
 abyssinian AE0 B S IH1 N IY2 AH0 N
 ache EY1 K
 air EH1 R
+albany AO1 L B AH0 N IY0
+all AO1 L
+and AH0 N D
+and(2) AE1 N D
 apple AE1 P AH0 L
 arbiter AA1 R B IH0 T ER0
 are AA1 R
@@ -13,7 +17,10 @@ artificial AA2 R T AH0 F IH1 SH AH0 L
 astronaut AE1 S T R AH0 N AA2 T
 ate EY1 T
 bad B AE1 D
+be B IY1
+be(2) B IY0
 beach B IY1 CH
+best B EH1 S T
 bilbao B IH0 L B AW1
 bisexual B AY2 S EH1 K SH UW0 AH0 L
 bitter B IH1 T ER0
@@ -24,8 +31,14 @@ box B AA1 K S
 boy B OY1
 brandeis B R AE1 N D AY0 S
 breaking B R EY1 K IH0 NG
+brightest B R AY1 T AH0 S T
+buck B AH1 K
+buckle B AH1 K AH0 L
+c S IY1
+c. S IY1
 can K AE1 N
 can(2) K AH0 N
+carte K AA1 R T
 cat K AE1 T
 cattle K AE1 T AH0 L
 chord K AO1 R D
@@ -33,6 +46,10 @@ convincing K AH0 N V IH1 N S IH0 NG
 cough K AA1 F
 cough(2) K AO1 F
 creek K R IY1 K
+day D EY1
+dear D IH1 R
+division D IH0 V IH1 ZH AH0 N
+dough D OW1
 dr D R AY1 V
 dr(2) D AA1 K T ER0
 dr. D R AY1 V
@@ -40,21 +57,31 @@ dr.(2) D AA1 K T ER0
 drink D R IH1 NG K
 ear IY1 R
 ear(2) IH1 R
+eat IY1 T
 edge EH1 JH
 eight EY1 T
+eleventh IH0 L EH1 V AH0 N TH
+eleventh(2) IY1 L EH0 V AH0 N TH
 even IY1 V IH0 N
 ewe Y UW1
 eye AY1
+feel F IY1 L
+feet F IY1 T
 fire F AY1 ER0
 fire(2) F AY1 R
+flinch F L IH1 N CH
 flower F L AW1 ER0
+get G EH1 T
+get(2) G IH1 T
 girl's G ER1 L Z
 girls G ER1 L Z
 girls' G ER1 L Z
 gnaw N AO1
+go G OW1
 hallway HH AO1 L W EY2
 height HH AY1 T
 heightens HH AY1 T AH0 N Z
+ho HH OW1
 honda HH AO1 N D AH0
 honey HH AH1 N IY0
 hour AW1 ER0
@@ -62,19 +89,27 @@ hour(2) AW1 R
 i AY1
 i've AY1 V
 i. AY1
+in IH0 N
+in(2) IH1 N
+in. IH1 N
+in.(2) IH1 N CH
 jekyll JH EH1 K AH0 L
 judge JH AH1 JH
 judgment JH AH1 JH M AH0 N T
 jukebox JH UW1 K B AA2 K S
 jump JH AH1 M P
+k K EY1
+k. K EY1
 knee N IY1
 knight N AY1 T
+la L AA1
 laugh L AE1 F
 laughter L AE1 F T ER0
 legend L EH1 JH AH0 N D
 legged L EH1 G AH0 D
 legged(2) L EH1 G D
 like L AY1 K
+log L AO1 G
 lot L AA1 T
 lot(2) L AO1 T
 louis L UW1 IH0 S
@@ -82,6 +117,12 @@ louis(2) L UW1 IY0
 louis' L UW1 IH0 S
 louis'(2) L UW1 IY0 Z
 louis'(3) L UW1 IH0 S IH0 Z
+luck L AH1 K
+m's EH1 M Z
+m.'s EH1 M Z
+m.s EH1 M Z
+ms M IH1 Z
+ms. M IH1 Z
 nasa N AE1 S AH0
 night N AY1 T
 not N AA1 T
@@ -89,20 +130,33 @@ now N AW1
 oar AO1 R
 och AA1 K
 oil OY1 L
+on AA1 N
+on(2) AO1 N
 order AO1 R D ER0
 owl AW1 L
 owning OW1 N IH0 NG
 paper P EY1 P ER0
+pepper P EH1 P ER0
 phone F OW1 N
+pinch P IH1 N CH
 pit P IH1 T
+po P OW1
+pork P AO1 R K
+q K Y UW1
+q. K Y UW1
 quiche K IY1 SH
+quiz K W IH1 Z
+reality R IY2 AE1 L AH0 T IY2
 recruit R AH0 K R UW1 T
 recruit(2) R IH0 K R UW1 T
 recruit(3) R IY0 K R UW1 T
 rhapsodic R AE0 P S AA1 D IH0 K
 right R AY1 T
+rock R AA1 K
 rodeo R OW1 D IY0 OW2
+roll R OW1 L
 rye R AY1
+salt S AO1 L T
 satire S AE1 T AY2 ER0
 scare S K EH1 R
 schwarzkopf SH W AO1 R T S K AO0 P F
@@ -114,14 +168,21 @@ sew S OW1
 shoe SH UW1
 sinfonia S IH0 N F OW1 N IY0 AH0
 sing S IH1 NG
+sit S IH1 T
+snow S N OW1
 soaking S OW1 K IH0 NG
+st S T R IY1 T
+st(2) S EY1 N T
+stand S T AE1 N D
 state's S T EY1 T S
 states S T EY1 T S
 states' S T EY1 T S
+street S T R IY1 T
 talk T AO1 K
 tantrum T AE1 N T R AH0 M
 tea T IY1
 test T EH1 S T
+th T IY1 EY1 CH
 that DH AE1 T
 that(2) DH AH0 T
 the DH AH0
@@ -138,10 +199,19 @@ to(3) T AH0
 tough T AH1 F
 towel T AW1 AH0 L
 towel(2) T AW1 L
+tray T R EY1
+tv T IY1 V IY1
+tv(2) T EH2 L AH0 V IH1 ZH AH0 N
 uh AH1
 united Y UW0 N AY1 T IH0 D
+vision V IH1 ZH AH0 N
 war W AO1 R
 waukesha W AO0 K IY1 SH AH0
+we'll W IY1 L
+we'll(2) W IH1 L
+well W EH1 L
 wet W EH1 T
 work W ER1 K
 wrap R AE1 P
+yes Y EH1 S
+york Y AO1 R K
