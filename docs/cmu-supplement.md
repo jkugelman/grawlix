@@ -1,11 +1,11 @@
 # The CMU supplement
 
-[`site/data/cmu-supplement.dict`](../site/data/cmu-supplement.dict) is Grawlix's own pronunciation dictionary, layered over the CMU Pronouncing Dictionary for Rhymes, Phone search, Stress shift and Spoonerisms.
+[`site/data/cmu-supplement.dict`](../site/data/cmu-supplement.dict) is Grawlix's own pronunciation dictionary, layered over the CMU Pronouncing Dictionary for the phonetic tools.
 How it loads and how lookups use it is in [`phonetics.md`](phonetics.md) § *Pronunciations*; this doc covers what's in it and how to add to it.
 
 ## What's in it
 
-About 122k words in CMU's format (`word PH ON1 ES`, a second pronunciation as `word(2)`), keyed the way Grawlix keys CMU: lowercase letters.
+About 121k words in CMU's format (`word PH ON1 ES`, a second pronunciation as `word(2)`), keyed the way Grawlix keys CMU: lowercase letters.
 A headword with accents (`pâté`) is read only for that spelling, and leaves the plain word (`pate`) alone.
 A word listed here replaces CMU's whole entry for it.
 
@@ -67,7 +67,7 @@ Each pass is the same loop:
 | Readings a change moved | `drift.mjs [REF]` | `drift.md` | NEW, PRON |
 
 A PRON answer is one or more pronunciations separated by ` | `, and replaces whatever entry the token had.
-`merge.mjs` also gives every key the wordlists write as an initialism its letter-by-letter reading, if it lacks one.
+`merge.mjs` also gives every key the wordlists write as an initialism its letter-by-letter reading, if it lacks one, and drops every entry identical to CMU's.
 
 After adding words, run the last three passes in order: new stems let the inflection fallback read more tokens, new keys may be phrases, and a new stem can change how a token with no entry reads (CARPE turns CARPED from CARP + ED into CARPE + D).
 `REF` is the git ref to compare against, `HEAD` by default.
