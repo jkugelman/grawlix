@@ -316,7 +316,7 @@ Every tool gets its own spec under `tests/unit/tools/`, named for the tool's key
 The shared [`harness.js`](../tests/unit/tools/harness.js) builds a merged wordlist from a compact fixture (a string is the entry; an object carries `score`/`comment`/`display`) and runs the tool through the real exported `executePipeline`, so the spec asserts that tool's *own* contract — params, filter / transform / group behavior, the inert cases, and highlight ranges — exactly as the app produces them, no browser.
 `visible(fixture, stack)` returns the words per row (mirroring `getVisibleEntries` — a lone word is a string, a chain an array), `groups(...)` the grouped projection (seeds, count, anchor), and `highlightTexts(atom)` the marked substrings.
 The existing files (`anagrams.test.js`, `head_off.test.js`, `search.test.js`) are the template.
-**When you add a tool to `TOOLS`, add its unit spec.**
+**When you add a tool to `TOOLS`, add its unit spec**; [`tool-specs.test.js`](../tests/unit/tool-specs.test.js) fails without one.
 [`tool-examples.test.js`](../tests/unit/tool-examples.test.js) also runs each tool on its own index examples; a phonetic example needs its words' pronunciations in [`fixtures/example-words.dict`](../tests/unit/fixtures/example-words.dict).
 
 Keep each file to the tool's own contract.
@@ -485,7 +485,7 @@ To reproduce the bundled build locally: `npm run test:dist` (it runs `npm run bu
 `npm run test:browser` is the browser tier alone against the unbundled `site/` (what CI's matrix jobs invoke, with the unit tier gating them in the build job); reach for it only for single-browser chromium iteration, since the unbundled matrix flakes on webkit (below).
 
 **Run the full matrix against `dist`, not `site/`.**
-Dev serves the raw module graph (~75 small files), and the browser matrix against `site/` makes every page load waterfall through that graph — which flakes on **webkit** under parallel-worker load (`page.goto` "waiting until load" timeouts).
+Dev serves the raw module graph (about 170 small files), and the browser matrix against `site/` makes every page load waterfall through that graph — which flakes on **webkit** under parallel-worker load (`page.goto` "waiting until load" timeouts).
 The bundled `dist` is one request, no waterfall, and runs clean.
 So use `npm run test:dist` for the full three-browser matrix — it builds `dist/` and runs the suite against it (CI does the equivalent already); single-browser chromium iteration against `site/` is fine.
 
