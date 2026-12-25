@@ -21,7 +21,7 @@ A word listed here replaces CMU's whole entry for it.
   Include it when in doubt: a user can skip a wrong match, but never sees a missing one.
 - **Readings added to CMU's own** where it has only an anglicized one (`nino`, `jalapeno`), under plain letters.
   Since an entry replaces CMU's, it lists CMU's readings too.
-- **Fixes to CMU's own entries**: FLAUBERT, SADIE, SCARECROW's AE R, the -owski and -ov names, and the rest.
+- **Fixes to CMU's own entries**: FLAUBERT, SADIE, SCARECROW's AE R, the -owski and -ov names, words listed with no primary stress (`INSTAGRAM`), and the rest.
 
 It holds single words only.
 A run-together phrase gets no entry even where the segmenter splits it badly; Grawlix reads it however its fallbacks do.
@@ -31,7 +31,8 @@ It agreed with a web-sourced answer key 97% of the time and often beat CMU on fo
 Over the Phone search measure below it took JK's hits from 19,394 to 21,573 (+2,254 / −75) and XWI's from 64,455 to 77,725 (+13,632 / −362); most lost hits are wrong readings it corrected, such as PROKOFIEV no longer rhyming with "rah".
 
 It follows CMU's conventions except one: the vowel of *air*, *care* and *share* is always EH R, never EY R (CMU splits 3,905 to 80 on it).
-The full conventions are in the prompts.
+Every reading with a vowel has a primary stress, except a few words only ever said unstressed (`THA`, `DYA`).
+The full conventions are in the prompts, and [`cmu-supplement.test.js`](../tests/unit/cmu-supplement.test.js) checks the stress, the phones and the numbering.
 
 ## Excluded tokens
 

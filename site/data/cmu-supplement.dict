@@ -734,7 +734,8 @@ accoutering AH0 K UW1 T ER0 IH0 NG
 accouters AH0 K UW1 T ER0 Z
 accr AH0 K R UW1 D
 accr(2) AH0 K R EH1 D IH0 T IH0 D
-accredits AH0 K R EH2 D AH0 T S
+accredit AH0 K R EH1 D AH0 T
+accredits AH0 K R EH1 D AH0 T S
 accrete AH0 K R IY1 T
 accretes AH0 K R IY1 T S
 accreting AH0 K R IY1 T IH0 NG
@@ -12525,6 +12526,7 @@ beseecher B IH0 S IY1 CH ER0
 beseechers B IH0 S IY1 CH ER0 Z
 beseeches B IY0 S IY1 CH IH0 Z
 beseechingly B IH0 S IY1 CH IH0 NG L IY0
+beseems B IH0 S IY1 M Z
 besetment B IH0 S EH1 T M AH0 N T
 besets B IH0 S EH1 T S
 beshear B AH0 SH IH1 R
@@ -31263,9 +31265,10 @@ deino D AY1 N OW0
 deinocheirus D AY2 N OW0 K AY1 R AH0 S
 deinonychus D AY0 N AA1 N IH0 K AH0 S
 deinstitutionalisation D IY0 IH2 N S T IH0 T UW2 SH AH0 N AH0 L AH0 Z EY1 SH AH0 N
-deinstitutionalized D IY2 IH2 N S T IH0 T UW2 SH AH0 N AH0 L AY2 Z D
-deinstitutionalizes D IY2 IH2 N S T IH0 T UW2 SH AH0 N AH0 L AY2 Z IH0 Z
-deinstitutionalizing D IY2 IH2 N S T IH0 T UW2 SH AH0 N AH0 L AY2 Z IH0 NG
+deinstitutionalize D IY2 IH2 N S T IH0 T UW1 SH AH0 N AH0 L AY2 Z
+deinstitutionalized D IY2 IH2 N S T IH0 T UW1 SH AH0 N AH0 L AY2 Z D
+deinstitutionalizes D IY2 IH2 N S T IH0 T UW1 SH AH0 N AH0 L AY2 Z IH0 Z
+deinstitutionalizing D IY2 IH2 N S T IH0 T UW1 SH AH0 N AH0 L AY2 Z IH0 NG
 deinterlacing D IY0 IH2 N T ER0 L EY1 S IH0 NG
 deiodinase D IY0 AY1 AH0 D AH0 N EY2 S
 deiodinating D IY0 AY1 AH0 D AH0 N EY2 T IH0 NG
@@ -32561,7 +32564,7 @@ detangler D IY0 T AE1 NG G L ER0
 detangles D IY0 T AE1 NG G AH0 L Z
 detangling D IY0 T AE1 NG G L IH0 NG
 detars D IH0 T AA1 R Z
-detars(2) D IY0 T AA0 R Z
+detars(2) D IY0 T AA1 R Z
 detat D EY2 T AA1
 detectability D IH0 T EH2 K T AH0 B IH1 L AH0 T IY0
 detectably D IH0 T EH1 K T AH0 B L IY0
@@ -41939,7 +41942,6 @@ evulsions IH0 V AH1 L SH AH0 N Z
 evvoia EH1 V IY0 AH0
 evvoia(2) EH0 V OY1 AH0
 ew IY1 UW0
-ew(2) Y UW1
 ewa EH1 V AH0
 ewa(2) IY1 W AH0
 ewans Y UW1 AH0 N Z
@@ -48371,11 +48373,12 @@ gasher G AE1 SH ER0
 gashing G AE1 SH IH0 NG
 gashlycrumb G AE1 SH L IY0 K R AH2 M
 gasholder G AE1 S HH OW2 L D ER0
-gasified G AE2 S AH0 F AY2 D
+gasified G AE1 S AH0 F AY2 D
 gasifier G AE1 S AH0 F AY2 ER0
-gasifies G AE2 S AH0 F AY2 Z
+gasifies G AE1 S AH0 F AY2 Z
 gasiform G AE1 S AH0 F AO2 R M
-gasifying G AE2 S AH0 F AY2 IH0 NG
+gasify G AE1 S AH0 F AY2
+gasifying G AE1 S AH0 F AY2 IH0 NG
 gaslighted G AE1 S L AY0 T IH0 D
 gaslighters G AE1 S L AY2 T ER0 Z
 gaslighting G AE1 S L AY0 T IH0 NG
@@ -60162,12 +60165,13 @@ insps IH0 N S P EH1 K T ER0 Z
 inst IH1 N S T AH0 T UW2 T
 insta IH1 N S T AH0
 instacart IH1 N S T AH0 K AA2 R T
+instagram IH1 N S T AH0 G R AE2 M
 instagrammable IH2 N S T AH0 G R AE1 M AH0 B AH0 L
-instagrammed IH2 N S T AH0 G R AE2 M D
+instagrammed IH1 N S T AH0 G R AE2 M D
 instagrammer IH1 N S T AH0 G R AE2 M ER0
 instagrammers IH1 N S T AH0 G R AE2 M ER0 Z
-instagramming IH2 N S T AH0 G R AE2 M IH0 NG
-instagrams IH2 N S T AH0 G R AE2 M Z
+instagramming IH1 N S T AH0 G R AE2 M IH0 NG
+instagrams IH1 N S T AH0 G R AE2 M Z
 instal IH0 N S T AO1 L
 instalment IH0 N S T AO1 L M AH0 N T
 instalments IH0 N S T AO1 L M AH0 N T S
@@ -66613,7 +66617,7 @@ lairds L EH1 R D Z
 laired L EH1 R D
 lairs L EH1 R Z
 laisse L EH1 S
-laisser L EH2 S EY0
+laisser L EH1 S EY0
 laith L AY1 TH
 laith(2) L EY1 TH
 laities L EY1 AH0 T IY0 Z
@@ -69399,7 +69403,8 @@ llanfairpwllgwyngyll L AE2 N V AY2 ER0 P UH0 L G W IH1 N G IH0 L
 llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch L AE2 N V AY2 ER0 P UH0 L G W IH2 N G IH0 L G OW2 G ER0 AH0 K W ER2 N D R AA0 B UH0 L L AE2 N T IH0 S IH0 L IY0 OW0 G OW2 G OW0 G OW1 K
 llanten Y AA1 N T EH0 N
 llaw L AW1
-llcs EH2 L EH2 L S IY2 Z
+llc EH2 L EH2 L S IY1
+llcs EH2 L EH2 L S IY1 Z
 lleno Y EY1 N OW0
 lleu L EY1
 llew L UW1
@@ -74571,6 +74576,7 @@ mescals M EH0 S K AE1 L Z
 mesclun M EH1 S K L AH0 N
 mese M EY1 Z EY0
 mese(2) M IY1 Z
+meseems M IY0 S IY1 M Z
 mesembryanthemum M EH0 Z EH2 M B R IY0 AE1 N TH AH0 M AH0 M
 mesencephalon M EH2 Z EH0 N S EH1 F AH0 L AA2 N
 mesenchyme M EH1 S AH0 N K AY2 M
@@ -78388,6 +78394,7 @@ mrsa EH2 M AA2 R EH2 S EY1
 mrsa(2) M ER1 S AH0
 mrta EH2 M AA2 R T IY2 EY1
 mru EH1 M AA1 R Y UW1
+ms M IH1 Z
 msa EH2 M EH2 S EY1
 msas EH2 M EH2 S EY1 Z
 msasa M AH0 S AA1 S AH0
@@ -83453,10 +83460,11 @@ nymphet(2) N IH1 M F AH0 T
 nymphets N IH0 M F EH1 T S
 nymphets(2) N IH1 M F AH0 T S
 nymphish N IH1 M F IH0 SH
+nympho N IH1 M F OW0
 nympholepts N IH1 M F AH0 L EH2 P T S
 nymphomania N IH2 M F AH0 M EY1 N IY0 AH0
 nymphomaniacal N IH2 M F AH0 M AH0 N AY1 AH0 K AH0 L
-nymphos N IH2 M F OW0 Z
+nymphos N IH1 M F OW0 Z
 nynorsk N IY1 N AO2 R S K
 nynorsk(2) N UW1 N AO2 R S K
 nyongo N Y AO1 NG G OW0
@@ -92856,8 +92864,9 @@ polygamies P AH0 L IH1 G AH0 M IY2 Z
 polygamist P AH0 L IH1 G AH0 M IH0 S T
 polygamists P AH0 L IH1 G AH0 M IH0 S T S
 polygenic P AA2 L IY0 JH EH1 N IH0 K
+polyglot P AA1 L IY0 G L AA2 T
 polyglotktos P AA2 L IY0 G L AA1 T AH0 S
-polyglots P AA2 L IY2 G L AA0 T S
+polyglots P AA1 L IY0 G L AA2 T S
 polygonally P AH0 L IH1 G AH0 N AH0 L IY0
 polygonatum P AH0 L IH2 G AH0 N EY1 T AH0 M
 polygonia P AA2 L IH0 G OW1 N IY0 AH0
@@ -103025,7 +103034,7 @@ richard R IH1 CH ER0 D
 richard(2) R IY0 SH AA1 R
 richardii R IH0 CH AA1 R D IY0 AY2
 richardsoni R IH2 CH ER0 D S OW1 N AY2
-richardsoni(2) R IH2 CH ER0 D S AH0 N AY2
+richardsoni(2) R IH1 CH ER0 D S AH0 N AY2
 richardsonii R IH2 CH ER0 D S OW1 N IY0 AY2
 richas R IH1 CH AH0 Z
 richea R IH1 CH IY0 AH0
@@ -133383,6 +133392,7 @@ vrooms V R UW1 M Z
 vrouw V R AW1
 vrouws V R AW1 Z
 vrs V IY1 AA1 R EH1 S
+vs V ER1 S AH0 Z
 vsauce V IY1 S AO2 S
 vsb V IY1 EH1 S B IY1
 vsw V IY1 EH1 S D AH1 B AH0 L Y UW0
@@ -136786,7 +136796,7 @@ yaldabaoth(2) Y AA2 L D AH0 B AA1 OW0 TH
 yali Y AA1 L IY0
 yalies Y EY1 L IY0 Z
 yalitza Y AH0 L IY1 T S AH0
-yall Y AA2 L
+yall Y AO1 L
 yalla Y AA1 L AH0
 yalla(2) Y AE1 L AH0
 yalldntve Y AO1 L D AH0 N T AH0 V
