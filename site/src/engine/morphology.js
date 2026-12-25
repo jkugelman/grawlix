@@ -356,14 +356,6 @@ class Vocab {
   }
 }
 
-export function collectVocab(texts) {
-  const vocab = new Vocab();
-  for (const text of texts) {
-    for (const raw of familySplit(text)) vocab.add(raw);
-  }
-  return vocab;
-}
-
 export function collectRowVocab(rows) {
   const vocab = new Vocab();
   for (const { norm, display } of rows) {

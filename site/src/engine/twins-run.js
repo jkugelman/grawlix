@@ -3,7 +3,7 @@
 // (PSILOCYBIN / PS I LOVE YOU, ATMOSPHERE / AT MOST).
 
 const PREFIXES = new Set('in un re de dis mis non pre sub over under anti co ex en em im ir il'.split(' '));
-export const RUN_MIN = 5;
+const RUN_MIN = 5;
 
 // ─── Letter model ────────────────────────────────────
 

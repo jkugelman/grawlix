@@ -10,7 +10,7 @@ const ch36 = (c) => (c <= 57 ? c - 48 + 26 : c - 97);
 
 // Thresholds for the smallest calibrated cutoff at or above maxLoose; null
 // above the largest, where the filter would let nearly everything through.
-export function thresholdsFor(maxLoose) {
+function thresholdsFor(maxLoose) {
   const cut = CUTS.find((c) => c >= maxLoose - 1e-9);
   return cut === undefined ? null : THRESHOLDS[cut];
 }

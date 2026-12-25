@@ -25,16 +25,13 @@ const CODES = new Map();
   for (const c of CONSONANTS) CODES.set(c, String.fromCharCode(next++));
   for (const v of VOWELS) for (const s of '012') CODES.set(v + s, String.fromCharCode(next++));
 }
-const NAME_OF = new Map([...CODES].map(([name, code]) => [code, name]));
 
 // An unreadable word: no sound matches it, so no run of sounds crosses it.
 export const HOLE = '\u0001';
 
-export const isVowelName = name => VOWELS.includes(name.slice(0, 2));
+const isVowelName = name => VOWELS.includes(name.slice(0, 2));
 
 export const codeOf = tok => CODES.get(tok) ?? CODES.get(tok + '1');
-
-export const nameOfCode = code => NAME_OF.get(code);
 
 const vowelCodes = (stresses = '012') => VOWELS.flatMap(v => [...stresses].map(s => CODES.get(v + s)));
 const ALL = new Set(CODES.values());

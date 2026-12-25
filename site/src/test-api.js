@@ -44,7 +44,7 @@ import {
   setWorkerYieldIntervalForTest, stopRunAfterTotalForTest, holdRunAtTotalForTest, releaseRunForTest, setWorkerUnigramCorpusForTest, captureWorkerPartialsForTest, captureWorkerGroupPartialsForTest, captureWorkerChainPartialsForTest,
   configureResultCacheForTest, resultCacheStateForTest, configurePrefixCacheForTest, prefixCacheStateForTest, configurePartialCacheForTest, partialCacheStateForTest, configureArtifactCacheForTest, artifactCacheStateForTest, colsCacheStateForTest, retainedResultInfoForTest,
   syncWorkerConfig, dumpWorkerCorpus, queryWorkerEntry, fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllGroups, fetchWorkerAllRows, fetchWorkerAllTransformRows, lastCompletedRunId,
-  workerOwnsCorpus, sendEditEntry, sendDeleteEntry, holdPrerollForTest, releasePrerollForTest,
+  sendEditEntry, sendDeleteEntry, holdPrerollForTest, releasePrerollForTest,
   fetchWorkerProvenance, fetchWorkerEditPlan, syncConfigsSent, allRowsFetchesSent, allGroupsFetchesSent, serializeFetchesSent,
   lastFetchAppliedMode$, diffFetchesSent, fetchWorkerDiffRows,
 } from './ui/pipeline-worker.js';
@@ -464,7 +464,6 @@ const __grawlixTest = {
   groupWindowUnderfillDebug,
   resetGroupWindowUnderfillForTest,
 
-  workerOwnsCorpus,
   allSourcesHistogramLayout: () => allSourcesHistogramLayout(),
   shippedAllSourcesAxisVersion,
   shippedScopedLayoutScopeKey,
