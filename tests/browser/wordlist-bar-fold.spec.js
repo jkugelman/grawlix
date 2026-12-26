@@ -9,37 +9,43 @@ test.beforeEach(async ({ page }) => {
   await stubPublisherFetches(page);
 });
 
-async function settledDownloadInline(page) {
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const inlineDownload = page.locator('#wordlist-bar #download-btn');
-  let last = null, stable = 0;
-  await expect.poll(async () => {
-    const cur = (await inlineDownload.count()) > 0;
-    if (cur === last) stable++; else { stable = 0; last = cur; }
-    return stable;
-  }).toBeGreaterThanOrEqual(2);
-  return last;
+const LONG_NAME = 'A Very Long Wordlist Name';
+
+async function scopeToLongName(page) {
+  await page.evaluate(name => window.__grawlixTest.addCustomWordlist({ name, entries: ['cat'], scores: [50] }), LONG_NAME);
+  await page.evaluate(name => window.__grawlixTest.setRescoreRules(name, [{ query: 'score: 50', output: '80' }]), LONG_NAME);
+  await scopeTo(page, LONG_NAME);
 }
 
 test('Download folds into the kebab as the bar narrows, and unfolds on widening', async ({ page }) => {
   await gotoApp(page);
-  await page.evaluate(() => window.__grawlixTest.addCustomWordlist({ name: 'A Very Long Wordlist Name', entries: ['cat'], scores: [50] }));
-  await page.evaluate(() => window.__grawlixTest.setRescoreRules('A Very Long Wordlist Name', [{ query: 'score: 50', output: '80' }]));
-  await scopeTo(page, 'A Very Long Wordlist Name');
+  await scopeToLongName(page);
+  const inlineDownload = page.locator('#wordlist-bar #download-btn');
 
   // Fold widths are font-metric-dependent — they shift between rendering
   // environments. Assert the fold, never a specific width; pinning one
   // reintroduces a flake that only surfaces under a different font.
   await page.setViewportSize({ width: 1280, height: 800 });
-  expect(await settledDownloadInline(page)).toBe(true);
+  await expect(inlineDownload).toHaveCount(1);
   await page.setViewportSize({ width: 320, height: 800 });
-  expect(await settledDownloadInline(page)).toBe(false);
+  await expect(inlineDownload).toHaveCount(0);
 
   const kebabItems = page.locator('#wordlist-bar .wls-kebab .split-btn-menu button');
   await expect(kebabItems.filter({ hasText: 'Download rescored' })).toHaveCount(1);
   await expect(kebabItems.filter({ hasText: 'Download original' })).toHaveCount(1);
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  expect(await settledDownloadInline(page)).toBe(true);
+  await expect(inlineDownload).toHaveCount(1);
   await expect(kebabItems.filter({ hasText: 'Download rescored' })).toHaveCount(0);
+});
+
+// Safari can run the app's script before its stylesheets load.
+test('Download still folds when the styles arrive after the app starts', async ({ page }) => {
+  await page.route('**/css/app.css', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await gotoApp(page);
+  await page.addStyleTag({ url: 'css/app.css?late' });
+  await scopeToLongName(page);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(page.locator('#wordlist-bar #download-btn')).toHaveCount(0);
 });

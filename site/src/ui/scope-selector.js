@@ -103,7 +103,6 @@ export function renderSyncIndicators() {
 
 export const WordlistSelector = (() => {
   let bar, root, appEl, trigger, menu, actions, dlSlot, kebabSlot;
-  let triggerMax = 0;
 
   function scopeIcon(scope)  { return scope === MERGED_ID ? getMergedIcon() : getWordlistIcon(scope); }
   function scopeLabel(scope) { return scope === MERGED_ID ? MERGED_NAME : scope.name; }
@@ -195,8 +194,10 @@ export const WordlistSelector = (() => {
   let _fitWidth = -1;
   // Fold while the name is ellipsized — but stop at the trigger's max-width: a
   // name longer than the cap stays ellipsized, so folding the row can't help it.
+  // Read the cap here, not at mount: Safari can boot the app before its CSS loads.
   function nameSqueezed() {
     const label = trigger.querySelector('.wls-trigger-label');
+    const triggerMax = parseFloat(getComputedStyle(trigger).maxWidth);
     return label.scrollWidth > label.clientWidth + 1 && root.offsetWidth < triggerMax - 1;
   }
   function fitActions(force = false) {
@@ -300,7 +301,6 @@ export const WordlistSelector = (() => {
     root    = bar.querySelector('.wls');
     appEl   = document.getElementById('app');
     trigger = bar.querySelector('.wls-trigger');
-    triggerMax = parseFloat(getComputedStyle(trigger).maxWidth);
     menu    = bar.querySelector('.wls-menu');
     actions = bar.querySelector('.wls-actions');
     dlSlot    = bar.querySelector('.wls-dl-slot');
