@@ -1,6 +1,8 @@
 'use strict';
 
-import { loadCmuDict, shiftReadingsOf } from '../../src/engine/phonetics.js';
+import { loadCmuDict } from '../../src/engine/cmu-dict.js';
+import { bareOf, flapT, foldVowels, smoothR } from '../../src/engine/phones.js';
+import { picksOf } from '../../src/engine/phonetics.js';
 import { itemsOf, rangesForHit, soundsOrSpelled, toNormRanges } from '../../src/engine/phone-reading.js';
 import { SEARCH_KINDS } from '../../src/engine/search.js';
 import { displayOf, toNorm } from '../../src/engine/norm.js';
@@ -72,12 +74,17 @@ function readingsOf(display, splitsOf) {
   return ['plain', 'folded'].flatMap(kind => productOf(items, kind).map(reading => ({ kind, items, ...reading })));
 }
 
+const FOLDS = {
+  plain: toks => foldVowels(toks, false).map(bareOf),
+  folded: toks => foldVowels(flapT(smoothR(toks))).map(bareOf),
+};
+
 const shiftCache = new WeakMap();
 function shiftReadings(sounds) {
   let found = shiftCache.get(sounds);
   if (found) return found;
   const distinct = kind => [...new Map(sounds.map(s => {
-    const phones = shiftReadingsOf(s.toks)[kind];
+    const phones = FOLDS[kind](s.toks);
     return [phones.join(' '), { phones, sound: s }];
   })).values()];
   found = { plain: distinct('plain'), folded: distinct('folded') };
@@ -86,23 +93,12 @@ function shiftReadings(sounds) {
 }
 
 function productOf(items, kind) {
-  let readings = [{ phones: [], sounds: [] }];
-  for (const item of items) {
-    const next = [];
-    outer:
-    for (const sofar of readings) {
-      for (const { phones, sound } of shiftReadings(item.sounds)[kind]) {
-        next.push({ phones: sofar.phones.concat(phones), sounds: [...sofar.sounds, sound] });
-        if (next.length >= MAX_READINGS) break outer;
-      }
-    }
-    readings = next;
+  const readings = new Map();
+  for (const picks of picksOf(items.map(item => shiftReadings(item.sounds)[kind]), MAX_READINGS)) {
+    const phones = picks.flatMap(pick => pick.phones), key = phones.join(' ');
+    if (!readings.has(key)) readings.set(key, { phones, sounds: picks.map(({ sound }) => sound) });
   }
-  const seen = new Set();
-  return readings.filter(({ phones }) => {
-    const key = phones.join(' ');
-    return !seen.has(key) && !!seen.add(key);
-  });
+  return [...readings.values()];
 }
 
 // Re-reads the entry: keeping every reading's words through the sweep would cost

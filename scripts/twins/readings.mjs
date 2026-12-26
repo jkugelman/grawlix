@@ -2,13 +2,13 @@
 // each entry, cached on disk because reading 430k entries takes about a minute.
 import fs from 'node:fs';
 import os from 'node:os';
-import { loadCorpus, normOf, prep, services } from './lib.mjs';
+import { loadCorpus, prep, scorerServices, services } from './lib.mjs';
 import { initReader } from './cmu.mjs';
-import { prepReading } from '../../site/src/engine/twins-sound.js';
+import { prepReading } from '../../site/src/engine/phone-reading.js';
 import { makeWordTable } from '../../site/src/engine/twins-swap.js';
-import { configureSwapTable } from '../../site/src/engine/twins.js';
+import { toNorm } from '../../site/src/engine/norm.js';
 
-const CACHE = `${os.homedir()}/.cache/grawlix/twins-phon-reads-v6.json`;
+const CACHE = `${os.homedir()}/.cache/grawlix/twins-phon-reads-v8.json`;
 
 export function loadAll(minScore = 40) {
   const corpus = loadCorpus(minScore);
@@ -16,20 +16,19 @@ export function loadAll(minScore = 40) {
   let cache = Object.create(null);
   if (fs.existsSync(CACHE)) Object.assign(cache, JSON.parse(fs.readFileSync(CACHE, "utf8")));
   let dirty = false;
-  const reads = new Map();
   const svc = services();
   const readOf = (text, norm) => {
     const hit = cache[norm];
-    if (hit !== undefined) return hit && { variants: hit.v.map((s) => { const words = s.split(' | ').map((w) => w.split(' ')); return { toks: words.flat(), words }; }), nWords: hit.n, split: !!hit.sp, spelled: !!hit.sl };
+    if (hit !== undefined) return hit && { variants: hit.v.map((s) => ({ words: s.split(' | ').map((w) => w.split(' ')) })), spelled: !!hit.sl };
     dirty = true;
     const r = svc.read(text);
-    cache[norm] = r ? { v: r.variants.map((v) => v.words.map((w) => w.join(' ')).join(' | ')), n: r.nWords, sp: +r.split, sl: +r.spelled } : 0;
+    cache[norm] = r ? { v: r.variants.map((v) => v.words.map((w) => w.join(' ')).join(' | ')), sl: +r.spelled } : 0;
     return r;
   };
   const t0 = Date.now();
   const table = makeWordTable((w) => svc.readWord(w));
   for (const e of corpus.entries) e.swap = svc.swap(e.display, table);
-  configureSwapTable(table);
+  scorerServices.swapTable = table;
   if (process.env.TWINS_SWAP_STATS) console.error(`swap table: ${Date.now() - t0} ms, ${(table.bytes / 1e6).toFixed(1)} MB, ${corpus.entries.filter((e) => e.swap).length} entries`);
   for (const e of corpus.entries) {
     const r = readOf(e.display, e.norm);
@@ -40,7 +39,7 @@ export function loadAll(minScore = 40) {
   }
   if (dirty) fs.writeFileSync(CACHE, JSON.stringify(cache));
   const asEntry = (text) => {
-    const hit = corpus.byNorm.get(normOf(text));
+    const hit = corpus.byNorm.get(toNorm(text));
     if (hit) return hit;
     const e = prep({ display: text });
     e.read = svc.read(text, true);

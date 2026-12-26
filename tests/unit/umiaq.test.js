@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {
   parseUmiaqQuery,
   matchPattern,
-  matchesPattern,
   findTuples,
   variableRanges,
 } from '../../site/src/engine/umiaq.js';
+
+const matchesPattern = (...args) => matchPattern(...args).length > 0;
 
 function bindings(query, word) {
   const parsed = parseUmiaqQuery(query);

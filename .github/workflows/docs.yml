@@ -8,6 +8,7 @@ on:
     paths:
       - '**/*.md'
       - 'scripts/md-sentences.js'
+      - 'tests/unit/components-doc.test.js'
       - 'tests/unit/doc-refs.test.js'
       - 'tests/unit/md-sentences.test.js'
       - '.github/workflows/docs.yml'
@@ -25,4 +26,4 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
-      - run: node --test tests/unit/doc-refs.test.js tests/unit/md-sentences.test.js
+      - run: node --test tests/unit/components-doc.test.js tests/unit/doc-refs.test.js tests/unit/md-sentences.test.js

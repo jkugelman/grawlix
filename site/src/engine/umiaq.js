@@ -872,10 +872,6 @@ export function matchPattern(word, pattern, constraints = { varBounds: {}, varNo
   return results;
 }
 
-export function matchesPattern(word, pattern, constraints) {
-  return matchPattern(word, pattern, constraints).length > 0;
-}
-
 // Where each variable occurrence sits in a matched word (`[{ name, start, len }]`),
 // for Umiaq's per-variable highlight colors. A single star's slack is recoverable
 // from the token widths, but two or more leave the split under-determined by the

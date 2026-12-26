@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setCmuDict, soundSkeletonsOf } from '../../../site/src/engine/phonetics.js';
+import { setCmuDict } from '../../../site/src/engine/cmu-dict.js';
+import { readAloud } from '../../../site/src/engine/phone-reading.js';
+import { skeletonsOf, soundSkeletonsOf } from '../../../site/src/engine/rhyme-keys.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { TOOLS } from '../../../site/src/engine/tools.js';
 import { visible, sameVisible, groups, groupSeeds } from './harness.js';
@@ -15,7 +17,7 @@ const CMU = {
 };
 
 const seed = () => { invalidateUnigramCorpus(); setCmuDict(CMU); };
-const keys = (text, mode) => soundSkeletonsOf(text, 'consonants', mode);
+const keys = (text, mode) => soundSkeletonsOf(readAloud(text, null, skeletonsOf), 'consonants', mode);
 const filter = (entry, match) => [{ tool: 'consonance', params: { entry, match } }];
 
 test('a key is every consonant in order, across word breaks', async () => {

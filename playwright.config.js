@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 // Three projects: Chromium, Firefox, WebKit. Each runs the full suite.
 // Tests run against a static server hosting site/. __grawlixTest is exposed
-// unconditionally on window (see Test API section at the bottom of
-// site/index.html).
+// unconditionally on window (see site/src/test-api.js).
 // CI overrides GRAWLIX_SITE_DIR to `dist` so the suite verifies the deployed
 // minified bundle; drop this indirection and CI silently tests the source.
 const siteDir = process.env.GRAWLIX_SITE_DIR || 'site';

@@ -6,9 +6,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import { loadCorpus, makeScorer, normOf } from './lib.mjs';
+import { loadCorpus, makeScorer } from './lib.mjs';
+import { toNorm } from '../../site/src/engine/norm.js';
 import { loadAll } from './readings.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -22,7 +23,7 @@ if (!isMainThread) {
     const scorer = makeScorer(overrides);
     let out;
     if (job.kind === 'case') {
-      const q = asQuery(job.a), target = byNorm.get(normOf(job.b));
+      const q = asQuery(job.a), target = byNorm.get(toNorm(job.b));
       if (!target) out = { status: 'absent' };
       else {
         const h = scorer.score(q, target, Infinity) ?? scorer.detail(q, target);
@@ -30,7 +31,7 @@ if (!isMainThread) {
         const idx = hits.findIndex((x) => x.e.norm === target.norm);
         out = idx < 0
           ? { status: 'filtered', loose: h.loose, diff: h.diff }
-          : { status: 'ranked', rank: idx + 1, loose: h.loose, letters: h.sound ? h.letters : h.loose, diff: h.diff, best: hits[0].loose,
+          : { status: 'ranked', rank: idx + 1, loose: h.loose, diff: h.diff, best: hits[0].loose,
               top: hits.slice(0, 10).map(slim) };
       }
     } else if (job.kind === 'probe') {
@@ -225,7 +226,7 @@ if (isMainThread) {
     let s = Date.now() >>> 0;
     const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 2 ** 32);
     const configs = cmd === 'pool'
-      ? [overrides, { ...overrides, sound: Infinity }, { ...overrides, site: 0.4, shared: 0.5 }, { ...overrides, respace: -0.3 }]
+      ? [overrides, { ...overrides, sound: Infinity }, { ...overrides, siteSq: 0.4, shared: 0.5 }]
       : [overrides];
     const seen = new Set(), rows = [];
     const idxs = Array.from({ length: n }, () => Math.floor(rnd() * total));

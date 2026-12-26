@@ -1,5 +1,5 @@
 // Config-build supersession — see docs/worker-protocol.md § Cancellation /
-// supersession; the code is engine/worker.js buildLatestConfig. Edits, deletes,
+// supersession; the code is engine/worker/corpus-store.js buildLatestConfig. Edits, deletes,
 // fetches and disk merges bump the sync token so an in-flight build that read
 // pre-change IDB text can't commit. That build must retry, not vanish: the edit
 // handler otherwise rebuilds from the previous config, and the corpus silently

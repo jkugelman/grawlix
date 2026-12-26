@@ -20,7 +20,8 @@ import { setUnigramCorpus as segmenterSetCorpus } from './engine/segmenter.js';
 import { TOOLS, makeToolRow } from './engine/tools.js';
 import { installFixtureTools } from './engine/fixture-tools.js';
 import { state, newDbKey, syncKey, getEditsWordlist, pipelineVersion$ } from './data/state.js';
-import { getDb, Storage } from './data/storage.js';
+import { getDb } from './core/idb.js';
+import { Storage } from './data/storage.js';
 import { migrateLs, SCHEMA_VERSION } from './data/migrations.js';
 import {
   invalidateSourceCounts, getSourceCounts, mergedEntryCount, shippedConfigCountsVersion,
@@ -39,13 +40,10 @@ import { openUpdateSummaryDialog } from './ui/dialogs/update-summary.js';
 import { ToolStack, pipelineIdle } from './ui/tool-stack.js';
 import { setDiceQuietMsForTest, dicePrerollViewForTest } from './ui/dice-preroll.js';
 import {
-  pingWorker, runOnWorker, installWorkerFixtureToolsForTest, releaseWorkerFixtureHoldForTest, workerAssetStateForTest,
-  pipelineWorkerState, crashWorkerForTest, forceWorkerCrashForTest, failNextWorkerBuildForTest, stallNextWorkerBuildForTest, releaseWorkerBuildForTest,
-  setWorkerYieldIntervalForTest, stopRunAfterTotalForTest, holdRunAtTotalForTest, releaseRunForTest, setWorkerUnigramCorpusForTest, captureWorkerPartialsForTest, captureWorkerGroupPartialsForTest, captureWorkerChainPartialsForTest,
-  configureResultCacheForTest, resultCacheStateForTest, configurePrefixCacheForTest, prefixCacheStateForTest, configurePartialCacheForTest, partialCacheStateForTest, configureArtifactCacheForTest, artifactCacheStateForTest, colsCacheStateForTest, retainedResultInfoForTest,
-  syncWorkerConfig, dumpWorkerCorpus, queryWorkerEntry, fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllGroups, fetchWorkerAllRows, fetchWorkerAllTransformRows, lastCompletedRunId,
-  workerOwnsCorpus, sendEditEntry, sendDeleteEntry, holdPrerollForTest, releasePrerollForTest,
-  fetchWorkerProvenance, fetchWorkerEditPlan, syncConfigsSent, allRowsFetchesSent, allGroupsFetchesSent, serializeFetchesSent,
+  runOnWorker, postToWorkerForTest, askWorkerForTest, captureWorkerMessagesForTest, pipelineWorkerState, forceWorkerCrashForTest,
+  syncWorkerConfig, resyncWorkerConfig, fetchWorkerGroupChains, fetchWorkerAllRows, decodeView, lastCompletedRunId,
+  sendEditEntry,
+  fetchWorkerProvenance, fetchWorkerEditPlan, syncConfigsSent, allRowsFetchesSent, serializeFetchesSent,
   lastFetchAppliedMode$, diffFetchesSent, fetchWorkerDiffRows,
 } from './ui/pipeline-worker.js';
 import { allSourcesHistogramLayout, shippedAllSourcesAxisVersion, shippedScopedLayoutScopeKey, scopedHistogramLayout } from './data/derived.js';
@@ -54,13 +52,21 @@ import { computeStatsRaw } from './engine/stats.js';
 import {
   getEntriesScroller, setScope, renderSources, renderMergedDetail, refreshMergedScroller,
 } from './ui/rendering.js';
-import { streamFlatBatchToScroller, windowedFlatDebug, workerSummariesDebug, workerGroupsDebug, workerGroupListDebug, existsInScopeDebug, entryPanelSeedDebug, entryPanelProvenanceDebug, entryPanelFamilyDebug, rebindAnswersConsumedDebug, resetRebindAnswersConsumedForTest, groupWindowUnderfillDebug, resetGroupWindowUnderfillForTest } from './ui/entries-table.js';
-import { applyScoringChange, propagateDefaults as _propagateDefaults } from './model/scoring.js';
 import {
-  addNewWordlist, applyWordlistText, bakeRescoring, saveEdit, saveEntry, deleteFromEdits, persistEdits,
-  buildCopyLinkMarkdown, buildCopyResults, buildWordlistText, buildCSVText, buildExportJSONObject, exportFilename, _ready, loadIdle,
-  setFetchRevealDelayForTest,
-} from './app/actions.js';
+  streamToScroller, windowedFlatDebug, workerSummariesDebug, workerGroupsDebug,
+  workerGroupListDebug, existsInScopeDebug, rebindAnswersConsumedDebug,
+  resetRebindAnswersConsumedForTest, groupWindowUnderfillDebug, resetGroupWindowUnderfillForTest,
+} from './ui/entries-table.js';
+import { entryPanelSeedDebug, entryPanelProvenanceDebug, entryPanelFamilyDebug } from './ui/entry-panel.js';
+import { applyScoringChange, propagateDefaults as _propagateDefaults } from './model/scoring.js';
+import { addNewWordlist, bakeRescoring } from './app/actions.js';
+import { applyWordlistText, storeWordlistText, loadIdle, setFetchRevealDelayForTest } from './app/fetch-import.js';
+import { saveEdit, saveEntry, deleteFromEdits, scheduleEditsSync } from './app/my-edits.js';
+import {
+  buildCopyLinkMarkdown, buildCopyResults, buildWordlistText, buildCSVText, buildExportJSONObject,
+  exportFilename,
+} from './app/export.js';
+import { _ready } from './app/init.js';
 import { serializeEntries } from './engine/serialize.js';
 import { isMultiLaneTier } from './engine/sort.js';
 
@@ -77,6 +83,16 @@ function editsRawSeed(norm, display) {
   const e = edits?.rawEntries.find(r =>
     r.norm === norm && (display === undefined || displayOf(r) === display));
   return e ? { norm: e.norm, display: e.display ?? null, score: e.score, comment: e.comment || '' } : null;
+}
+
+async function dumpWorkerCorpus(scope, { fresh = false, timeout = 10000 } = {}) {
+  return await askWorkerForTest('dumpCorpus', { scope, fresh }, timeout) ?? { entries: [], error: 'timeout' };
+}
+
+async function persistEdits(edits) {
+  await storeWordlistText(edits, serializeEntries(edits.rawEntries));
+  scheduleEditsSync();
+  resyncWorkerConfig();
 }
 
 const __grawlixTest = {
@@ -167,7 +183,7 @@ const __grawlixTest = {
   // below 960px); exposing it here lets merge-correctness tests assert regardless
   // of viewport without driving the entry panel. Async — the worker owns the corpus.
   async getMergedEntry(entry, display) {
-    const e = await queryWorkerEntry(activeScopeLabel(), toNorm(entry), display);
+    const e = (await askWorkerForTest('queryEntry', { scope: activeScopeLabel(), norm: toNorm(entry), display }, 5000))?.entry;
     if (!e) return null;
     const [norm, disp, score, , comment, sourceId] = e;
     const wl = state.sources.find(s => s.dbKey === sourceId);
@@ -221,8 +237,7 @@ const __grawlixTest = {
     if (m) deleteFromEdits({ norm: m.norm, display: displayOf(m) }, refreshMergedScroller);
   },
 
-  // Explicit-variant delete — targets one display of a multi-variant norm, like
-  // the worker's deleteEntry.
+  // Explicit-variant delete — targets one display of a multi-variant norm.
   deleteMyEditFrom(target) {
     deleteFromEdits(target, refreshMergedScroller);
   },
@@ -260,44 +275,50 @@ const __grawlixTest = {
     return refreshMergedScroller();
   },
 
-  pingWorker,
+  pingWorker: async () => await askWorkerForTest('ping') ? 'pong' : false,
   installFixtureTools() {
     installFixtureTools();
-    installWorkerFixtureToolsForTest();
+    postToWorkerForTest('__testInstallFixtureTools');
   },
-  releaseFixtureHold: releaseWorkerFixtureHoldForTest,
+  releaseFixtureHold: () => postToWorkerForTest('__testReleaseFixtureHold'),
   pipelineWorkerState,
-  crashWorkerForTest,
+  crashWorkerForTest: () => postToWorkerForTest('__testCrash'),
   forceWorkerCrashForTest,
-  failNextWorkerBuildForTest,
-  stallNextWorkerBuildForTest,
-  releaseWorkerBuildForTest,
-  setWorkerYieldIntervalForTest,
-  stopRunAfterTotalForTest,
-  holdRunAtTotalForTest,
-  releaseRunForTest,
+  failNextWorkerBuildForTest: () => postToWorkerForTest('__testFailNextBuild'),
+  // Pairs with the `__grawlixStallBuild` init-script flag: releases the held boot build
+  // so the suite can assert the un-ready panel first, then the same panel once the
+  // corpus lands.
+  stallNextWorkerBuildForTest: () => postToWorkerForTest('__testStallNextBuild'),
+  releaseWorkerBuildForTest: () => postToWorkerForTest('__testReleaseBuild'),
+  // A small corpus finishes before the worker's ~30ms yield, so it never streams
+  // `partial`s; shrinking the interval makes it cross many yield boundaries.
+  setWorkerYieldIntervalForTest: intervalMs => postToWorkerForTest('__testYieldInterval', { intervalMs }),
+  stopRunAfterTotalForTest: total => postToWorkerForTest('__testStopRunAfterTotal', { total }),
+  holdRunAtTotalForTest: total => postToWorkerForTest('__testHoldRunAtTotal', { total }),
+  releaseRunForTest: () => postToWorkerForTest('__testReleaseRun'),
   setDiceQuietMs: setDiceQuietMsForTest,
   dicePrerollView: dicePrerollViewForTest,
-  holdPreroll: holdPrerollForTest,
-  releasePreroll: releasePrerollForTest,
-  setWorkerUnigramCorpus: setWorkerUnigramCorpusForTest,
-  configureResultCacheForTest: (opts = {}) => configureResultCacheForTest(opts),
-  resultCacheState: () => resultCacheStateForTest(),
-  configurePrefixCacheForTest: (opts = {}) => configurePrefixCacheForTest(opts),
-  prefixCacheState: () => prefixCacheStateForTest(),
-  configurePartialCacheForTest: (opts = {}) => configurePartialCacheForTest(opts),
-  partialCacheState: () => partialCacheStateForTest(),
-  configureArtifactCacheForTest: (opts = {}) => configureArtifactCacheForTest(opts),
-  artifactCacheState: () => artifactCacheStateForTest(),
-  colsCacheState: () => colsCacheStateForTest(),
-  retainedResultInfo: () => retainedResultInfoForTest(),
-  captureWorkerPartialsForTest,
-  captureWorkerGroupPartialsForTest,
-  captureWorkerChainPartialsForTest,
-  fetchWorkerAllTransformRows,
+  holdPreroll: () => postToWorkerForTest('__testHoldPreroll'),
+  releasePreroll: () => postToWorkerForTest('__testReleasePreroll'),
+  setWorkerUnigramCorpus: freqs => postToWorkerForTest('__testSetUnigramCorpus', { freqs }),
+  // The real 5s recompute floor makes the worker's caches inert under sub-second test
+  // queries; these drop it so a fast run is cacheable.
+  configureResultCacheForTest: opts => postToWorkerForTest('__testResultCacheConfig', opts),
+  resultCacheState: () => askWorkerForTest('__testResultCacheState'),
+  configurePrefixCacheForTest: opts => postToWorkerForTest('__testPrefixCacheConfig', opts),
+  prefixCacheState: () => askWorkerForTest('__testPrefixCacheState'),
+  configurePartialCacheForTest: opts => postToWorkerForTest('__testPartialCacheConfig', opts),
+  partialCacheState: () => askWorkerForTest('__testPartialCacheState'),
+  configureArtifactCacheForTest: opts => postToWorkerForTest('__testArtifactCacheConfig', opts),
+  artifactCacheState: () => askWorkerForTest('__testArtifactCacheState'),
+  colsCacheState: () => askWorkerForTest('__testColsCacheState'),
+  retainedResultInfo: () => askWorkerForTest('__testRetainedResultInfo'),
+  captureWorkerPartialsForTest: () => captureWorkerMessagesForTest('partial',
+    ({ runId, version, tier, total, chainCount, stats, rows }) => ({ runId, version, tier, total, chainCount, stats, rows })),
+  fetchWorkerAllRows: runId => fetchWorkerAllRows(runId ?? lastCompletedRunId()),
   // Drive the streaming render with synthetic snapshot batches. No worker backs the
-  // synthetic runId, so a row past `firstRows` can't be fetched and shows a skeleton
-  // — each snapshot's firstRows must cover the visible window. `version` climbs per
+  // synthetic runId, so a row past `rows` can't be fetched and shows a skeleton
+  // — each snapshot's rows must cover the visible window. `version` climbs per
   // snapshot. `scores`, when given, is the snapshot's CUMULATIVE survivor scores
   // (not a delta): the worker ships cumulative stats/histogram per snapshot, so this
   // stand-in computes them the same way against the live layout. Omit it for specs
@@ -305,29 +326,26 @@ const __grawlixTest = {
   streamSyntheticBatch: (spec) => {
     const scores = spec.scores ? new Int32Array(spec.scores) : null;
     const layout = scopedHistogramLayout();
-    streamFlatBatchToScroller({
+    streamToScroller(decodeView({
+      tier: 'flat',
+      atomCount: 1,
       runId: spec.runId,
       version: spec.version ?? 1,
       windowStart: spec.windowStart ?? 0,
       total: spec.total,
-      firstRows: spec.firstRows ?? null,
+      rows: spec.rows,
       widthHints: spec.widthHints,
       stats: scores ? computeStatsRaw(scores) : null,
       histogramCounts: scores ? bucketCounts(scores, layout) : null,
-      histogramLayout: layout,
-      filtered: spec.filtered ?? false,
-    });
+    }));
   },
   syncWorkerConfig: (sources = state.sources) => syncWorkerConfig(sources),
-  dumpWorkerCorpus: (scope, opts) => dumpWorkerCorpus(scope, opts),
-  fetchWorkerRows: (start, end, runId, timeout) =>
-    fetchWorkerRows(runId ?? lastCompletedRunId(), start, end, timeout),
+  dumpWorkerCorpus,
+  // The rows as the worker ships them, undecoded.
+  fetchWorkerRows: (start, end, runId, timeout = 5000) =>
+    askWorkerForTest('fetchRows', { runId: runId ?? lastCompletedRunId(), start, end }, timeout),
   fetchWorkerGroupChains: (groupKey, start, end, runId, timeout) =>
     fetchWorkerGroupChains(runId ?? lastCompletedRunId(), groupKey, start, end, timeout),
-  fetchWorkerGroups: (start, end, runId, timeout) =>
-    fetchWorkerGroups(runId ?? lastCompletedRunId(), start, end, timeout),
-  fetchWorkerAllGroups: (runId, timeout) =>
-    fetchWorkerAllGroups(runId ?? lastCompletedRunId(), timeout),
   // Mirror saveMyEditFrom's planner path (not a passthrough) so the worker
   // self-build and a main rebuild converge in the oracle specs.
   sendWorkerEditEntry: async (orig, next, timeout) => {
@@ -342,14 +360,13 @@ const __grawlixTest = {
     if (!plan) return null;
     return sendEditEntry({ deletes: plan.deletes, upserts: plan.upserts, primary: plan.primary }, timeout);
   },
-  sendWorkerDeleteEntry: (target, timeout) => sendDeleteEntry(target, timeout),
+  sendWorkerDeleteEntry: (target, timeout) => sendEditEntry({ deletes: [target], upserts: [] }, timeout),
   syncConfigsSent,
   lastCompletedRunId,
   pipelineVersion: () => pipelineVersion$.peek(),
   // 'splice' | 'rebuild' | null — how the last applyFetched resolved (threshold path).
   lastFetchMode: () => lastFetchAppliedMode$(),
   allRowsFetchesSent,
-  allGroupsFetchesSent,
   serializeFetchesSent,
   diffFetchesSent,
   fetchWorkerDiffRows: (diffId, section, start, end, timeout) => fetchWorkerDiffRows(diffId, section, start, end, timeout),
@@ -367,9 +384,8 @@ const __grawlixTest = {
     return entries;
   },
 
-  // saveEdit fires persistEdits un-awaited, so the worker (which reads
-  // data_<dbKey> from IDB) can race a still-pending write; awaiting persistEdits
-  // here flushes the same path deterministically before a dumpWorkerCorpus.
+  // saveEdit doesn't wait for the worker's write, so a worker rebuild (which reads
+  // data_<dbKey> from IDB) can race it; this stores the text before a dumpWorkerCorpus.
   async flushEditsToIdb() {
     const edits = getEditsWordlist();
     await persistEdits(edits);
@@ -402,20 +418,20 @@ const __grawlixTest = {
 
   // Runs a stack on the worker and returns its survivor norms. Post-flip there's
   // no main corpus to compare against, so the caller asserts the worker norms
-  // against an expected set. A flat result holds only positions, so its norms come
-  // from the worker's own fetchAllRows.
+  // against an expected set.
   async workerMirrorsMain(stack) {
     await this.pipelineIdle();
-    const rows = stack.map(r => makeToolRow(r.tool, r.params || {}, !!r.grouped, !!r.invert, !!r.reverse));
-    const result = await runOnWorker(rows);
-    let workerNorms;
-    if (result.flat) {
-      const reply = await fetchWorkerAllRows(lastCompletedRunId());
-      workerNorms = reply ? reply.rows.map(r => r.norm) : [];
-    } else {
-      workerNorms = result.rows.map(r => r.atoms[0].wlEntry.norm);
-    }
-    return { workerNorms };
+    return { workerNorms: (await this.runStackOnWorker(stack)).norms };
+  },
+
+  // Dispatches before its first await, so a caller can crash the worker mid-run.
+  async runStackOnWorker(stack) {
+    const result = await runOnWorker(stack.map(r => makeToolRow(r.tool, r.params || {}, !!r.grouped, !!r.invert, !!r.reverse)));
+    const outcome = { aborted: !!result.aborted, errored: !!result.errored, norms: [] };
+    if (outcome.aborted || outcome.errored) return outcome;
+    const reply = await fetchWorkerAllRows(lastCompletedRunId());
+    outcome.norms = reply?.rows.map(r => r.atoms[0].wlEntry.norm) ?? [];
+    return outcome;
   },
 
   setUnigramCorpus: segmenterSetCorpus,
@@ -425,7 +441,7 @@ const __grawlixTest = {
   // `renderMergedDetail`), so tests exercise the executor with the
   // same plumbing the user does. Pass an array of `{tool, params, grouped?, invert?, reverse?}`.
   // Returns the render promise — tests `await` it before reading the DOM.
-  workerAssetState: () => workerAssetStateForTest(),
+  workerAssetState: () => askWorkerForTest('__testAssetState'),
 
   async setStack(stack) {
     ToolStack.setStack(stack.filter(r => TOOLS[r.tool]).map(r => makeToolRow(r.tool, r.params || {}, !!r.grouped, !!r.invert, !!r.reverse)));
@@ -464,7 +480,6 @@ const __grawlixTest = {
   groupWindowUnderfillDebug,
   resetGroupWindowUnderfillForTest,
 
-  workerOwnsCorpus,
   allSourcesHistogramLayout: () => allSourcesHistogramLayout(),
   shippedAllSourcesAxisVersion,
   shippedScopedLayoutScopeKey,
@@ -474,15 +489,13 @@ const __grawlixTest = {
   mergedEntryCount: () => mergedEntryCount(),
   shippedConfigCountsVersion,
 
-  // Resolves when the windowed-flat scroller has no fetchRows in flight. A
+  // Resolves when the scroller has no fetchRows in flight. A
   // fetchRows isn't a pipeline run, so pipelineIdle can't see it.
   windowIdle() { return getEntriesScroller()?.windowIdle() ?? Promise.resolve(); },
 
   // The scroller's live laid-out row count. Read mid-stream (NOT after
   // pipelineIdle, which would only ever see the settled count) to observe the climb.
   scrollerRowCount() { return getEntriesScroller()?._renderRowCount() ?? 0; },
-
-  groupWindowIdle() { return getEntriesScroller()?.groupWindowIdle() ?? Promise.resolve(); },
 
   // The full selection as displayed entry strings — includes off-window rows a DOM
   // read of `.selected` would miss (the virtual scroller only mounts the visible band).
@@ -492,7 +505,7 @@ const __grawlixTest = {
   },
   scrollerCursorIndex() { return getEntriesScroller()?._cursorIndex ?? -1; },
 
-  resultHistogramCounts() { const c = getEntriesScroller()?._workerHistogramCounts; return c ? [...c] : null; },
+  resultHistogramCounts() { const c = getEntriesScroller()?._view.histogramCounts; return c ? [...c] : null; },
 
   // Resolves once init() has fully completed. gotoApp awaits this before the
   // test touches the UI, so init's boot tail can't reset the stack mid-test.
@@ -665,6 +678,7 @@ const __grawlixTest = {
 };
 
 window.__grawlixTest = __grawlixTest;
+window.persistEdits = persistEdits;
 
 // `_db` is reassigned after openDB() resolves; a static copy would freeze at its
 // boot-time null, so the suite (which polls `_db !== null`) needs a live read.

@@ -210,41 +210,33 @@ test('v10→v11 migration splits the old sync_ record in two, deletes the old, a
   expect(await idbGetRaw(page, 'sync_worker_' + srcKey)).toBe(null);
 });
 
-// ─── Worker owns the baseline (sync_worker_) in BOTH directions ──────────────
-// Post-flip the worker runs the 3-way merge and is the sole writer of the
-// sync_worker_<editsKey> baseline; main only writes the file and seeds its
-// resident copy. The oracle proves all four observable surfaces stay byte-
-// identical: the file bytes, the worker-owned baseline record, the worker's
-// data_<editsKey> corpus, and main's shown My Edits entries.
+// ─── The merge and its baseline ───────────────────────────────────────────────
 
 const editsKey = page => page.evaluate(() => window.__grawlixTest.sync.keyOf('My Edits'));
-const workerBaseline = (page, key) => idbGetRaw(page, 'sync_worker_' + key);
+const storedBaseline = (page, key) => idbGetRaw(page, 'sync_worker_' + key);
 const mainEntries = page => page.evaluate(() =>
   window.__grawlixTest.getWordlist('My Edits').entries.map(e => e.entry).sort());
 
-test('inbound reconcile: the worker writes the baseline, the corpus IDB, and the file', async ({ page }) => {
+test('inbound reconcile: the baseline, the corpus IDB, and the file all match', async ({ page }) => {
   await gotoApp(page);
   await writeFile(page, 'edits.txt', 'FOO;10\n');
   await setNextName(page, 'edits.txt');
   await page.evaluate(() => window.__grawlixTest.sync.attachEditsExisting());
 
   const key = await editsKey(page);
-  expect(await workerBaseline(page, key)).toEqual({ baseline: 'FOO;10\n' });
+  expect(await storedBaseline(page, key)).toEqual({ baseline: 'FOO;10\n' });
 
   await writeFile(page, 'edits.txt', 'FOO;10\nBAR;20\n');   // external editor adds BAR
   await page.evaluate(() => window.__grawlixTest.sync.reconcileEdits());
 
   const mergedText = 'BAR;20\nFOO;10\n';                    // sorted serialize
   expect(await readFile(page, 'edits.txt')).toBe(mergedText);                 // (a) file bytes
-  expect(await workerBaseline(page, key)).toEqual({ baseline: mergedText });  // (b) worker wrote the baseline
+  expect(await storedBaseline(page, key)).toEqual({ baseline: mergedText });  // (b) the baseline
   expect(await idbGetRaw(page, 'data_' + key)).toBe(mergedText);             // (c) worker wrote the corpus IDB
   expect(await mainEntries(page)).toEqual(['bar', 'foo']);                    // (d) main's resident copy
 });
 
-// The reason the merge moved to the worker: with the baseline worker-owned, a
-// locally-edited-then-flushed entry that's later changed externally auto-merges
-// (takes the file) with NO spurious conflict. A stale/main-side baseline would
-// see both the device and file diverge from the ancestor and pop the dialog.
+// A stale baseline would see both the device and file diverge from it and pop the dialog.
 test('no spurious conflict: local edit → flush → external edit auto-merges', async ({ page }) => {
   await gotoApp(page);
   await writeFile(page, 'edits.txt', 'ABLE;50\n');
@@ -270,8 +262,8 @@ test('no spurious conflict: local edit → flush → external edit auto-merges',
   expect(able.score).toBe(90);                             // took the file
 });
 
-test('conflict two-phase: choosing file vs device resolves deterministically', async ({ page }) => {
-  for (const [choice, expectedScore, expectedFile] of [['file', 90, 'ABLE;90\n'], ['device', 80, 'ABLE;80\n']]) {
+for (const [choice, expectedScore, expectedFile] of [['file', 90, 'ABLE;90\n'], ['device', 80, 'ABLE;80\n']]) {
+  test(`a conflict resolves to the ${choice} choice`, async ({ page }) => {
     await gotoApp(page);
     await writeFile(page, 'edits.txt', 'ABLE;50\n');
     await setNextName(page, 'edits.txt');
@@ -292,9 +284,9 @@ test('conflict two-phase: choosing file vs device resolves deterministically', a
     expect(able.score).toBe(expectedScore);
     expect(await readFile(page, 'edits.txt')).toBe(expectedFile);
     const key = await editsKey(page);
-    expect(await workerBaseline(page, key)).toEqual({ baseline: expectedFile });
-  }
-});
+    expect(await storedBaseline(page, key)).toEqual({ baseline: expectedFile });
+  });
+}
 
 // Distinct from the conflict test above: this forces the syncConfig async-rebuild gap
 // (corpus freed, not yet rebuilt) deterministically, which that test only reached
@@ -323,7 +315,7 @@ test('a conflict reconcile in a syncConfig rebuild gap still applies the file ch
   expect(able.score).toBe(90);
   expect(await readFile(page, 'edits.txt')).toBe('ABLE;90\n');
   const key = await editsKey(page);
-  expect(await workerBaseline(page, key)).toEqual({ baseline: 'ABLE;90\n' });
+  expect(await storedBaseline(page, key)).toEqual({ baseline: 'ABLE;90\n' });
 });
 
 test('outbound flush: a local edit pushes to the file and advances the baseline; a no-op flush writes nothing', async ({ page }) => {
@@ -337,7 +329,7 @@ test('outbound flush: a local edit pushes to the file and advances the baseline;
   await page.evaluate(() => window.__grawlixTest.sync.flushWrites());
 
   expect(await readFile(page, 'edits.txt')).toBe('ABLE;80\n');
-  expect(await workerBaseline(page, key)).toEqual({ baseline: 'ABLE;80\n' });
+  expect(await storedBaseline(page, key)).toEqual({ baseline: 'ABLE;80\n' });
 
   // A redundant flush (no corpus change) writes nothing — file mtime is unchanged.
   const mtimeBefore = await page.evaluate(() => window.__fakeFS.files.get('edits.txt').mtime);
@@ -362,6 +354,99 @@ test('outbound flush merges a concurrent external edit instead of clobbering it'
 
   const merged = 'ABLE;80\nZEBRA;30\n';
   expect(await readFile(page, 'edits.txt')).toBe(merged);
-  expect(await workerBaseline(page, key)).toEqual({ baseline: merged });
+  expect(await storedBaseline(page, key)).toEqual({ baseline: merged });
   expect(await mainEntries(page)).toEqual(['able', 'zebra']);
+});
+
+const breakFileWrites = (page, broken) => page.evaluate(broken => {
+  const { files } = window.__fakeFS;
+  if (broken) files.set = () => { throw Object.assign(new Error('locked'), { name: 'NoModificationAllowedError' }); };
+  else delete files.set;
+}, broken);
+const syncStatus = (page, name) => page.evaluate(n => window.__grawlixTest.sync.status(n), name);
+const editNames = page => page.evaluate(() =>
+  window.__grawlixTest.getWordlist('My Edits').entries.map(e => e.entry).sort());
+
+async function syncEditsTo(page, name, content) {
+  await writeFile(page, name, content);
+  await setNextName(page, name);
+  await page.evaluate(() => window.__grawlixTest.sync.attachEditsExisting());
+}
+
+test('an edit survives a failed file write, and reaches the file on the next try', async ({ page }) => {
+  await gotoApp(page);
+  await syncEditsTo(page, 'edits.txt', 'ABLE;50\n');
+
+  await breakFileWrites(page, true);
+  await page.evaluate(() => window.__grawlixTest.saveMyEdit('ZEBRA', 'ZEBRA', 80, ''));
+  await page.evaluate(() => window.__grawlixTest.sync.flushWrites().catch(() => {}));
+  expect(await syncStatus(page, 'My Edits')).toBe('failed');
+  await scopeTo(page, 'My Edits');
+  await expect(page.locator('#wordlist-bar #sync-sign')).toContainText('Couldn’t save');
+
+  await breakFileWrites(page, false);
+  await page.evaluate(() => window.__grawlixTest.sync.tickEdits());
+  expect(await editNames(page)).toEqual(['able', 'zebra']);
+  expect(await readFile(page, 'edits.txt')).toBe('ABLE;50\nZEBRA;80\n');
+  expect(await syncStatus(page, 'My Edits')).toBe('synced');
+});
+
+test('a failed mirror write says so instead of claiming the file is synced', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => window.__grawlixTest.addCustomWordlist({ name: 'Src', scores: [50], entries: ['ALPHA'] }));
+  await setNextName(page, 'Src.txt');
+  await page.evaluate(() => window.__grawlixTest.sync.attachMirror('Src'));
+
+  await breakFileWrites(page, true);
+  await page.evaluate(() => window.__grawlixTest.sync.flushSource('Src').catch(() => {}));
+  expect(await syncStatus(page, 'Src')).toBe('failed');
+
+  await breakFileWrites(page, false);
+  await page.evaluate(() => window.__grawlixTest.sync.flushSource('Src'));
+  expect(await syncStatus(page, 'Src')).toBe('synced');
+});
+
+test('a file changed behind the conflict dialog keeps its new entries', async ({ page }) => {
+  await gotoApp(page);
+  await syncEditsTo(page, 'edits.txt', 'ABLE;50\n');
+  await page.evaluate(() => window.__grawlixTest.saveMyEdit('ABLE', 'ABLE', 80, ''));
+  await page.evaluate(() => window.__grawlixTest.sync.cancelPendingWrites());
+  await writeFile(page, 'edits.txt', 'ABLE;90\n');
+
+  await page.evaluate(() => { window.__reconciling = window.__grawlixTest.sync.reconcileEdits(); });
+  const device = page.locator('dialog[open] button', { hasText: /device/i });
+  await expect(device).toBeVisible();
+  await writeFile(page, 'edits.txt', 'ABLE;90\nYAK;70\n');
+  await device.click();
+  await page.evaluate(() => window.__reconciling);
+
+  expect(await readFile(page, 'edits.txt')).toBe('ABLE;80\nYAK;70\n');
+  expect(await editNames(page)).toEqual(['able', 'yak']);
+});
+
+test('an entry changed again behind the conflict dialog is asked about again', async ({ page }) => {
+  await gotoApp(page);
+  await syncEditsTo(page, 'edits.txt', 'ABLE;50\n');
+  await page.evaluate(() => window.__grawlixTest.saveMyEdit('ABLE', 'ABLE', 80, ''));
+  await page.evaluate(() => window.__grawlixTest.sync.cancelPendingWrites());
+  await writeFile(page, 'edits.txt', 'ABLE;90\n');
+
+  await page.evaluate(() => { window.__reconciling = window.__grawlixTest.sync.reconcileEdits(); });
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toContainText('90');
+  await writeFile(page, 'edits.txt', 'ABLE;95\n');
+  await dialog.locator('button', { hasText: /device/i }).click();
+  await expect(dialog).toContainText('95');
+  await dialog.locator('button', { hasText: /file/i }).last().click();
+  await page.evaluate(() => window.__reconciling);
+
+  expect(await readFile(page, 'edits.txt')).toBe('ABLE;95\n');
+});
+
+test('syncing My Edits to a different, empty file fills it rather than emptying My Edits', async ({ page }) => {
+  await gotoApp(page);
+  await syncEditsTo(page, 'edits.txt', 'ABLE;50\n');
+  await syncEditsTo(page, 'other.txt', '');
+  expect(await editNames(page)).toEqual(['able']);
+  expect(await readFile(page, 'other.txt')).toBe('ABLE;50\n');
 });

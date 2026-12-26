@@ -59,10 +59,8 @@ export const ImportGuideDialog = (() => {
   function buildContentHTML(wordlist) {
     const publisher = getPublisher(wordlist);
     const dropZone = `
-      <div class="import-zone compact guide-drop-zone">
-        <span class="guide-zone-label">Drop file here or click to browse</span>
-        <input type="file" class="guide-file-input" accept=".txt,.dict">
-      </div>`;
+      <button type="button" class="import-zone compact guide-drop-zone"><span class="guide-zone-label">Drop file here or click to browse</span></button>
+      <input type="file" class="guide-file-input" accept=".txt,.dict">`;
     const footer = `
       <div class="dialog-footer">
         <button class="dialog-cancel-btn">Cancel</button>

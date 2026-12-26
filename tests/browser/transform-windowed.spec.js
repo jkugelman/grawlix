@@ -3,7 +3,7 @@ import { stubPublisherFetches, gotoApp, settleWindow } from './helpers.js';
 
 // The transform tier windows like the flat tier: the worker sorts + retains the
 // full chain list and ships only a first window, serving later windows via
-// fetchTransformRows. A result larger than the first window, scrolled deep, must
+// fetchRows. A result larger than the first window, scrolled deep, must
 // fill real rows from the cache and never leave skeletons — which only works if the
 // scroller sizes from the worker's chainCount and the windowed fetch path runs.
 

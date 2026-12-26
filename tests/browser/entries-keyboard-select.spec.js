@@ -2,7 +2,7 @@
 // rescore/delete over the flat tier. Selection is keyed on the atom's
 // (norm, display) identity and re-applied every render (see the selection engine
 // in site/src/ui/entries-table.js); batch actions merge into one write-set + one
-// undo toast (batchRescore / batchDelete in site/src/app/actions.js).
+// undo toast (batchRescore / batchDelete in site/src/app/my-edits.js).
 
 import { test, expect, devices } from '@playwright/test';
 import { stubPublisherFetches, gotoApp, scopeTo } from './helpers.js';

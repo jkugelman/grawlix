@@ -112,10 +112,51 @@ export class RoleCache {
 
   clear() { this.pool.purgeKeys(k => this.#mine(k)); }
 
-  *entries() { for (const [k, e] of this.pool.map) if (this.#mine(k)) yield e; }
+  *entries() { for (const [, e] of this.pooled()) yield e; }
+  *pooled() { for (const [k, e] of this.pool.map) if (this.#mine(k)) yield [k.slice(this.prefix.length), e]; }
 
   // Role-scoped introspection (test-only): filter the shared pool by role tag.
   keys() { return this.pool.keys().filter(k => this.#mine(k)); }
   get size() { return this.keys().length; }
   get bytes() { return this.keys().reduce((b, k) => b + (this.pool.peek(k)?.bytes ?? 0), 0); }
+}
+
+// ─── Artifacts something still holds ──────────────────────────────────────────
+// The artifact role, which also finds an artifact the pool refused or evicted while a
+// result or a run still holds it. That memory is spent either way, and the caller may
+// have no chance to yield while it builds another (a replay). The weak entries answer
+// to the same purges and patches as the pool's: miss one and a stale artifact comes back.
+export class ArtifactCache extends RoleCache {
+  #alive = new Map();
+
+  admit(key, entry, elapsed, computeBytes) {
+    const { value, ...rest } = entry;
+    this.#alive.set(key, { ref: new WeakRef(value), rest });
+    return super.admit(key, entry, elapsed, computeBytes);
+  }
+
+  #revive(key) {
+    const kept = this.#alive.get(key), value = kept?.ref.deref();
+    if (value === undefined) { this.#alive.delete(key); return null; }
+    return { ...kept.rest, value };
+  }
+
+  peek(key) { return super.peek(key) ?? this.#revive(key); }
+  delete(key) { super.delete(key); this.#alive.delete(key); }
+  // Lets go of the pool's hold alone, so whatever still uses the artifact keeps finding it.
+  release(key) { super.delete(key); }
+
+  purge(pred) {
+    for (const [key, { rest }] of this.#alive) if (pred(rest)) this.delete(key);
+  }
+
+  clear() { super.clear(); this.#alive.clear(); }
+
+  // Every pooled artifact is here too: the pool keeps its ref alive.
+  *entries() {
+    for (const key of [...this.#alive.keys()]) {
+      const entry = this.#revive(key);
+      if (entry) yield entry;
+    }
+  }
 }

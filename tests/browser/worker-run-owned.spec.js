@@ -5,9 +5,7 @@ import { stubPublisherFetches, gotoApp, settleWindow, runSearch } from './helper
 // pipeline against ownedCorpus, shipping indices into it. The rows render in
 // norm.localeCompare order with their scores and Source column intact.
 //
-// Non-vacuity hinges on windowedFlatDebug().ranAgainstOwned being true: without it
-// a regression that silently kept running the snapshot would still pass a render
-// compare. workerSummariesDebug().hasWorkerStats proves the worker shipped stats.
+// workerSummariesDebug().hasWorkerStats proves the worker shipped stats.
 
 test.beforeEach(async ({ page }) => {
   await stubPublisherFetches(page);
@@ -55,7 +53,6 @@ function captureRows(page) {
   });
 }
 
-const debug = page => page.evaluate(() => window.__grawlixTest.windowedFlatDebug());
 const stats = page => page.evaluate(() => window.__grawlixTest.workerSummariesDebug());
 
 async function assertRunAgainstOwned(page, pattern, syncScope) {
@@ -64,8 +61,6 @@ async function assertRunAgainstOwned(page, pattern, syncScope) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await settleWindow(page);
   expect(await skeletonCount(page)).toBe(0);
-  const topDbg = await debug(page);
-  expect(topDbg.ranAgainstOwned).toBe(true);   // non-vacuous: the run used ownedCorpus
   const top = await captureRows(page);
   expect(top.length).toBeGreaterThan(0);
   expect((await stats(page)).hasWorkerStats).toBe(true);

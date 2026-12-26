@@ -10,7 +10,7 @@ import { DEFAULT_FAVORITES } from '../../engine/tools.js';
 import { mergedEntryCount } from '../../data/merge.js';
 import { buildIconHTML, colorSeed, getMergedIcon } from '../icons.js';
 import { buildToolBarHTML } from '../tool-index.js';
-import { buildScoreOptions } from '../entries-table.js';
+import { buildScoreOptions } from '../score-picker.js';
 import { queryHTML } from '../query-editor.js';
 import { createDialog, showDialog } from './dialog.js';
 

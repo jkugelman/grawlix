@@ -404,7 +404,7 @@ test('configureSpaceOutBigrams: an empty table is a no-op, leaving the unigram o
 test('rankedSplits: the re-rank only reaches a bigram-favoured split inside the window', () => {
   // `these a` out-scores `the sea` on unigrams by more than the tightest window spans, so
   // the bigram rescues `the sea` only once the window is wide enough to enumerate it. This
-  // is why the rename hint segments with `few`, not `one` (worker.js handleFetchSpaceOut).
+  // is why the rename hint segments with `few`, not `one` (worker/lookups.js handleFetchSpaceOut).
   const { rankedSplits } = corpus([['the', -2], ['sea', -6], ['these', -2], ['a', -2.5]]);
   const w = allowed('the', 'sea', 'these', 'a');
   try {

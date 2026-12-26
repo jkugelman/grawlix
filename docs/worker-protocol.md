@@ -8,6 +8,8 @@ This doc is *what the interface is*, present-tense.
 
 ## Overview
 
+The worker's entry is [`engine/worker.js`](../site/src/engine/worker.js), which dispatches each message to a handler in [`engine/worker/`](../site/src/engine/worker/).
+
 **The worker owns the merged and scoped corpus and every non-Edits source's entry records.**
 Main holds `state` (sources' metadata, scoring tier labels, search state), **My Edits' `rawEntries`** (its seed and optimistic-render source, edited every keystroke), and the per-config summaries the worker ships (`sourceCounts`, `sourceTotals`, `rescoreChanges`, `mergedCount`, the all-sources badge axis).
 Every other source is metadata-only on main: it is **not parsed at boot**, and a fetch or import parses it only **transiently** (to write IDB and seed rules) without retaining it.
@@ -18,38 +20,44 @@ The few main-thread reads that need a non-Edits source's bytes (bake, the not-fr
 `runPipeline` ([`ui/tool-stack.js`](../site/src/ui/tool-stack.js)) posts a `run` (with the active `sort`) to the worker through the client ([`ui/pipeline-worker.js`](../site/src/ui/pipeline-worker.js)).
 The worker executes against its owned corpus, sorts and filters the result itself, and ships one of three tiers, each windowed:
 
-- **Flat** (filter-only): a survivor `count` plus an inline first window of rich rows; the worker keeps the sorted survivor list and serves later windows on demand.
+All three tiers ship one shape: a total, an inline first window of `rows`, and summaries over the whole result.
+The worker keeps the full sorted, filtered list and serves later windows on demand (`fetchRows`).
+Only the rows themselves differ.
+
+- **Flat** (filter-only): one rich row per entry.
   A flat scan **streams** its survivors as `partial` snapshots: each a sorted window over the client's reported viewport (see `viewport`), plus a climbing total and a version.
   The table paints a climbing, correctly sorted result that reshuffles as better matches arrive, and a mid-stream scroll always sees a sorted window of the rows it is viewing.
-- **Grouped**: a first window of group rows (each with a `firstChains` window of its chains) plus result-level summaries; the worker keeps the full sorted, filtered group list and serves later windows on demand.
-  A **tuple** tool (Umiaq, Weave, Double date) produces a fixed-arity tuple result, structurally a grouped result (each tuple a row of N side-by-side single-atom chains), and rides the grouped tier's whole path: payload shape, retained `lastGroupedResult`, and `fetchGroups`/`fetchGroupChains`/`fetchAllGroups`.
-  A long tuple run **streams** as `partialGroups` snapshots, the grouped-tier sibling of `partial`.
-- **Transform**: an inline `firstChains` window plus a `chainCount` and result-level summaries; the worker keeps the sorted, filtered chain list and serves later windows via `fetchTransformRows`.
-  A stack of filters and transforms with a transform in it **streams** as `partialChains` snapshots.
+- **Grouped**: group rows, each with a window of its chains; `fetchGroupChains` serves the rest of a group's chains.
+  A **tuple** tool (Umiaq, Weave, Double date) produces a fixed-arity tuple result, structurally a grouped result (each tuple a row of N side-by-side single-atom chains), and rides the grouped tier's whole path.
+  A long tuple run **streams** too.
+- **Transform**: one chain of atoms per row.
+  A stack of filters and transforms with a transform in it **streams**.
 
 Because each tier's incremental merge uses a *total* comparator (for tuples, the group axes plus a unique `g.key` tiebreak), the terminal `result` adopts the exact order the stream painted, with no end-of-stream reshuffle; see § *Streaming is authoritative* below.
 Which tier streams is decided by tool IO modes ([`pipeline.md`](pipeline.md) § *Streaming results*).
-Filters and transforms stream as one pipeline, each batch the first stage emits running through the rest before the worker sees it: the flat tier when they're all filters, the transform tier when one is a transform (the worker folds its mirror pairs **online** into a running sorted list, making `unify`'s whole-set fold incremental; see `partialChains`).
+Filters and transforms stream as one pipeline, each batch the first stage emits running through the rest before the worker sees it: the flat tier when they're all filters, the transform tier when one is a transform (the worker folds its mirror pairs **online** into a running sorted list, making `unify`'s whole-set fold incremental; see `partial`).
 The tuple producer streams when it is the last non-inert tool or is followed only by stream-safe filters, which run per batch in its emit path, so the streamed tuples arrive already filtered.
 A buffered-out group tool does not stream.
 
-The result's `laneKind` is the only discriminator: `'single'` for a flat or transform result, `'set'` for a group cluster (an equivalence class: trimmable, so a member can drop while the cluster survives), `'record'` for a tuple (fixed positional lanes, all-or-nothing).
-The client keys its render off it (a record draws bare positional lanes, no overflow chrome), but the transport is identical, so a record rides the grouped tier's path.
+The shipped `tier` (`'flat'`, `'transform'` or `'group'`) says which kind of row the message holds.
+Inside the worker a grouped result also carries a `laneKind`: `'set'` for a group cluster (an equivalence class: trimmable, so a member can drop while the cluster survives), `'record'` for a tuple (fixed positional lanes, all-or-nothing).
+The client tells the two apart by the tool stack (`chainSortTier`), since only the rendering differs: a record draws bare positional lanes, no overflow chrome.
 The client owns run-id tracking, settling a superseded run as aborted, dropping stale results, the per-run `_error` reset, and, because a run can outrun the corpus it needs, the **deferred-run queue** (below).
 
-The flat scroller requests its visible rows from the worker via `fetchRows`, rendering shimmer skeletons on a miss (rare, since the first window ships inline with the result) and serving ordinary scrolling from a bounded local cache.
-The grouped scroller windows the same way at two levels: the group-row list via `fetchGroups` (sized from the shipped `groupCount`), and a group's chains via `fetchGroupChains` when the "+N more" popover pages past the inline window.
-Export (`fetchAllRows` flat, `fetchAllGroups` grouped), serialize (`serializeFor`, merged or single-source, for download and the disk mirror), and the entry-panel bridges (`fetchEditSeed`/`fetchProvenance`/`fetchFamily`/`fetchSpaceOut`/`fetchWordCase`) read the owned corpus the same way.
-My Edits add, edit, and delete drive `editEntry`/`deleteEntry` commands that splice the owned corpus in place and write My Edits' IDB record from the worker, in O(affected norms).
+The scroller requests its visible rows from the worker via `fetchRows`, rendering shimmer skeletons on a miss (rare, since the first window ships inline with the result) and serving ordinary scrolling from a bounded local cache.
+The "+N more" popover pages a group's chains the same way, via `fetchGroupChains`.
+Export (`fetchAllRows`), serialize (`serializeFor`, merged or single-source, for download and the disk mirror), and the entry-panel bridges (`fetchEditSeeds`/`fetchProvenance`/`fetchFamily`/`fetchSpaceOut`/`fetchWordCase`) read the owned corpus the same way.
+My Edits add, edit, and delete drive an `editEntry` command that splices the owned corpus in place, in O(affected norms), and saves My Edits from the worker (§ *The My Edits store*).
 A re-fetch or re-import of a populated source drives `applyFetched`, which diffs the new text against the worker's resident copy and splices the same way (batched over the changed norms), falling back to a wholesale rebuild only when the diff approaches the whole list.
 
-On a worker crash the client respawns the worker, which rebuilds the owned corpus from IDB, and re-dispatches the in-flight run and any deferred one; after `MAX_CRASHES` the client latches `workerUnavailable` and settles every run as gracefully errored (§ *Worker lifecycle*).
+On a worker crash the client respawns the worker, which rebuilds the owned corpus from IDB, and re-dispatches the in-flight run and any deferred one; after `MAX_CRASHES` within `CRASH_WINDOW_MS` the client latches `workerUnavailable`, settles every run as gracefully errored, and shows a notice with a Reload action (§ *Worker lifecycle*).
+Edits the worker hadn't stored yet are replayed to the new worker, or saved by main when there won't be one.
 There is no main-thread engine to fall back to, since main holds no corpus.
 
 ### Streaming is authoritative — completion is bookkeeping, never a recompute
 
 **Hard rule.**
-When a run streams, the streamed snapshots (`partial` / `partialGroups` / `partialChains`) *are* the result.
+When a run streams, the streamed `partial` snapshots *are* the result.
 The terminal `result` message exists to do end-of-stream **bookkeeping** — flip the scroller out of its busy/streaming state, ship the final window if one is needed, and **adopt** the already-streamed order, histogram, and stats.
 It must **not** recompute, re-sort, re-filter, or otherwise re-derive a *streamed* result "for real."
 
@@ -68,7 +76,7 @@ Retaining a second copy of a result the worker already holds packed is what forc
 Weave retains below `retainLimit` and drops the set whole above it (a *partly* filled set would still look complete to the executor and be cached as a prefix tile answering later runs with silently missing tuples); Umiaq and Double date retain unconditionally.
 Two invariants this rests on: the streamed slot is claimed on the **first** batch even when the score range admits nothing — otherwise a run whose filter matches nothing finishes looking non-streamed and gets rebuilt from rows that no longer exist — and an elided executor state is **never** offered as a prefix tile, since it prices at zero bytes and would therefore always be admitted, leaving every later run that seeds from it returning nothing.
 
-**All three terminals adopt** when `streamed`: flat adopts `lastFlatResult.indices`, transform adopts `lastTransformResult.chains`, and the tuple/group terminal ([`postResult`, worker.js](../site/src/engine/worker.js) `laneKind !== 'single'`) adopts the retained grouped slot (the `groups` list for a set cluster, the `view` ordinal permutation for a packed record) — each incremental merge used a *total* comparator, so the streamed order equals a from-scratch sort.
+**All three terminals adopt** when `streamed`: flat adopts `lastFlatResult.indices`, transform adopts `lastTransformResult.chains`, and the tuple/group terminal ([`postResult`, `engine/worker/results.js`](../site/src/engine/worker/results.js) `laneKind !== 'single'`) adopts the retained grouped slot (the `groups` list for a set cluster, the `view` ordinal permutation for a packed record) — each incremental merge used a *total* comparator, so the streamed order equals a from-scratch sort.
 The histogram, stats, and summaries are adopted too (the emitter accumulates them onto the retained result each batch).
 The non-streamed path is the one legitimate compute-at-completion, via the shared `deriveSlot` → `deriveFlatResult`/`deriveGroupResult`/`deriveTransformResult` builders — so a re-derived result is structurally identical to a streamed one.
 A cross-run **cache hit** rides this exact same non-streamed derive path (`deriveSlot` over the retained join), which is why a served result equals a fresh finish and carries the terminal-only `capped`/exists/rebind fields.
@@ -131,17 +139,17 @@ Why one owner, and what it costs: [`pipeline.md`](pipeline.md) § *The worker ow
 | `ownedScope`, `ownedCorpusFresh` | scope label + freshness flag | the enrichment/fetch gate (see *Freshness*) |
 | `ownedAllSourcesAxis`, `ownedConfigVersion` | the scope-stable badge axis + monotonic config version | per-config, never per-run |
 | `lastFlatResult` | `{ runId, version, join, indices, anchors, viewSpec, histogram, stats, widthHints, scope, highlighters, column, bracketKey, pinnedCorpus? }` | the retained last flat result — serves `fetchRows`/`fetchAllRows` **and** `reproject`. Split into the **join** (`join`: every produced row, as a code holding its index and marking, plus the words it `needs` in the score range (`FlatJoin`, [`engine/flat-row.js`](../site/src/engine/flat-row.js)), **unfiltered**, order-agnostic) and the **view** (`indices`: the sorted+filtered projection, kept SORTED during a stream by each `partial`'s incremental merge). `viewSpec` (`{ sort, scoreRange, lengthRange }`) is the current projection; a `reproject` mutates it in place and re-derives `indices` from `join` (a widening filter re-admits rows the narrower view dropped). `histogram` is over the join scores narrowed by **length only** → invariant under sort and score-range, but *not* under a length change (which is why `handleReproject` folds a length change into `recomputeHistogram`). The terminal adopts `indices` (no re-sort); `version` is stamped on each `rows` reply so the client drops a window whose snapshot the order moved past (one counter shared by streaming + reproject, so it never regresses). `pinnedCorpus` (optional) is a frozen `{ entries }` snapshot set when a background structural update pins the result; `corpusFor` resolves the position-encoded `indices` against it instead of the live `ownedCorpus`, so the result survives the splice (refresh-on-consent) . `anchors` is the view-scoped family→anchor map backing the Entry sort (see *Family anchoring* below); it is **null** when no sort pick uses the entry axis. `column` is the compiled flat tool column (`compileFlatColumn`, null without one) and `bracketKey` the projection whose runs the bracket marks under the current sort (family, the column's `order`, or null) |
-| `lastGroupedResult` | eager: `{ runId, version, join, groups, viewSpec, laneKind, stack, summaries, scope }`; packed: `{ runId, version, packed, join, view, viewSpec, laneKind, stack, summaries, scope, pinnedCorpus? }` | the retained last grouped/tuple result — serves `fetchGroups`/`fetchGroupChains`/`fetchAllGroups` **and** `reproject`. **Two representations, one slot** ([`engine/packed-join.js`](../site/src/engine/packed-join.js)). *Eager* (a non-packable record/set): **join** = every produced group with UNTRIMMED chains (a widening filter re-derives dropped clusters), **view** = `groups`, the sorted+filtered projection kept SORTED during a tuple stream by each `partialGroups`' incremental merge (total `g.key` tiebreak). *Packed* (`packed: true`) is index-packed — a lane/member is a corpus `_i`, retained bytes in the *tens*, not the ~170–1465 the eager object graph carried — and rebuilds display group objects lazily, only for the fetched window, so `encodeGroup` is byte-identical to the eager path. **A packable `'record'` tuple**: **join** = a `PackedRecordJoin` (lane `_i` + its CSR-packed highlight ranges), **view** = an `Int32Array` ordinal permutation (the tuple analogue of flat's `indices`) merged by the same total comparator; materialized by `materializeRecordRow`. **A packable `'set'` cluster**: **join** = a `PackedGroupJoin` (a key string + anchor `_i` + a CSR of member `_i`s), **view** = `{ ord, members }` records (per surviving group, its join ordinal + sorted+filtered member `_i`s); materialized by `materializeGroupRow`, re-deriving member highlights from the tool's `memberHighlights(text, key)`, or the first of its `memberReadings` (pure, so exact — the flat-tier model). The set derives its view by transiently rebuilding flyweight group objects (`buildGroupFlyweights`) and running the EXACT eager `applyViewFilterToRows`/`sortGroups`/`groupSummaries` for provable parity — sound because a set is corpus-bounded, so the transient is ≤ what the eager tier already retained (a record is combinatorial/capped, so it can't afford that and uses a bespoke index comparator instead). Scores/lengths/displays are read LIVE through the run's corpus (no frozen sidecars — an in-place rescore reflects live, as the eager `wlEntry` refs did); the ONE staleness guard is `pinnedCorpus`, set on a structural background edit so a fetch resolves the position-encoded `view` against the frozen snapshot instead of the reindexed live corpus (the flat-tier discipline). Only the common corpus-entry case packs; a decorated pool (upstream transform/highlight → synthetic/multi-atom members) or, for a set, a downstream group filter (`matched`) or a multi-key tool (shared member — `distinctChains` dedup depends on chain-object identity packing discards) falls back to eager (`packableRecordStack` / `packableGroupStack` + `tryPackGroupJoin`; the set needs the stack gate because `unify` folds an upstream filter's marks into the member's single atom, which the row check reads as packable), the buffered terminal and the stream-emitter selection sharing the gate so the two never disagree. `summaries` is adopted at the terminal, not recomputed; `reproject` re-derives view + summaries from `join`. Mutually exclusive with the other two — each shipped tier nulls the others |
-| `lastTransformResult` | `{ runId, version, join, chains, viewSpec, stack, summaries, scope }` | the retained last transform result — serves `fetchTransformRows`/`fetchAllTransformRows` **and** `reproject`. **join** = the emitter's `seen` fold-map (every folded survivor, unfiltered) while streaming, frozen to an array at the terminal; **view** = `chains`, the sorted+filtered projection kept SORTED during a transform stream by each `partialChains`' incremental merge. The terminal adopts `chains`; `reproject` re-derives `chains` + `summaries` from `join`. Mutually exclusive with the other two retained results (above) |
+| `lastGroupedResult` | eager: `{ runId, version, join, groups, viewSpec, laneKind, stack, summaries, scope }`; packed: `{ runId, version, packed, join, view, viewSpec, laneKind, stack, summaries, scope, pinnedCorpus? }` | the retained last grouped/tuple result — serves `fetchRows`/`fetchGroupChains`/`fetchAllRows` **and** `reproject`. **Two representations, one slot** ([`engine/packed-join.js`](../site/src/engine/packed-join.js)). *Eager* (a non-packable record/set): **join** = every produced group with UNTRIMMED chains (a widening filter re-derives dropped clusters), **view** = `groups`, the sorted+filtered projection kept SORTED during a tuple stream by each `partial`'s incremental merge (total `g.key` tiebreak). *Packed* (`packed: true`) is index-packed — a lane/member is a corpus `_i`, retained bytes in the *tens*, not the ~170–1465 the eager object graph carried — and rebuilds display group objects lazily, only for the fetched window, so `encodeGroup` is byte-identical to the eager path. **A packable `'record'` tuple**: **join** = a `PackedRecordJoin` (lane `_i` + its CSR-packed highlight ranges), **view** = an `Int32Array` ordinal permutation (the tuple analogue of flat's `indices`) merged by the same total comparator; materialized by `materializeRecordRow`. **A packable `'set'` cluster**: **join** = a `PackedGroupJoin` (a key string + anchor `_i` + a CSR of member `_i`s), **view** = `{ ord, members }` records (per surviving group, its join ordinal + sorted+filtered member `_i`s); materialized by `materializeGroupRow`, re-deriving member highlights from the tool's `memberHighlights(text, key)`, or the first of its `memberReadings` (pure, so exact — the flat-tier model). The set derives its view by transiently rebuilding flyweight group objects (`buildGroupFlyweights`) and running the EXACT eager `applyViewFilterToRows`/`sortGroups`/`groupSummaries` for provable parity — sound because a set is corpus-bounded, so the transient is ≤ what the eager tier already retained (a record is combinatorial/capped, so it can't afford that and uses a bespoke index comparator instead). Scores/lengths/displays are read LIVE through the run's corpus (no frozen sidecars — an in-place rescore reflects live, as the eager `wlEntry` refs did); the ONE staleness guard is `pinnedCorpus`, set on a structural background edit so a fetch resolves the position-encoded `view` against the frozen snapshot instead of the reindexed live corpus (the flat-tier discipline). Only the common corpus-entry case packs; a decorated pool (upstream transform/highlight → synthetic/multi-atom members) or, for a set, a downstream group filter (`matched`) or a multi-key tool (shared member — `distinctChains` dedup depends on chain-object identity packing discards) falls back to eager (`packableRecordStack` / `packableGroupStack` + `tryPackGroupJoin`; the set needs the stack gate because `unify` folds an upstream filter's marks into the member's single atom, which the row check reads as packable), the buffered terminal and the stream-emitter selection sharing the gate so the two never disagree. `summaries` is adopted at the terminal, not recomputed; `reproject` re-derives view + summaries from `join`. Mutually exclusive with the other two — each shipped tier nulls the others |
+| `lastTransformResult` | `{ runId, version, join, chains, viewSpec, stack, summaries, scope }` | the retained last transform result — serves `fetchRows`/`fetchAllRows` **and** `reproject`. **join** = the emitter's `seen` fold-map (every folded survivor, unfiltered) while streaming, frozen to an array at the terminal; **view** = `chains`, the sorted+filtered projection kept SORTED during a transform stream by each `partial`'s incremental merge. The terminal adopts `chains`; `reproject` re-derives `chains` + `summaries` from `join`. Mutually exclusive with the other two retained results (above) |
 | `retainedDiffs` | `Map<diffId, { added, deleted, rescored }>` (lean, full, sorted) | the update-summary diffs (one per `applyFetched` with a viewable change), windowed via `fetchDiffRows`. **Transient + main-freed:** each entry is freed by `freeDiff` when its owning toast/dialog ends; **never** cleared by a run or `syncConfig` (it holds lean copies — names no corpus — and must outlive runs), and lost whole on respawn (starts empty). Unlike the three `last*Result` slots it is **not** mutually exclusive with them and is **not** keyed by `runId` |
-| `finishedCache` | a `finished`-role `RoleCache` view over the one shared `pipelineCache` pool (`GdsCache`), entries `{ join, tier, laneKind, atomCount, capped, scope, corpus }` (+ `elapsed`/`bytes`/`H`), role-tagged key `(finished, scope, stack-signature)` | the **finished-result cache**: finished joins kept across runs, so re-entering an identical `(stack, scope)` against an unchanged corpus serves from here and re-populates the matching `last*Result` slot through the non-streamed `deriveSlot` path. Admission floor `RESULT_CACHE_MIN_MS`, applied to the derive-from-tile cost (`lastPipelineTailMs`); per-entry ceiling = the pool budget. Served only while `cacheEntryValid` holds (`entry.corpus === (scope===MERGED ? ownedMerged : ownedCorpus)`), backed by a `replaced`-hook purge (`purgeCacheForCorpus`); lost whole on respawn. Not mutually exclusive with the display slots and not keyed by `runId`. Design, admission, eviction, and validity: [`pipeline.md`](pipeline.md) § *Finished joins survive across runs* |
+| `finishedCache` | a `finished`-role `RoleCache` view over the one shared `pipelineCache` pool (`GdsCache`), entries `{ join, tier, laneKind, capped, scope, corpus }` (+ `elapsed`/`bytes`/`H`), role-tagged key `(finished, scope, stack-signature)` | the **finished-result cache**: finished joins kept across runs, so re-entering an identical `(stack, scope)` against an unchanged corpus serves from here and re-populates the matching `last*Result` slot through the non-streamed `deriveSlot` path. Admission floor `RESULT_CACHE_MIN_MS`, applied to the derive-from-tile cost (`lastPipelineTailMs`); per-entry ceiling = the pool budget. Served only while `cacheEntryValid` holds (`entry.corpus === (scope===MERGED ? ownedMerged : ownedCorpus)`), backed by a `replaced`-hook purge (`purgeCacheForCorpus`); lost whole on respawn. Not mutually exclusive with the display slots and not keyed by `runId`. Design, admission, eviction, and validity: [`pipeline.md`](pipeline.md) § *Finished joins survive across runs* |
 | `prefixCache` | a `prefix`-role `RoleCache` view over the same pool, entries `{ state, scope, corpus }` (+ `elapsed`/`bytes`/`H`), keyed `(scope, prefix-stack-signature)` | the **prefix-state cache**: the executor `state` (`{ groups, grouped, laneKind, capped }`) after a prefix of the stack, stored as tiles at prefix lengths `1..userStackLen` through the executor's `resume` seam (`makePrefixResume`); length 0 is the free bare seed. A run seeds from the longest cached prefix (cloned before the suffix mutates it) and runs only the rows past it. Same admission, eviction, `cacheEntryValid` test, and `replaced`-hook purge as `finishedCache`, within the one shared budget. Design: [`pipeline.md`](pipeline.md) § *Editing or reusing a tool row reuses its untouched prefix* |
-| `partialCache` | a `partial`-role `RoleCache` view over the same pool, entries `{ join, tier, laneKind, scope, corpus }` (+ `elapsed`/`bytes`/`H`), keyed `(scope, stack-signature)` | the **partial-run cache**: the incomplete join of a superseded streaming run. Stashed by `stashPartialOnAbort` on `runOne`'s abort branch (the superseded run still posts nothing) when the retained slot belongs to that run, the corpus is fresh for its scope, and `ownedConfigVersion` hasn't changed since the run started. Consumed (and deleted) by `armPartialResume`, which paints the stash as a `partial`/`partialGroups`/`partialChains` snapshot and keeps the re-run's emitter silent until it passes the abort point; a reproduced row that disagrees with the stash throws `PartialDivergence`, which drops the stash and re-runs cold. Same admission, eviction, `cacheEntryValid` test, and `replaced`-hook purge as its siblings, within the one shared budget. Design, including the flat/tuple cursor validation and the transform rebuild-and-swap: [`pipeline.md`](pipeline.md) § *Abandoning a slow streaming run* |
-| `artifactCache` | `GdsCache` of `{ value, scope, corpus, patch }` (+ `elapsed`/`bytes`/`H`), keyed `(scope, toolKey)` | the **prepare-artifact cache** (an `artifact`-role `RoleCache` view, fourth role over the same shared `pipelineCache` pool): whatever a tool's `prepare` computes from the corpus alone. Its key leaves the tool's params out — where `resultCacheKey` hashes them — so a run with the same corpus and different params **reuses** it, and two tools asking for one `toolKey` share it. Reached through the executor's `ctx.cache` seam (`makePrepareCache`, worker-owned closures like `resume`): `get(toolKey)` / `take(toolKey)` / `put(toolKey, value, bytes, { patch, elapsed })`, the tool pricing its own value. `take` removes the artifact as it returns it, for a `prepare` that finishes an incomplete artifact privately and re-puts it. `elapsed` runs from that key's `get` miss to its `put`, not from run start, so an artifact built behind a slow upstream stage isn't credited with that stage's time; `put`'s `elapsed` option overrides it for an artifact built across several runs, which no single miss spans. Same admission floor/ceiling, GDS eviction, `cacheEntryValid` identity test, `genAtStart` guard on `put`, and one shared budget as its siblings. **Edits:** an artifact with no `patch` is purged by a replacing splice like everything else bound to that corpus. One that supplies `patch(value, flippedNorms)` is exempt — so it must hold no row objects or corpus indices — and instead hears, on every `applyOwnedEdit`, the norms that entered or left the **merge** (the vocab tools consult under every scope), repairing itself in place. The spacing table is the first consumer (see [`segmenter.md`](segmenter.md) § *The spacing table*). |
+| `partialCache` | a `partial`-role `RoleCache` view over the same pool, entries `{ join, tier, laneKind, scope, corpus }` (+ `elapsed`/`bytes`/`H`), keyed `(scope, stack-signature)` | the **partial-run cache**: the incomplete join of a superseded streaming run. Stashed by `stashPartialOnAbort` on `runOne`'s abort branch (the superseded run still posts nothing) when the retained slot belongs to that run, the corpus is fresh for its scope, and `ownedConfigVersion` hasn't changed since the run started. Consumed (and deleted) by `armPartialResume`, which paints the stash as a `partial` snapshot and keeps the re-run's emitter silent until it passes the abort point; a reproduced row that disagrees with the stash throws `PartialDivergence`, which drops the stash and re-runs cold. Same admission, eviction, `cacheEntryValid` test, and `replaced`-hook purge as its siblings, within the one shared budget. Design, including the flat/tuple cursor validation and the transform rebuild-and-swap: [`pipeline.md`](pipeline.md) § *Abandoning a slow streaming run* |
+| `artifactCache` | `GdsCache` of `{ value, scope, corpus, patch }` (+ `elapsed`/`bytes`/`H`), keyed `(scope, toolKey)` | the **prepare-artifact cache** (an `artifact`-role `ArtifactCache` view, fourth role over the same shared `pipelineCache` pool): whatever a tool's `prepare` computes from the corpus alone. Its key leaves the tool's params out — where `resultCacheKey` hashes them — so a run with the same corpus and different params **reuses** it, and two tools asking for one `toolKey` share it. Reached through the executor's `ctx.cache` seam (`makePrepareCache`, worker-owned closures like `resume`): `get(toolKey)` / `take(toolKey)` / `put(toolKey, value, bytes, { patch, elapsed })`, the tool pricing its own value. `take` removes the artifact as it returns it, for a `prepare` that finishes an incomplete artifact privately and re-puts it. `elapsed` runs from that key's `get` miss to its `put`, not from run start, so an artifact built behind a slow upstream stage isn't credited with that stage's time; `put`'s `elapsed` option overrides it for an artifact built across several runs, which no single miss spans. Same admission floor/ceiling, GDS eviction, `cacheEntryValid` identity test, `genAtStart` guard on `put`, and one shared budget as its siblings. **Edits:** an artifact with no `patch` is purged by a replacing splice like everything else bound to that corpus. One that supplies `patch(value, flippedNorms)` is exempt — so it must hold no row objects or corpus indices — and instead hears, on every `applyOwnedEdit`, the norms that entered or left the **merge** (the vocab tools consult under every scope), repairing itself in place. **Held artifacts:** the role is an `ArtifactCache`, which also keeps a weak reference to every artifact put, so one the pool refused or evicted is still found while a run or result holds it, and the same purges and patches reach it. A tool whose `replay` can't wait for a rebuild declares `held(prepared)`, the artifact its rows need; the finished and partial caches keep it with the join and add its `bytes` to the price (Spoonerisms DIY's word table). The spacing table is the first consumer (see [`segmenter.md`](segmenter.md) § *The spacing table*). |
 | the executor + full tool catalog | `executePipeline` / `runToolStage` / `bucketize` / `unify` + every tool's `run`/`prepare`/`group` | imported directly from `engine/` (the worker runs the identical module text). The executor holds **no** cross-run cache state of its own — all pipeline reuse rides the worker-supplied `resume` seam into `prefixCache` (above) |
-| large data assets (unigram corpus, CMU dict, CMU supplement, Twins' WordNet extract) | `DATA_ASSETS` registry ([`engine/assets.js`](../site/src/engine/assets.js)); each loader's `configureIO({ idbGet, idbPut })` at worker boot | The worker is the **sole owner** of each large data asset: it fetches, parses, holds it in memory, IDB-caches it, *and* — for an `autoUpdate` asset (CMU, its supplement and the WordNet extract) — runs the freshness check itself (`check-assets`). Main never loads the corpus — no eager preload, no resident copy. An asset is **evicted the moment no row needs it** (`reapUnusedAssets`, run whenever the set of assets the stack needs changes — a declaration may depend on a row's params, via `toolAssets`, so the Search bar's match mode counts): each such run `invalidate()`s any loaded asset the stack no longer needs, reclaiming ~100 MB+ on iOS without a re-fetch on re-add (`invalidate()` drops only the in-memory copy; the IDB record survives). `idbGet`/`idbPut` live in `data/storage.js` (not importable from `engine/`), so the worker opens the **same** IndexedDB DB/store (`grawlix`/`data`, v1) directly — the cache is per-origin. The freshness check probes the cached map's key with `getKey` (never deserializing it) and keeps the content-length validator in a **separate** `sizeIdbKey` record, established on first check for a cache predating it. Also how the worker reads each source's wordlist text (`data_<dbKey>`) and writes the My Edits IDB |
+| large data assets (unigram corpus, CMU dict, CMU supplement, Twins' WordNet extract) | `DATA_ASSETS` registry ([`engine/assets.js`](../site/src/engine/assets.js)); `configureAssetIO` at worker boot ([`engine/data-asset.js`](../site/src/engine/data-asset.js)) | The worker is the **sole owner** of each large data asset: it fetches, parses, holds it in memory, IDB-caches it, *and* — for an `autoUpdate` asset (CMU, its supplement and the WordNet extract) — runs the freshness check itself (`check-assets`). Main never loads the corpus — no eager preload, no resident copy. An asset is **evicted the moment no row needs it** (`reapUnusedAssets`, run whenever the set of assets the stack needs changes — a declaration may depend on a row's params, via `toolAssets`, so the Search bar's match mode counts): each such run `invalidate()`s any loaded asset the stack no longer needs, reclaiming ~100 MB+ on iOS without a re-fetch on re-add (`invalidate()` drops only the in-memory copy; the IDB record survives). `idbGet`/`idbPut` live in `data/storage.js` (not importable from `engine/`), so the worker opens the **same** IndexedDB DB/store (`grawlix`/`data`, v1) directly — the cache is per-origin. The freshness check probes the cached map's key with `getKey` (never deserializing it) and keeps the content-length validator in a **separate** `sizeIdbKey` record, established on first check for a cache predating it. Also how the worker reads each source's wordlist text (`data_<dbKey>`) and writes the My Edits IDB |
 | the per-source **column cache** | `cols_<dbKey>` IDB record (§ *Column cache*) | the worker's derived copy of a non-Edits source's parsed columns. The worker is its **sole writer**; main only **deletes** it alongside `data_<dbKey>` (`Storage.deleteWordlist`). Losing it costs a re-parse, never data, so it needs no `SCHEMA_VERSION` bump |
-| the My Edits disk-merge **baseline** | `sync_worker_<editsKey>` IDB record `{ baseline }` | the 3-way-merge common ancestor. The worker is its **sole writer** — `mergeDisk` reads and advances it in **both** sync directions (inbound, and the outbound push, which is a reconcile against the unchanged file). Main keeps the file-handle I/O + watch loop + conflict dialog (`data/disk-sync.js`) but **never** writes this record; main only **deletes** it (alongside `sync_main_`) on detach teardown, which can't race the worker since a merge runs only while synced and the delete only on teardown |
+| the My Edits disk-merge **baseline** | `sync_worker_<editsKey>` IDB record `{ baseline }` | the 3-way-merge common ancestor. **Main** owns it: `data/disk-sync.js` sends it with each `mergeDisk`, and writes the merged text back to it only once the file holds that text |
 
 ### Building the corpus
 
@@ -189,13 +197,12 @@ A write that fails (quota, clone) is dropped; the next boot parses instead.
 
 **Every message crosses as a small structured-clone object — kept cheap by windowing, not by binary packing.**
 Each message is a plain object with a `type` discriminator and a handful of scalar fields (`runId`, the serialized `stack`, `sort`, `scope`, …) plus, for a result, a bounded **window** of rich rows and a few summary scalars.
-There is no transfer list and no typed-array bulk payload: the lever that keeps the laggy case cheap is that **no tier ever ships O(results) data** — the worker owns the full result and serves off-screen windows on demand (`fetchRows`/`fetchGroups`/`fetchTransformRows`).
+There is no transfer list and no typed-array bulk payload: the lever that keeps the laggy case cheap is that **no tier ever ships O(results) data** — the worker owns the full result and serves off-screen windows on demand (`fetchRows`).
 The pathological 1-letter-matches-1M case ships a ~60-row window plus a count and summaries, never a million rows or a 1M-element highlights array.
 
 **Results ship rich, self-contained rows for every tier.**
 Every tier's atoms cross **rich and self-contained** (`{ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds }`), and synthetic tool-output atoms travel inline as `{ s: {...} }`.
 There is no `{ i }` index-only atom encoding and no integer-index survivor list: with no resident main corpus there is nothing to index into.
-The flat tier ships a scalar `count` (the survivor total main sizes the scroller from) plus an inline window of rich rows; the worker owns the sorted survivor list and serves later windows via `fetchRows`, so main never holds it.
 
 Every rich row/atom carries `sourceId` (the **winning** source's `dbKey`), `sourceIds` (the **set** of every source that contributes the entry, winner included — the entries table's Sources presence-matrix), and `activeIds` (`⊆ sourceIds`, the subset whose values the row actually *shows* — the matrix colors these and mutes the rest).
 All three are computed **per shipped row** at encode time (`shipContributors`), *not* stored on every corpus entry — eagerly attaching them made load O(corpus) when only the windowed ~hundreds of rendered rows ever need them.
@@ -203,32 +210,26 @@ The resolver is scope-specific: `mergedContributors` for a merged row (display-a
 A synthetic `{ s }` atom has no source, so no `sourceIds`/`activeIds`; main defaults them to `[]`.
 
 **All three tiers are windowed, identically in shape.**
-The flat tier ships a one-level list — an inline first window of rich rows + a `count` + result-level summaries; main fetches later windows on demand (`fetchRows`/`fetchAllRows`).
-The transform tier ships the same shape — an inline `firstChains` window + `chainCount` + summaries (`fetchTransformRows`/`fetchAllTransformRows`).
-The grouped tier windows at **two** levels — the first window of group ROWS, each with a `firstChains` window of its chains, plus summaries (`fetchGroups`/`fetchGroupChains`/`fetchAllGroups`).
+Each ships an inline first window of `rows`, a `total` and result-level summaries; main fetches later windows with `fetchRows` and the whole result with `fetchAllRows`.
+The grouped tier windows at a second level: each group row carries only its first chains, and `fetchGroupChains` serves the rest.
 
 ### Encoding at a glance
 
 | Payload | Encoding | Transport |
 |---|---|---|
 | message envelope (`type`, `runId`, `stack`, `sort`, `scope`, `existsQuery`, `scoreRange`, `lengthRange`, `rebindQuery`) | plain object | structured clone (tiny) |
-| flat result: survivor `count` (the size main sizes the scroller from) — describes the **filtered** set when `filtered`, else the full set | number | structured clone (tiny) |
-| flat result: column width hints | small `{ maxDisplayLen, maxLenDigits, maxScoreDigits }` object | structured clone (tiny) |
-| flat result: stats (scope-independent) + histogram counts (any scope, **always unfiltered**) + histogram layout (scoped runs only) + `filtered` flag | small `{ stats, histogramCounts, histogramLayout, filtered }` object | structured clone (small) |
-| flat result: `existsInScope` | boolean / `null` | structured clone (tiny) |
-| flat result: `rebindQuery` echo + `rebindEntry` (rich row / `null`) + `rebindExists` | small object | structured clone (tiny) |
-| flat result: `firstRows` (the inline above-the-fold window) | array of rich rows | structured clone (small — bounded by `FIRST_WINDOW`) |
-| flat result: `runStart` (the run-bracket boundary flag) and `columnValue` (the flat tool column's cell) | per **rich row** (in `firstRows` and every `fetchRows` window) | structured clone (rides each row) — `runStart` set only under a bracketing sort (Entry, or the tool column's), `columnValue` only while a tool column is active, else absent; per-row so both render mid-stream with no resident array |
-| flat result: `phrases` (`{ phrases: [{ text, ranges }], total }`, what the row's marking makes, words out of the score range left out; [`pipeline.md`](pipeline.md) § *Repeated rows*) | per **rich row**, only for a tool that declares `phrases` | structured clone (rides each row) |
-| flat result: `marking`, `before` and `after` (which of its entry's rows this is, and how many of the entry's rows in view come before and after it; [`pipeline.md`](pipeline.md) § *Repeated rows*) | per **rich row**, each absent when 0 | structured clone (rides each row) |
-| flat and transform result: `repeats` (rows after the first of their entry) | number, or `null` when no active tool can repeat an entry | structured clone (tiny) — main labels the count **Results** when it isn't `null`, and subtracts it to count what an export lists |
-| flat result: highlights | **not shipped** for the off-screen rows — re-derived on the worker per `fetchRows` window | — |
-| transform-chain atoms | rich atom objects (`{norm,display,score,rawScore,comment,sourceId,sourceIds,activeIds}` or `{s}` synthetic, each with optional `h`/`g`) | structured clone (small) |
-| transform result: first window of chains + result-level summaries | `{ firstChains }` (window of encoded chains) + `chainCount` + `{ stats, histogramCounts, histogramLayout, widthHints, filtered }` + `{ existsInScope, rebindQuery, rebindEntry, rebindExists }` | structured clone (small — `firstChains` bounded by `FIRST_WINDOW`) |
-| grouped result: first window of group rows + result-level summaries | group summaries `{ key, anchor, _minScore, _maxScore, _minLength, _maxLength, _count, firstChains }` (window) + `{ stats, histogramCounts, histogramLayout, groupWidthHints, chainCount, groupCount, filtered }` + top-level `capped` (the tuple search hit a ceiling — its result cap, or, on the bucket path, the per-solver `maxMatchesPerPattern` budget, which the executor folds in; the tuple count is a floor, rendered with a trailing `+`; always `false` off the tuple path) | structured clone (small — bounded by `GROUP_ROW_WINDOW` × `GROUP_FIRST_WINDOW`) |
-| `rows`/`allRows` reply | array of rich rows, each with an `atoms` array | structured clone |
-| `transformRows`/`allTransformRows` reply | array (window / full) of encoded chains | structured clone |
-| `groups`/`groupChains`/`allGroups` reply | windowed group summaries / a group's chain window / full groups (`encodeGroupFull`) | structured clone |
+| view: `tier`, `atomCount`, `total`, `windowStart` | scalars | structured clone (tiny) |
+| view: `rows` (the shipped window) | array of the tier's rows (§ *`rows`*) | structured clone (small — bounded by `FIRST_WINDOW`, and `GROUP_FIRST_WINDOW` chains per group) |
+| view: `stats`, `histogramCounts` (**always unfiltered by score range**), `histogramLayout` (scoped runs only), `widthHints` | small objects | structured clone (small) |
+| view: `chainCount` (grouped only) | number: the chains across every group | structured clone (tiny) |
+| view: `repeats` (rows after the first of their entry) | number, or `null` when no active tool can repeat an entry, and for grouped results | structured clone (tiny) — main labels the count **Results** when it isn't `null`, and subtracts it to count what an export lists |
+| result: `capped` | boolean: the tuple search hit a ceiling (its result cap, or, on the bucket path, the per-solver `maxMatchesPerPattern` budget, which the executor folds in), so the total is a floor, rendered with a trailing `+`; always `false` off the tuple path | structured clone (tiny) |
+| result: `existsInScope`, and the `rebindQuery` echo + `rebindEntry` (rich row / `null`) + `rebindExists` (flat and transform) | small object | structured clone (tiny) |
+| flat row: `runStart` (the run-bracket boundary flag) and `columnValue` (the flat tool column's cell) | per row | `runStart` set only under a bracketing sort (Entry, or the tool column's), `columnValue` only while a tool column is active, else absent; per-row so both render mid-stream with no resident array |
+| flat row: `phrases` (`{ phrases: [{ text, ranges }], total }`, what the row's marking makes, words out of the score range left out; [`pipeline.md`](pipeline.md) § *Repeated rows*) | per row, only for a tool that declares `phrases` | structured clone (rides each row) |
+| flat row: `marking`, `before` and `after` (which of its entry's rows this is, and how many of the entry's rows in view come before and after it; [`pipeline.md`](pipeline.md) § *Repeated rows*) | per row, each absent when 0 | structured clone (rides each row) |
+| flat row: highlights | per row, re-derived on the worker for each window; never held for off-screen rows | structured clone (rides each row) |
+| chain atoms (transform and grouped rows) | rich atom objects (`{norm,display,score,rawScore,comment,sourceId,sourceIds,activeIds}` or `{s}` synthetic, each with optional `h`/`g`) | structured clone (small) |
 | serialize reply (`serialized.text`) | a single serialized wordlist string — merged or single-source (`retry: true` instead when not fresh) | structured clone |
 
 The rule of thumb for a new message: **everything is a small structured-clone object; a result stays cheap by shipping a bounded window plus a count and summaries, never the full list — the worker serves the rest on demand.**
@@ -240,10 +241,21 @@ The rule of thumb for a new message: **everything is a small structured-clone ob
 Messages on one `Worker` are **FIFO**, which gives ordering for free (a `setScope` or `syncConfig` always arrives before a `run` that depends on it).
 Every message is a plain object with a `type` discriminator (see *Message encoding & packing* for how its fields and any bulk payload are encoded).
 
+### Requests and replies
+
+A message that wants an answer goes through the client's `request(message, timeout)`, which stamps it with a `requestId` from one counter and keeps its promise in a map until a message carrying that id comes back.
+Every reply below echoes `requestId`; only the exceptions say more about it.
+The run's `runId` is separate, so a request never touches run supersession.
+
+- **No reply resolves `null`**, and each caller turns that into its own "no answer" value.
+  Two things cause it: the timeout passing, and a crash, which settles every waiting request at once.
+- **A request the worker may drop unanswered has a timeout** (the windowed reads drop one that names a superseded run): 5 s, except where an entry below says otherwise.
+- **A request whose reply grows with the user's lists has none** (the full-result exports, `serializeFor`, `mergeDisk`): on a slow phone a deadline there would read as "no data".
+
 ### Main → worker
 
 #### `ping`
-`{ type: 'ping' }` — liveness / spawn check.
+`{ type: 'ping', requestId }` — liveness / spawn check.
 Worker replies `pong`.
 
 #### `run`
@@ -299,15 +311,15 @@ Optional given that a newer `run` implicitly supersedes (see *Cancellation*).
 
 #### `viewport`
 `{ type: 'viewport', runId, start, end }` — **the scroller's currently-visible row window for the in-flight streaming run.**
-A streaming snapshot (`partial`/`partialGroups`) ships *this* window each batch — **viewport-driven streaming** — instead of a fixed top window, so a user scrolled anywhere watches their rows refresh live and never strobes to skeletons.
+A streaming snapshot (`partial`) ships *this* window each batch — **viewport-driven streaming** — instead of a fixed top window, so a user scrolled anywhere watches their rows refresh live and never strobes to skeletons.
 Fire-and-forget; no reply.
 - `runId` — the run the viewport names.
   The emitter honors `pendingViewport` only when `pendingViewport.runId === runId`; a stale viewport from the prior run is ignored, so a fresh run defaults to the top until its own first viewport arrives (and the scroller resets to the top on a new run anyway).
 - `start` / `end` — the half-open visible window (already `VS_BUFFER`-padded by the scroller's `_visibleRange`).
-  The emitter clamps it to `[0, total]` and ships `groups.slice`/`buildFlatRows` over it.
+  The emitter clamps it to `[0, total]` and ships the rows in it.
 - **Sent:** from the scroller's `_render` (`_reportViewport`) whenever a streaming run is active and the visible range changed (deduped, so a batch-driven re-render at an unchanged scroll position doesn't re-post).
   The worker processes it at a run/scan yield (FIFO, between `partial`s), so the next snapshot reflects it.
-- **On receipt:** store `pendingViewport = data`; the next `partial`/`partialGroups` slices its window from it (see `streamWindow`).
+- **On receipt:** store `pendingViewport = data`; the next `partial` slices its window from it (see `streamWindow`).
 
 #### `reproject`
 `{ type: 'reproject', runId, reprojectId, sort, scoreRange, lengthRange, recomputeHistogram }` — **re-derive the view (sort → score-range → window) over the retained join for the displayed run, without re-running the pipeline.**
@@ -322,15 +334,15 @@ Sent from `reprojectMergedScroller` ([`ui/rendering.js`](../site/src/ui/renderin
 - `recomputeHistogram` — `true` for a **rescore** reproject (a set-preserving score edit, or a background rescore), where the join's scores changed so the flat histogram must re-bucket.
   `false`/absent for a pure sort/filter reproject, where the histogram is invariant.
   Only the **flat** tier honors it — grouped/transform recompute their summaries (histogram included) on every reproject regardless.
-- **On receipt (`handleReproject`):** if the retained result's `runId` doesn't match, or the corpus isn't fresh for its scope (the same `fetchResultFresh` discipline), reply `reprojectStale`.
+- **On receipt (`handleReproject`):** if the retained result's `runId` doesn't match, or the corpus isn't fresh for its scope (the same `retainedResult` discipline), reply `reprojectStale`.
   Otherwise mutate the shared `viewSpec` **in place** (a still-streaming emitter reads it next batch), re-derive the view + summaries from the retained **join** in place (keeping `join` growing for a mid-stream run — a fresh object would strand rows produced after the reproject), bump `version`, and reply `reprojected`.
   The flat histogram is **invariant under sort/filter** (it's over the unfiltered join) so it is not recomputed *unless* `recomputeHistogram` — a rescore reproject re-buckets it over the join's new scores, or it would silently lag the edit.
 
 #### `reprojected` (worker → main)
-`{ type: 'reprojected', runId, reprojectId, version, … }` — a re-derived view snapshot, shaped like the tier's `partial`/`partialGroups`/`partialChains` (flat carries `firstRows`, grouped `firstGroups`, transform `firstChains`, plus `total`/`windowStart`/stats/histogram/`filtered`).
-The client (`ingestReprojectToScroller` → `EntriesScroller.ingestReproject`) ingests it **without settling `pendingRun` or the deferred queue**.
+`{ type: 'reprojected', runId, reprojectId, version, …view }` — a re-derived view snapshot, shaped like a `partial`.
+The client (`reprojectToScroller` → `EntriesScroller.ingestReproject`) ingests it **without settling `pendingRun` or the deferred queue**.
 Mid-stream (the scroller is streaming this `runId`) it rides the continuing-batch path, refreshing the live snapshot in place.
-Settled, a dedicated `_ingestReprojectSettled` updates the view fields and re-seeds the window cache at the shipped window — it must **not** flow through `_ingestResult`, which clears the stream scalars and would strobe skeletons.
+Settled, `ingestReproject` replaces the view in place, keeping the run's `capped` and re-bind answer, and re-seeds the window cache at the shipped window — it must **not** flow through `_ingestResult`, which clears the stream scalars and would strobe skeletons.
 The histogram *layout* is invariant under a **sort/filter** reproject, so main keeps its stashed one — but a **rescore** or **refresh-on-consent** reproject re-buckets over a *changed* corpus whose scoped layout can gain/lose slots, so the client **adopts the shipped `histogramLayout`** (present on a scoped run, `null` on merged — which rides the ack's all-sources axis instead).
 Skipping that adoption leaves a stale-length layout that mismatches the fresh counts and blanks the histogram (`buildStatsBarHTML`'s length guard).
 
@@ -396,144 +408,71 @@ The values can't be derived worker-side — `isMobile()` needs `window.matchMedi
 Fire-and-forget; no reply.
 
 #### `fetchRows` (windowed row fetch)
-`{ type: 'fetchRows', requestId, runId, start, end }` — **request a window `[start, end)` of the retained flat result.**
-The flat scroller fetches its visible window + prefetch buffer, renders shimmer skeletons on a miss, and serves ordinary scrolling from a bounded local cache (seeded from the result's inline `firstRows`, so the first paint rarely misses).
-- `requestId` — monotonic per client; echoed on the `rows` reply so a stale response (superseded by a newer request) is matched and dropped.
-- `runId` — which flat result this window names.
-  The worker retains the **last flat result** only (`lastFlatResult = { runId, version, indices, scope, highlighters }`).
-  A grouped or rich (transform-chain) result nulls `lastFlatResult`, so a fetch for a non-flat result is dropped by the runId guard.
-- `start` / `end` — the half-open window into the sorted survivor list.
-  `start` is floored at 0, `end` capped at `length`; a `start` past the end simply yields an empty `rows`.
+`{ type: 'fetchRows', requestId, runId, start, end }` — **request a window `[start, end)` of the retained result's rows**, whichever tier it is.
+The scroller fetches its visible window + prefetch buffer, renders shimmer skeletons on a miss, and serves ordinary scrolling from a bounded local cache (seeded from the result's inline `rows`, so the first paint rarely misses).
+- `runId` — which result this window names.
+  The worker retains the **last result** only.
+- `start` / `end` — the half-open window into the sorted, filtered list.
+  `start` is floored at 0, `end` capped at the length; a `start` past the end simply yields an empty `rows`.
   `start | 0` / `end | 0` coerce.
-- **On receipt:** dropped silently (no reply) unless the retained result is still **serveable** (`fetchResultFresh`: `lastFlatResult.runId === runId` **and** `ownedCorpusFresh` **and** `ownedScope === lastFlatResult.scope`) — the same supersession discipline as runs.
+- **On receipt:** dropped silently (no reply) unless the retained result is still **serveable** (`retainedResult(runId)`: the `runId` matches **and** `ownedCorpusFresh` **and** `ownedScope` is the result's scope) — the same supersession discipline as runs.
   Main re-fetches against the current result on the next run.
-  Otherwise post `rows` with the clamped window, always **rich** (built by `buildFlatRows`), stamped with the current `lastFlatResult.version` (which **climbs mid-stream** as each `partial` re-sorts — see `partial`).
+  Otherwise post `rows` with the clamped window, stamped with the result's current `version` (which **climbs mid-stream** as each `partial` re-sorts — see `partial`).
 
 #### `rows` (windowed row fetch reply)
-`{ type: 'rows', requestId, runId, version, start, rows }` — reply to `fetchRows`.
-- `requestId` / `runId` — echoed for matching.
+`{ type: 'rows', requestId, runId, tier, version, start, rows }` — reply to `fetchRows`.
 - `version` — the sorted-array snapshot the window was served at.
   **Mid-stream** the client drops a reply whose `version` no longer matches its current snapshot — the order has moved past it, so the window would paint stale-order rows mixed into the live snapshot.
   Ignored post-completion (the client isn't streaming).
 - `start` — the floored window start the worker served (`max(0, requested)`; differs from the requested `start` only when it was negative).
-- `rows` — an array, one **rich** row per index in the window: `{ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds, atoms, runStart?, columnValue? }`.
-  `sourceId` is the winning source's `dbKey`, `sourceIds`/`activeIds` the presence/active contributor sets (see *Message encoding*); `rawScore` is `undefined` for an unrescored row (structuredClone preserves the slot).
-  `atoms` is an **array** — one slot for a plain row, more when stacked highlighting searches produce multiple same-word atom lines — each `{ highlights, glyph }` (`highlights` is the re-derived search-match range array, `null` when no highlighting filter is active; `glyph` is `null`, since flat rows never carry one).
-  `runStart` is the run-bracket boundary flag (present only under a bracketing sort; the worker compares each row's `bracketKey` to its predecessor in the sorted array, so it's correct for any window).
-  The client (`_richRowToChain`) rebuilds each row's `wlEntry` from the inline fields and resolves `sourceId → state.sources`.
+- `rows` — one row per position in the window, in the tier's encoding.
+  The client decodes them (`decodeRows`, [`ui/pipeline-worker.js`](../site/src/ui/pipeline-worker.js)), resolving each `sourceId` to its source.
+  - **flat** (`buildFlatRows`): `{ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds, atoms, runStart?, columnValue? }`.
+    `sourceId` is the winning source's `dbKey`, `sourceIds`/`activeIds` the presence/active contributor sets (see *Message encoding*); `rawScore` is `undefined` for an unrescored row (structuredClone preserves the slot).
+    `atoms` is an **array** — one slot for a plain row, more when stacked highlighting searches produce multiple same-word atom lines — each `{ highlights, glyph }` (`highlights` is the re-derived search-match range array, `null` when no highlighting filter is active; `glyph` is `null`, since flat rows never carry one).
+    `runStart` is the run-bracket boundary flag (present only under a bracketing sort; the worker compares each row's `bracketKey` to its predecessor in the sorted array, so it's correct for any window).
+  - **transform** (`encodeChain`): `{ atoms: [<atom>, …] }`, in the atom encoding under `result`.
+  - **group** (`encodeGroup`): `{ key, anchor, _minScore, _maxScore, _minLength, _maxLength, _count, chains }`.
+    `key` is the tool-derived group key, and `anchor` the group's anchor atom or `null`.
+    The min/max aggregates back the cluster's sort axes.
+    `chains` holds only the first `GROUP_FIRST_WINDOW` chains, wide enough that a collapsed group row never needs a chain fetch to fill its slot; `_count` is the group's **full** chain count, the source for the Count badge and the "+N more" arithmetic.
 
 There is **no** index-only row shape: with no resident main corpus, an index would be un-decodable.
-The freshness guard above (`fetchResultFresh`) is what makes a rich-only reply sound — a fetch whose corpus changed between the run and the fetch is dropped, not served wrong; main re-fetches on the next run.
+The freshness guard above is what makes a rich-only reply sound — a fetch whose corpus changed between the run and the fetch is dropped, not served wrong; main re-fetches on the next run.
 
 #### `fetchAllRows` (full-result row fetch, export)
-`{ type: 'fetchAllRows', requestId, runId }` — **request the ENTIRE retained flat result** (no window) so main can format it for **export** (Copy / .txt wordlist / CSV / JSON).
-It is `fetchRows` with `start = 0, end = indices.length` — same retention, same `fetchResultFresh` guard, same rich row shape (built by the shared `buildFlatRows`, so an export row encodes identically to the same entry's scroller row).
-- `requestId` — monotonic per client, in its **own request-id space** (independent of both `fetchRows`' and the run's id spaces), echoed on the `allRows` reply for stale-drop matching; a client-side timeout resolves `null` so main can recover rather than hanging.
-  (Grouped/transform export is **always** local — it formats resident `ChainRow[]`, not a flat result — and never issues this message.)
-- `runId` — which flat result to serve; the same `fetchResultFresh` guard as `fetchRows` (drop silently otherwise).
+`{ type: 'fetchAllRows', requestId, runId }` — **request the ENTIRE retained result** (no window) so main can format it for **export** (Copy / .txt wordlist / CSV / JSON).
+It has the same guard as `fetchRows`, but a stale run still gets a reply, with `rows: null`.
+On `null` an export shows an error and downloads nothing.
 
 #### `allRows` (full-result row fetch reply)
-`{ type: 'allRows', requestId, runId, rows }` — reply to `fetchAllRows`.
-`requestId`/`runId` echo for matching.
-`rows` is the **whole** retained result, one **rich** row per survivor index — the *same* row shape and the *same* `buildFlatRows` builder as the `rows` reply, so an export row can't drift from the scroller's windowed row.
-The client reconstructs a `ChainRow` per row (resolving `sourceId → state.sources`); the result is the `ChainRow[]` the export formatters walk.
-
-#### `fetchGroups` / `fetchGroupChains` / `fetchAllGroups` (windowed grouped result)
-
-The grouped tier windows like the flat tier — but at **two levels**, because a grouped result is a list of group ROWS and each group holds a list of CHAINS, and either dimension can be the size that freezes main.
-The worker owns, sorts, and filters the grouped result and retains the full sorted+filtered list (`lastGroupedResult` — an eager `groups` list of group objects, or an index-packed `join` + `view` materialized per window: an `Int32Array` ordinal permutation for a packable tuple, `{ ord, members }` records for a packable set; see the *Worker thread owns* table).
-The `result` ships only the first window of group rows (each with a `firstChains` window); main fetches more group rows on scroll, more of a group's chains on "+N more", and the whole result on export.
-All three fetches are guarded by `groupedResultFresh(runId)` (the grouped sibling of `fetchResultFresh` — `lastGroupedResult.runId === runId` **and** `ownedCorpusFresh` **and** `ownedScope === lastGroupedResult.scope`), so a fetch whose corpus changed since the run is dropped silently rather than served against the wrong corpus; main re-fetches on the next run.
-
-#### `fetchGroups` (windowed group-row fetch)
-`{ type: 'fetchGroups', requestId, runId, start, end }` — **request a window `[start, end)` of the retained grouped result's group ROWS**, the grouped analogue of `fetchRows`.
-The grouped scroller windows the group-row list: it renders the visible group rows from a bounded local cache (seeded from the result's inline first window), shimmer skeletons on a miss, and fetches the missing window.
-This is the fix for the grouped-render freeze — main holds only a window of group rows, never decodes the whole list.
-- `requestId` — monotonic per client; echoed on the `groups` reply so a stale (superseded) response is matched and dropped.
-- `runId` — which grouped result this window names; the `groupedResultFresh` guard drops a fetch for a superseded run or a result that's since been replaced by a flat/transform one.
-- `start` / `end` — the half-open window into the sorted group-row list (`start` floored at 0, `end` capped at `groups.length`; `| 0` coerces).
-- **On receipt:** dropped silently unless `groupedResultFresh(runId)`.
-  Otherwise post `groups` with the clamped window, each group **encoded as a summary envelope + `firstChains` window** (`encodeGroup`) — *not* its full chains.
-
-#### `groups` (windowed group-row fetch reply)
-`{ type: 'groups', requestId, runId, version, start, groups }` — reply to `fetchGroups`.
-`requestId`/`runId` echo for matching.
-`version` is the `lastGroupedResult` snapshot the window was served at — **mid-tuple-stream** the client drops a reply whose `version` no longer matches its current snapshot (the order has moved past it), mirroring the flat `rows` reply; ignored post-completion.
-`start` is the floored window start served.
-`groups` is an array of **encoded group summaries** (`encodeGroup`): each `{ key, anchor, _minScore, _maxScore, _minLength, _maxLength, _count, firstChains }` — `key` the tool-derived group key; `anchor` the rich anchor-atom encoding or `null`; `_minScore`/`_maxScore`/`_minLength`/`_maxLength`/`_count` the precomputed group stats (the min/max score and length aggregates back the cluster's sort axes; `_count` is the group's **full** chain count, the source for the Count badge and the "+N more" arithmetic, **not** `firstChains.length`); `firstChains` the first `GROUP_FIRST_WINDOW` chains (each `{ atoms: [<atom>, …] }`, the rich atom encoding) for the collapsed row's slot-fill.
-The client decodes each group, resolving `sourceId → state.sources` per atom.
+`{ type: 'allRows', requestId, runId, tier, rows }` — reply to `fetchAllRows`.
+The rows are encoded and decoded as in the `rows` reply, so an export row can't drift from the scroller's.
+A group row carries its **complete** `chains` here (`encodeGroupFull`), or an export would silently drop every chain past the window.
 
 #### `fetchGroupChains` (windowed per-group chain fetch, "+N more")
 `{ type: 'fetchGroupChains', requestId, runId, groupKey, start, end }` — **request a window `[start, end)` of ONE group's CHAINS**, for the "+N more" popover (`GroupMorePopover`) on a group whose chain count exceeds what the collapsed row or the popover's first page shows.
 The popover paginates `POPOVER_CHUNK` (200) chains at a time as the user scrolls, caching by **absolute** chain index so a cross-window atom edit routes to the right atom.
-- `requestId` — monotonic per client; echoed on the `groupChains` reply for stale-drop matching.
-- `runId` — the grouped result; `groupedResultFresh`-guarded.
-- `groupKey` — which group's chains (the `key` from its summary).
+- `runId` — the grouped result, guarded as in `fetchRows`.
+- `groupKey` — which group's chains (the `key` from its row).
   The worker finds the group by key in the retained result (`findGroupInResult` — scanning `groups`, or recomputing keys over the packed record's `view`); an unknown key is dropped.
 - `start` / `end` — the half-open window into that group's full chain list (`start` floored at 0, `end` capped at the group's `chains.length`).
-- **On receipt:** dropped silently unless `groupedResultFresh(runId)` and the group is found.
+- **On receipt:** dropped silently unless the result is serveable and the group is found.
   Otherwise post `groupChains` with the group's `chains.slice(lo, hi)` encoded.
 
 #### `groupChains` (windowed per-group chain fetch reply)
 `{ type: 'groupChains', requestId, runId, groupKey, start, chains }` — reply to `fetchGroupChains`.
-`requestId`/`runId`/`groupKey` echo for matching.
 `start` is the floored window start served.
 `chains` is the window of that group's chains, each `{ atoms: [<atom>, …] }` in the rich atom encoding.
 The popover decodes them into its absolute-index chain cache.
 
-#### `fetchAllGroups` (full grouped-result fetch, export)
-`{ type: 'fetchAllGroups', requestId, runId }` — **request the ENTIRE retained grouped result** (every group with its FULL chains, no windowing) so main can format it for **export** (Copy / .txt / CSV / JSON).
-The grouped sibling of `fetchAllRows`: a one-round-trip full-result walk worker-side, restoring export completeness that windowing would otherwise cut (a windowed group ships only `firstChains`, so exporting from the windowed rows would silently drop every chain past the window).
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `allGroups` reply for stale-drop matching; a client-side timeout resolves `null` so main can recover rather than hang.
-- `runId` — which grouped result to serve; the same `groupedResultFresh` guard.
-- **On receipt:** dropped silently unless `groupedResultFresh(runId)`.
-  Otherwise post `allGroups` with every group **encoded full** (`encodeGroupFull` — the summary envelope + the group's complete `chains`, not `firstChains`).
-
-#### `allGroups` (full grouped-result fetch reply)
-`{ type: 'allGroups', requestId, runId, groups }` — reply to `fetchAllGroups`.
-`requestId`/`runId` echo for matching.
-`groups` is the **whole** sorted+filtered group list, each encoded as `{ key, anchor, _minScore, _maxScore, _minLength, _maxLength, _count, chains }` (`encodeGroupFull`) — the summary envelope plus the group's **complete** chains.
-The client decodes the full groups and the export formatters walk them; the per-group `chains` here are exhaustive, so a >`GROUP_FIRST_WINDOW`-chain group exports every member.
-
-#### `fetchTransformRows` (windowed transform-chain fetch)
-`{ type: 'fetchTransformRows', requestId, runId, start, end }` — **request a window `[start, end)` of the retained transform result's chains**, the transform analogue of `fetchRows`.
-The scroller windows the chain list: visible rows render from a bounded local cache (seeded from the result's inline `firstChains`), shimmer skeletons on a miss, and the missing window is fetched.
-- `requestId` — monotonic per client; echoed on the `transformRows` reply so a stale (superseded) response is matched and dropped.
-- `runId` — which transform result this window names; the `transformResultFresh` guard drops a fetch for a superseded run or a result since replaced by a flat/grouped one.
-- `start` / `end` — the half-open window into the sorted chain list (`start` floored at 0, `end` capped at `chains.length`; `| 0` coerces).
-- **On receipt:** dropped silently unless `transformResultFresh(runId)`.
-  Otherwise post `transformRows` with `lastTransformResult.chains.slice(lo, hi).map(encodeChain)`.
-
-#### `transformRows` (windowed transform-chain fetch reply)
-`{ type: 'transformRows', requestId, runId, version, start, chains }` — reply to `fetchTransformRows`.
-`requestId`/`runId` echo for matching.
-`version` is the `lastTransformResult` snapshot served — **mid-stream** the client drops a window whose `version` the order has moved past (mirrors the flat `rows`/`groups` guards); ignored post-completion.
-`start` is the floored window start served.
-`chains` is the window of encoded chains (`{ atoms: [<atom>, …] }`).
-The client decodes each into a `ChainRow` (atoms' `sourceId` → `state.sources`) and the scroller caches them by absolute index.
-A reply for a superseded run (`runId !== lastResultRunId`) is dropped client-side so a stale window can't paint.
-
-#### `fetchAllTransformRows` (full transform-result fetch, export)
-`{ type: 'fetchAllTransformRows', requestId, runId }` — **request the ENTIRE retained transform result** (no windowing) so main can format it for **export**.
-The transform sibling of `fetchAllRows`/`fetchAllGroups`: a one-round-trip full-result walk, restoring export completeness windowing would otherwise cut.
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `allTransformRows` reply for stale-drop matching; a client-side timeout resolves `null`.
-- `runId` — which transform result to serve; the same `transformResultFresh` guard.
-- **On receipt:** dropped silently unless `transformResultFresh(runId)`.
-  Otherwise post `allTransformRows` with every chain encoded.
-
-#### `allTransformRows` (full transform-result fetch reply)
-`{ type: 'allTransformRows', requestId, runId, chains }` — reply to `fetchAllTransformRows`.
-`requestId` echoes for matching.
-`chains` is the **whole** sorted+filtered chain list, encoded.
-The client decodes them into `ChainRow[]` for the export formatters.
-
 #### `find` (find-in-page scan)
 `{ type: 'find', requestId, runId, query }` — **scan the retained result for a substring** so the custom find-in-page (Ctrl/Cmd+F) can navigate + highlight across the whole result, not just the mounted rows native find sees.
 The worker owns the full result set (main holds only windows), so find is a worker scan like the entry-panel bridges — but over the sorted result of whichever tier `runId` names.
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `findResult` reply for stale-drop matching; a client-side timeout resolves `null`.
-  No `lastResultRunId` guard on the client: it would drop a legitimate mid-stream scan (the stream `runId` leads `lastResultRunId`), and the requestId echo + the worker's freshness gate already scope the reply.
+- Client timeout 8 s.
+  The client drops a reply whose `runId` isn't the last finished run's.
   Supersession by a newer keystroke/close is handled main-side by a find sequence token.
-- `runId` — which result to scan; the worker dispatches to whichever of `fetchResultFresh` / `transformResultFresh` / `groupedResultFresh` matches (a run produces exactly one tier's result), and drops silently if none is fresh.
+- `runId` — which result to scan; the worker scans the retained result if it is still serveable (`retainedResult`), and drops the request silently if not.
 - `query` — the raw find text.
   Find is a **literal Search**: `buildFindMatcher` compiles it through `buildSearchPattern(query, mode='', literal=true)`, so Ctrl-F reuses the Search tool's exact norm-OR-display matcher but reads every wildcard char (`* ? # @ [`) as plain text.
   `findEntryOccurrences` matches an entry with `matcher.test` (norm OR display, case-insensitive) and takes its occurrence spans from `matcher.searchRanges` — the display arm's ranges when the display matched, else the norm arm's, which are projected to display coordinates.
@@ -547,17 +486,16 @@ The worker owns the full result set (main holds only windows), so find is a work
 
 #### `findResult` (find-in-page scan reply)
 `{ type: 'findResult', requestId, runId, matches, capped }` — reply to `find`.
-`requestId` echoes for matching.
 `matches` is the ordered coordinate list (≤ 999); `capped` is true when the scan stopped at the cap, so the bar shows "N / 999+".
-Main builds a row→matches map from it for O(1) render-time highlight lookup, navigates by scrolling a match's row into view (fetching that window via the ordinary `fetchRows`/`fetchGroups`/`fetchGroupChains` bridges), and composes find-hit ranges into `renderHighlightedText`.
+Main builds a row→matches map from it for O(1) render-time highlight lookup, navigates by scrolling a match's row into view (fetching that window via the ordinary `fetchRows`/`fetchGroupChains` bridges), and composes find-hit ranges into `renderHighlightedText`.
 
 #### `locate` (row locate)
 `{ type: 'locate', requestId, runId, norm, display }` — **which row of the retained result is this entry on?**
 Asked when the entry panel opens **from the URL** (a deep link, a reload, a Back/Forward reconcile): that open has no clicked row, so the table needs the row index to scroll it into view behind the panel (§ *Entry panel encoding* in [`design.md`](design.md)).
 A worker question for the same reason `find` is — main holds only its own window of a result that can run to hundreds of thousands of rows.
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `locateResult` reply for stale-drop matching; a client-side timeout resolves `-1`.
+- Client timeout 8 s; no reply resolves `-1`.
   Supersession by a newer route open is handled main-side by a reveal token.
-- `runId` — which result to scan; the worker dispatches to whichever of `fetchResultFresh` / `transformResultFresh` / `groupedResultFresh` matches, and drops silently if none is fresh.
+- `runId` — which result to scan; the worker searches the retained result if it is still serveable (`retainedResult`), and drops the request silently if not.
 - `norm` / `display` — the panel's `(norm, display)` target, `display` null for a bare entry.
 - **On receipt:** `handleLocate` scans in result order for the **first** match and answers the row index, or `-1` when the entry isn't in this result — which is an ordinary outcome, not an error: the panel resolves its target against the corpus, so it opens fine on an entry the current filter or pipeline excludes, and the table simply stays put.
   Matching is **exact `(norm, display)` first, same-norm as fallback** — `findResultEntry`'s rule, so a link naming a spelling the result no longer carries still lands on the entry.
@@ -565,7 +503,6 @@ A worker question for the same reason `find` is — main holds only its own wind
 
 #### `locateResult` (row locate reply)
 `{ type: 'locateResult', requestId, runId, row }` — reply to `locate`.
-`requestId` echoes for matching.
 `row` is the row index in whichever tier `runId` names, or `-1` for no match.
 Main centers that row (`_scrollIndexToCenter`) unless it's already in view, then — flat tier only — adopts it as cursor + selection.
 
@@ -573,7 +510,7 @@ Main centers that row (`_scrollIndexToCenter`) unless it's already in view, then
 `{ type: 'serializeFor', requestId, scope, format }` — **serialize a worker-owned corpus to wordlist text** so a download or disk mirror needs no main-thread corpus read.
 `scope` discriminates the target: `MERGED_ID` serializes the deduped merge (`ownedMerged`) for the merged download (`downloadMergedWordlistFromPanel`) / merged disk mirror; any other `scope` is a **source `dbKey`**, serializing that one source's full rescored entry list for the individual download (`downloadSourceWordlist`) / per-source disk mirror (`MirrorSync._serialize`).
 A download and a disk mirror are the same artifact — a wordlist file for one scope + format — so they serialize **byte-identically**; there is no sort flag, the output is always `sortedEntries(...)` (norm asc, then score desc so a consumer that keeps the first line per norm gets the highest-scored variant).
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `serialized` reply for stale-drop matching; a client-side timeout resolves `null` (distinct from the worker's `retry`).
+- A crash resolves `null`, distinct from the worker's `retry`.
 - `scope` — `MERGED_ID` for the merge, else a source `dbKey`.
 - `format` — the output-format object (`{ spaces, digits, diacritics, punctuation, symbols, comments, case }`, from `getOutputFormat()`) that `serializeEntries` applies.
   Main sends the resolved format so the worker doesn't read localStorage.
@@ -587,41 +524,41 @@ A download and a disk mirror are the same artifact — a wordlist file for one s
 
 #### `serialized` (corpus serialize reply)
 `{ type: 'serialized', requestId, text }` **or** `{ type: 'serialized', requestId, retry: true }` — reply to `serializeFor`.
-`requestId` echoes for matching.
 `text` is the serialized wordlist string (always sorted; merged or single-source per `scope`), present whenever the corpus was fresh (an all-disabled merge serializes to `""`).
 `retry: true` replaces it when the worker wasn't fresh / no source matched `scope`, signalling the caller to ask again rather than write the absence as empty.
 
-#### `fetchEditSeed` (entry-panel seed)
-`{ type: 'fetchEditSeed', requestId, norm, display }` — **resolve the All Wordlists merge winner for a clicked `(norm, display)`** so the inline entry panel can seed without a main-thread corpus read.
-Called only from an **editable** scope: from **My Edits** (the one editable non-merged scope), where the winner may be a *different, higher-priority* wordlist main can't reach without its corpus, and from any **route open** (deep link / Back-Forward, which has no clicked row).
+#### `fetchEditSeeds` (entry-panel and batch-rescore seeds)
+`{ type: 'fetchEditSeeds', requestId, ids, bareFallback }` — **resolve the All Wordlists merge winner for each `(norm, display)`** so an edit can seed without a main-thread corpus read.
+A batch rescore asks for its whole selection at once (`fetchWorkerEditSeeds`); the inline entry panel asks for one (`fetchWorkerEditSeed`).
+The panel asks only from an **editable** scope: from **My Edits** (the one editable non-merged scope), where the winner may be a *different, higher-priority* wordlist main can't reach without its corpus, and from any **route open** (deep link / Back-Forward, which has no clicked row).
 An All Wordlists direct click seeds locally (the clicked row IS the winner); a **read-only foreign scope** doesn't call this at all — it shows the scoped list's *own* value, resolved locally from its rescored entries.
-- `requestId` — monotonic per client, in its **own request-id space, independent of the run's `runId`** (a panel query must not interfere with run supersession).
-  Echoed on the `editSeed` reply so a stale response is matched and dropped; a client-side timeout resolves `{ winner: null, ready: false }` so main falls back to the clicked atom.
-- `norm` / `display` — the clicked atom's norm and display (`null` for a bare click).
+- The panel's request has a 5 s timeout, and no reply counts as un-ready.
+  A batch has none, since its reply grows with the selection.
+- `ids` — `[{ norm, display }]`; `display` is `null` for a bare click.
 - `bareFallback` — **route opens only**.
   Lets a `display` absent from the merge fall through to the norm's rows instead of resolving to nothing, so `?entry=BAGEL` seeds off a corpus that spells it `bagel` (without it, every differently-cased shared link opened on a blank score).
   Off for clicks and for the multi-select batch rescore, where the display names a row that exists and a silent retarget to a *different* spelling would write scores to the wrong entries.
   An exact hit always wins, flag or not.
 - **Target is `ownedMerged`, never `ownedCorpus`** — the seed is the merged winner regardless of the active scope.
-  **On receipt:** if `ownedMerged` is present **and** `ownedCorpusFresh` (the latter stands in for an `ownedMerged`-specific freshness flag — a `syncConfig` clears it synchronously and only a committed `syncConfig` or an edit command re-sets it, so `fresh ⇒ ownedMerged` is current), resolve the winner via the shared `resolveEditSeedWinner(ownedMerged, norm, display)` — `findRow`, then the **bare-display quirk** (a bare click with no bare merged row picks the first-alphabetical spelled variant, else `bestRowForNorm(merged, norm)`).
-  Reply `editSeed` with `winner = { norm, display, score, comment, sourceId }` (`sourceId` = the winning source's `dbKey`, so main resolves it to `state.sources` and applies the My-Edits raw-score adjustment locally — that adjustment stays on main, where `edits.rawEntries` is resident).
-  When the norm is **absent from the merge**, reply `winner: null` (with `ready: true`) and main falls back to the clicked row (`row._wlEntry`).
-  When the worker **isn't fresh**, reply `winner: null, ready: false` — see the `ready` rule below.
+  **On receipt:** if `ownedMerged` is present **and** `ownedCorpusFresh` (the latter stands in for an `ownedMerged`-specific freshness flag — a `syncConfig` clears it synchronously and only a committed `syncConfig` or an edit command re-sets it, so `fresh ⇒ ownedMerged` is current), resolve each winner via the shared `resolveEditSeedWinner(ownedMerged, norm, display)` — `findRow`, then the **bare-display quirk** (a bare click with no bare merged row picks the first-alphabetical spelled variant, else `bestRowForNorm(merged, norm)`).
+  Reply `editSeeds`, each winner `{ norm, display, score, comment, sourceId }` (`sourceId` = the winning source's `dbKey`, so main resolves it to `state.sources` and applies the My-Edits raw-score adjustment locally — that adjustment stays on main, where `edits.rawEntries` is resident).
+  A norm **absent from the merge** gets a `null` winner, and main falls back to the clicked row (`row._wlEntry`).
+  When the worker **isn't fresh**, `winners` itself is `null`.
 
-#### `editSeed` (entry-panel seed reply)
-`{ type: 'editSeed', requestId, winner, ready }` — reply to `fetchEditSeed`.
-`requestId` echoes for matching.
-`winner` is `{ norm, display, score, comment, sourceId } | null`.
+#### `editSeeds` (seed reply)
+`{ type: 'editSeeds', requestId, winners }` — reply to `fetchEditSeeds`.
+`winners` holds one `{ norm, display, score, comment, sourceId } | null` per id, in order, or is `null` as a whole when the worker isn't fresh.
 
-- `ready` — `ownedMerged && ownedCorpusFresh`, the same freshness the fetch is guarded by, reported so main can tell **"no such entry"** from **"no corpus to look in yet."**
-  A bare `null` conflates them, and the two demand opposite handling: a genuine miss should enable the fields on the clicked placeholder, while an un-ready reply must leave them disabled — a deep-linked panel opens *ahead of* the first build (see `docs/design.md` § *Code structure*, boot order), so seeding an existing entry blank and enabling Save would let one keystroke write that blank over its real score.
-  On `ready: false` main keeps the fields disabled and re-asks once on `whenWorkerCommitted()`, the shape `fetchFamily` and `fetchProvenance` already use.
+The two nulls tell main **"no such entry"** from **"no corpus to look in yet,"** which demand opposite handling.
+A genuine miss should enable the panel's fields on the clicked placeholder, while an un-ready reply must leave them disabled: a deep-linked panel opens *ahead of* the first build (see `docs/design.md` § *Code structure*, boot order), so seeding an existing entry blank and enabling Save would let one keystroke write that blank over its real score.
+While un-ready, the panel keeps the fields disabled and re-asks after each `whenWorkerCommitted()`, the shape `fetchFamily` and `fetchProvenance` already use.
+A batch re-asks once (`askOnceCommitted`), then says it couldn't save.
 
 #### `fetchFamily` (entry-panel related entries)
 `{ type: 'fetchFamily', requestId, norm, display, boundNorm, boundDisplay }` — **the entry's relatives** for the panel's Related-entries list: its word-family siblings (`cat`/`cats`), the differently-spelled entries that share its norm (`Boney M.`/`Boney M`/`boneym` — kept navigable here even when a concrete click scopes them out of the provenance table; a bare click lists them there too), the **name runs** — a proper-noun entry sitting contiguously inside a longer one (`Menchú` ↔ `Rigoberta Menchú`, `García Márquez` ↔ `Gabriel García Márquez`, `Medicine Hat` ↔ `Medicine Hat, Alberta`) — **and** the entries an inflection of the query reaches across a space or word boundary (`electric bill` ↔ `electricbills`, `hadagraspon` ↔ `hasagraspon`) that no single family key spans.
 Fired at open **and re-fired per entry-text keystroke** (like the provenance query), so `norm`/`display` (the **query**) may be typed text not yet in the corpus; `boundNorm`/`boundDisplay` name the entry the panel is **bound** to (what was opened/clicked), equal to the query except mid-rename.
-Resolved against **`ownedMerged`** (the full enabled merge), *not* the active-scope `ownedCorpus` — Related entries **ignores scope**, so a single-list scope still surfaces every relative across the merged wordlist (same source as `fetchEditSeed`).
-Its own request-id space; a timeout resolves `{ members: [], ready: false }`, which the panel retries rather than mistaking for "no relatives" (see the reply below).
+Resolved against **`ownedMerged`** (the full enabled merge), *not* the active-scope `ownedCorpus` — Related entries **ignores scope**, so a single-list scope still surfaces every relative across the merged wordlist (same source as `fetchEditSeeds`).
+No reply resolves `{ members: [], ready: false }`, which the panel retries rather than mistaking for "no relatives" (see the reply below).
 - **The boundary-crossing kin need the unigram asset**, so an unspaced query **awaits** `loadUnigramCorpus()` before scanning (like `fetchSpaceOut`, and normally alongside it — the panel fires both on open).
   Awaiting is load-bearing rather than a fire-and-forget warm-up: **nothing re-asks a family query**, so a load left in flight ships a short list that stays short until the panel is reopened — a cold deep link (`?entry=…`, which opens the panel before anything else has touched the asset) landed on an empty Related list.
   The stall is one download for a brand-new user; the asset is IDB-cached from then on, and an offline failure degrades to the unsegmented membership rather than blocking the reply.
@@ -662,7 +599,7 @@ On `ready: false` main **applies the empty answer anyway** (`familyMembers` is k
 #### `fetchWinners` (entry-panel selection walk)
 `{ type: 'fetchWinners', requestId, ids }` — **resolve a multi-select's members in result order** for the entry panel's bounded walk ([`entry-panel.md`](entry-panel.md) § *Walking a set*).
 `ids` is `[{ norm, display }]`, the selected rows' identities; main can't order them itself, since a Ctrl-click selection is in click order and its rows may be off-window.
-Its own request-id space; a timeout resolves `[]`.
+No reply resolves `[]`.
 - **On receipt (`handleFetchWinners`):** answers only from `lastFlatResult`, and only while `ownedCorpusFresh`; a grouped or transform result, or an un-fresh corpus, gets an empty reply.
   Walks the result's `indices` (the sorted, filtered view, resolved through `corpusFor` so a pinned result reads its snapshot) and emits each wanted `(norm, display)` as it reaches it, so a pick the current view filters out is dropped.
 
@@ -674,9 +611,9 @@ There is no `ready` flag: an empty reply, whatever the cause, opens the panel on
 #### `fetchSpaceOut` (entry-panel spacing hint)
 `{ type: 'fetchSpaceOut', requestId, norm }` — **propose a spacing** for a concatenated entry so the panel can offer a "Rename to …" link.
 Fired at open and re-fired per entry-text keystroke (like `fetchFamily`), but **only** while the entry is editable (not read-only) and carries no word break (`isUnspaced`) — main clears the hint synchronously otherwise, so the worker is queried only for genuine candidates.
-Its own request-id space; a timeout resolves `{ suggestion: null, ready: false }`.
+No reply resolves `{ suggestion: null, ready: false }`.
 Unlike the family/provenance reads it does **not** await the pending-edit barrier — the hint is advisory and keys only on vocab membership, which a pending rescore never changes.
-Its client timeout is longer than the sibling reads because a cold query lazily loads the multi-MB unigram corpus (`loadUnigramCorpus`) in the worker on first use.
+Its client timeout is 15 s because a cold query lazily loads the multi-MB unigram corpus (`loadUnigramCorpus`) in the worker on first use.
 - **On receipt:** guarded by `ownedMerged && ownedCorpusFresh`.
   The allowed-parts vocab is **`ownedMerged`** (the full merge, scope-independent — a scoped view still segments against every entry, not a thinner scoped one).
   Runs the space-out segmenter's best split (`rankedSplits(norm, one-window, ownedMerged)[0]`) when the top split has ≥2 parts, else replies `null` with `ready: true` — a genuine "no better spacing".
@@ -710,7 +647,7 @@ Loads the CMU dictionaries and the unigram corpus on first use; no pending-edit 
 #### `fetchWordCase` (rename-hint casing oracle)
 `{ type: 'fetchWordCase', requestId, norm }` — **how does the merged corpus spell this norm?**
 Asked by the canonical resolver for the **first word** of a Wikipedia-derived form whose leading capital is uncertain, so the ladder can rule on that one letter ([`entry-panel.md`](entry-panel.md) § *The canonical-form rename hint*).
-Its own request-id space; a timeout resolves `{ display: null, ready: false }`.
+No reply resolves `{ display: null, ready: false }`.
 Like `fetchSpaceOut` it skips the pending-edit barrier — a one-keystroke-stale casing read is invisible — but unlike it the query needs no lazy asset, so it keeps the sibling reads' shorter client timeout.
 Fired only on the debounced reference pass, and only for a form that reached the ladder, so the common case adds no worker traffic at all.
 - **On receipt:** guarded by `ownedMerged && ownedCorpusFresh`.
@@ -732,7 +669,7 @@ Same discipline as `spaceOut`'s `ready`: un-ready is *no answer*, and the resolv
 
 #### `randomEntry` (🎲 reply)
 `{ type: 'randomEntry', requestId, display, ready }` — reply to `fetchRandomEntry`; `display` is null with no merge yet.
-Its own request-id space; a timeout resolves null and the roll does nothing.
+No reply resolves null and the roll does nothing.
 #### `preroll` (🎲 roll ahead)
 `{ type: 'preroll', stack, row, param, scope, scoreRange, lengthRange }` — **roll 🎲 entries for `stack[row]`'s `param` in the background** (§ *Dice pre-roll*).
 Main sends it once the page has been quiet, with no run in flight.
@@ -753,8 +690,7 @@ A click on the die takes from it only while main's own `prerollContext` for the 
 #### `fetchProvenance` (entry-panel provenance + preview)
 `{ type: 'fetchProvenance', requestId, typedRaw, previewRaw, clickedNorm, clickedDisplay }` — **resolve the panel's live preview (the merge row for the typed/seed text) and its cross-wordlist provenance table** so the inline entry panel does no main-thread corpus read.
 The two targets the worker holds: `ownedMerged` for the preview (the merge winner), and `ownedBuilt` (the all-sources rich wordlists, enabled **and** disabled) for the provenance walk — disabled/non-winning lists must still surface.
-- `requestId` — monotonic per client, in its **own request-id space, independent of both the run's `runId` and the edit-seed lane**.
-  Echoed on the `provenance` reply; a client-side timeout resolves `{preview:null,rows:null}`.
+- No reply resolves `{ preview: null, rows: null }`.
 - `typedRaw` — the raw text driving the **provenance target** (the entry-input value per keystroke; `''` at the initial open so the target falls to the clicked atom).
   `previewRaw` — the raw text driving the **footer preview** (the input value per keystroke; the seed entry at open).
   The two diverge **only at the initial open**, where the synchronous code uses two different targets — `previewWlEntry(seed.entry)` for the footer but the clicked atom for the table — which a single raw string can't express; per keystroke both are the input value.
@@ -780,31 +716,30 @@ Both attempts ride the same monotonic token, so a straggling retry can never ove
 Main holds the last shipped `rows`/`preview` per open panel and re-renders only when a newer reply lands (the token drops stale replies, never cleared to empty mid-flight — so the table/footer don't flash).
 
 #### The pending-edit barrier (client-side ordering)
-The three entry-panel corpus reads — `fetchEditSeed`, `fetchFamily`, `fetchProvenance` — **await a client-side pending-edit barrier before posting** (`pipeline-worker.js`).
+The three entry-panel corpus reads — `fetchEditSeeds`, `fetchFamily`, `fetchProvenance` — **await a client-side pending-edit barrier before posting** (`pipeline-worker.js`).
 (`fetchSpaceOut` and `fetchWordCase`, the two rename-hint reads, deliberately skip the barrier — they key only on vocab membership and spelling, so a one-keystroke-stale read is invisible; see their entries.)
-An optimistic edit posts its `editEntry` command only **after** its `planEdit` round-trips (`saveEntry`/`batchRescore` `await planForSave`), but a walk or a Related-entries click **opens the next panel synchronously in that gap** and fires these reads immediately.
+An optimistic edit posts its `editEntry` command only **after** its `planEdits` round-trips (`saveEntry`/`batchRescore` `await planForSave`), but a walk or a Related-entries click **opens the next panel synchronously in that gap** and fires these reads immediately.
 Messages being FIFO, an ungated read would reach the worker **ahead** of the pending `editEntry` and resolve against the pre-edit corpus — the just-changed score shows stale (the new panel's Related list, and its seeded score box on return) with no error.
 The edit gesture brackets itself `beginPendingEdit()` → `endPendingEdit()` (intent → command posted); the reads await the barrier so they land **behind** the edit.
-`planEdit` itself is **not** gated (it's the round-trip the barrier is waiting on — gating it would deadlock), and it needn't be: it plans the *next* entry, unaffected by the prior one's rescore.
+`planEdits` itself is **not** gated (it's the round-trip the barrier is waiting on — gating it would deadlock), and it needn't be: it plans the *next* entry, unaffected by the prior one's rescore.
 
-#### `planEdit` (entry-edit planner)
-`{ type: 'planEdit', requestId, mode, clicked, typed, trashScore }` — **plan a My Edits write-set for the entry panel / a save**, so main needs no resident foreign rescore indexes.
+#### `planEdits` (entry-edit planner)
+`{ type: 'planEdits', requestId, mode, edits, trashScore }` — **plan a My Edits write-set for each edit of a save or a batch rescore, or for the entry panel's preview**, so main needs no resident foreign rescore indexes.
 `planEntryWrite` ([`engine/edit-plan.js`](../site/src/engine/edit-plan.js)) walks every enabled source's `getRescoredByNorm`/`computeMergedBucket` (under the synced merge mode) to decide deletes / keep-copies / foreign-downscore / the "already exists" block — data only the worker holds.
-Modeled on `fetchProvenance` with its own request-id lane; a client timeout resolves `null` so the panel keeps its last-good plan and a save retries then bails.
-- `requestId` — monotonic per client, in its **own request-id space**, echoed on the `editPlan` reply for stale-drop matching.
+No timeout, since the reply grows with the batch; a crash resolves `null`, so the panel keeps its last-good plan and a save retries once (`askOnceCommitted`) then bails.
 - `mode` — `'create'` or `'edit'` (rename/override/adopt/rescore all plan through `'edit'`).
+- `edits` — `[{ clicked, typed }]`, one per entry.
 - `clicked` — the edit baseline, **leaned to `{ norm, display }`** (the only two fields `planEntryWrite` reads) — a raw wlEntry's `wordlist` back-reference would structured-clone the whole source.
   `null` for a create.
 - `typed` — `{ raw, score, comment }`, the panel's current values.
-  `score`/`comment` are folded into `upserts` but **never branch** the plan, so a structural plan is reused across score/comment changes; the preview re-injects the live values locally and a save sends a fresh `planEdit` with the real ones.
+  `score`/`comment` are folded into `upserts` but **never branch** the plan, so a structural plan is reused across score/comment changes; the preview re-injects the live values locally and a save sends a fresh `planEdits` with the real ones.
 - `trashScore` — `getTrashScore()` (localStorage-derived, worker-inaccessible), the foreign-downscore value.
-- **On receipt (`handlePlanEdit`):** guarded on **`ownedBuilt` alone** (NOT `ownedCorpusFresh`) — `planEntryWrite` reads only the per-source rescore indexes, which `releasePriorCorpus` spares across a `syncConfig` gap, so `plan: null` is reported only in the genuine pre-first-sync `ownedBuilt === null` window.
-  Otherwise `planEntryWrite({ mode, clicked, typed, sources: ownedBuilt, trashScore })` and reply `editPlan`.
+- **On receipt (`handlePlanEdits`):** guarded on **`ownedBuilt` alone** (NOT `ownedCorpusFresh`) — `planEntryWrite` reads only the per-source rescore indexes, which `releasePriorCorpus` spares across a `syncConfig` gap, so `plans: null` is reported only in the genuine pre-first-sync `ownedBuilt === null` window.
+  Otherwise run `planEntryWrite({ mode, clicked, typed, sources: ownedBuilt, trashScore })` for each and reply `editPlans`.
 
-#### `editPlan` (entry-edit planner reply)
-`{ type: 'editPlan', requestId, plan }` — reply to `planEdit`.
-`requestId` echoes for matching.
-`plan` is `{ blockedReason, existing, primary, deletes, upserts, notes }` (the `planEntryWrite` shape) or **`null`** when `ownedBuilt` was absent.
+#### `editPlans` (entry-edit planner reply)
+`{ type: 'editPlans', requestId, plans }` — reply to `planEdits`.
+`plans` holds one `{ blockedReason, existing, primary, deletes, upserts, notes }` (the `planEntryWrite` shape) per edit, in order, or is **`null`** when `ownedBuilt` was absent.
 `existing` is **create-only and advisory** — the merged row already covering the typed norm (`{ norm, display, score, comment, sourceId }`, `wordlist` dropped for its `dbKey` since the plan is structured-cloned), or `null` when the norm is new *or* the write is already `blockedReason: 'exists'` (there the red block note owns the click).
 It picks the row spelled the way you typed if there is one, else the norm's best by the shared `preferRow` tie-break, so it can't disagree with `bestRowForNorm` about which spelling stands for a norm.
 Advisory because laying a My Edits row over a foreign one is the normal way to rescore — it never gates the save, it only lets the panel offer a jump.
@@ -813,7 +748,6 @@ Main caches the structural plan for the open panel (preview / Save-gate / "alrea
 #### `ruleCounts` (rule editor live counts)
 `{ type: 'ruleCounts', requestId, sourceId, rules, probes }` — **what a list's draft rescore rules do to its own raw entries**, for the rule editor's live preview (`countRules`, [`engine/rule-counts.js`](../site/src/engine/rule-counts.js)).
 Main holds raw entries only for My Edits, so every other list's counts must come from the worker.
-- `requestId` — monotonic per client, in its own request-id space; a client timeout resolves `null`.
 - `sourceId` — the list's `dbKey`.
   `rules` — the **draft** rules as `{ query, output }`, compiled fresh per request (a draft is never synced).
   `probes` — standalone query strings to count alone (the editor's suggestion counts).
@@ -828,9 +762,10 @@ Main holds raw entries only for My Edits, so every other list's counts must come
 Main drops a reply older than its latest request, so a slow pass can't overwrite a newer draft's counts.
 
 #### `editEntry` (My Edits in-place write-set)
-`{ type: 'editEntry', editId, writes }` — **mutate the worker's owned corpus in place for one My Edits gesture**, in O(affected norms), so a My Edits change doesn't force a full `syncConfig` rebuild.
+`{ type: 'editEntry', requestId?, editId, writes }` — **mutate the worker's owned corpus in place for one My Edits gesture**, in O(affected norms), so a My Edits change doesn't force a full `syncConfig` rebuild.
 The worker also **writes the My Edits IDB itself** (main holds no `rawEntries`-to-serialize beyond the seed and skips its own write).
-- `editId` — monotonic per client; echoed on the `editAck` reply for ack-matching.
+- `editId` — names the edit until it is stored: `editAck` and `editsSaved` echo it.
+  It outlives a request, so an edit posted again after a crash carries its `editId` and no `requestId`.
   Edits apply in FIFO order.
 - `writes` — the **resolved write-set** main's planner produced (`engine/edit-plan.js`), applied verbatim — the worker never re-plans, so one gesture (a plain edit, a rename, a rename-plus-downscore, a create, a create-plus-keep-copy) ships its whole set of writes at once.
   `applyEditsWriteSet` (shared by main and the worker, so both stay byte-identical) applies it:
@@ -839,7 +774,7 @@ The worker also **writes the My Edits IDB itself** (main holds no `rawEntries`-t
     `display` is `null` for a bare wildcard (a downscore trash override or a keep-bare copy), else the verbatim entry text (a typed entry or a keep-rich copy).
   - `primary` — `{ norm, display }`, the entry the panel re-anchors to (the renamed/created entry, never a side-effect write).
 - **On receipt:** **bump `latestSyncToken` at the top** — an older in-flight `syncConfig` build (started before this edit, reading pre-edit `rawEntries`) then discards via its commit guard rather than overwriting the edit with stale data.
-  Then: if there's no resident data at all (`!editsWordlist()`/`!ownedBuilt`, i.e. before the first `syncConfig`), reply a no-op `editAck` (so the bridge's await resolves).
+  Then: if there's no resident data at all (`!editsWordlist()`/`!ownedBuilt`, i.e. before the first build commits), reply a no-op `editAck` (so the request resolves) and still save the write; the build picks it up.
   Otherwise — **first `ensureOwnedCorpus()`: rebuild the merged/scoped corpus from `ownedBuilt` if a `syncConfig`'s async-rebuild gap freed it** (`releasePriorCorpus` nulls `ownedMerged`/`ownedCorpus` but spares `ownedBuilt`; the top-of-handler token bump makes the superseded in-flight build discard, so the edit isn't lost to the gap).
   Then:
   1. **Apply the write-set to the My Edits source's `rawEntries`** (the `type: 'edits'` source in `ownedBuilt`) via the shared `applyEditsWriteSet` — the same function main runs, so the two threads' My Edits never drift.
@@ -859,75 +794,75 @@ The worker also **writes the My Edits IDB itself** (main holds no `rawEntries`-t
      This same `replaced` signal rides the `editAck` (below): a `false` (set-preserving) ack lets main **reproject** the displayed result — the join stays valid, so the view re-derives with the new scores — rather than re-running.
   6. **Set `ownedCorpusFresh = true`** — the in-place mutation leaves the owned corpus coherent, so a subsequent run/`fetchRows` serves fresh rich rows with no resync.
   7. **Recompute the per-config summaries** — bump `ownedConfigVersion`, recompute `ownedAllSourcesAxis`, gather fresh `sourceCounts`/`mergedCount` — since `editEntry` skips the `syncConfig` that would otherwise refresh them; carry them on the ack.
-  8. **Post the `editAck` first, then `await` the IDB write** (`idbPut('data_' + edits.dbKey, serializeEntries(sortedEntries(edits.rawEntries)))` — byte-identical to main's `persistEdits` write), so ack consumption isn't delayed by disk I/O. **Then bump `latestSyncToken` again** — a `syncConfig` that read the pre-write IDB text (started between the ack and the write landing) discards too.
+  8. **Post the `editAck` first, then save** (§ *The My Edits store*), so ack consumption isn't delayed by disk I/O.
 
 #### `editAck` (My Edits edit/add reply)
-`{ type: 'editAck', editId, replaced, axis, counts }` — reply to `editEntry`.
-`editId` echoes for matching.
+`{ type: 'editAck', requestId, editId, replaced, axis, counts }` — reply to `editEntry`.
 - `replaced` — `true` when any affected norm reshaped its variant set (step 5), `false` for a pure in-place reconcile (score/comment, or a same-spelling winner flip) or a restyle (step 3).
   A `false` ack is **set-preserving**, so `refreshAfterEdit` **reprojects** the displayed result instead of re-running: the corpus was spliced in place, so the retained join stays valid and a reproject re-derives the view (new scores, re-sort if score-sorted, re-filter) on **any tier, mid-stream or settled**, with no re-join.
   A `true` ack (structural) shifts the join, so it re-runs.
   Absent on a no-op ack.
-- `axis` — the refreshed all-sources histogram layout (`{ mode, slots, min, max }`), same shape/role as `selfReady`'s `axis`.
-- `counts` — `{ sourceCounts: [{ sourceId, count }], sourceTotals: [{ sourceId, total }], mergedCount, mergedWidthBound, version }` — the refreshed per-config summaries (`sourceTotals` is the per-source total, distinct from the merge-winner `sourceCounts`; `mergedWidthBound` keeps the column-width floor current when an edit changes the merge; see `selfReady`).
-- **On receipt:** `actions.js`'s `applyConfigAck` consumes it: `setShippedAllSourcesAxis(axis, counts?.version)` + `setShippedConfigCounts(sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version)` (version-guarded, mirroring `selfReady`'s consumption), then `refreshDerivedDisplays()` to repaint the X-of-Y meta + scoring legend with the fresh shipped values — so a per-entry edit needs no resync to keep those summaries current.
+- `axis` / `counts` — the refreshed per-config summaries, the same as `selfReady`'s.
+  Both are `null` when no corpus is built yet; the build in progress picks the write up, and its `selfReady` carries them.
+- **On receipt:** `app/my-edits.js`'s `applyConfigAck` adopts both as `selfReady` does (version-guarded), then `refreshDerivedDisplays()` to repaint the X-of-Y meta + scoring legend with the fresh shipped values — so a per-entry edit needs no resync to keep those summaries current.
   The edited row itself updates instantly via the optimistic `applyEditsChange` path; the ack lands a few ms later to settle the steady state.
 
-#### `deleteEntry` (My Edits in-place delete)
-`{ type: 'deleteEntry', editId, norm, display }` — **remove one My Edits entry in place from the worker's owned corpus**, the removal-only sibling of `editEntry`.
-Runs the *same* O(affected-norms) owned-corpus update for the deleted norm, splices **only** the owned corpus, and writes the My Edits IDB itself.
-- `editId` — monotonic per client (shares `editEntry`'s id counter); echoed on the `editAck` reply.
-  Applies in FIFO order.
-- `norm` / `display` — the `(norm, display)` to remove.
-  The worker **re-derives the rawEntries index itself** (`findIndex(e => e.norm === norm && displayOf(e) === display)`) against its **own** copy of the source's `rawEntries` — it does not accept a caller-supplied array index, since the worker owns its own rawEntries order.
-- **On receipt:** bump `latestSyncToken` (same edit-race harden as `editEntry`, at the top and again after the IDB write).
-  If there's no resident data (no edits wordlist / `!ownedBuilt`), reply a no-op `editAck`; otherwise `ensureOwnedCorpus()` first (rebuild from `ownedBuilt` if a `syncConfig` gap freed the corpus, as `editEntry`).
-  If the entry isn't found (already gone), reply a no-op `editAck`.
-  Otherwise splice the record out of `rawEntries`, invalidate its rescored caches, then run the **shared owned-edit tail** (`applyOwnedEdit`): affected norms = `[norm]`; recompute that norm's merged bucket via `computeMergedBucket` (now without the deleted entry — it may keep other variants/lower-priority sources, or become empty → `norms.delete`) and splice `ownedMerged` (and the scoped `ownedCorpus` when scoped to My Edits); restamp `_i` and purge that corpus's prefix tiles **only when a norm reshaped its variant set** (a winner handoff that keeps the same spelling reconciles in place and keeps the tiles); recompute the per-config summaries; set `ownedCorpusFresh = true`.
-  Reply `editAck`, **then `await` the IDB write**.
-
-#### `editAck` (delete)
-A `deleteEntry` replies with the **same `editAck` shape** as `editEntry` — `editId` echoes; `axis`/`counts` carry the refreshed summaries.
-`applyConfigAck` consumes the axis/counts identically.
-(A delete is always structural, so its `replaced` is unused — the delete path re-runs rather than reprojecting.)
-
-**Undo needs no new command.**
-Both delete-undo and edit/create-undo are just another `editEntry` write-set: `deleteFromEdits`'s undo re-adds the record via `sendEditEntry({ upserts: [record], primary })`, and a multi-write gesture's undo ships the **inverse** write-set `applyEditsWriteSet` returned at save time (re-add deleted originals; delete added entries; restore changed values).
+**Undo and delete need no command of their own.**
+A delete is an `editEntry` write-set with only `deletes`, and an undo ships the **inverse** write-set `applyEditsWriteSet` returned at save time (re-add deleted originals; delete added entries; restore changed values).
 Because the corpus **sorts** everywhere it's built or serialized and `getRescoredByNorm` is a map, a re-added record's position in `rawEntries` (a plain `push`) is irrelevant — the post-undo corpus is byte-identical to the pre-edit corpus, including for a multi-variant norm.
 
-#### `mergeDisk` (My Edits inbound disk merge)
-`{ type: 'mergeDisk', requestId, fileText, conflictChoice? }` — **run the My Edits 3-way disk merge on the worker.**
-When a watched My Edits file changes underneath the sync, `disk-sync.js`'s `reconcile()` (main) reads the file and hands its text to the worker, which holds both the My Edits corpus and the 3-way-merge **baseline** (the common ancestor).
-Main keeps the file-handle I/O, the watch loop, and the conflict dialog; the *merge itself* — and ownership of the `sync_worker_<editsKey>` baseline record — lives on the worker.
-`requestId` rides its own request-id lane (independent of the run's `runId`), echoed on the `mergeResult` reply; a client-side timeout resolves `null` so `reconcile()` leaves the file alone rather than wedging the sync loop.
-- `fileText` — the raw text last read from the synced file (the **file side** of the 3-way merge), or whatever `reconcile()` read; the worker `parseWordlist`s it.
-- `conflictChoice` — `'file' | 'device' | undefined`.
-  **Undefined** is the first (phase-1) call: report conflicts, apply nothing.
-  **Defined** is the phase-2 call after main's dialog resolves: re-merge and apply with the choice (`'file'` swaps each conflicting norm to the file side — `if (c.file) resolved.set(c.norm, c.file); else resolved.delete(c.norm)`; `'device'` keeps the device default already in `resolved`).
-- **On receipt (`handleMergeDisk`):** **bump `latestSyncToken` at the top** (the same edit-race harden as `editEntry` — an older in-flight `syncConfig` build then discards via its commit guard rather than overwriting the reconciled corpus with stale data).
-  If there's no resident data (no `ownedBuilt` — true only before the first `syncConfig`), reply a no-op `mergeResult` (`mergedText: null, corpusChanged: false, conflicts: []`) and main leaves the file alone.
-  **Mid-`syncConfig`-gap the merged/scoped corpus may be freed, but `ownedBuilt` is not — so the merge proceeds and rebuilds from it (below) rather than no-opping and dropping a pending divergence (the device-side optimistic edit main has already applied).**
-  Otherwise read the worker-owned baseline (`idbGet('sync_worker_' + editsKey)`, `?? ''` for an absent record), `threeWayMergeEdits(parseWordlist(baseline), parseWordlist(fileText), edits.rawEntries)`, then:
-  - **Phase 1 (`conflicts.length && conflictChoice === undefined`):** reply `mergeResult` with the `conflicts` and **apply nothing** (no corpus mutation, no IDB write).
-    Main raises the dialog and re-posts with the choice.
-    Re-running statelessly in phase 2 is sound because baseline/fileText/corpus are stable while main's modal dialog is open — the worker holds **no** pending merge state between the two calls.
-  - **Phase 2 / no conflicts:** apply `conflictChoice === 'file'` to `resolved` (as above), then `merged = [...resolved.values()]`, `outText = serializeEntries(sortedEntries(merged))`, `corpusChanged = !sameEditsEntries(merged, edits.rawEntries)`.
-    **If `corpusChanged`:** set `edits.rawEntries = merged` and rebuild the owned corpus **WHOLESALE** from `ownedBuilt` (a reconcile may rewrite arbitrarily many norms — a per-norm splice would silently desync; the wholesale rebuild mirrors the `syncConfig` commit body, synchronous off the resident `ownedBuilt`), then persist the corpus (`idbPut('data_' + editsKey, outText)` — exactly what an edit's `persistEditsCorpus` writes).
-    **If unchanged but a gap freed the corpus, `ensureOwnedCorpus()` rebuilds it anyway** — the top-of-handler token bump discarded the in-flight build, so without this the worker would be left corpus-less.
-    **Always** advance + persist the baseline (`idbPut('sync_worker_' + editsKey, { baseline: outText })` — the baseline advances to the synced state every reconcile, conflict or not).
-    **Bump `latestSyncToken` again** after the IDB writes (the second half of the edit-race harden).
-    Reply `mergeResult` with `mergedText: outText, corpusChanged, conflicts: []`, plus `rawEntries`/`axis`/`counts` when `corpusChanged`.
+#### The My Edits store
+`commitEdits(merge)` in the worker is the one path that saves a change to My Edits, whether it came from an edit, another tab, or the synced file.
+It reads `data_<editsKey>`, works out the new list, and writes it, all in one IndexedDB transaction (`idbUpdate`, [`core/idb.js`](../site/src/core/idb.js)).
+Calls queue behind one another.
 
-#### `mergeResult` (My Edits inbound disk merge reply)
-`{ type: 'mergeResult', requestId, mergedText, corpusChanged, conflicts, rawEntries?, axis?, counts? }` — reply to `mergeDisk`.
-`requestId` echoes for matching.
-- `mergedText` — the serialized merged text (`null` on a not-ready no-op, or on a phase-1 conflict report).
-  `reconcile()` writes it to the file via `_ownWrite` when it differs from `fileText`.
-- `corpusChanged` — `true` when the merge changed the corpus (so main calls `applyReconciledSeed(edits, rawEntries)` to seed its resident My Edits copy for the editor/legend — **main does NOT write the `data_` IDB; the worker already did**).
-- `conflicts` — the phase-1 conflict list `[{ norm, device, file }]` (non-empty only on the phase-1 reply); `[]` otherwise.
-  When non-empty, `reconcile()` raises the dialog and re-posts `mergeDisk` with the user's `conflictChoice`.
-- `rawEntries` — the merged My Edits entries (present only when `corpusChanged`), so `applyReconciledSeed` re-seeds main's resident copy.
-  `axis`/`counts` — the refreshed all-sources axis + per-config summaries (present only when `corpusChanged`), same shape/role as the `editAck`'s.
+- **Unsaved writes.**
+  `editEntry` applies its write-set to memory and adds it to `unsavedWrites`; a commit clears it.
+  A failed commit leaves it there, and the next commit or build applies it again, so a failure costs nothing until the tab closes.
+- **Other tabs.**
+  `textHash` on the My Edits source is the hash of the stored text it matches.
+  When the stored text still has that hash, the commit writes the list in memory.
+  When it doesn't, another tab saved in between: the commit applies the unsaved writes to the *stored* list and adopts the result.
+  Both tabs' edits survive, and the later save wins an entry both changed.
+- **Telling the tabs.**
+  A commit that wrote posts `{ editsKey }` on the `grawlix` `BroadcastChannel`, and every other tab's worker runs a commit with nothing to save, which only reads.
+  Main asks for the same read (`pullEdits`) when a tab is shown again, for one that slept through the message.
+- **Text left alone.**
+  A commit with nothing to change writes nothing, so an imported file keeps its own formatting for Download original.
+
+Main writes `data_<editsKey>` only when it replaces the whole list (an import, Clear, a permanent rescore), and then posts `editsReplaced`.
+
+Messages from main, all without a reply of their own:
+- `{ type: 'saveEdits' }` — try the unsaved writes again (the notice's Retry).
+- `{ type: 'pullEdits' }` — read what other tabs stored.
+- `{ type: 'editsReplaced' }` — main stored a whole new list: forget the unsaved writes, which were for the old one, and tell the other tabs.
+
+Messages from the worker:
+- `{ type: 'editsSaved', editIds }` — these edits are stored.
+  Main keeps each edit in `unsavedEdits` until then, and after a crash replays them to the new worker.
+  When the worker is given up on, main saves them itself.
+- `{ type: 'editsSaveFailed' }` — main shows a "Couldn't save" notice with Retry, which stays until a save succeeds.
+- `{ type: 'editsChanged', sourceId, rawEntries, replaced, axis, counts }` — My Edits changed outside this tab, in another tab or the synced file.
+  Main applies its own edits the worker hasn't acked yet on top, adopts the list, and refreshes the result: a reproject when `replaced` is false, else a re-run.
+  `axis`/`counts` are null when a build found the change, since its `selfReady` carries them.
+
+#### `mergeDisk` (My Edits disk merge)
+`{ type: 'mergeDisk', requestId, fileText, baseline, choices }` — **run the My Edits 3-way disk merge on the worker**, as the `merge` step of a My Edits commit.
+Main keeps the file-handle I/O, the watch loop, the conflict dialog, and the baseline.
+- `fileText` — the synced file's text, read for this attempt.
+- `baseline` — the text the file and My Edits last agreed on (`''` on a first attach).
+- `choices` — `{ [conflictId]: 'file' | 'device' }`, every choice the user has made during this reconcile.
+- **On receipt:** `threeWayMergeEdits(baseline, file, current)`.
+  If any conflict has no choice, change nothing and report those conflicts.
+  Otherwise apply the choices and store the result; a changed list also posts `editsChanged`.
+
+#### `mergeResult` (My Edits disk merge reply)
+`{ type: 'mergeResult', requestId, mergedText, conflicts }` **or** `{ type: 'mergeResult', requestId, failed: true }` — reply to `mergeDisk`.
+- `mergedText` — the serialized result, stored in IDB by the time this posts.
+  Main writes it to the file when it differs from `fileText`.
+- `conflicts` — `[{ id, key, norm, display, device, file }]`, those still needing a choice.
+  `id` spells out both values, so a choice can only apply to the pair the user saw: if either side changes behind the dialog, the entry comes back as a new conflict.
+- `failed` — the merge couldn't be stored; main leaves the file and the baseline alone.
 
 There is no separate outbound-flush message.
 A local My Edits edit's debounced push (`disk-sync.js`'s `_flushWrite()`, main) is a `reconcile()` against the file as-is: when the file is unchanged since the baseline the 3-way merge resolves to corpus-wins, so `mergeDisk` writes the corpus out and advances the baseline (the outbound direction); when the file diverged externally it merges rather than clobbering it.
@@ -940,11 +875,11 @@ A fetch or import that also changes the source's config — its first population
 - `background` — `true` for an unattended background auto-update (`checkForUpdates` → `viaToast`).
   Gates **refresh-on-consent**: a background *structural* update to a **flat** result replies `repatch` (main re-derives it in place, no chip), and to a **combination-tier** result pins it + replies `stale` (main raises the refresh chip) — either way not the bare re-run a user-initiated fetch triggers (below).
   Absent/`false` for a user-initiated fetch/import, which re-runs as before.
-- `requestId` — monotonic per client, in its own request-id lane; echoed on the `fetchApplied` reply; a client-side timeout (generous — the worker parses the whole text synchronously) resolves `null` so `applyWordlistText` falls back to a full resync rather than wedging.
+- Client timeout 10 s, since the worker parses the whole text synchronously; no reply resolves `null`, so `applyWordlistText` falls back to a full resync.
 - `sourceId` — the changed wordlist's `dbKey`.
   The worker finds it in `ownedBuilt`; its resident store (columnar `cols` for a regular source, `rawEntries` for My Edits) is the **previous** version the new text is diffed against (the diff carries no old version — the worker already holds it).
 - `text` — the **raw new text** (the bytes main fetched/read), shipped whole as a structured-clone string.
-  Main also **owns the `data_` IDB write** of this text (it preserves the original formatting for Download original) — the worker does **not** write IDB here (unlike `editEntry`, where the worker is the sole writer); it only updates its in-memory corpus.
+  Main also **owns the `data_` IDB write** of this text (it preserves the original formatting for Download original) — the worker does **not** write IDB here (unlike an edit, § *The My Edits store*); it only updates its in-memory corpus.
 - **On receipt (`handleApplyFetched`):** **if a run is live** (`running`), the apply is **deferred** — the whole apply is queued as a `deferredCorpusOps` entry (the run loop drains the queue **before each run and at idle**, so the mutation lands between runs, never under the streaming run whose position-encoded rows it would tear) and an interim `fetchApplied { deferred: true }` is posted immediately so main's `sendApplyFetched` cancels its fallback timeout and awaits the real ack the drained op will post.
   When idle, the apply runs inline.
   **The apply proper (`applyFetchedNow`, SYNCHRONOUS):** bump `latestSyncToken` at the top (edit-race harden — an older in-flight `syncConfig` build reading pre-fetch IDB text discards via its commit guard).
@@ -956,7 +891,7 @@ A fetch or import that also changes the source's config — its first population
   - Otherwise compute the diff via `diffForFetch`, a thin lean-mapping wrapper over the **exported, unit-tested** `diffWordlistEntries` ([`corpus.js`](../site/src/engine/corpus.js)) — one keyed pass (entry identity `mergeKey(norm,display)`) yielding `affectedNorms` (every changed norm **including comment-only changes** — the comment is shown, so the bucket must recompute), the **full** sorted `added`/`deleted`/`rescored` arrays, and counts (= lengths; rescored = SCORE changes only, the dialog's notion).
     `diffWordlistEntries` is the single core: the dialog and the unit test exercise the same function the worker runs.
   - **The ADD+DELETE count exceeds `ADD_DELETE_REBUILD_CAP`** (256) → **`rebuildOwnedFromBuilt(ownedScope)`** — a wholesale merge rebuild off the resident `ownedBuilt` (still cheaper than `syncConfig`: the *other* sources aren't re-read from IDB or re-parsed).
-  - **Else** → **`applyOwnedEdit(source, affectedNorms, swap)`** — the *same* in-place per-norm splice tail `editEntry`/`deleteEntry` use, batched over the affected norms: re-merge each via `computeMergedBucket` over **all** sources, splice `ownedMerged` (and the scoped `ownedCorpus` when scoped to this source), restamp `_i` and purge that corpus's prefix tiles **only when a norm reshaped its variant set** (score-only changes reconcile in place and keep the tiles), set `ownedCorpusFresh = true`, recompute the per-config summaries.
+  - **Else** → **`applyOwnedEdit(source, affectedNorms, swap)`** — the *same* in-place per-norm splice tail `editEntry` uses, batched over the affected norms: re-merge each via `computeMergedBucket` over **all** sources, splice `ownedMerged` (and the scoped `ownedCorpus` when scoped to this source), restamp `_i` and purge that corpus's prefix tiles **only when a norm reshaped its variant set** (score-only changes reconcile in place and keep the tiles), set `ownedCorpusFresh = true`, recompute the per-config summaries.
   - **Refresh-on-consent fork (background structural only).**
     **Before** the splice, if `background` and a **flat** result is displayed in a scope this update affects (`MERGED`, or scoped to `sourceId`), snapshot `ownedCorpus.entries.slice()`.
     After applying, when the change was **structural** (`rebuild`, or `applyOwnedEdit` returned `replaced`), `refreshFork` splits by tier: a **flat** displayed result sets `repatch: true` and binds the snapshot to it (`pinnedCorpus`) — the pin here only bridges the gap until main's `repatch` re-derives it (a `fetchRows` against the shifted positions in that window would silently tear); a **combination-tier** result (grouped/transform, which hold entry-object refs and freeze on their own) sets `stale: true`.
@@ -975,9 +910,8 @@ A fetch or import that also changes the source's config — its first population
 
 #### `fetchApplied` (fetch/import content-diff reply)
 `{ type: 'fetchApplied', requestId, applied, mode?, stale?, repatch?, diffId?, axis?, counts?, rescoreChanges?, wasEmpty?, oldCount?, newCount?, added?, deleted?, rescored?, addedCount?, deletedCount?, rescoredCount?, deferred? }` — reply to `applyFetched`.
-`requestId` echoes for matching.
 - `deferred` — `true` on an **interim** ack posted immediately when a live run forced the apply to be deferred (above).
-  It carries no diff/counts; `sendApplyFetched` treats it as "cancel the fallback timeout, keep waiting" — the real ack (with `applied` + the diff payload) follows once the run loop drains the queued op.
+  It carries no diff/counts; `handleReply` treats it as "cancel the timeout, keep waiting" — the real ack (with `applied` + the diff payload) follows once the run loop drains the queued op.
   Absent on the real ack.
 - `applied` — `true` when the worker applied the diff (splice or wholesale rebuild); `false` when it had no resident build for the source.
   On `false`, `applyWordlistText` calls `resyncWorkerConfig()` (which reads the just-written IDB text) and reports the loaded count from its own transient parse.
@@ -1000,7 +934,7 @@ A fetch or import that also changes the source's config — its first population
 - `rescoreChanges` — the refreshed set of sources whose rules move a score, for the bake gate (the changed source's content changed; see `selfReady`).
   Consumed by `setShippedRescoreChanges` (update-when-present, not version-gated).
 - `axis` / `counts` — the refreshed all-sources axis + per-config summaries (`{ sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version }`), same shape/role as `editAck`'s.
-  **On receipt:** `applyConfigAck` consumes them exactly as it does an `editAck` (version-guarded `setShippedAllSourcesAxis` + `setShippedConfigCounts` → `configSummary$` repaints), so a content update needs no resync to keep the X-of-Y meta + badge axis + scoring legend current.
+  **On receipt:** `applyConfigAck` consumes them exactly as it does an `editAck` (version-guarded, then `configSummary$` repaints), so a content update needs no resync to keep the X-of-Y meta + badge axis + scoring legend current.
 
 #### `fetchDiffRows` (windowed update-diff row fetch)
 `{ type: 'fetchDiffRows', requestId, diffId, section, start, end }` — **request a window `[start, end)` of one section of a retained diff.**
@@ -1008,17 +942,17 @@ The update-summary dialog windows the added/deleted/rescored lists (each up to t
 - `diffId` — which retained diff (from the `fetchApplied` reply).
   `section` ∈ `'added' | 'deleted' | 'rescored'`.
 - `start` / `end` — half-open window into that section's sorted array; `start` floored at 0, `end` capped at the section length (`| 0` coercion).
-- **On receipt (`handleFetchDiffRows`):** dropped silently (no reply) unless `retainedDiffs` still holds `diffId` (the analogue of `fetchResultFresh` — a freed/respawn-lost diff just leaves the dialog on its inline window).
+- **On receipt (`handleFetchDiffRows`):** dropped silently (no reply) unless `retainedDiffs` still holds `diffId` (the analogue of `retainedResult` — a freed/respawn-lost diff just leaves the dialog on its inline window).
   Otherwise post `diffRows` with the clamped window.
 
 #### `diffRows` (windowed update-diff row fetch reply)
 `{ type: 'diffRows', requestId, diffId, section, start, rows }` — reply to `fetchDiffRows`.
-`requestId`/`diffId`/`section` echo for matching; `start` is the floored window start served; `rows` is the section slice — lean `{ norm, display, score, comment }` (`added`/`deleted`) or `{ entry, oldScore, score }` (`rescored`), the **same** shape as the inline seed so the scroller fills its cache without a decode step.
+`diffId`/`section` echo the request; `start` is the floored window start served; `rows` is the section slice — lean `{ norm, display, score, comment }` (`added`/`deleted`) or `{ entry, oldScore, score }` (`rescored`), the **same** shape as the inline seed so the scroller fills its cache without a decode step.
 The client renders them directly — no `state.sources` lookup, since a diff row carries no source identity.
 
 #### `freeDiff` (release a retained diff)
 `{ type: 'freeDiff', diffId }` — fire-and-forget, **no reply**: `retainedDiffs.delete(diffId)`.
-Main posts it when the diff's owning affordance ends — the update dialog on close, an un-clicked auto-update toast on timer expiry, or a late `fetchApplied` whose owner main already abandoned (the `sendApplyFetched` timeout path keeps its listener alive precisely to free that orphan).
+Main posts it when the diff's owning affordance ends — the update dialog on close, an un-clicked auto-update toast on timer expiry, or a late `fetchApplied` whose owner main already abandoned (its request timed out, so `handleReply` finds nobody waiting and frees the diff itself).
 Deleting an absent key is a no-op, so a duplicate/stale free is harmless.
 This is the **only** way `retainedDiffs` shrinks besides worker respawn (which drops it whole) — runs and `syncConfig` never touch it.
 
@@ -1040,7 +974,7 @@ This is how the worker gets its corpus — it never receives the corpus as bulk 
   - **The re-send on config changes (completeness).**
     A config change must always re-sync, or `ownedCorpus` goes stale-but-fresh and the worker enriches rows from stale data — silent corruption of every rendered row.
     Trigger sites: (1) the **completeness hook** — `resyncWorkerConfig()` in `rendering.js`'s render-effect cache branch, firing on every `cacheVersion$` bump (rules/enable/order/bake); (2) **post-IDB-write re-syncs** — `resyncWorkerConfig()` after the `Storage.writeWordlist` in the `ingestFile` My-Edits-combine branch and the non-edits `bakeRescoring` write, reading **fresh** IDB text.
-    A per-entry My Edits edit/delete instead refreshes via the `editEntry`/`deleteEntry` command + `editAck`, and a re-fetch/re-import of a populated source via the `applyFetched` content-diff (above) — both in place, neither bumping `cacheVersion$` nor resyncing (the fetch path falls back to `resyncWorkerConfig` only when the source's config *also* changed — an enable flip or an auto-seeded rule — or the worker has no build for it yet).
+    A per-entry My Edits edit/delete instead refreshes via the `editEntry` command + `editAck`, and a re-fetch/re-import of a populated source via the `applyFetched` content-diff (above) — both in place, neither bumping `cacheVersion$` nor resyncing (the fetch path falls back to `resyncWorkerConfig` only when the source's config *also* changed — an enable flip or an auto-seeded rule — or the worker has no build for it yet).
     A **first population is not a separate fall-back trigger**: the worker handles empty→full via its own rebuild path inside `applyFetched` and reports `wasEmpty` on the ack, so main posts `applyFetched` for it too (unless an enable flip / rule seed makes it config-changed).
     A completeness-hook resync that also does a post-write re-sync fires *prematurely* (before the write lands → stale text), made harmless by supersession (below).
 - **On receipt:** worker stores `selfConfig = data`, captures a fresh **`latestConfigToken`** (supersession key, below), clears `ownedCorpusFresh` synchronously (so a run dispatched in the rebuild gap defers rather than running against the stale corpus), and asynchronously builds the all-sources wordlists from IDB (retained as `ownedBuilt`, built by `buildLatestConfig` from this message's own config).
@@ -1054,7 +988,7 @@ This is how the worker gets its corpus — it never receives the corpus as bulk 
   A single config change can fire two re-syncs — the premature completeness hook (stale text) and the post-write re-sync (fresh text).
   Each `syncConfig` captures `myConfig = ++latestConfigToken` synchronously at handler start; only the build whose `myConfig` is still the latest commits.
   Because the post-write re-sync is always posted after the premature hook one (FIFO), the committed build always read fresh IDB text.
-  Each build attempt also captures `++latestSyncToken`, which `editEntry`, `deleteEntry`, `mergeDisk`, and `applyFetched` bump too, because an attempt that read pre-change IDB text must not commit.
+  Each build attempt also captures `++latestSyncToken`, which `editEntry`, `mergeDisk`, `applyFetched`, and every My Edits save bump too, because an attempt that read pre-change IDB text must not commit.
   An attempt bails at its first await past either bump, so a burst of `syncConfig`s (a cold boot's publisher fetches) doesn't parse every source once per message.
   When only the sync token moved, the build **retries** against the new data rather than dropping: the edit handler's `ensureOwnedCorpus` rebuilds from the previous `ownedBuilt`, so a dropped build would silently keep the old enabled flags and rules until some later resync (`tests/browser/worker-build-supersede.spec.js`).
 - **Reply correlation (`configId`) — load-bearing.**
@@ -1070,7 +1004,7 @@ This is how the worker gets its corpus — it never receives the corpus as bulk 
   The worker invalidates its histogram-layout cache (key `'all'`) before computing, so a later `syncConfig` with changed scores doesn't return a stale axis.
 
 #### `dumpCorpus` (test-only)
-`{ type: 'dumpCorpus', scope, fresh? }` — post a scope's corpus back for fixture comparison.
+`{ type: 'dumpCorpus', requestId, scope, fresh? }` — post a scope's corpus back for fixture comparison.
 - `scope` — `MERGED_ID` for the merged build (enabled sources only), or a `sourceId` for a single-source scoped build (regardless of `enabled`).
 - `fresh` — build the scope from IDB and the synced `selfConfig`, ignoring the owned corpora.
   The reply carries `counts` (each list's nonzero `sourceCounts`, sorted by id) beside `entries`, so a spec can check the splice's counts against a rebuild too.
@@ -1084,7 +1018,6 @@ This is how the worker gets its corpus — it never receives the corpus as bulk 
 #### `queryEntry` (test-only)
 `{ type: 'queryEntry', requestId, scope, norm, display }` — a single-entry `findRow`/`bestRowForNorm` lookup against a scope's owned corpus.
 Used by the test-api `getMergedEntry`.
-- `requestId` — monotonic per client; echoed on the `entry` reply for matching; a client-side timeout resolves `null`.
 - `scope` / `norm` / `display` — the lookup target.
   `display !== undefined` → `findRow(corpus, norm, display)`, else `bestRowForNorm(corpus, norm)`.
 - **On receipt:** resolve the scope's corpus (`corpusForScope`, building from IDB if it's not the live owned scope), look the entry up, and reply `entry` with the tuple `[norm, display, score, rawScore, comment, sourceId]` (or `null`).
@@ -1105,23 +1038,23 @@ Sibling of `__testCrash`.
 #### `__testYieldInterval` (test-only)
 `{ type: '__testYieldInterval', intervalMs }` — `configureExecutorYield({ intervalMs })`, so the suite can shrink the executor's yield interval.
 A small test corpus finishes before the shipped ~30 ms yield and so streams a **single** `partial` (the post-loop flush); dropping the interval makes even a small flat scan cross many yield boundaries and stream **multiple** snapshots, so a test can exercise the incremental re-sort + scroll.
-The client wrapper is `setWorkerYieldIntervalForTest`; the streaming specs drop to 1 ms to force a multi-batch stream and restore 30 afterward.
+The test API's `setWorkerYieldIntervalForTest` posts it; the streaming specs drop to 1 ms to force a multi-batch stream and restore 30 afterward.
 
 #### `__testStopRunAfterTotal` (test-only)
 `{ type: '__testStopRunAfterTotal', total }` — arms the running stream to **self-supersede** the moment its total crosses `total` (0 disarms): the emitter's partial-post path bumps the worker's own `latestRunId`, so the run aborts and stashes through the ordinary `stashPartialOnAbort` path at a chosen depth.
 This lets the partial-run cache specs form a stash deterministically — with no abort-vs-completion race to lose under CPU contention — instead of racing an external supersession against the scan's completion.
-The client wrapper is `stopRunAfterTotalForTest`; the paint that `armPartialResume` posts on a resumed run is *not* on this path, so arming one past the stash length targets the first genuine post-crossover partial.
+The test API's `stopRunAfterTotalForTest` posts it; the paint that `armPartialResume` posts on a resumed run is *not* on this path, so arming one past the stash length targets the first genuine post-crossover partial.
 
 #### `__testHoldRunAtTotal` / `__testReleaseRun` (test-only)
 `{ type: '__testHoldRunAtTotal', total }` — holds the next flat streamed run open once its total reaches `total`, until `{ type: '__testReleaseRun' }` lets it finish.
 A release that arrives before the hold engages cancels it.
 The worker keeps answering messages meanwhile, so a spec can sort or scroll while the run is provably in flight, where polling for a live stream misses it under load.
-The client wrappers are `holdRunAtTotalForTest` and `releaseRunForTest`.
+The test API's `holdRunAtTotalForTest` and `releaseRunForTest` post them.
 
 #### Other test hooks (test-only)
 Each posts a reply of its own `type` only where noted.
 - `__testReleaseBuild` — releases the build `configTools`' `stallBuild` is holding.
-- `__testAssetState` — replies `__testAssetState { state }`, each `DATA_ASSETS` key mapped to whether the worker has it loaded (main's realm never loads the assets, so a page-side check can't answer).
+- `__testAssetState` — replies with the same `type`, each `DATA_ASSETS` key mapped to whether the worker has it loaded (main's realm never loads the assets, so a page-side check can't answer).
 - `__testSetUnigramCorpus { freqs }` — seeds the worker's segmenter corpus, skipping the multi-MB fetch.
 - `__testResultCacheConfig` / `__testPrefixCacheConfig` / `__testPartialCacheConfig` / `__testArtifactCacheConfig` `{ minMs, maxBytes, maxEntryBytes }` — reconfigure that cache role's admission floor and byte budgets (so a fast test run is cacheable) and reset its counters.
 - `__testResultCacheState` / `__testPrefixCacheState` / `__testPartialCacheState` / `__testArtifactCacheState` — reply with the same `type`: the role's `size`, `bytes`, `keys`, and `hits`, plus `misses` (finished, prefix, artifact), `seedFrom` (prefix), or `stashes` and `resumedFrom` (partial).
@@ -1130,17 +1063,29 @@ Each posts a reply of its own `type` only where noted.
 ### Worker → main
 
 #### `pong`
-`{ type: 'pong' }` — reply to `ping`.
+`{ type: 'pong', requestId }` — reply to `ping`.
 
 #### `result` (all three tiers)
-`{ type: 'result', runId, laneKind, atomCount, ranAgainstOwned, payload }` — **pipeline output.**
-Always carries `ranAgainstOwned: true` (the worker always runs against its own corpus; main keys export/rebind eligibility on it).
+`{ type: 'result', runId, capped, …view, existsInScope, rebindQuery, rebindEntry, rebindExists }` — **pipeline output.**
 - `runId` — main **drops stale results** whose `runId` isn't the latest dispatched.
-- `laneKind` — the **result-shape discriminator** that selects `payload`'s tier, one of `'single'` (a flat filter/transform result — one lane per row), `'set'` (a group cluster — equivalence-class lanes, trimmable, count varies per row), `'record'` (a tuple — fixed positional lanes, all-or-nothing).
-  Orthogonal to `atomCount` (M = chain depth).
-  Both the worker (tier selection) and the client (decode path) branch on it: `laneKind !== 'single'` rides the grouped path.
-  The render `sortTier` and `streamPlan().tier` keep their own vocabulary (`flat`/`single`/`multi`/`group`/`tuple`) — `record` ⇔ the `tuple` tier, `set` ⇔ the `group` tier — because those enums additionally carry the atom axis and the streaming strategy.
-- `atomCount` — atoms per row (the scroller also derives this from the stack alone, so row heights don't block on the result).
+- `capped` — the tuple search hit a ceiling, so `total` is a floor.
+- **The view** (`encodeView`) — what the table shows of a result, in the same shape from `result`, `partial` and `reprojected`:
+  - `tier` — `'flat'`, `'transform'` or `'group'` (clusters and tuples): how to decode `rows`.
+    A result is a transform when any row is *rich* (carries a glyph, spans more than one word, or holds a synthetic) or a transform is active, so the flat encoding would lose something.
+  - `atomCount` — atoms per row (the scroller also derives this from the stack alone, so row heights don't block on the result).
+  - `total` — how many rows survive the score range: **the size main lays the scroller out from**.
+    The worker owns the full sorted list and serves windows of it via `fetchRows`; main never receives it.
+  - `windowStart` / `rows` — the shipped window, encoded as in the `rows` reply.
+    A `result` ships the first `FIRST_WINDOW` rows, so main paints the above-the-fold rows instantly instead of flashing skeletons until a `fetchRows` round-trip lands.
+  - `repeats` — the rows after the first of their entry, or `null` when no active tool can repeat one.
+  - `chainCount` (grouped only) — the surviving chains across all groups, the Entries readout.
+  - `widthHints` — the column-width summary the scroller needs to size its grid tracks without scanning all rows.
+    For flat it is `{ maxDisplayLen, maxLenDigits, maxScoreDigits }`; transform adds `maxGlyphDisplayLen`, so main can add the glyph prefix it alone can measure; groups have their own set (`computeGroupWidthHints`).
+    The scroller takes the **max of the flat and transform hints and the per-config `mergedWidthBound` floor** (see `selfReady`), so a filter-only result, always a subset of the merge, renders at the stable floor width.
+  - `stats` / `histogramCounts` / `histogramLayout` — computed over the whole result, since main holds only a window.
+    `stats` (`computeStatsRaw`: `{count,min,max,distinctScores}`) describes the rows inside the score range; `histogramCounts` is **always** the distribution before the score range, so out-of-range bars stay clickable.
+    The counts bucket against a **scope-appropriate axis**: a merged run against `ownedAllSourcesAxis` (already on `selfReady`, so `histogramLayout` is `null`); a scoped run against `getHistogramLayout(ownedCorpus.entries, 'scoped:'+scope)`, shipped alongside.
+    The client stashes the shipped layout in `data/derived.js`'s scope-keyed holder (`setShippedScopedLayout`), re-stamped on **every** result so a scope switch can't leave a previous scope's layout behind; `scopedHistogramLayout()` trusts it only while its scope-key still equals `state.selected?.dbKey`.
 - The **atom encoding** — the shared unit of the transform/grouped tiers.
   An atom is a small tagged object, exactly one of:
   - `{ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds }` — a **corpus atom**, shipped rich/self-contained (the same field set `buildFlatRows` emits), so main decodes it with no resident corpus.
@@ -1150,55 +1095,17 @@ Always carries `ranAgainstOwned: true` (the worker always runs against its own c
     `coined: true` rides along when the tool declared the output coined; main draws a dash in place of its score badge.
   - plus optional `h` (the atom's `highlights`, omitted when null), `g` (its `glyph`, one of `'→' | '↔' | '⊃'`, omitted when null) and `c` (its tool-column value, on the output atom of a transform that declares a `column`; main lifts it to the chain's `columnValue`).
     A chain carries `m`, its row's marking, when that isn't 0.
-- `payload` — tiered:
-  - **filter/search** (the common, laggy case): **no off-screen highlights, no per-row objects** beyond the inline first window, no transfer.
-    `payload = { count, repeats, widthHints, stats, histogramCounts, histogramLayout, existsInScope, rebindQuery, rebindEntry, rebindExists, filtered, firstRows }`.
-    - `count` is the survivor total — **the size main lays the scroller out from**.
-      The worker owns the sorted survivor `indices` (into `ownedCorpus.entries`, **already sorted** by the run's `sort` axis/dir) and serves rich windows from them via `fetchRows`; main never receives the index list.
-      `filtered` is `true` when the worker applied the score-range filter itself, in which case `count`/`widthHints`/`stats` describe the **filtered** survivor set (the windowed scroller fetches filtered positions directly); `false`/absent otherwise.
-      `histogramCounts` is **always** the unfiltered distribution.
-    - `widthHints = { maxDisplayLen, maxLenDigits, maxScoreDigits }` — the one-pass column-width summary the scroller needs to size its grid tracks without scanning all rows.
-      The scroller takes the **max of these per-result hints and the per-config `mergedWidthBound` floor** (see `selfReady`), so a filter-only result — always a subset of the merge — renders at the stable floor width rather than resizing the columns to its own narrower set.
-    - `firstRows` — the **first window's rich rows** (`buildFlatRows(0, min(FIRST_WINDOW, length))`), shipped inline with every flat result so main paints the above-the-fold rows instantly instead of flashing skeletons until a `fetchRows` round-trip lands.
-      The scroller seeds its window cache from it.
-    - **per-result stats summaries** (`stats` + `histogramCounts` any scope; `histogramLayout` scoped runs only): `stats: computeStatsRaw(scores)` (`{count,min,max,distinctScores}`).
-      The order is load-bearing — `histogramCounts` is computed **first, over the unfiltered scores** (so out-of-range bars stay clickable); **then** a filtered run narrows `indices`/`scores`; **then** `stats` is computed **last, over the (now filtered) scores**.
-      So `stats` describes the filtered set when `filtered`, the full set otherwise.
-      `histogramCounts` buckets against a **scope-appropriate axis**: a merged run against `ownedAllSourcesAxis` (already on `selfReady`); a scoped run against `getHistogramLayout(ownedCorpus.entries, 'scoped:'+scope)`, shipped alongside as `histogramLayout` (merged ships `histogramLayout: null`).
-      The client stashes the shipped layout in `data/derived.js`'s scope-keyed holder (`setShippedScopedLayout`), re-stamped on **every** flat result so a scope switch can't leave a previous scope's layout behind; `scopedHistogramLayout()` trusts it only while its scope-key still equals `state.selected?.dbKey`.
-    - **per-result `existsInScope`**: a boolean for the run's `existsQuery`.
-      `existsInScope = ownedCorpus.norms.has(toNorm(existsQuery))` (the active scope's norms) feeds the add-entry FAB seed (`newEntrySeedQuery`) — open blank when the query exists, pre-fill it when it doesn't.
-      `null` when `existsQuery` is blank.
-    - **per-result panel re-bind answer**: for the open entry panel's `rebindQuery`, the payload carries `rebindEntry` (a **rich row** `{ norm, display, score, rawScore, comment, sourceId }` or `null`) + `rebindExists` (boolean) + an echoed `rebindQuery`.
-      The worker resolves them the same way the flat `findResultEntry`+`resultHasEntry` do — `rebindEntry = findRow(ownedCorpus, norm, display)` (a **full-corpus** lookup, so it re-anchors even to a range-filtered-out entry), `rebindExists = ownedCorpus.norms.has(norm)`.
-      All `null` when no panel was open.
-      Main rebuilds the rich `rebindEntry` into a `wlEntry` (`sourceId` → `state.sources`) and stashes the trio on the scroller; `findResultEntry`/`resultHasEntry` return the shipped answer when `ranAgainstOwned` and the stashed `_rebindQuery` matches the requested `(norm,display)`.
-  - **transform** (windowed): `payload = { firstChains: [<chain>, …], chainCount, repeats, stats, histogramCounts, histogramLayout, widthHints, filtered, existsInScope, rebindQuery, rebindEntry, rebindExists }`.
-    Fires when any row is *rich* — carries a glyph, spans more than one word, or holds a synthetic — i.e. the flat index encoding would be lossy.
-    The transform result is **windowed like the flat tier** (a one-level list of chain rows): `firstChains` is the **first window** only (`sorted.slice(0, FIRST_WINDOW)`, each `{ atoms: [<atom>, …] }`); the worker retains the full sorted+filtered list as `lastTransformResult` and serves later windows via `fetchTransformRows` / the export result via `fetchAllTransformRows`.
-    `chainCount` is the total surviving chain count — **the size main lays the scroller out from** (the shipped `firstChains` length is the window, not the count).
-    The result-level summaries (`stats`, `histogramCounts` always unfiltered, `histogramLayout` scoped-only, `widthHints`, `filtered`) and the panel re-bind answer (`existsInScope`/`rebindQuery`/`rebindEntry`/`rebindExists`, resolved exactly as the flat tier's full-corpus lookup) are computed worker-side over **all** chains, since main holds only a window.
-    `widthHints` extends the flat shape with `maxGlyphDisplayLen`, so main reconstructs the glyph-prefixed entry slot it can't measure worker-side.
-    Structured-cloned.
-  - **grouped** (`laneKind !== 'single'` — a `'set'` cluster or a `'record'` tuple, windowed): `payload = { groups: [<group window>], stats, histogramCounts, histogramLayout, groupWidthHints, chainCount, groupCount, filtered }`.
-    The grouped result is **windowed at both levels** (mirroring the flat tier), so `groups` is the **first window** of group ROWS only — `sorted.slice(0, GROUP_ROW_WINDOW)`, *not* the whole list — and within each, the chains are windowed too.
-    The worker retains the full sorted+filtered group list as `lastGroupedResult` and serves later windows via `fetchGroups`/`fetchGroupChains` (above).
-    - each group in the window is `encodeGroup(g)` = `{ key, anchor, _minScore, _maxScore, _minLength, _maxLength, _count, firstChains }`.
-      `key` is the tool-derived group key.
-      `anchor` is `null` or the rich atom encoding (never `h`/`g`) for the group's anchor entry.
-      `_minScore`/`_maxScore`/`_minLength`/`_maxLength`/`_count` are the precomputed group stats (the min/max aggregates back the cluster sort axes) — `_count` is the group's **full** chain count (the Count badge and "+N more" arithmetic read it, **not** `firstChains.length`).
-      `firstChains` is the first `GROUP_FIRST_WINDOW` chains (`{ atoms: [<atom>, …] }`), wide enough that a collapsed group row never needs a chain fetch to fill its slot.
-    - the result-level summaries are computed worker-side over **all** groups (main holds only a window, so it can't): `stats` (`computeStatsRaw` over the survivor scores), `histogramCounts` (always the **unfiltered** distribution, so out-of-range bars stay clickable), `histogramLayout` (the scoped layout on a scoped run, `null` on merged), `groupWidthHints` (the column-width summary the scroller sizes from without scanning every group), `chainCount` (total surviving chains across all groups), `groupCount` (total group rows — **the size main lays the scroller out from**; the shipped `groups` length is the window, not the count), and `filtered` (`true` when the worker applied the score-range filter — `groups`/summaries then describe the filtered set; histogram stays unfiltered).
-      Structured-cloned.
-- **On receipt:** the client checks the `runId` is the latest dispatched (else drop).
-  For the **flat tier** it returns `{ flat: true, count, widthHints, stats, histogramCounts, histogramLayout, existsInScope, rebindQuery, rebindEntry, rebindExists, filtered, ranAgainstOwned, firstRows, atomCount }` (the tier is carried by `flat: true`/`transform: true`/grouped-else, not by a result-shape flag on this object) — and the scroller stores the `count` + hints + shipped summaries, seeds its window cache from `firstRows`, and fetches off-screen windows via `fetchRows`.
-  Like the transform/grouped tiers it holds **no resident row data**, only the window cache and the worker's summaries.
-  The shipped `histogramLayout` is stashed in `data/derived.js`'s scoped-layout holder.
-  For the **grouped tier** it decodes the inline first window of group rows and seeds the grouped scroller's window cache from it, then lays the scroller out from the shipped `groupCount` (not the window length) and fetches off-screen group-row windows via `fetchGroups`, a group's later chains via `fetchGroupChains` on "+N more", and the whole result via `fetchAllGroups` on export — the result-level `stats`/`histogramCounts`/`histogramLayout`/`groupWidthHints`/`chainCount`/`filtered` ride alongside so main needs no full group list.
-  For the **transform tier** it decodes the inline `firstChains` window, seeds the scroller's window cache from it, lays the scroller out from `chainCount`, and fetches off-screen windows via `fetchTransformRows` (and the whole result via `fetchAllTransformRows` on export) — mirroring the flat tier.
-  Decoding a group or chain walks each atom — a rich corpus atom → a `wlEntry` rebuilt from its inline fields (`sourceId` resolved via a `state.sources` Map built once per decode pass), `{s}` → a freshly built synthetic `wlEntry` (`{ norm, display, score, comment: '', wordlist: null }`, **not** norm-resolved) — reattaching `h`/`g` and the group `key`/`anchor`/stats.
-  Either result settles the run's pending promise; `runPipeline` decrements the in-flight counter that gates `pipelineIdle()`.
-  The score-range view filter then runs on main as a **no-op** when the worker already filtered (`_workerFiltered`); a score-range change **reprojects** (the worker re-derives the view over the retained join and ships a `reprojected` snapshot) rather than re-running, and windowing stays engaged.
+- **`existsInScope`** (flat and transform) — `ownedCorpus.norms.has(toNorm(existsQuery))` for the run's `existsQuery`, `null` when that is blank.
+  It feeds the add-entry FAB seed (`newEntrySeedQuery`): open blank when the query exists, pre-fill it when it doesn't.
+- **The panel re-bind answer** (flat and transform) — for the open entry panel's `rebindQuery`, the echoed query, `rebindEntry` (a **rich row** `{ norm, display, score, rawScore, comment, sourceId }` or `null`) and `rebindExists` (boolean).
+  `rebindEntry = findRow(ownedCorpus, norm, display)` is a **full-corpus** lookup, so it re-anchors even to a range-filtered-out entry; `rebindExists = ownedCorpus.norms.has(norm)`.
+  All `null` when no panel was open.
+  `findResultEntry`/`resultHasEntry` return the shipped answer when the view's `rebindQuery` matches the requested `(norm, display)`.
+  The grouped tier ships none: the panel opens on a rendered group, so main searches the group rows it has cached.
+- **On receipt:** the client decodes the view, stashes the histogram layout and settles the run's pending promise with it; `runPipeline` decrements the in-flight counter that gates `pipelineIdle()`.
+  The scroller keeps the view whole (`_view`) and seeds its one window cache (`_cache`) from `rows`, or keeps the cache it streamed into when the run streamed.
+  Decoding walks each atom: a rich corpus atom becomes a `wlEntry` rebuilt from its inline fields (`sourceId` resolved via a `state.sources` Map built once per decode pass), and `{s}` a freshly built synthetic `wlEntry` (`{ norm, display, score, comment: '', wordlist: null }`, **not** norm-resolved).
+  A score-range change **reprojects** (the worker re-derives the view over the retained join and ships a `reprojected` snapshot) rather than re-running.
 
 #### `progress` (worker → main, advisory)
 `{ type: 'progress', runId, fraction }` — **a 0..1 progress fraction for the whole live run**, posted from each planned pass's `ctx.forEach` so a long non-streaming run can drive a determinate ring instead of the indefinite spinner.
@@ -1213,94 +1120,47 @@ A run with several passes (Stress shift sweeps for the spacing table, its index,
 - **On receipt (client):** `setPipelineProgress(fraction)` adds `.has-progress` to `#entries-table-panel` and sets its `--progress` var; CSS swaps the indefinite `.pipeline-spinner` for the determinate `.progress-ring`.
   `runPipeline` clears it at the start of each run (`resetPipelineProgress`), so a fresh run begins on the spinner until its own first `progress`.
 
-#### `partial` (streaming flat snapshot)
-`{ type: 'partial', runId, version, windowStart, total, repeats, firstRows, widthHints, stats, histogramCounts, histogramLayout, filtered }` — **a SORTED snapshot of the flat survivors so far**, posted as the executor finds them so the table paints a climbing, correctly-sorted result during a scan rather than waiting for the whole `result`.
+#### `partial` (streaming snapshot)
+`{ type: 'partial', runId, version, …view }` — **a SORTED snapshot of the survivors so far**, posted as the executor finds them so the table paints a climbing, correctly-sorted result during a scan rather than waiting for the whole `result`.
+The view is the one `result` describes, for any tier; its `total`, `chainCount` and summaries are **cumulative**, recomputed each batch and shipped whole, because main holds no rows to accumulate over.
 **One run posts one or more `partial`s followed by exactly one terminal `result`** (the same `runId`).
-Posted for any non-empty flat-eligible run (filter-only, ungrouped): a slow scan posts several as it crosses yield boundaries, a fast scan posts a single one (the executor's post-loop flush emits the tail).
-A transform run streams via `partialChains` and a **tuple producer** via `partialGroups` instead (below); a group-cluster run never streams.
-`executePipeline`'s `streamPlan(stack, from)` decides which stage produces a streamed tier and threads `emit` to it; with several filters, each batch has passed all of them.
+A slow scan posts several as it crosses yield boundaries; a fast one posts a single one (the executor's post-loop flush emits the tail).
+`executePipeline`'s `streamPlan(stack, from)` decides which stage produces a streamed tier and threads `emit` to it:
+- **Flat** — any non-empty filter-only run.
+  With several filters, each batch has passed all of them.
+- **Transform** — a stack of filters and transforms with at least one active transform.
+  The emitted rows have already run through every stage after the producer.
+- **Tuple** (`tier: 'group'`) — Umiaq (≥2 patterns) emits tuples as the join finds them, Weave as its scan finds them, and Double date once its scan has settled on one spelling per phrase.
+  Streams when the tuple producer is the **last non-inert tool**, or when only stream-safe filters follow it — `streamPlan` returns those as `downstream` stages that run per-batch in its emit path, so each snapshot is already filtered.
+- A group-cluster run never streams (buffered-out), so the client takes a streamed `'group'` tier for tuples.
+
 - `runId` — the in-flight run; the supersession key.
   The worker drops a `partial` from a clearly-superseded run (`signal.aborted`) before posting, and the client drops any `partial` whose `runId` isn't the latest *dispatched* (`pendingRun.runId`, the same guard the `result` branch uses) so a stale stream can't paint over the current result.
   A `partial` **never settles `pendingRun`** — only `result`/supersession do, or `pipelineIdle()` would resolve mid-stream and break the pipeline-idle contract the suite gates on.
 - `version` — a per-run monotonic snapshot counter, bumped each time a batch merges in (so positions reshuffle).
   It is the **stale-window drop key**: the `rows` reply carries the version it was served at, and the client drops a window whose version no longer matches its current snapshot — without it a mid-stream scroll could paint a window from a snapshot the order has moved past (a torn, mixed-snapshot view).
   FIFO ordering makes the drop sound: the worker posts `partial`-V *before* it can serve a `fetchRows` at version V, so the client (processing in order) reaches `_streamVersion ≥ V` before that `rows` reply — it can never accept a window *newer* than its current snapshot.
-- `stats` / `histogramCounts` / `histogramLayout` / `filtered` — **cumulative** summaries over the survivors so far (stats over the in-range set, histogram over the unfiltered distribution — the same split the terminal `result` makes), recomputed each batch and shipped whole.
-  They cross cumulative, not as a delta, because the client holds no resident scores to accumulate into; it consumes them straight into `_workerStats`/`_workerHistogramCounts`/`_workerFiltered` so the stats bar tracks the streamed-so-far set.
-  This makes a `partial` byte-shaped like a `partialGroups`/`partialChains` snapshot — one streaming-render path for all three tiers.
-  **No `indices` or per-row scores cross**: the worker owns the sorted survivor list and serves windows via `fetchRows`.
-  When a score-range filter is active, out-of-range rows are dropped per batch (matching the terminal `result`); an all-filtered batch posts nothing.
-- `total` — the **cumulative** in-range survivor count after this batch (climbs monotonically).
-  The scroller sizes from it (`_streamTotal`).
-- `windowStart` / `firstRows` — the **SORTED viewport window** for *this* snapshot: `firstRows = buildFlatRows(windowStart, …)` over the client's reported viewport (`streamWindow`), or the top `FIRST_WINDOW` before this run's first `viewport` arrived.
+- `total` climbs monotonically.
+  When a score-range filter is active, out-of-range rows are dropped per batch (a tuple unless **all** its lanes are in range), matching the terminal `result`; an all-filtered flat batch posts nothing.
+  For a transform, the online fold promotes a mirror's glyph to `↔` **in place** rather than appending a row then collapsing, so the painted count never snaps smaller.
+- `windowStart` / `rows` — the **SORTED viewport window** for *this* snapshot, over the client's reported viewport (`streamWindow`), or the top `FIRST_WINDOW` before this run's first `viewport` arrived.
   Rebuilt and shipped **every** `partial` (the window's contents change as better rows arrive).
-  Same rich shape as the `result`'s inline `firstRows`.
-  The client seeds these into its window cache **at `windowStart`** and **does not clear the cache** mid-stream (only on a new run), so the visible window is always current with zero flicker *and* a scroll between batches holds its prior rows (stale-while-revalidate) instead of blanking to a skeleton — see the render narrative below.
-- `widthHints` — the **cumulative** column-width summary (`{ maxDisplayLen, maxLenDigits, maxScoreDigits }`) over all survivors so far, via the shared `makeWidthHintAcc` (the same reductions the terminal `result` computes), so columns reach the completion widths by the final `partial` and never jump when the `result` settles.
-- **`lastFlatResult` stays sorted during a stream.**
-  The first `partial` seeds `lastFlatResult = { runId, version, indices, scope, highlighters }` (the sorted batch); each later `partial` **merges** its batch into the running sorted `indices` (two-pointer merge by the run's comparator) and bumps `version`.
-  A mid-stream `fetchRows` serves a correctly-sorted window from it (guarded by `fetchResultFresh` as always).
-  At completion, the terminal `postResult` **adopts** this array as final unchanged — see below.
-- **The `result` is the reconciling truth.**
-  The terminal `result` carries the full `stats`/`histogram`/`widthHints` and an inline `firstRows`.
-  A client may **ignore every `partial`** and still get a correct final result; the partials are a progressive-paint optimization, not the source of truth.
+  The client seeds these into its window cache **at `windowStart`** and **does not clear the cache** mid-stream (only on a new run), so the visible window is always current with zero flicker *and* a scroll between batches holds its prior rows (stale-while-revalidate) instead of blanking to a skeleton.
+- `widthHints` are cumulative too (via the same reductions the terminal `result` computes), so columns reach the completion widths by the final `partial` and never jump when the `result` settles.
+- **The retained result stays sorted during a stream.**
+  The first `partial` seeds the tier's slot; each later one adds its batch to the unfiltered `join`, **merges** the sorted, filtered batch into the running view (`indices`, `chains`, or the grouped slot's `groups`/`view`) and bumps `version`.
+  A mid-stream `fetchRows` serves a correctly-sorted window from it (guarded by `retainedResult` as always).
 - **Completion is seamless (no reshuffle).**
-  Because the flat comparator is **total** (`flatComparator` tiebreaks down to the unique index, so the incremental merge is batch-order independent and equals a from-scratch sort), the terminal `postResult` for a streamed run **adopts the already-sorted `lastFlatResult` as final** rather than re-sorting — the `result` (its rows carrying the per-row `runStart` flag, still only under a bracketing sort) ships the exact order the stream painted.
-  A non-streamed run (only an empty flat result, since any non-empty one streams) builds and sorts from scratch.
-- **The client renders the stream.**
-  `onWorkerMessage`'s `partial` branch decodes the batch and routes it to the live scroller's `appendStreamBatch` (through `streamFlatBatchToScroller`, a ui-layer seam).
-  The scroller treats each `partial` as a **snapshot**: it sets `_streamTotal`/`_streamVersion`, adopts the cumulative `stats`/`histogramCounts`/`filtered` summaries (for the live stats bar), **seeds the viewport window into the position-keyed cache at `windowStart`** (clearing the cache only on a *new* run, not per batch), and re-renders — so the table shows a climbing, correctly-sorted result that reshuffles each batch, *at whatever scroll position the user is viewing* (the scroller's `_reportViewport` keeps the worker informed).
-  Because the cache isn't cleared per batch, a scroll between snapshots holds its prior rows until the next viewport-driven snapshot refreshes them, rather than strobing to skeletons.
-  The terminal `result` adopts the worker's final set via the ordinary flat path (`updateEntries`) and clears the streaming state; the final order matches the last snapshot, so the swap is seamless.
-
-#### `partialGroups` (streaming tuple snapshot)
-`{ type: 'partialGroups', runId, version, windowStart, laneKind, atomCount, total, chainCount, firstGroups, groupWidthHints, stats, histogramCounts, histogramLayout, filtered }` — **a SORTED snapshot of the tuple producer's tuples so far**, the grouped-tier sibling of `partial`.
-Umiaq (≥2 patterns) emits tuples as the join finds them, Weave as its scan finds them, and Double date once its scan has settled on one spelling per phrase; each batch merges into the running sorted `lastGroupedResult.groups` and posts a snapshot.
-**One run posts one or more `partialGroups` followed by exactly one terminal `result`** (the same `runId`).
-Posted when the tuple producer is the **last non-inert tool**, or when only stream-safe filters follow it — `streamPlan` returns those as `downstream` stages that run per-batch in its emit path, so each `partialGroups` snapshot is already filtered.
-A group-cluster run never streams (buffered-out); a transform streams via `partialChains` (below).
-- `runId` — the in-flight run; the supersession key.
-  Same discipline as `partial`: the worker drops a batch from a superseded run (`signal.aborted`), the client drops a `partialGroups` whose `runId` isn't `pendingRun.runId`, and it **never settles `pendingRun`** (only `result`/supersession do).
-- `version` — a per-run monotonic snapshot counter, bumped each batch (the order reshuffles as tuples arrive).
-  The **stale-window drop key**: the `groups` reply carries the version it was served at, and the client drops a mid-stream group window whose version the order has moved past — the same FIFO-sound mechanism the flat `partial`/`version` documents.
-- `laneKind` / `atomCount` — `laneKind` is always `'record'` here (only a tuple producer streams `partialGroups`); `atomCount` is the per-row atom depth (`currentAtomCount(stack)`, 1 for a pure tuple run).
-  The scroller sets its tuple shape (`sortTier='tuple'`) on the first batch — the result is a record because nothing else streams this message.
-- `total` — the **cumulative** tuple (group-row) count after this batch (climbs monotonically).
-  The scroller sizes from it (`_workerGroupCount`).
-  `chainCount` — the cumulative lane count (filtered), the Entries readout source.
-- `windowStart` / `firstGroups` — the **SORTED viewport window** of group rows (`groups.slice(windowStart, …).map(encodeGroup)`) for *this* snapshot, over the client's reported viewport (`streamWindow`) or the top `GROUP_ROW_WINDOW` before this run's first `viewport`.
-  Rebuilt every batch.
-  The client seeds these into `_groupWinCache` **at `windowStart`** and **does not clear it** mid-stream (only on a new run), so the visible tuple rows are always current *and* a scroll between batches holds its prior rows instead of strobing to skeletons.
-- `stats` / `histogramCounts` / `histogramLayout` / `groupWidthHints` — **cumulative** summaries recomputed over the tuples so far (stats over the filtered lane scores, histogram over the unfiltered ones — the same split `groupSummaries` makes).
-  Shipped per batch because main holds no resident lane scores to recompute from (the flat `partial` ships its cumulative summaries the same way); the scroller consumes them straight into `_workerStats`/`_workerHistogramCounts`/etc. so the stats bar tracks the streamed-so-far set.
-  `filtered` mirrors the flat `partial`'s — `true` when a score-range filter is active (each batch drops a tuple unless **all** its lanes are in range, via `applyViewFilterToRows`, matching the terminal).
-- **`lastGroupedResult` grows during a stream.**
-  The first batch seeds it (`{ runId, version, join, groups, viewSpec, laneKind, stack, summaries, scope }`); each later batch appends the produced groups to the unfiltered `join` and **merges** its sorted, filtered batch into the running sorted `groups` (two-pointer merge by `groupRowComparator` — the group axes plus the unique `g.key` total tiebreak).
-  A mid-stream `fetchGroups` serves a correctly-sorted window (guarded by `groupedResultFresh`).
-  **Completion adopts** `groups` + `summaries` unchanged (the total comparator makes the streamed order equal a from-scratch sort) — like the flat and transform tiers, no re-sort.
-- **The client renders the stream.**
-  `onWorkerMessage`'s `partialGroups` branch decodes the window groups and routes them to `appendGroupStreamBatch` (through `streamGroupBatchToScroller`).
-  The scroller sets `_streamRunId`/`_streamVersion`/`_workerGroupCount`, seeds `_groupWinCache` from `firstGroups` at `windowStart` (clearing only on a new run), and re-renders at the user's scroll position (kept current by `_reportViewport`); the terminal `result` adopts the worker's final set via the ordinary grouped path (`updateEntries`) and clears the streaming state.
-
-#### `partialChains` (streaming transform snapshot)
-`{ type: 'partialChains', runId, version, windowStart, laneKind, atomCount, total, repeats, firstChains, widthHints, stats, histogramCounts, histogramLayout, filtered }` — **a SORTED snapshot of the transform's surviving chains so far**, the transform-tier sibling of `partial`/`partialGroups`.
-The executor emits raw transform rows per batch; the worker folds mirror pairs **online** and merges surviving in-range rows into the running sorted `lastTransformResult.chains`.
-**One run posts one or more `partialChains` followed by exactly one terminal `result`** (the same `runId`).
-Posted for a stack of filters and transforms with at least one active transform; the executor's emitted rows have already run through every stage after the producer.
-- `runId` / `version` — same supersession + stale-window-drop discipline as `partial`/`partialGroups`; the client never settles `pendingRun` off a `partialChains`.
-- `laneKind` — always `'single'` (a transform is one lane per row).
-  `atomCount` is the per-row atom depth (`currentAtomCount(stack)`).
-- `total` — the **cumulative** surviving (in-range, folded) chain count.
-  It climbs monotonically: the online fold promotes a mirror's glyph to `↔` **in place** rather than appending a row then collapsing, so the painted count never snaps smaller.
-- `windowStart` / `firstChains` — the SORTED viewport window of chain rows for this snapshot (already decoded by the client into `ChainRow`s).
-  Seeded into `_winCache` at `windowStart`, kept across batches.
-- `stats` / `histogramCounts` / `histogramLayout` / `widthHints` / `filtered` — cumulative summaries via `transformSummaries` (histogram over the unfiltered survivors, stats over the filtered ones), since main holds no resident chain scores.
-- **The mid-stream survivor *direction* is already canonical.**
+  Each comparator is **total** (`flatComparator` tiebreaks down to the unique index, `groupRowComparator` to the unique `g.key`), so the incremental merge is batch-order independent and equals a from-scratch sort, and the terminal `postResult` **adopts the streamed order as final** rather than re-sorting.
+  A non-streamed run builds and sorts from scratch.
+- **A transform's mid-stream survivor *direction* is already canonical.**
   The fold keeps the lexicographically-smaller norm-join direction, the one `unify` keeps.
   The corpus emits in norm order, so that direction usually arrives first and the later mirror only flips the kept row's glyph to `↔`; when a lead sends the other direction first, the later one replaces it and the view is rebuilt, since the replaced row may already be placed and may have set its family's anchor.
-  So the stream is **exact-final**: completion `postResult` **adopts** `lastTransformResult.chains` unchanged (no re-derive, no word-order flip, no cache re-seed), and the streamed FINAL result is byte-identical to a buffered run.
+  So the stream is **exact-final**: the streamed FINAL result is byte-identical to a buffered run.
 - **The client renders the stream.**
-  `onWorkerMessage`'s `partialChains` branch routes the decoded batch to `appendTransformStreamBatch` (through `streamTransformBatchToScroller`): sets `_streamRunId`/`_streamVersion`/`_workerChainCount`, the `'multi'` chain shape, and `_winCacheRunId` (so `_invalidateWinCacheIfStale` no-ops and the `windowStart` seed isn't clobbered), then re-renders.
+  `onWorkerMessage`'s `partial` branch decodes the view and routes it to the live scroller's `appendStreamBatch` (through `streamToScroller`, a ui-layer seam).
+  The scroller treats each `partial` as a **snapshot**: it replaces its view, puts the rows into the position-keyed cache, and re-renders, *at whatever scroll position the user is viewing* (the scroller's `_reportViewport` keeps the worker informed).
+  The terminal `result` adopts the worker's final set via `updateEntries` and clears the streaming state; the final order matches the last snapshot, so the swap is seamless.
 
 #### `error`
 `{ type: 'error', runId, stackRowIndex, message }` — a tool threw (a `ToolStageError`).
@@ -1309,21 +1169,23 @@ Posted for a stack of filters and transforms with at least one active transform;
   Main owns the per-run `_error` *reset* too — the client clears stale marks on every row at dispatch.
 
 #### `selfReady`
-`{ type: 'selfReady', configId, scope, count, built, axis, version, sourceCounts, sourceTotals, rescoreChanges, mergedCount, mergedWidthBound }` — reply to `syncConfig`.
+`{ type: 'selfReady', configId, scope, count, failed, built, axis, counts: { sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version }, rescoreChanges }` — reply to `syncConfig`.
 - `configId` — echoes the request's `configId` so the bridge resolves each `syncConfig`'s own reply (see `syncConfig` § *Reply correlation*).
 - `scope` — echoes the build's own scope (`scope ?? MERGED_ID`), so the durable `handleSelfReady` keys freshness off the message rather than a per-call closure.
 - `count` — the number of synced sources.
+- `failed` — the build threw, for example on a failed IDB read.
+  For the latest sync, main shows a notice with a Reload action.
 - `built` — `ownedCorpusFresh && ownedScope === (scope ?? MERGED_ID)`, read at settle (the **currently-committed** state, not this build's own outcome).
   It is the **deferred-run drain gate** on the client: `true` ⇒ a usable owned corpus committed for this sync's scope, so a deferred run for that scope can dispatch (no-hang settle paths 1/3); `false` (build failed, or this build was superseded by one for a different scope) ⇒ the client does **not** mark the worker fresh — for a genuinely failed *latest* build it settles the deferred run errored (path 4), for a superseded build it ignores the reply (a newer sync will drain).
 - `axis` — the per-config **all-sources histogram layout** (`{ mode, slots, min, max }`); see `syncConfig`.
   The scope-stable badge-gradient axis (`== the merged histogram layout`).
-- `version` — `ownedConfigVersion`, monotonic, bumped once per committed `syncConfig`.
+- `counts.version` — `ownedConfigVersion`, monotonic, bumped once per committed `syncConfig`.
   Main caches `axis`/`sourceCounts`/`mergedCount` keyed by it, each ignoring a repeat version.
-- `sourceCounts` — per-config **merged contribution counts**: `[{ sourceId, count }]`, one per configured source (`dbKey`, merge-priority order), `count` = how many merged entries that source *wins* (the "X" in the scope selector's "X of Y entries").
+- `counts.sourceCounts` — per-config **merged contribution counts**: `[{ sourceId, count }]`, one per configured source (`dbKey`, merge-priority order), `count` = how many merged entries that source *wins* (the "X" in the scope selector's "X of Y entries").
   Derived from `ownedMerged.sourceCounts` — **always the merged build, never the active-scope `ownedCorpus`**.
   `null` on a build failure.
   Per-config, never per-run.
-- `sourceTotals` — per-config **per-source totals**: `[{ sourceId, total }]`, one per configured source (`dbKey`, merge-priority order), `total` = that source's full entry count (`sourceAccessor(wl).count` — the columnar `cols.n` or My Edits' `rawEntries.length`).
+- `counts.sourceTotals` — per-config **per-source totals**: `[{ sourceId, total }]`, one per configured source (`dbKey`, merge-priority order), `total` = that source's full entry count (`sourceAccessor(wl).count` — the columnar `cols.n` or My Edits' `rawEntries.length`).
   Distinct from `sourceCounts`, which is the merge-*winner* subset (a disabled or fully-shadowed source is absent there, but present here) — so it's derived from `ownedBuilt` (every source), not `ownedMerged`.
   It's the "Y" in the scope selector's "X of Y entries" and the count shown in the scope dropdown / Manage dialog / download gates, read via `sourceTotal(wordlist)` ([`data/merge.js`](../site/src/data/merge.js)).
   `null` on a build failure (main keeps its last-good map).
@@ -1333,27 +1195,26 @@ Posted for a stack of filters and transforms with at least one active transform;
   Shipped only here and on `fetchApplied` (never the per-edit `editAck`); consumed by `setShippedRescoreChanges` (update-when-present, **not** version-gated — only full-content events carry it, so it can't stale-overwrite).
   `null` on a build failure (main keeps its last-good map).
   Per-config.
-- `mergedCount` — `ownedMerged.entries.length`, the deduped merged total (the "All Wordlists" entry total, the download-button gate, the Help dialog's merge-diagram count — all reading `mergedEntryCount()`).
+- `counts.mergedCount` — `ownedMerged.entries.length`, the deduped merged total (the "All Wordlists" entry total, the download-button gate, the Help dialog's merge-diagram count — all reading `mergedEntryCount()`).
   `null` on a build failure.
   Per-config.
-- `mergedWidthBound` — `computeCorpusWidthBound(ownedMerged)` = `{ maxDisplayLen, maxLenDigits, maxScoreDigits }` over **every** merged entry.
+- `counts.mergedWidthBound` — `computeCorpusWidthBound(ownedMerged)` = `{ maxDisplayLen, maxLenDigits, maxScoreDigits }` over **every** merged entry.
   The client (`mergedWidthBound()`) **floors** the flat and transform tiers' column widths against it (with `mergedCount` as the count-column floor), so the table holds one set of widths across every scope/filter/stream — a filter-only result is a subset of the merge, so its own hints never exceed the floor; only a result that genuinely exceeds it (a multiplying tool, a scope-to-a-disabled-list-bigger-than-the-merge) grows past it.
   `null` on a build failure / before the first build.
   Per-config.
-- **On receipt (main):** the **persistent** `handleSelfReady` (not a per-call listener) **always** applies `axis`/`version` via `setShippedAllSourcesAxis` and `sourceCounts`/`sourceTotals`/`mergedCount`/`mergedWidthBound`/`version` via `setShippedConfigCounts` — these are the only source for those displays.
+- **On receipt (main):** the **persistent** `handleSelfReady` (not a per-call listener) **always** adopts `axis` and `counts` (`adoptConfigSummary`, shared with `editAck` and `fetchApplied`) — these are the only source for those displays.
   Each set bumps the `configSummary$` signal so the async-arriving counts repaint their consumers (the merged-count/X-of-Y/badge-axis displays subscribe to it; bumping `cacheVersion$` there would loop the re-sync).
   Then `applySelfReadyFreshness` uses `built` (+ the echoed `scope`) to drain or settle the deferred run, and the matching `_configWaiters` resolver settles the `syncConfig` promise.
   Durable consumption is load-bearing: a build slower than any timeout still establishes freshness whenever it lands, so a slow boot self-heals instead of orphaning the handshake.
 
 #### `corpusDump` (test-only)
-`{ type: 'corpusDump', scope, entries, error? }` — reply to `dumpCorpus`.
+`{ type: 'corpusDump', requestId, entries, counts?, error? }` — reply to `dumpCorpus`.
 `entries` is an array of tuples `[norm, display, score, rawScore, comment, sourceId]` (the **oracle contract**).
 `rawScore` is `undefined` for a row no rescore rule changed.
 On a build error, `entries` is `[]` and `error` carries the message.
 
 #### `entry` (test-only)
 `{ type: 'entry', requestId, entry }` — reply to `queryEntry`.
-`requestId` echoes for matching.
 `entry` is the tuple `[norm, display, score, rawScore, comment, sourceId]` (same shape as a `corpusDump` row) or `null`.
 
 ---
@@ -1427,6 +1288,28 @@ The main client therefore **must settle that `runId`'s pending promise itself** 
 
 The worker yields **coarsely** (~30 ms) — it has no UI to keep at 60 fps, so it yields only often enough to honor cancellation, which also keeps yield overhead low.
 
+### Saved artifacts
+
+Three prepare artifacts take seconds to build and little space to store: the spacing table ([`segmenter.md`](segmenter.md) § *The spacing table*), Spoonerisms' pair index and Stress shift's index.
+A `cache.put` that passes a `record` saves the artifact to IDB under `artifact_<key>`, and once saved it stays in memory only while the stack reads it.
+
+- **Write.**
+  Idle, one artifact per tick, from the merged scope only; `record()` packs the live artifact at that moment, so an edit since the build is in it.
+  A corpus rebuild drops the queued saves, which would otherwise keep the old corpus in memory.
+- **Freshness.**
+  The record carries a build id, a hash of the code that builds that artifact (`scripts/build.js`, as for the column cache), and a stamp, a hash of the data it was built from.
+  The indexes are used only when the stamp matches the entries and dictionaries in hand.
+  The spacing table is also used when it doesn't: the record lists the vocab it was built for, and `unpackSpacingTable` tells the table which norms came or went since, as an edit does.
+- **Read.**
+  The indexes load in their tool's prepare (`savedIndex`).
+  The spacing table loads at the top of `runOne`, before the finished-cache probe, whenever the stack needs the unigram corpus: a served result never prepares, and re-reads its rows' words through whatever table is in memory.
+- **Release.**
+  A second after the last run, the pool lets go of each saved artifact the latest stack doesn't read.
+- **Stamp record.**
+  `artifact_stamp_<key>` repeats the stamp on its own, so the warm-up can tell that the saved table is current without reading it.
+
+Unbundled `site/` has no build ids and saves nothing.
+
 ### Idle warm-up
 
 An idle worker builds the active scope's spacing table ([`segmenter.md`](segmenter.md) § *The spacing table*), so the first whole-word Search, Rhymes, or Initialisms run finds it complete.
@@ -1437,6 +1320,7 @@ An idle worker builds the active scope's spacing table ([`segmenter.md`](segment
 - **Gate.**
   It runs only when the unigram corpus is already in IDB, so a visitor who never used a word-reading tool never downloads it.
   It runs at most once per corpus object and `ownedConfigVersion`, so a table the pool evicted waits for a run instead of churning against eviction.
+  In the merged scope it stops at a current saved copy (§ *Saved artifacts*), before loading the unigram corpus; an outdated copy is loaded, finished and saved again.
 - **Abort.**
   `runDetachedBuild` drives `buildSpacingTable` through the executor's yielder and `ctx`, with no stack and no progress, under a signal that trips on a `run` or `repatch` (`running`/`pending`), a scope change, a rebuild, or an edit (`ownedConfigVersion`).
   It is not a run and sets no `running`, so fetches and edits apply inline under it (invariant 4 below): the abort at its next yield stops it reading the mutated corpus, and `put`'s `genAtStart` guard refuses the table it was holding.
@@ -1485,15 +1369,18 @@ An idle worker rolls 🎲 entries ahead of the click ([`design.md`](design.md) �
     The client wires `error` and `messageerror` listeners on the `Worker` at spawn, both → `onWorkerCrash`.
     (Both are catch-alls for a dead worker; neither carries a usable recovery payload.)
   - **Teardown.**
-    `onWorkerCrash` removes the dead worker's listeners, `terminate()`s it, nulls `worker`, **clears `ownedFreshScope`** (so in-flight/incoming runs defer until the respawn's `selfReady`), and increments `crashCount`.
+    `onWorkerCrash` removes the dead worker's listeners, `terminate()`s it, nulls `worker`, **clears `ownedFreshScope`** (so in-flight/incoming runs defer until the respawn's `selfReady`), and increments `crashCount`, which starts over when the last crash was more than `CRASH_WINDOW_MS` ago.
   - **Below `MAX_CRASHES` (respawn path).**
     Capture and clear both `pendingRun` and `deferredRun`, call `syncWorkerConfig(state.sources)` — which respawns the worker (`getWorker()`) and posts `syncConfig` so the fresh worker **rebuilds its owned corpus from IDB** — then re-dispatch the in-flight run **and** re-register the deferred run through the normal `runOnWorker(stack, sort)` path, chaining `.then(resolve)` onto each **original** awaiter.
     Re-dispatching through `runOnWorker` (not a bespoke post) is load-bearing: it keeps supersession intact (a newer run advances `runCounter` and settles this rescue `{aborted:true}`) and re-defers each run via the freshness mirror, so they drain on the respawn's `selfReady`.
+    Every edit not yet reported stored (`unsavedEdits`) is posted again too.
   - **At `MAX_CRASHES` (graceful latch).**
     There's no corpus to rescue onto, so latch `workerUnavailable = true` and resolve both the in-flight `pendingRun` and the `deferredRun` with the **errored shape** `{aborted:false, errored:true, rows:[], atomCount}`.
     `runOnWorker` short-circuits every subsequent run to that errored result on its first lines (also settling any prior deferral), so latched runs **settle gracefully and never hang**.
     The errored/empty result flows through the normal render path to an empty scroller.
-  - **`MAX_CRASHES = 2`** — a hard ceiling on a crash → respawn → recrash loop.
+    Main saves any edits still unstored itself, a notice offers Reload, and a new edit is refused with a toast.
+  - **`MAX_CRASHES = 2` within `CRASH_WINDOW_MS` (5 minutes)** — a hard ceiling on a crash → respawn → recrash loop.
+    Crashes further apart, as in a tab left open for days, don't add up.
   - **State.**
     `pipelineWorkerState()` returns `{ workerUnavailable, crashCount }`.
   - **Test hooks.**
@@ -1510,10 +1397,9 @@ An idle worker rolls 🎲 entries ahead of the click ([`design.md`](design.md) �
    Never re-derive that selection at a call site.
 2. **Each entry's `_i` stays paired with `ownedCorpus`.**
    It is stamped once per corpus rebuild (never per run) and restamped wholesale on every splice; a desync silently indexes one corpus into another and corrupts every rendered row.
-   The flat result's indices name `ownedCorpus.entries` (or its frozen `pinnedCorpus` snapshot when pinned — refresh-on-consent, `corpusFor`), so a `fetchRows` is served only against a still-fresh, scope-matched corpus (`fetchResultFresh`).
-   The grouped result's retained `lastGroupedResult` holds chains that reference *that* run's corpus by entry identity, so its windowed fetches carry the same freshness discipline: `groupedResultFresh` (`lastGroupedResult.runId === runId` **and** `ownedCorpusFresh` **and** `ownedScope === lastGroupedResult.scope`) gates `fetchGroups`/`fetchGroupChains`/`fetchAllGroups`, dropping any fetch whose corpus changed since the run.
-   The transform result's retained `lastTransformResult` holds chains that likewise reference *that* run's corpus, gated by `transformResultFresh` for `fetchTransformRows`/`fetchAllTransformRows`.
-   `lastFlatResult`, `lastGroupedResult`, and `lastTransformResult` are mutually exclusive — every result branch sets one and nulls the other two — so a fetch addressed to the wrong tier is dropped by the runId mismatch.
+   The flat result's indices name `ownedCorpus.entries` (or its frozen `pinnedCorpus` snapshot when pinned — refresh-on-consent, `corpusFor`), so a `fetchRows` is served only against a still-fresh, scope-matched corpus (`retainedResult`).
+   The grouped and transform results hold chains that reference *that* run's corpus by entry identity, so the same guard covers every fetch, `find` and `locate`.
+   `lastFlatResult`, `lastGroupedResult`, and `lastTransformResult` are mutually exclusive — every result branch sets one and nulls the other two.
 3. **Worker = the corpus; main = presentation.**
    The worker is the only place a merged/scoped corpus exists, and its corpus is **rich** — it carries `comment` and source identity because it feeds rendering directly through the rich rows/atoms it ships.
    `engine/` stays DOM-free (enforced by `tests/unit/engine-dom-free.test.js`): the worker reasons about norms/displays/scores/comments and resolves `sourceId` to a `dbKey`, but never renders or touches the DOM.
@@ -1521,7 +1407,7 @@ An idle worker rolls 🎲 entries ahead of the click ([`design.md`](design.md) �
 4. **No structural corpus mutation while a run is live.**
    A run captures `ownedCorpus` by reference and its streaming emitter resolves position-encoded `_i` against the **live** corpus, so a splice/reindex (or `setOwnedCorpus` reassignment) mid-run silently shifts every already-produced row's identity — no crash, just plausibly-wrong rows.
    A mutation that does **not** also supersede the run must therefore defer until the run loop is between runs / idle (`applyFetched` → `deferredCorpusOps`).
-   Mutations that *do* supersede — a structural `editEntry`/`deleteEntry` restarts the run, so its splice only tears an already-doomed run — are safe to apply inline; a key-stable edit (`replaced: false`) is safe too because it shifts no `_i`.
+   Mutations that *do* supersede — a structural `editEntry` restarts the run, so its splice only tears an already-doomed run — are safe to apply inline; a key-stable edit (`replaced: false`) is safe too because it shifts no `_i`.
    The idle warm-up is not a run, so mutations apply inline under it; it aborts on the change instead (§ *Idle warm-up*).
 
 ---

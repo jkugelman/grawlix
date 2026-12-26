@@ -1,6 +1,6 @@
 // Optional letters — a no-param transform emitting synthetic marked entries.
 // Scoring and the per-position rules are unit-tested (tests/unit/tools/
-// optional-letters.test.js); this tier covers that a run reaches the table. See docs/tools.md.
+// optional_letters.test.js); this tier covers that a run reaches the table. See docs/tools.md.
 
 import { test } from '@playwright/test';
 import { stubPublisherFetches, gotoApp, addTool, expectVisible } from './helpers.js';

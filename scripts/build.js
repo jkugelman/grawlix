@@ -1,19 +1,11 @@
 import { readdir, readFile, writeFile, mkdir, copyFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, join, extname, relative } from 'node:path';
-import { minify } from 'html-minifier-terser';
 import * as esbuild from 'esbuild';
 import { labNames, labShellHTML } from './lab.js';
 
 const SRC = 'site';
 const OUT = 'dist';
-
-const MINIFY_OPTS = {
-  collapseWhitespace: true,
-  removeComments: true,
-  minifyCSS: true,
-  minifyJS: true,
-};
 
 // Each outfile must keep its source's relative path so index.html's <script src>
 // resolves in both dev (site/) and prod (dist/) without rewriting the HTML.
@@ -44,18 +36,32 @@ const kb = n => `${(n / 1024).toFixed(1)} KB`;
 
 await rm(OUT, { recursive: true, force: true });
 
-// The worker's column cache keys on this, so only a change to the parse code
-// (sources.js and what it imports) throws users' cached columns away; hashing the
-// whole site would miss on every deploy.
-async function parseBuildId() {
-  const { metafile } = await esbuild.build({
-    entryPoints: ['site/src/engine/sources.js'], bundle: true, format: 'esm', write: false, metafile: true,
-  });
+// What the worker saves to IndexedDB keys on the code that computes it, a module and
+// all it imports, so only a change to that code throws users' saved copies away;
+// hashing the whole site would miss on every deploy.
+async function buildId(...modules) {
+  const paths = new Set();
+  for (const module of modules) {
+    const { metafile } = await esbuild.build({
+      entryPoints: [`site/src/engine/${module}.js`], bundle: true, format: 'esm', write: false, metafile: true,
+    });
+    for (const path of Object.keys(metafile.inputs)) paths.add(path);
+  }
   const hash = createHash('sha256');
-  for (const path of Object.keys(metafile.inputs).sort()) hash.update(path).update(await readFile(path));
+  for (const path of [...paths].sort()) hash.update(path).update(await readFile(path));
   return hash.digest('hex').slice(0, 16);
 }
-const define = { __GRAWLIX_PARSE_BUILD_ID__: JSON.stringify(await parseBuildId()) };
+
+// The worker hands these to the modules below at boot, so nothing imports them.
+const INJECTED_DATA = ['common-words-data', 'spellings-data', 'space-out-bigrams-data'];
+const define = {
+  __GRAWLIX_PARSE_BUILD_ID__: JSON.stringify(await buildId('sources')),
+  __GRAWLIX_ARTIFACT_BUILD_IDS__: JSON.stringify({
+    'space-out/readings': await buildId('space-out', ...INJECTED_DATA),
+    'spoonerisms/index': await buildId('tools/spoonerisms', ...INJECTED_DATA),
+    'stress-shift/index': await buildId('tools/stress_shift', ...INJECTED_DATA),
+  }),
+};
 
 for (const { entry, outfile } of JS_ENTRIES) {
   await esbuild.build({
@@ -94,16 +100,8 @@ async function walk(dir) {
     if (rel.startsWith('lab/') && (extname(entry.name) === '.js' || entry.name === 'index.html')) continue;
     const to = join(OUT, rel);
     await mkdir(join(to, '..'), { recursive: true });
-    if (extname(entry.name) === '.html') {
-      const src = await readFile(from, 'utf8');
-      const out = await minify(src, MINIFY_OPTS);
-      await writeFile(to, out);
-      const pct = ((1 - out.length / src.length) * 100).toFixed(1);
-      console.log(`minified ${rel}: ${kb(src.length)} → ${kb(out.length)} (−${pct}%)`);
-    } else {
-      await copyFile(from, to);
-      console.log(`copied   ${rel}`);
-    }
+    await copyFile(from, to);
+    console.log(`copied   ${rel}`);
   }
 }
 
@@ -111,7 +109,6 @@ await walk(SRC);
 
 const indexHTML = await readFile(join(SRC, 'index.html'), 'utf8');
 for (const name of LABS) {
-  const out = await minify(labShellHTML(indexHTML, name), MINIFY_OPTS);
-  await writeFile(join(OUT, 'lab', name, 'index.html'), out);
+  await writeFile(join(OUT, 'lab', name, 'index.html'), labShellHTML(indexHTML, name));
   console.log(`built    lab/${name}/index.html`);
 }

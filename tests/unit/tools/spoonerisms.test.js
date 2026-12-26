@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setCmuDict } from '../../../site/src/engine/phonetics.js';
+import { setCmuDict } from '../../../site/src/engine/cmu-dict.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
-import { readEntry, prepReading } from '../../../site/src/engine/twins-sound.js';
-import { tableSplits } from '../../../site/src/engine/phone-reading.js';
+import { prepReading, readEntry, tableSplits } from '../../../site/src/engine/phone-reading.js';
 import { tradesOf, makeTrades, sameSounds, sharedSuffix, spoonKey } from '../../../site/src/engine/spoonerisms.js';
 import { groups } from './harness.js';
 

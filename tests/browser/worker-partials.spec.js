@@ -94,7 +94,7 @@ test('partials stream a climbing total and a sorted top window', async ({ page }
 
   // The last snapshot's sorted top window matches the final result's top — proof
   // the stream painted a correctly-sorted prefix, not arrival order.
-  const topNorms = last.firstRows.map(r => r.norm);
+  const topNorms = last.rows.map(r => r.norm);
   expect(topNorms.length).toBeGreaterThan(0);
   expect(topNorms).toEqual(finalRows.slice(0, topNorms.length).map(r => r.norm));
 
@@ -181,20 +181,22 @@ test('a new run does not inherit rows from the run it supersedes', async ({ page
   // The streamed snapshot is the authoritative one, so assert there too: a terminal
   // rebuild would mask duplicates that the user actually saw on screen.
   const last = second.partials[second.partials.length - 1];
-  const shown = last.firstRows.map(r => r.norm);
+  const shown = last.rows.map(r => r.norm);
   expect([...new Set(shown)]).toEqual(shown);
 });
+
+const shownHead = ({ atoms: [a] }) => a.s?.display ?? a.display ?? a.norm;
 
 async function runTransform(page, tool, { stream, params = { pattern: '?' } } = {}) {
   return page.evaluate(async ({ tool, stream, params, STREAM_MS, SHIPPED_MS }) => {
     const T = window.__grawlixTest;
     if (stream) T.setWorkerYieldIntervalForTest(STREAM_MS);
-    const capture = T.captureWorkerChainPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     await T.setStack([{ tool, params }]);
     await T.pipelineIdle();
     const partials = capture.stop();
     if (stream) T.setWorkerYieldIntervalForTest(SHIPPED_MS);
-    const reply = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+    const reply = await T.fetchWorkerAllRows(T.lastCompletedRunId());
     const heads = rows => rows.map(c => c.atoms[0].wlEntry.display ?? c.atoms[0].wlEntry.norm);
     return { partials, settled: reply ? heads(reply.rows) : [] };
   }, { tool, stream, params, STREAM_MS, SHIPPED_MS });
@@ -213,7 +215,7 @@ test('a transform family whose anchor drops mid-stream is re-placed', async ({ p
   await seedCorpus(page, LATE_ANCHOR);
 
   const { partials, settled } = await runTransform(page, 'late_twin', { stream: true, params: {} });
-  const heads = p => p.entries.map(atoms => atoms[0]);
+  const heads = p => p.rows.map(shownHead);
 
   // Without a snapshot holding `apples` before `apple`, no drop fired and the rest passes vacuously.
   expect(partials.some(p => heads(p).includes('apples') && !heads(p).includes('apple'))).toBe(true);
@@ -246,5 +248,5 @@ test('a new transform run does not inherit the anchors of the run it supersedes'
 
   expect(streamed.partials.length).toBeGreaterThan(0);
   const last = streamed.partials[streamed.partials.length - 1];
-  expect(lower(last.entries.map(atoms => atoms[0]))).toEqual(lower(baseline.settled));
+  expect(lower(last.rows.map(shownHead))).toEqual(lower(baseline.settled));
 });

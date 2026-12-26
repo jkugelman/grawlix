@@ -4,7 +4,7 @@
 // and Open English WordNet (https://en-word.net/), CC BY 4.0. Attribution rides
 // in the generated file's header and THIRD-PARTY-NOTICES.
 import { writeFile } from 'node:fs/promises';
-import { candidates } from '../site/src/engine/morphology.js';
+import { stemsOf } from '../site/src/engine/morphology.js';
 import { fetchWordFrequencies } from './wordfreq.js';
 import { fetchWordNetLemmas } from './wordnet.js';
 
@@ -27,7 +27,7 @@ const common = new Set(words);
 const lemmas = await fetchWordNetLemmas();
 const bases = new Set();
 for (const w of words) {
-  for (const cand of candidates(w)) if (!common.has(cand) && lemmas.has(cand)) bases.add(cand);
+  for (const cand of stemsOf(w)) if (!common.has(cand) && lemmas.has(cand)) bases.add(cand);
 }
 const lemmaBases = [...bases].sort();
 

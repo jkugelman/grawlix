@@ -58,8 +58,8 @@ Design (each doc holds both the user-visible behavior of its area and the whys b
 - [`docs/segmenter.md`](docs/segmenter.md) — **single source of truth for the segmenter**, which guesses where the spaces go in run-together entries: Norvig's algorithm, the wordfreq corpus, every scoring refinement with its measured tradeoff, and the spacing table that Rhymes, Phone search, Initialisms, Optional letters, and the word-relative match modes share.
   Opens with a human-readable overview worth linking to outsiders.
   Read before tuning segmentation.
-- [`docs/phonetics.md`](docs/phonetics.md) — the sound-based tools (Rhymes, Phone search, Stress shift, Spoonerisms) and their shared CMU pronunciation core: how words are read, Phone search's ARPABET sound dialect and the translation of typed words into it, matching and replace, and the letter–sound alignment behind highlights.
-  Read before touching `engine/phonetics.js`, `phone-*.js`, or any phonetic tool.
+- [`docs/phonetics.md`](docs/phonetics.md) — the sound-based tools and their shared CMU pronunciation core: how words are read, Phone search's ARPABET sound dialect and the translation of typed words into it, matching and replace, and the letter–sound alignment behind highlights.
+  Read before touching `engine/phones.js`, `cmu-dict.js`, `phonetics.js`, `phone-*.js`, `rhyme-keys.js`, or any phonetic tool.
 - [`docs/cmu-supplement.md`](docs/cmu-supplement.md) — Grawlix's own pronunciation dictionary layered over CMU: what's in it, the tokens judged to need no entry, and the LLM passes and scripts (`scripts/cmu-supplement/`) for adding to it.
   Read before editing `site/data/cmu-supplement.dict`.
 - [`docs/entry-panel.md`](docs/entry-panel.md) — the entry panel: opening and closing, the cross-wordlist provenance view, raw editing and the create-vs-rename planner, the Score combobox, the canonical-form rename hint, tiered loading, Related entries, and the Prev/Next walk.
@@ -73,8 +73,8 @@ Plans (forward-looking, not yet shipped).
   The tool catalog itself lives in `docs/tools.md`.
 - [`docs/planned/editing.md`](docs/planned/editing.md) — entries-table editing, **forward-looking remainder only** (Phase 1 and the panel walk shipped → `design.md` § *Keyboard navigation & multi-select*).
   What's left: the parked extensions (multi-atom transform/group tiers, multi-entry panel editor, family-as-selection, type-ahead — all *additive* to the shipped atom-keyed selection) and the undesigned **bulk-editing stretch goal** with the motivating real-world cases captured verbatim (spacing out unspaced families, adding punctuation, conjugation-matched comments, name-variant comments).
-- [`docs/planned/phonetics.md`](docs/planned/phonetics.md) — planned sound-based tools: the CMU-vs-eSpeak NG engine question (eSpeak evaluated, not adopted), its runtime and GPLv3 licensing costs, spoonerisms, a slant-rhyme tier, homophone groups.
-  What shipped (Rhymes, Phone search, the CMU core) is in `design.md`.
+- [`docs/planned/phonetics.md`](docs/planned/phonetics.md) — planned sound-based tools: the CMU-vs-eSpeak NG engine question (eSpeak evaluated, not adopted), its runtime and GPLv3 licensing costs, spoonerisms of typed text, a slant-rhyme tier, homophone groups.
+  What shipped is in `phonetics.md`.
 - [`docs/planned/settings-backup.md`](docs/planned/settings-backup.md) — deferred manual export/import of settings to a file (for users who version-control their config), the successor to the dropped `grawlix.json` mirror.
 - [`docs/planned/clue-lookup.md`](docs/planned/clue-lookup.md) — a Past clues section in the entry panel, fed by the xd crossword corpus: per-answer JSON files built nightly from gxd, served from Cloudflare R2 behind a rate-limited Worker on the free tier.
   Grawlix's first server-side component.
@@ -103,7 +103,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 - `data/` — `state` and everything derived from it: storage, migrations, rescoring, merge, derived stats/histogram wrappers, disk-sync, persist, publishers.
 - `model/` — thin band: tier-label logic + state-coupled score-display.
 - `ui/` — components, dialogs, scrollers, rendering.
-- `app/` — router + action dispatcher.
+- `app/` — router, startup, event wiring, action dispatcher and the actions.
 
 `main.js` is the thin entry that calls `boot()` from `boot.js`; `test-api.js` is the only every-layer importer (imported last).
 `site/index.html` is just the shell (FOUC script + `<link>`s + `<script type="module" src="src/main.js">`); CSS lives in `site/css/`.
@@ -111,7 +111,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 **Importing a module only *defines*** — no DOM, no `effect()`, no `window` touch, no cross-layer reach at import time.
 All side effects run from one ordered `boot()` in `boot.js`, whose mount/inject order is a load-bearing contract.
 Cross-layer calls that would point upward (ui→app, or into a not-yet-available dep) are inverted via `configureX({...})` injection seams wired at boot; disk-sync repaints route through a `syncStatus$` signal rather than calling ui directly.
-Intra-`ui` circular imports are permitted (the strict rule is cross-layer acyclicity).
+Circular imports within `ui/` and within `engine/worker/` are permitted (the strict rule is cross-layer acyclicity).
 The whys for all of this live in [`docs/design.md`](docs/design.md) § *Code structure*.
 
 **Dev serves the raw module graph; deploy bundles it.**
@@ -191,9 +191,14 @@ Labeling is optional too — merged scores with no tier label still display, jus
 
 - **localStorage** (prefix `grawlix_`): wordlist metadata and settings.
   `persistMeta()` saves all wordlist metadata.
-- **IndexedDB**: raw wordlist text per wordlist (keyed `data_<dbKey>`) plus per-list disk-sync targets (keyed `sync_main_<dbKey | __merged__>`: a `FileSystemFileHandle`; `sync_worker_<editsKey>`: My Edits' baseline), plus the worker's derived per-source column cache (`cols_<dbKey>`; see [`worker-protocol.md`](docs/worker-protocol.md) § *Column cache*).
+- **IndexedDB**: raw wordlist text per wordlist (keyed `data_<dbKey>`) plus per-list disk-sync targets (keyed `sync_main_<dbKey | __merged__>`: a `FileSystemFileHandle`; `sync_worker_<editsKey>`: My Edits' baseline), plus the worker's derived per-source column cache (`cols_<dbKey>`; see [`worker-protocol.md`](docs/worker-protocol.md) § *Column cache*) and its slow-to-build tables (`artifact_<key>`; [`worker-protocol.md`](docs/worker-protocol.md) § *Saved artifacts*).
   Wordlists can be hundreds of thousands of entries, too large for localStorage.
-  `Storage.writeWordlist(wordlist, text)` saves one wordlist's text.
+  Main and the worker both go through `core/idb.js`, whose calls reject on failure: never turn a failed read into "no data", or the next save wipes the list.
+  `storeWordlistText(wordlist, text)` (`app/fetch-import.js`) saves one wordlist's text, before anything in memory changes.
+
+**Several tabs can be open at once.**
+The worker merges each My Edits save into what is stored, and `app/tab-sync.js` adopts the settings other tabs save.
+See [`worker-protocol.md`](docs/worker-protocol.md) § *The My Edits store*.
 
 **Disk sync is a per-list layer on IDB, not a backend.**
 IDB is always canonical; `Storage` is the sole storage object — one venue, no backend abstraction to dispatch through.
@@ -236,7 +241,7 @@ It wins the merge whenever it's eligible, under every merge mode (`pickWinner`, 
 A global merge mode, set in Manage wordlists, picks the winner: **First wins** (the default, the highest-priority enabled source that contributes), **Highest score wins** (the highest rescored score, ties to the higher-priority list), or **Lowest score wins**; My Edits wins in every mode.
 Displayed as `All Wordlists` (the value of `MERGED_NAME`) at the top of the scope selector dropdown (`WordlistSelector`).
 The worker builds the merge (`buildCorpus`/`resolveCorpus`, `engine/corpus.js`), resolving the winner per `(norm, display)` with `pickWinner` while bucketing all enabled sources' rescored entries; main holds no merged corpus, only the already-resolved rows the worker ships, so the entries scroller has no raw-vs-effective distinction of its own.
-My Edits edits apply optimistically via `applyEditsChange` (write-set into `rawEntries` + cache invalidation) and drive an `editEntry`/`deleteEntry` worker command that splices the worker's owned corpus in O(affected norms); the merged view then refreshes by re-running the pipeline (`refreshMergedScroller`), not by patching a cached main-side merge.
+My Edits edits apply optimistically via `applyEditsChange` (write-set into `rawEntries` + cache invalidation) and drive an `editEntry` worker command that splices the worker's owned corpus in O(affected norms); the merged view then refreshes by re-running the pipeline (`refreshMergedScroller`), not by patching a cached main-side merge.
 
 **One spelling per norm** — a norm can carry several spellings (`eta`/`ETA`, `theirs`/`the IRS`), each with its own score and comment.
 `norms` (a `Set` on the corpus) answers existence only; anywhere one spelling must stand for all of them, call `bestRowForNorm(merged, norm)` — highest score, then the shorter spelling, then code-unit order.
@@ -279,6 +284,9 @@ See [`docs/style.md`](docs/style.md).
   Before adding a component or a CSS class, grep `site/src/ui/` and `site/css/` for the name you're about to give it — not for what it will look like — and read the whole module you're extending, not just the function.
   A related-but-different hit is not a negative result; keep looking.
   The shared vocabulary is catalogued in [`docs/components.md`](docs/components.md).
+- **Budget memory before you cache.**
+  Mobile browsers kill tabs that use too much.
+  Before keeping anything that grows with the wordlist (a module-level `Map`, a property on every entry, a tool's `prepare` result), read [`docs/design.md`](docs/design.md#adding-a-cache) § *Adding a cache*: pack it, count it against the shared budget or give it a small limit, and measure what it holds.
 - **No inline styles.**
   Prefer adding CSS to `site/css/` over `style="..."` attributes on elements.
 - **Dark mode and light mode have equal weight.**

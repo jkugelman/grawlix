@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setCmuDict } from '../../../site/src/engine/phonetics.js';
+import { setCmuDict } from '../../../site/src/engine/cmu-dict.js';
 import { setUnigramCorpus, invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { rowAtoms } from '../../../site/src/engine/executor.js';
 import { makeToolRow } from '../../../site/src/engine/tools.js';
@@ -146,13 +146,6 @@ test('a supplement entry is read as listed, with no inflection or letter-by-lett
   assert.deepEqual(await hits([{ entry: 'GIF' }], 'if'), { GIF: ['IF'] });
 });
 
-test('an initialism\'s letter reading in the supplement drops its abbreviation expansion', async () => {
-  seed();
-  setCmuDict(CMU, { CHR: ['K R AA1 N IH0 K AH0 L Z', 'S IY1 EY1 CH AA1 R'], CRON: ['K R AA1 N'] });
-  assert.deepEqual(await hits([{ entry: 'CHR' }], 'R'), { CHR: ['R'] });
-  assert.deepEqual(await hits([{ entry: 'CHR' }], 'cron'), {});
-});
-
 test('a secondary "ah" in the query meets any "ah" or "uh"; an unstressed one and a secondary I don’t', async () => {
   seed();
   assert.deepEqual(await hits(['massachusetts', 'statuette', 'ritual'], 'achoo'),
@@ -188,12 +181,10 @@ test('searches every pronunciation of the input', async () => {
 
 // CMU's weak ARE is ER, which would find BUTCHER; its CO. expands to "company",
 // which would hear KNEE at the end of AND CO.
-test('skips weak forms and pronunciations the spelling doesn’t spell', async () => {
+test('skips weak forms', async () => {
   seed();
   sameVisible(await visible(['butcher', 'arbiter'], [{ tool: 'phone_search', params: { entry: 'are' } }]),
     ['arbiter']);
-  sameVisible(await visible([{ entry: 'and co' }, 'honey'], [{ tool: 'phone_search', params: { entry: 'knee' } }]),
-    ['honey']);
 });
 
 test('finds nothing when the input has no pronunciation', async () => {
@@ -207,9 +198,9 @@ test('reads an unspaced entry through its spaced-out words', async () => {
     { bobknight: ['knight'], knight: ['knight'] });
 });
 
-test('a lone letter from a split is not read as its letter name', async () => {
+test('a split reads one lone letter as its name, but not two', async () => {
   seed({ tee: -3, r: -6 });
-  sameVisible(await visible(['teertee', 'tee', 'r'], [{ tool: 'phone_search', params: { entry: 'are' } }]), ['r']);
+  sameVisible(await visible(['teertee', 'teerrtee', 'tee', 'r'], [{ tool: 'phone_search', params: { entry: 'are' } }]), ['teertee', 'r']);
 });
 
 const FIGURE_CMU = {
@@ -283,6 +274,13 @@ test('a blank replacement deletes the sounds and finds entries that sound like w
     [['arbiter', 'bitter'], ['arty', 'tee']]);
   const { rows } = await run(['arbiter', 'bitter'], replace('are', ''));
   assert.deepEqual(rows[0].atoms.map(highlightTexts), [['ar'], []]);
+});
+
+test('a deletion that leaves an R after AY meets it written either way', async () => {
+  invalidateUnigramCorpus();
+  setCmuDict({ TIRE: ['T AY1 ER0'], IRE: ['AY1 R'], SPIRE: ['S P AY1 R'], PYRE: ['P AY1 ER0'] });
+  sameVisible(await visible(['tire', 'ire', 'spire', 'pyre'], replace('T', '')), [['tire', 'ire']]);
+  sameVisible(await visible(['tire', 'ire', 'spire', 'pyre'], replace('S', '')), [['spire', 'pyre']]);
 });
 
 test('a filled replacement swaps in its sounds, marked on the output', async () => {

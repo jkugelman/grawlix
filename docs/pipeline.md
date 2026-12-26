@@ -380,7 +380,7 @@ The dim lands on `#vs-host` rather than the panel itself so the spinner overlay 
 An **execution error** — a thrown `def.prepare` / `def.run` / group key — is caught at the per-stage boundary in `executePipeline` and wrapped in a `ToolStageError` carrying the offending stack row.
 The worker posts it as an `error` message naming that row's index; the client writes the message to main's copy of the row as `_error` and resolves the run `{ errored: true, rows: [] }`, so the caller clears the stale results rather than continuing to show them.
 `ToolStack.refreshRowMarks()` shows `_error` on the row's `⚠` icon — always rendered, hidden by default, anchored at the input's right edge (the input is pinned to its grid column so a caret-less tool doesn't strand the icon off to the right).
-On a hover device the message rides the button's `title`; on touch a click opens `ErrorPopover` (positioned on click, dismissed on outside-click or Escape).
+Clicking the icon opens the message in `ErrorPopover` (positioned on click, dismissed on outside-click or Escape); it is also the icon's tooltip and accessible name, and is announced once when it appears.
 `runOnWorker` clears every row's `_error` before it dispatches, so the icon clears on the next run.
 
 A **parse error** — an invalid query the tool can't run, like a stray `.` in Umiaq or an unterminated group in Regex — never reaches the icon.
@@ -409,7 +409,7 @@ The whole executor (`executePipeline` and every tool's `run`/`prepare`/`group`) 
 The worker is the *sole* owner of the wordlist data — it reads each source's text from IndexedDB, parses, rescores, and merges it, builds every scoped view, runs the pipeline, and computes the stats/histograms.
 Main holds **no** merged or scoped corpus: only `state` (the small per-wordlist config — metadata, rescore rules, scoring tiers, enabled/order), the DOM, and the per-config summaries the worker ships.
 It syncs the config the worker needs (`syncConfig`) and **requests the rows it needs to render**.
-Because there is exactly one owner, there's no two-copy synchronization problem — the silent-divergence danger a "both sides keep a full copy" model carries simply doesn't exist; a mutation is a *command* to the one owner (`editEntry`/`deleteEntry`/`applyFetched`), not a reconciliation between two authorities.
+Because there is exactly one owner, there's no two-copy synchronization problem — the silent-divergence danger a "both sides keep a full copy" model carries simply doesn't exist; a mutation is a *command* to the one owner (`editEntry`/`applyFetched`), not a reconciliation between two authorities.
 This avoids the three freezes a main-resident corpus causes: cold boot doesn't read/parse/merge every wordlist on main (the splash covers the worker doing it), a scope switch doesn't re-ship a corpus across the boundary (the worker rebuilds the scope from its resident sources synchronously), and a fetch/import doesn't freeze the tab rebuilding on main (the worker absorbs the change off-thread — splicing just the changed norms in place for a typical update, see [`worker-protocol.md`](worker-protocol.md) § *`applyFetched`*).
 It also empties main's heap of the bulk data, relieving the stale-tab GC jank — a *main-thread* problem, since GC pauses freeze the UI — at the cost of roughly **1×** peak corpus memory living in the worker, where GC doesn't jank the UI.
 (Total cross-thread footprint is about what a main-resident corpus costs; main's is what matters.)
@@ -422,20 +422,20 @@ After a worker crash the client respawns it, the fresh worker rebuilds its corpu
 The interface contract — data ownership, every message, the cancellation/supersession rules — lives in [`worker-protocol.md`](worker-protocol.md).
 
 **All three result tiers are windowed off the worker.**
-The flat scroller renders only its visible window of rows, fetched from the worker (`fetchRows`) into a bounded local cache seeded from an inline first window the result ships, with shimmer skeletons on the rare miss; export and the entry panel read the owned corpus the same way.
+The scroller renders only its visible window of rows, fetched from the worker (`fetchRows`) into a bounded local cache seeded from an inline first window the result ships, with shimmer skeletons on the rare miss; export and the entry panel read the owned corpus the same way.
 The grouped tier windows the same way, but at **two levels**, because a grouped result is a list of group rows and each group holds a list of chains — and either dimension can be the size that freezes main.
 Decoding *every* group up front is what would freeze it: a letter-bank-`*` result over a 300K-entry corpus is ~53k groups (most of them small — only a handful exceed a few dozen chains), so capping the chains *per group* does nothing — the structured-clone and decode of the whole group-row list is the cost.
-So the worker windows the group-ROW list (it ships the first window of group rows plus the total group count; main fetches more group rows on scroll, sizing the scroller from the count) *and*, within each group, the chains (each shipped group carries a `firstChains` window; the "+N more" popover fetches a group's later chains on demand).
+So the worker windows the group-ROW list (it ships the first window of group rows plus the total group count; main fetches more group rows on scroll, sizing the scroller from the count) *and*, within each group, the chains (each shipped group carries its first chains; the "+N more" popover fetches a group's later chains on demand).
 The worker owns, sorts, and filters the grouped corpus and retains the full sorted+filtered list to serve those fetches — for the common single-key group **index-packed** (a member kept as a corpus index, rebuilt into a display object only for the fetched window, so the ~53k-group result is tens of bytes per member rather than the eager atom object graph; the "+N more" reveal then defers a group's member *retention*, not just its shipping), see § *Streaming results* — and ships the result-level stats/histogram/width-hints computed over all groups, since main never holds the full list.
 Within-group chain order is the designed seed order (alphabetical-by-seed under Entry, seed-score-descending otherwise) on every render, filtered or not — the worker sorts groups and chains into final order before windowing.
-The **transform tier windows like the flat tier** (a one-level chain list): the worker sorts and filters the chains, retains the full list, and ships a `firstChains` window plus a `chainCount` and the result-level summaries, serving later windows via `fetchTransformRows`.
+The **transform tier windows like the flat tier** (a one-level chain list).
 Transform results are usually small — they self-filter hard (anagram/head-off emit only on merged-corpus hits) — but windowing doesn't depend on that: a less-selective transform can't freeze main, and all three tiers stay uniform (the worker sorts every tier; main sorts none).
 
 Because the worker owns the sort and the filter, a **sort-axis or score-range change is a view reprojection, not a re-run** — the worker re-derives the view over its retained join and re-windows, uniformly across all three tiers, rather than re-sorting a local array on main (main sorts none).
 See § *Streaming results*, "Sort and score-range are view refinements".
 
 **A re-fetch costs the diff, not the wordlist.**
-The worker applies a corpus mutation **in place**, splicing only the affected norms: a My Edits edit, add, or delete (`editEntry`/`deleteEntry`) re-merges its one or two norms, and a re-fetch or re-import (`applyFetched`) diffs the new text against the resident copy and splices the changed norms as one batch, so a publisher's periodic update leaves the current search, scroll, and on-screen rows undisturbed.
+The worker applies a corpus mutation **in place**, splicing only the affected norms: a My Edits edit, add, or delete (`editEntry`) re-merges its one or two norms, and a re-fetch or re-import (`applyFetched`) diffs the new text against the resident copy and splices the changed norms as one batch, so a publisher's periodic update leaves the current search, scroll, and on-screen rows undisturbed.
 The diff, the 256-add/delete cap past which it rebuilds the merge wholesale, and the refresh-on-consent fork are specified in [`worker-protocol.md`](worker-protocol.md) § *`applyFetched`*; how updates are detected and reported is [`wordlists.md`](wordlists.md) § *Fetching & updates*.
 
 ## Streaming results
@@ -458,8 +458,8 @@ When a filter follows the tuple search, the tuple producer is still the producer
 Because the tuple search is buffered-in, it scans the whole corpus before its first tuple — a visible gap of around a second — so the streaming state (empty table, live dots) is shown from **dispatch** rather than from that first batch; otherwise the prior result would sit on screen, dimmed but readable, looking current for the gap.
 A streamed-out filter has no such gap (its first survivors stream within a yield), so only the tuple tier triggers the eager clear.
 
-The producing stage emits batches at the executor's cooperative-yield boundaries (§ *Cooperative runtime*), and the worker posts each as a **versioned snapshot** ahead of the terminal `result`: `partial` for the flat tier, `partialGroups` for the tuple tier, `partialChains` for the transform tier.
-All three carry the **same shape** — a sorted window of rows plus cumulative stats/histogram summaries — so one streaming-render path on main serves every tier.
+The producing stage emits batches at the executor's cooperative-yield boundaries (§ *Cooperative runtime*), and the worker posts each as a **versioned snapshot** (`partial`) ahead of the terminal `result`.
+Every tier's snapshot has the **same shape** — a sorted window of rows plus cumulative stats/histogram summaries — so one streaming-render path on main serves them all.
 The snapshot is **sorted throughout** — each is the active sort applied to the results-so-far, so the table reshuffles toward the final order as better matches arrive rather than painting arrival order.
 This is what lets a mid-stream scroll always land on a coherently-ordered window (and is why the scroller drops a fetched window whose snapshot `version` the order has moved past — without it a mid-stream scroll could paint a torn, mixed-snapshot view).
 Arrival order would be the simpler model; it loses because a window fetched mid-stream would reshuffle out from under the user on the next snapshot.
@@ -525,9 +525,17 @@ Tiles self-populate through ordinary incremental building and mid-run for a cold
 
 The load-bearing decision is to store the **executor `state`** (pre-terminal: `{ groups, grouped, laneKind, capped }`), *not* the finished display join.
 A finished join is post-`unify`/`collapse`/`cacheGroupStats` — a different shape per tier — so seeding a suffix from it would demand reconstructing the executor state and *proving* that reconstruction byte-identical to a cold run, the plan's flagged risk.
-Storing the raw state instead makes the equivalence **structural**: the seed is literally the object a cold run produces at that boundary, so running the suffix and finishing reproduces the cold result by construction, with no adapter to get wrong (the seed is cloned before the suffix mutates it — copy-on-replace, since a downstream stage replaces `g.chains` rather than editing it in place).
+Storing the raw state instead makes the equivalence **structural**: the seed is the state a cold run produces at that boundary, packed and unpacked without interpreting it, so running the suffix and finishing reproduces the cold result by construction (the seed is cloned before the suffix mutates it — copy-on-replace, since a downstream stage replaces `g.chains` rather than editing it in place).
 Both caches are **`RoleCache`** views over one shared **`GdsCache`** pool (byte budget, GreedyDual-Size eviction, the corpus-object identity test and `replaced`-hook purge above): each role owns its recompute-time floor and per-entry ceiling, but they **share one budget and one eviction order** — a finished result can evict a prefix tile — rather than each hoarding a private allowance; the prefix cache prices `elapsed` as the **marginal** cost of a tile from the prior cut (greedy 1D tiling — cut once accumulated stage time clears the floor, coalescing a run of cheap stages, refusing a cheap trailing one), so a cheap follow-on stage mints no tile and GDS ages a redundant tail out before the prefix it would seed from.
 Seeding past a streaming producer runs **buffered** (the producer is already in the seed, so there is no per-batch emitter) — correct and fast, forgoing partials for the cheap refined suffix.
+
+**Cached rows are packed.**
+A marked row is up to a dozen small objects, 100 bytes and up to 800, so a tile of a few hundred thousand held several times the 64 MB budget.
+The caches store rows as `PackedRows` ([`engine/packed-rows.js`](../site/src/engine/packed-rows.js)): an atom is its entry's corpus index and the number of its style, one of a table of distinct highlight-and-glyph pairs, 8 bytes in all.
+Groups, markings, `matched`, `needs` and tool columns come back too, along with the object identity later stages rely on: a row two groups share is one object, and so is a `needs` list many rows share.
+A seed or a hit unpacks to fresh row objects, 20 to 60 ms for the largest tiles.
+Because an index means nothing once rows move, packing leans on the corpus-identity test and the `replaced` purge above.
+An entry in no wordlist can't be an index, so the object itself is kept, and a transform that coins most of its outputs packs less well.
 
 **Abandoning a slow streaming run and returning to it resumes where the eye left off.**
 The finished cache serves a run that *completed*; a third sibling — the **partial-run cache**, a third `RoleCache` view over the same shared `GdsCache` pool — serves one that didn't.
@@ -787,14 +795,14 @@ A user's group N colors by its number (`kindForGroup`), so a group that sat out 
 A match reports no offsets for what a backreference `\N` matched, so `trackBackrefs` wraps each backreference in a group of its own, renumbers the pattern's backreferences around the inserted groups, and colors each inserted group as group N: the repeated text lights up in its group's color.
 
 The Regex tool reuses the `search:N` channel on both sides rather than minting its own kinds.
-As a replace transform it builds the output itself (`runRegexReplace`, not `String.replace`, so it can record output offsets), and which side carries which color follows the same group/no-group split the filter side uses.
+As a replace transform it builds the output itself (`runReplace`, not `String.replace`, so it can record output offsets), and which side carries which color follows the same group/no-group split the filter side uses.
 **With capture groups**, it colors each capture group on the input atom and its `$N`/`$&` echoes on the output atom with the *same* color — rearranged letters visibly move between the two — and literal replacement text stays dark.
 **With no capture groups**, there is no cross-side flow to trace, so each side falls back to literal-run highlighting: the pattern's literal runs on the input atom, the replacement string's literal runs on the output atom, both cycling `search:N`.
 The input runs come from a separate run-wrapped highlight regex (`hlRe`) built alongside the functional one — the functional regex can't be run-wrapped because synthetic groups would renumber the user's `$N`.
 A pattern with backreferences gets an `hlRe` too, the `trackBackrefs` rewrite, for the same reason.
 A `$&`/`$N` echo on the output stays dark in this regime: with nothing to pair it to, the literal text is what carries meaning.
 
-Search-replace highlights differently from its filter mode: `runSearchReplace` does a literal whole-span substitution, so there are no literal runs to segment within a match.
+Search-replace highlights differently from its filter mode: its replace does a literal whole-span substitution, so there are no literal runs to segment within a match.
 It marks the whole matched span on the input atom and the whole replacement span on the output atom — one `search:N` color per match, paired across the two so the swap reads at a glance.
 
 The kind registry is open-ended — adding a new tool highlight kind is one (kind name, CSS rule) pair.
@@ -819,3 +827,4 @@ Both re-derivation paths — `compileFlatHighlighters` for the flat tier and `ma
 Initialisms needs one: its marks come from the spacing table.
 So both take a `renderCtx(scope)` carrying the vocab and a **read-only peek** at the artifact cache, uncounted so a repaint never skews the cache's hit telemetry.
 A filter whose `prepare` is async or reads `ctx` (Initialisms is both) declares a sync `replay(params, ctx)` that rebuilds the same prepared value, since the render path cannot await — without it the compiler would ship a Promise as `prepared` and every mark would silently vanish.
+A `replay` that needs an artifact too slow to rebuild there declares `held(prepared)`, and the worker keeps that artifact with the result ([`worker-protocol.md`](worker-protocol.md)).

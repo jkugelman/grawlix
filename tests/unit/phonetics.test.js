@@ -1,10 +1,16 @@
 import { test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
-import {
-  rhymingPart, parseCmuDict, rhymingPartsOf, lastWordKey, setCmuDict, hasPronunciation, syllabify,
-  soundsOf, stressedSoundsOf,
-} from '../../site/src/engine/phonetics.js';
-import { itemsOf, spacedReading } from '../../site/src/engine/phone-reading.js';
+import { cmuBase, parseCmuDict, setCmuDict } from '../../site/src/engine/cmu-dict.js';
+import { soundsOf, stressedSoundsOf } from '../../site/src/engine/phonetics.js';
+import * as keys from '../../site/src/engine/rhyme-keys.js';
+import { itemsOf, lastWordAloud, readAloud } from '../../site/src/engine/phone-reading.js';
+
+const { syllabify, rhymeSoundsOf } = keys;
+const rhymingPart = (pron, mode) => keys.rhymingPart(pron.split(' '), mode);
+const rhymingPartsOf = (text, mode, spacing = null) => keys.rhymingPartsOf(readAloud(text, spacing, rhymeSoundsOf), mode);
+const lastWordKey = text => keys.lastWordKey(readAloud(text, null, rhymeSoundsOf));
 
 test('rhymingPart returns from the last stressed vowel to the end, stress stripped and weak vowels reduced', () => {
   assert.equal(rhymingPart('K AE1 T'), 'AE T');
@@ -39,13 +45,15 @@ test('parseCmuDict parses entries + alternates, skips comments, strips (N)', () 
   assert.equal(map.get('WONKY'), 'W AA1 NG K IY0');
 });
 
-test('lastWordKey canonicalizes the last word — uppercase, letters-only', () => {
-  assert.equal(lastWordKey('Aunt Agatha'), 'AGATHA');
-  assert.equal(lastWordKey('agatha'), 'AGATHA');
-  assert.equal(lastWordKey('scaredy-cat'), 'CAT');
-  assert.equal(lastWordKey('rock \u2013 roll'), 'ROLL');
-  assert.equal(lastWordKey('either/or'), 'OR');
-  assert.equal(lastWordKey("rock 'n' roll"), 'ROLL');
+test('lastWordKey is the last word’s letters, initials run together', () => {
+  setCmuDict({ AGATHA: ['AE1 G AH0 TH AH0'], CAT: ['K AE1 T'], ROLL: ['R OW1 L'], OR: ['AO1 R'] });
+  assert.equal(lastWordKey('Aunt Agatha'), 'agatha');
+  assert.equal(lastWordKey('AGATHA'), 'agatha');
+  assert.equal(lastWordKey('scaredy-cat'), 'cat');
+  assert.equal(lastWordKey('rock \u2013 roll'), 'roll');
+  assert.equal(lastWordKey('either/or'), 'or');
+  assert.equal(lastWordKey("rock 'n' roll"), 'roll');
+  assert.equal(lastWordKey('Made in the U.S.A.'), 'usa');
 });
 
 test('rhymingPartsOf collects every pronunciation’s part and bridges the last word', () => {
@@ -57,11 +65,11 @@ test('rhymingPartsOf collects every pronunciation’s part and bridges the last 
 
 test('syllabify splits one word by Maximal Onset', () => {
   assert.deepEqual(
-    syllabify('M AE1 N D AH0 L IH2 N').map(s => [s.onset.join(' '), s.nucleus, s.coda.join(' ')]),
+    syllabify('M AE1 N D AH0 L IH2 N'.split(' ')).map(s => [s.onset.join(' '), s.nucleus, s.coda.join(' ')]),
     [['M', 'AE1', 'N'], ['D', 'AH0', ''], ['L', 'IH2', 'N']]);
   // D R is a legal onset, so Andrew is AN-drew and only the N closes the first syllable
-  assert.deepEqual(syllabify('AE1 N D R UW2').map(s => s.coda.join(' ')), ['N', '']);
-  assert.deepEqual(syllabify('SH SH'), []);
+  assert.deepEqual(syllabify('AE1 N D R UW2'.split(' ')).map(s => s.coda.join(' ')), ['N', '']);
+  assert.deepEqual(syllabify(['SH', 'SH']), []);
 });
 
 test('whole mode keys every syllable and never syllabifies across a word boundary', () => {
@@ -132,7 +140,6 @@ test('a supplement entry replaces CMU\'s whole list, and adds words CMU lacks', 
   assert.deepEqual(rhymingPartsOf('scarecrow', 'whole'), ['EH R | OW']);
   assert.deepEqual(rhymingPartsOf('zorp'), ['AO R P']);
   assert.deepEqual(rhymingPartsOf('scare'), ['EH R']);
-  assert.equal(hasPronunciation('zorp'), true);
 });
 
 test('the cot–caught fold stops before R', () => {
@@ -212,13 +219,6 @@ test('whole mode needs every word, where the last-word modes need only the tail'
   assert.deepEqual(rhymingPartsOf('lima bean', 'loose'), ['IY N']);
 });
 
-test('hasPronunciation answers membership without deriving a rhyming part', () => {
-  setCmuDict({ LIVES: ['L AY1 V Z'], OUT: ['AW1 T'] });
-  assert.equal(hasPronunciation('lives'), true);
-  assert.equal(hasPronunciation('space out'), true);
-  assert.equal(hasPronunciation('x-ray'), false);
-});
-
 test('an inflection CMU lacks is read as its longest known stem plus the ending’s sound', () => {
   setCmuDict({
     FROG: ['F R AA1 G'], DIME: ['D AY1 M'], DIM: ['D IH1 M'], KISS: ['K IH1 S'], BAT: ['B AE1 T'],
@@ -272,20 +272,7 @@ test('an accented word is read by its plain letters', () => {
   setCmuDict(parseCmuDict('cafe K AH0 F EY1\ncaf K AE1 F\njose HH OW2 Z EY1'));
   assert.deepEqual(phonesOf('café'), ['K AH F EY']);
   assert.deepEqual(rhymingPartsOf('Don José'), ['EY']);
-  assert.equal(lastWordKey('café'), 'CAFE');
-});
-
-test('a reading the letters don’t suggest is kept unless it is an expansion', () => {
-  setCmuDict(parseCmuDict([
-    'nino N IY1 N OW0', 'nino(2) N IY1 N Y OW0',
-    'inc IH1 NG K', 'inc(2) IH2 NG K AO1 R P AO0 R EY2 T AH0 D',
-    'mfgr EH1 M EH1 F JH IY1 AA1 R', 'mfgr(2) M AE2 N Y AH0 F AE1 K CH ER0 ER0',
-    'in IH1 N', 'in(2) IH1 N CH',
-  ].join('\n')));
-  assert.deepEqual(phonesOf('niño'), ['N IY N OW', 'N IY N Y OW']);
-  assert.deepEqual(phonesOf('inc'), ['IH NG K']);
-  assert.deepEqual(phonesOf('mfgr'), ['EH M EH F JH IY AA R']);
-  assert.deepEqual(phonesOf('in'), ['IH N']);
+  assert.equal(lastWordKey('café'), 'cafe');
 });
 
 test('an accented headword is read only for its own spelling', () => {
@@ -347,7 +334,45 @@ test('run-together words that could be contractions are read both ways, except a
   assert.deepEqual(read('an', 'ill'), ['AE N', 'IH L']);
   assert.deepEqual(read('well', 'be'), ['W IY L / W EH L', 'B IY']);
   assert.deepEqual(read('be', 'well'), ['B IY', 'W EH L']);
-  const spaced = spacedReading('illbe', { guess: () => ['ill', 'be'] });
-  assert.deepEqual(rhymingPartsOf(spaced, 'whole'), ['AY L | IY', 'IH L | IY']);
-  assert.equal(lastWordKey('i`ll'), 'ILL');
+  assert.deepEqual(rhymingPartsOf('illbe', 'whole', { guess: () => ['ill', 'be'] }), ['AY L | IY', 'IH L | IY']);
+});
+
+test('initials are said as their names, and a short initialism CMU lacks is spelled out', () => {
+  setCmuDict({ A: ['AH0', 'EY1'], LA: ['L AA1'], SPA: ['S P AA1'], NASA: ['N AE1 S AH0'] });
+  assert.deepEqual(rhymingPartsOf('spa in L.A.'), ['EY']);
+  assert.deepEqual(rhymingPartsOf('HVAC'), ['IY']);
+  assert.deepEqual(rhymingPartsOf('NASA'), ['AE S AX']);
+  assert.deepEqual(rhymingPartsOf('hvac'), []);
+});
+
+test('an unknown word in a split hides only itself', () => {
+  setCmuDict({ IN: ['IH1 N'], BOX: ['B AA1 K S'] });
+  assert.deepEqual(rhymingPartsOf('zyzzain', 'loose', { guess: () => ['zyzza', 'in'] }), ['IH N']);
+  assert.deepEqual(rhymingPartsOf('zyzzain', 'whole', { guess: () => ['zyzza', 'in'] }), []);
+  assert.deepEqual(rhymingPartsOf('inzyzza', 'loose', { guess: () => ['in', 'zyzza'] }), []);
+  assert.deepEqual(rhymingPartsOf('inbox', 'loose', { guess: () => ['in', 'box'] }), ['AA K S']);
+});
+
+test('reading only the last word rhymes as reading the whole entry does', () => {
+  setCmuDict({ IN: ['IH1 N'], BOX: ['B AA1 K S'], CREW: ['K R UW1'], THE: ['DH AH0', 'DH IY0'], WELL: ['W EH1 L'], "WE'LL": ['W IY1 L'], A: ['AH0', 'EY1'] });
+  const spacing = { guess: letters => ({ inthebox: ['in', 'the', 'box'], boxzyzz: ['box', 'zyzz'], zyzzbox: ['zyzz', 'box'], wellbox: ['well', 'box'], boxwell: ['box', 'well'], inrbox: ['in', 'r', 'box'] })[letters] ?? null };
+  for (const text of ['in the box', 'inthebox', 'the inthebox', 'boxzyzz', 'zyzzbox', 'wellbox', 'boxwell', 'inrbox', 'J.Crew', 'the J.Crew', 'x.inthebox', 'box &', 'box -', 'in the', 'box!?', 'U.S.A.', 'zyzz', '']) {
+    const whole = readAloud(text, spacing, rhymeSoundsOf), last = lastWordAloud(text, spacing, rhymeSoundsOf);
+    for (const mode of ['loose', 'strict']) assert.deepEqual(keys.rhymingPartsOf(last, mode), keys.rhymingPartsOf(whole, mode), text);
+    assert.equal(keys.lastWordKey(last), keys.lastWordKey(whole), text);
+  }
+});
+
+test('what was read from a dictionary is freed when the dictionary is dropped', async () => {
+  setFlagsFromString('--expose_gc');
+  const gc = runInNewContext('gc'), nextTask = () => new Promise(resolve => setImmediate(resolve));
+  setCmuDict({ CAT: 'K AE1 T' });
+  const read = new WeakRef(soundsOf('cat'));
+  await nextTask();
+  gc();
+  assert.ok(read.deref());
+  await nextTask();
+  cmuBase.invalidate();
+  gc();
+  assert.equal(read.deref(), undefined);
 });

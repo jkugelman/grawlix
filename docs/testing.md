@@ -107,6 +107,10 @@ The native file pickers and permission prompts can't be driven headless.
 `tests/browser/disk-sync.spec.js` installs an in-memory fake for `showOpenFilePicker` / `showSaveFilePicker` / the handle, so the app's own attach/reconcile/write code is exercised, but the picker UI, permission grant, and boot reconnect-splash flow stay manual.
 [`tests/browser/disk-sync-stalled.spec.js`](../tests/browser/disk-sync-stalled.spec.js) covers boot against a wedged backend: it stores real OPFS handles as sync targets (a fake loses its methods to IDB's structured clone) and, after a reload, swaps every `FileSystemHandle` method for one that never settles.
 WebKit can't store a handle in IDB, so it skips there.
+
+**Failures and second tabs.**
+[`tests/browser/data-safety.spec.js`](../tests/browser/data-safety.spec.js) covers what happens to the user's data when a save, a read, or the worker fails, and when two tabs are open.
+Its `faultyWorker` helper rewrites the worker script in flight to add a switch that aborts database writes or breaks the next result, so the app ships no hook for it.
 Run it headed (`npm run test:browser -- disk-sync-stalled --project=chromium --headed --debug`) to poke at the stalled state by hand.
 The 3-way merge — the deletion-resurrection risk — is also covered directly via `sync.merge3`, which needs no fake at all.
 The action-row **sync pill** is asserted at the DOM level against the same fake — that it reflects sync state (the synced filename) once a list is attached.
@@ -244,6 +248,7 @@ Small and stable; routes through real internal codepaths.
 | `sync.merge3(base, file, idb)` | Run the pure My Edits 3-way merge over three wordlist-text inputs. Returns `{resolved: [...], conflicts: [...]}` for asserting deletion-doesn't-resurrect and conflict detection without any file I/O. |
 | `setDiceQuietMs(ms)` / `dicePrerollView()` | Shorten the quiet spell before 🎲 rolls ahead (`null` restores 1.5 s), and read what a click would take: `{ queue, head, strong, probing, tried, gaveUp, adoptions }`. |
 | `holdPreroll()` / `releasePreroll()` | Park the next 🎲 probe after its first batch of rows, so a test can click the die mid-roll, then let it finish. |
+| `runStackOnWorker(stack)` | Run a stack on the worker outside the UI and return `{ aborted, errored, norms }`. It dispatches at once, so a test can crash the worker mid-run. |
 | `releaseWorkerBuildForTest()` | Release a corpus build held open by the `__grawlixStallBuild` flag (below). |
 | `sync.attachMirror(name, {existing}?)` / `attachEditsExisting()` / `attachEditsNew()` / `reconcileEdits()` / `isSynced(name)` / `filename(name)` / `flushWrites()` | Drive the real disk-sync attach/reconcile/write paths against the fake File System Access layer the test installs (`name === 'All Wordlists'` targets the merged mirror; `attachMirror`'s `{existing: true}` exercises the write-to-existing-file door). See [`tests/browser/disk-sync.spec.js`](../tests/browser/disk-sync.spec.js). |
 
@@ -316,7 +321,7 @@ Every tool gets its own spec under `tests/unit/tools/`, named for the tool's key
 The shared [`harness.js`](../tests/unit/tools/harness.js) builds a merged wordlist from a compact fixture (a string is the entry; an object carries `score`/`comment`/`display`) and runs the tool through the real exported `executePipeline`, so the spec asserts that tool's *own* contract — params, filter / transform / group behavior, the inert cases, and highlight ranges — exactly as the app produces them, no browser.
 `visible(fixture, stack)` returns the words per row (mirroring `getVisibleEntries` — a lone word is a string, a chain an array), `groups(...)` the grouped projection (seeds, count, anchor), and `highlightTexts(atom)` the marked substrings.
 The existing files (`anagrams.test.js`, `head_off.test.js`, `search.test.js`) are the template.
-**When you add a tool to `TOOLS`, add its unit spec.**
+**When you add a tool to `TOOLS`, add its unit spec**; [`tool-specs.test.js`](../tests/unit/tool-specs.test.js) fails without one.
 [`tool-examples.test.js`](../tests/unit/tool-examples.test.js) also runs each tool on its own index examples; a phonetic example needs its words' pronunciations in [`fixtures/example-words.dict`](../tests/unit/fixtures/example-words.dict).
 
 Keep each file to the tool's own contract.
@@ -485,7 +490,7 @@ To reproduce the bundled build locally: `npm run test:dist` (it runs `npm run bu
 `npm run test:browser` is the browser tier alone against the unbundled `site/` (what CI's matrix jobs invoke, with the unit tier gating them in the build job); reach for it only for single-browser chromium iteration, since the unbundled matrix flakes on webkit (below).
 
 **Run the full matrix against `dist`, not `site/`.**
-Dev serves the raw module graph (~75 small files), and the browser matrix against `site/` makes every page load waterfall through that graph — which flakes on **webkit** under parallel-worker load (`page.goto` "waiting until load" timeouts).
+Dev serves the raw module graph (about 170 small files), and the browser matrix against `site/` makes every page load waterfall through that graph — which flakes on **webkit** under parallel-worker load (`page.goto` "waiting until load" timeouts).
 The bundled `dist` is one request, no waterfall, and runs clean.
 So use `npm run test:dist` for the full three-browser matrix — it builds `dist/` and runs the suite against it (CI does the equivalent already); single-browser chromium iteration against `site/` is fine.
 

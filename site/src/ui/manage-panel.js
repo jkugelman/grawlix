@@ -22,6 +22,7 @@ import { getMergeMode, setMergeMode, getTrashScore, setTrashScore } from '../dat
 import { applyScoringChange } from '../model/scoring.js';
 import { getWordlistIcon, getMergedIcon } from './icons.js';
 import { makeReorderable, closeMenus, buildChoiceArrowHTML, toggleChoiceMenu } from './components.js';
+import { keepFocus, moveFocus } from './focus.js';
 import { createDialog, showDialog } from './dialogs/dialog.js';
 import { AddWordlistDialog } from './dialogs/add-wordlist.js';
 import { WordlistForm } from './wordlist-form.js';
@@ -150,10 +151,12 @@ export const ManagePanel = (() => {
   }
 
   function renderList() {
-    allEl.innerHTML = allCardHTML();
-    allEl.firstElementChild._wordlist = MERGED_ID;
-    listEl.innerHTML = shadow.order.map(cardHTML).join('');
-    listEl.querySelectorAll('.wordlist-card').forEach((cardEl, i) => { cardEl._wordlist = shadow.order[i]; });
+    keepFocus(homeEl, () => {
+      allEl.innerHTML = allCardHTML();
+      allEl.firstElementChild._wordlist = MERGED_ID;
+      listEl.innerHTML = shadow.order.map(cardHTML).join('');
+      listEl.querySelectorAll('.wordlist-card').forEach((cardEl, i) => { cardEl._wordlist = shadow.order[i]; });
+    });
     renderFooter();
   }
 
@@ -224,7 +227,6 @@ export const ManagePanel = (() => {
     const g = shadow.general.get(wl);
     form = new WordlistForm({
       mode: 'configure',
-      rulesOption: false,
       onChange: () => {
         const v = form.values();
         Object.assign(g, { name: v.name, icon: v.icon, url: v.url, publisherId: v.publisherId });
@@ -272,15 +274,19 @@ export const ManagePanel = (() => {
     sel = scope;
     renderPage();
     renderFooter();
+    moveFocus(backBtn);
     slideTo(true);
   }
 
-  function showList() {
+  function showList(focusOn = sel) {
+    const ringed = document.activeElement.matches(':focus-visible');
     teardownPage();
     sel = null;
     renderTitle();
     renderList();
     slideTo(false);
+    const card = [...homeEl.querySelectorAll('.wordlist-card')].find(c => c._wordlist === focusOn);
+    moveFocus(card?.querySelector('.card-info'), ringed);
   }
 
   // ─── Save ───────────────────────────────────────────────────────────────
@@ -334,7 +340,18 @@ export const ManagePanel = (() => {
 
   // ─── Mount ──────────────────────────────────────────────────────────────
 
+  function forget(wl) {
+    shadow.order = shadow.order.filter(w => w !== wl);
+    shadow.enabled.delete(wl);
+    shadow.rules.delete(wl);
+    shadow.general.delete(wl);
+  }
+
   function absorb() {
+    const reordered = shadow.order.some((wl, i) => wl !== shadow.committedOrder[i]);
+    for (const wl of shadow.order.filter(wl => !state.sources.includes(wl))) forget(wl);
+    shadow.committedOrder = [...state.sources];
+    if (!reordered) shadow.order = state.sources.filter(wl => shadow.order.includes(wl));
     for (const wl of state.sources) {
       if (shadow.order.includes(wl)) continue;
       // Stays out of shadow.enabled: an added list's async force-enable must
@@ -346,12 +363,10 @@ export const ManagePanel = (() => {
 
   async function deleteSelected() {
     const wl = sel;
+    const at = shadow.order.indexOf(wl);
     if (!await _deleteWordlist(wl) || !shadow) return;
-    shadow.order = shadow.order.filter(w => w !== wl);
-    shadow.enabled.delete(wl);
-    shadow.rules.delete(wl);
-    shadow.general.delete(wl);
-    showList();
+    forget(wl);
+    showList(shadow.order[at] ?? shadow.order.at(-1));
   }
 
   function mount() {
@@ -420,7 +435,7 @@ export const ManagePanel = (() => {
     };
     homeEl.addEventListener('click', pickCard);
     homeEl.addEventListener('keydown', e => {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.wordlist-card')) { e.preventDefault(); pickCard(e); }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card-info')) { e.preventDefault(); pickCard(e); }
     });
 
     // Stage into shadow.order, never reorderSources: that canonical path would
@@ -440,7 +455,7 @@ export const ManagePanel = (() => {
       },
     });
 
-    backBtn.addEventListener('click', showList);
+    backBtn.addEventListener('click', () => showList());
     deleteBtn.addEventListener('click', deleteSelected);
     applyBtn.addEventListener('click', apply);
     el.querySelector('.manage-add-row').addEventListener('click', () => AddWordlistDialog.open(() => {
@@ -461,6 +476,7 @@ export const ManagePanel = (() => {
       configSummary$.get();   // a fetch content-diff bumps this, not cacheVersion$, but still changes the per-row entry count
       if (!shadow) return;
       absorb();
+      if (sel && sel !== MERGED_ID && !shadow.order.includes(sel)) { showList(); return; }
       const reseeded = reseedClean();
       renderList();
       if (reseeded && sel) renderPage();
@@ -472,7 +488,8 @@ export const ManagePanel = (() => {
   function open(scope = null) {
     shadow = {
       order: [...state.sources],
-      enabled: new Map(state.sources.map(wl => [wl, wl.enabled])),
+      committedOrder: [...state.sources],
+      enabled: new Map(),   // staged toggles only, so another tab's change can't read as one
       rules: new Map(),
       general: new Map(),
       mergeMode: getMergeMode(),

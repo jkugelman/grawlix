@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   currentAtomCount, isFilterOnlyChain, isGroupChain, chainProducesMultiAtom,
   bucketize, cacheGroupStats, unify, collapseRepeatAtoms,
-  flattenAtoms, bottomLineAtoms, applyViewFilterToRows, isOneWord, rowLastEntry,
+  bottomLineAtoms, applyViewFilterToRows, isOneWord, rowLastEntry,
 } from '../../site/src/engine/executor.js';
 import { assignFamilies } from '../../site/src/engine/corpus.js';
 import { toNorm } from '../../site/src/engine/norm.js';
@@ -427,25 +427,6 @@ test('cacheGroupStats: caches min/max score across all atoms and the chain count
   assert.equal(g._minScore, -3);
   assert.equal(g._maxScore, 20);
   assert.equal(g._count, 2);
-});
-
-// ─── flattenAtoms ────────────────────────────────────────────────────────────
-
-test('flattenAtoms: emits each atom wlEntry in row order', () => {
-  const e1 = wl('cat', 1), e2 = wl('dog', 2);
-  const rows = [{ atoms: [{ wlEntry: e1, highlights: null }, { wlEntry: e2, highlights: null }] }];
-  assert.deepEqual(flattenAtoms(rows), [e1, e2]);
-});
-
-test('flattenAtoms: a repeated same-word atom (multi-search row) is counted once', () => {
-  const e1 = wl('cat', 1);
-  const rows = [{ atoms: [{ wlEntry: e1 }, { wlEntry: e1 }, { wlEntry: wl('dog', 2) }] }];
-  assert.deepEqual(flattenAtoms(rows).map(e => e.norm), ['cat', 'dog']);
-});
-
-test('flattenAtoms: group rows fan out across their chains', () => {
-  const rows = [{ chains: [chain(atom('a')), chain(atom('b'))] }];
-  assert.deepEqual(flattenAtoms(rows).map(e => e.norm), ['a', 'b']);
 });
 
 // ─── bottomLineAtoms ───────────────────────────────────────────────────────────

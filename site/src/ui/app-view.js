@@ -7,8 +7,10 @@ import { parseRanges } from '../engine/range.js';
 import { lsSave, lsDel } from '../data/storage.js';
 import { defaultScoreRange } from '../data/serialize.js';
 import { ToolStack } from './tool-stack.js';
+import { markInvalid } from './focus.js';
 import { repositionAllHistogramRects } from './histogram-view.js';
-import { reconcileSort, chainSortTier, defaultSortFor } from './entries-table.js';
+import { reconcileSort } from './entries-header.js';
+import { chainSortTier, defaultSortFor } from '../engine/sort.js';
 import { getEntriesScroller } from './rendering.js';
 
 export const scopeKey = scope => scope === MERGED_ID ? MERGED_ID : scope.dbKey;
@@ -34,7 +36,7 @@ export function normalizeRangeInput(value, inputId) {
   const trimmed = (value || '').trim();
   const intervals = trimmed === '' ? null : parseRanges(trimmed);
   const inp = document.getElementById(inputId);
-  if (inp) inp.classList.toggle('invalid', trimmed !== '' && intervals === null);
+  if (inp) markInvalid(inp, trimmed !== '' && intervals === null);
   return (trimmed && intervals) ? trimmed : '';
 }
 

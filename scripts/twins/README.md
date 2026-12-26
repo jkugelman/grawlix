@@ -12,9 +12,10 @@ Without it, unspaced entries stay one word.
 
 ## Files
 
-- `lib.mjs` — the Node loaders (wordlist, segmenter, WordNet) for the scorer in `site/src/engine/twins.js`, with the phone scorer in `twins-sound.js` and the prefilter in `twins-filter.js`.
-  `DEFAULTS` lists every knob: substitution, gap and move costs, and the post-alignment features (edit sites, edge gaps, moved word breaks, shared words).
+- `lib.mjs` — the Node loaders (wordlist, segmenter, WordNet) for the scorer in `site/src/engine/twins.js`, with the phone scorer in `twins-sound.js`, the letter filter in `twins-filter.js` and the word forms it treats as boring in `twins-forms.js`.
+  `DEFAULTS` lists every knob: substitution and gap costs, rearrangements, shared words and affixes, and the score of each other route (sound, rhyme, spoonerism, anagram…).
   The boring-pair filter uses `familyKey` from `site/src/engine/morphology.js`.
+- `query.mjs` — searches the whole list with a scorer, and spells out the edits behind a hit for the other scripts to print.
 - `segment.mjs` — loads the wordfreq corpus and the bigram table into `engine/segmenter.js`.
 - `cli.mjs` — query from the command line or interactively; a blank line (or `--random N`) rolls random entries that have lookalikes.
 - `harness.mjs` — `eval`, `sweep`, `pool` and `finds`.
@@ -32,7 +33,7 @@ Without it, unspaced entries stay one word.
 ## Commands
 
 ```bash
-node scripts/twins/cli.mjs "brass tacks" --set respace=-0.3
+node scripts/twins/cli.mjs "brass tacks" --set shared=0.2
 node scripts/twins/harness.mjs eval --set sharedDilute=1
 node scripts/twins/harness.mjs sweep /tmp/sweep.json
 node scripts/twins/harness.mjs pool 40 --out pool.tsv
@@ -50,8 +51,8 @@ Relatedness reads `site/data/twins-wordnet.txt`, the extract the tool ships, thr
 
 ## Sound
 
-`DEFAULTS.sound` turns on the sound route: entries need a `.sound` reading, which `readings.mjs`'s `loadAll` attaches (cached at `~/.cache/grawlix/twins-phon-reads-v6.json`, since reading the list takes about a minute).
-The rhyme route (`DEFAULTS.rhyme`) needs `.rhymes` as well, which `loadAll` also attaches, and `query` scores rhyme candidates the prefilter rejects.
+`DEFAULTS.sound` turns on the sound route: entries need a `.sound` reading, which `readings.mjs`'s `loadAll` attaches (cached at `~/.cache/grawlix/twins-phon-reads-v8.json`, since reading the list takes about a minute).
+The rhyme route (`DEFAULTS.rhyme`) needs `.rhymes` as well, which `loadAll` also attaches, and `query` scores rhymes the letter filter rejects.
 The CMU dictionary is read from `~/.cache/grawlix/cmudict.dict`, or wherever `CMUDICT` points; `cmu.mjs` prints the `curl` line that fetches it when it's missing.
 
 ## Rating pages
@@ -60,23 +61,16 @@ The CMU dictionary is read from `~/.cache/grawlix/cmudict.dict`, or wherever `CM
 
 ## Speed and candidate filters
 
-`query()` first runs the prefilter (`site/src/engine/twins-filter.js`), a 70 ms scan that keeps an entry when its letters or its phones are close enough in content to the query's: the letter-count difference and the share of letter pairs missing from the other side, each over the shorter length, or the same two measures on phones.
-The cutoffs per looseness come from `site/src/engine/twins-thresholds.js`, which `filter/calib.mjs` fits to the fewest survivors that still keep every exact hit, then widens by 0.15.
-Above 0.45 the filter is off.
-
-| cutoff | survivors | query, filtered | query, exact |
-|---|---|---|---|
-| 0.2 | 8% | 0.9 s | 4.3 s |
-| 0.3 | 25% | 2.3 s | 5.8 s |
-| 0.45 | 70% | 5.3 s | 6.5 s |
-
-`harness.mjs eval` takes about 1.5 minutes, 4 with the filter off, and gives identical numbers either way.
+`query()` ([`query.mjs`](query.mjs)) scores the entries that pass the scorer's `gate`, the same one the tool uses, at the tool's cutoff or the query's, whichever is looser.
+The gate keeps an entry when its letters are close enough in content to the query's: the letter-count difference and the share of letter pairs missing from the other side, each over the shorter length.
+It also keeps what mostly fails that test and scores anyway: rhymes, shared runs and word swaps.
+The thresholds per looseness come from `site/src/engine/twins-thresholds.js`, which `filter/calib.mjs` fits to the fewest survivors that still keep every exact hit, then widens by 0.15; its two phone thresholds are unused.
+Above 0.45 there is no filter.
 Fit on half the ground truth and checked on the other half, the widened thresholds lose 2 of 603 held-out hits at 0.2 and none at other cutoffs.
-Results on sampled queries match the exact scan entry for entry.
 
 The thresholds hold for the default knobs.
-An override that makes scoring looser (a cheaper operation, a different normalization) can score pairs under the cutoff that the filter rejects, so the scorer turns the filter off for it: `STRICTER` in `site/src/engine/twins.js` lists the knobs and the direction each may move with the filter on.
-A sweep of looser variants runs at the exact speed.
+An override that makes scoring looser (a cheaper operation, a different normalization) can score pairs under the cutoff that the filter rejects, so `query()` scores every entry for it: `STRICTER` in `query.mjs` lists the knobs and the direction each may move with the filter on.
+A sweep of looser variants runs at that slower speed.
 After changing the defaults, rerun `truth.mjs` and `calib.mjs`.
 
 `filter/` also measures filters against exact results: `truth.mjs` records every hit under 0.45 for ~480 queries (10 minutes), `bench.mjs` reports candidate filters' false rejections and survivors, and `slack.mjs` does the same for the alignment's early-abort allowance.
@@ -126,9 +120,7 @@ What the harness has shown, in the order it was learned:
     Whole-entry sound can't see this, since the phone aligner can't swap either.
     Block swaps on phones scored HOVERCARS / HARDCOVERS close by sound, but no other good block swap (COSMIC DUST and ZYGOMATIC need larger rearrangements plus substitutions), and were dropped once letter block swaps ranked HOVERCARS / HARDCOVERS second on their own.
     Making letter block swaps cost 1.5 so sound decides cut rated junk under 0.30 from 12 to 5 but good from 7 to 4 and OK from 8 to 4, so letter block swaps stay at 0.9.
-    A block that spans a word break in either entry costs 0.2 more.
-    Only 8 rated block swaps cross a break, 4 good (A HELL OF A LOT / HELD ALOFT) and 4 junk (SAT WELL / WEE LADS), so the penalty barely moves the metrics: top-1 rank 40% → 41%, rated junk under 0.25 41% → 40%.
-    Forbidding crossings costs good pairs.
+    Charging more for a block that spans a word break did nothing measurable, and forbidding crossings costs good pairs.
   - The shared-word discount never shrinks the length below four letters; YO-YO MA / YO MAMA and A/B TEST / AP TEST had scored over 1.3.
   - A pair whose word breaks move inside the shorter side is a respacing, never an inflection (SEETHING / SEE THINGS, RACE CAR / RACE CARD).
 - Many "misses" are not failures: John rated most of the entries that outrank a missed partner as good or reasonable (DECADE / DE SADE, GAY MARRY / GAMMA RAY), so top-5 rank understates the tool.
@@ -138,7 +130,7 @@ What the harness has shown, in the order it was learned:
   It charges 3 of 239 good pairs (GRASSHOPPER / GRACE HOPPER, SPOKESTOON / SPOKE TOO SOON, RAKES LEAVES / TAKES LEAVE) and 19% of John's junk; John's junk under 0.25 falls from 49% to 38%, his rated goods from 76% to 74%.
   Hypernym and sister links tie unrelated words (TIME~FITS, SLIP~SKIP) and stay out.
   WordNet misses most morpheme swaps: ENTHUSIAST and ENTHUSIASM have no link.
-- Letter play with letters already present: a gap that exactly repeats the run beside it is cheap (YO HO HO, LULULEMON), but exact copies are rare, so it moves few pairs.
+- Letter play with letters already present: a discount for a gap that exactly repeats the run beside it (YO HO HO, LULULEMON) did nothing measurable, exact copies being rare, and neither did one for a deleted run reinserted elsewhere.
   Discounting any gap letter that echoes a nearby letter (BABEL / BABYBEL) helped chunks and moves as much as it hurt frames, and was dropped; counting the whole entry as nearby let in more junk.
 - His second batch, a random sample spread evenly across looseness, had no good pairs below 0.12 and good pairs out to 0.30, so the cutoff belongs near 0.30.
   The close junk is mostly affix relatives (ENTHUSIAST / ENTHUSIASM, CHIVALROUSLY / UNCHIVALROUSLY), which are demoted, not dropped, so a respacing like VENTILATE / VENTI LATTE is never caught.
@@ -182,9 +174,9 @@ What the harness has shown, in the order it was learned:
 - The sound route priced a moved phone as two gaps, so the sound shifts from John and Adam's puzzle sheet (TREE SURGEON / RESURGENT, the `shift` cases) sat around 0.30, FIRE TRUCK / FRIAR TUCK at 0.29.
   A move or a swap of neighbors at 0.4 in place of the two edits put shifts in the top 5 from 10% to 69% but brought in moves stacked on other changes (RAINBOW / BRENNER); allowing it only while the rest of the alignment costs 0.5 or less kept the shifts at 82% with noise, rated junk and John's AUC unchanged, and all examples' AUC 0.686 → 0.713.
   A cost of 0.7 kept 67%; a remainder limit of 0.3 kept 72%, and 1.0 gained nothing.
-  With letters only (`prefilterPhones` off) and the filter cut at each pair's own looseness, the harness drops 3 of the 39 shift queries (QUINCE TREE / WIN STREAK both ways, IN TIGHTS / ENTICED) and HARRY CAREY / HARA-KIRI; the tool filters at 0.40, where all of them pass.
-  Phones on in the tool's setting, over 12 queries: filter 28 → 74 ms, query 3.2 → 4.7 s, about 400 MB of readings, and 13 new hits, all 0.29–0.40 and mostly junk (CRUELER, DEQUEUES).
-  Refitting the thresholds to the new scorer needed `truth.mjs` to tag rhyme and shared-run hits, which `query()` adds past the filter, so `calib.mjs` leaves them out; counted as hits, rhymes under 0.3 left no threshold that kept them all.
+  With letters only, and the filter cut at each pair's own looseness, the harness drops 3 of the 39 shift queries (QUINCE TREE / WIN STREAK both ways, IN TIGHTS / ENTICED) and HARRY CAREY / HARA-KIRI; the tool filters at 0.40, where all of them pass.
+  Filtering on phones too was tried at the tool's cutoff, over 12 queries: filter 28 → 74 ms, query 3.2 → 4.7 s, about 400 MB of readings, and 13 new hits, all 0.29–0.40 and mostly junk (CRUELER, DEQUEUES).
+  Refitting the thresholds to the new scorer needed `truth.mjs` to tag rhyme and shared-run hits, which the gate lets past the filter, so `calib.mjs` leaves them out; counted as hits, rhymes under 0.3 left no threshold that kept them all.
 - Whole words trading places ranked far down: the alignment reads left to right, so HELLY R / R. KELLY scored 0.59 and WILL FERRELL / PHARRELL WILLIAMS 1.08.
   Rescoring each pair with one entry's words reordered (prefix swaps, suffix swaps and rotations at word breaks, on letters and phones) brought them to 0.40 and 0.59, still out of view, and left every eval metric within a point, since the examples hold almost no word swaps; queries took three times as long and the new hits were mostly partial matches (POT SMOKING / COOKING PITS).
   Prefix and suffix bonuses made no measurable difference, and cutting blocks anywhere, not just at word breaks, ran too slowly to measure.

@@ -1,11 +1,11 @@
 # The CMU supplement
 
-[`site/data/cmu-supplement.dict`](../site/data/cmu-supplement.dict) is Grawlix's own pronunciation dictionary, layered over the CMU Pronouncing Dictionary for Rhymes, Phone search, Stress shift and Spoonerisms.
+[`site/data/cmu-supplement.dict`](../site/data/cmu-supplement.dict) is Grawlix's own pronunciation dictionary, layered over the CMU Pronouncing Dictionary for the phonetic tools.
 How it loads and how lookups use it is in [`phonetics.md`](phonetics.md) § *Pronunciations*; this doc covers what's in it and how to add to it.
 
 ## What's in it
 
-About 122k words in CMU's format (`word PH ON1 ES`, a second pronunciation as `word(2)`), keyed the way Grawlix keys CMU: lowercase letters.
+About 121k words in CMU's format (`word PH ON1 ES`, a second pronunciation as `word(2)`), keyed the way Grawlix keys CMU: lowercase letters.
 A headword with accents (`pâté`) is read only for that spelling, and leaves the plain word (`pate`) alone.
 A word listed here replaces CMU's whole entry for it.
 
@@ -15,13 +15,18 @@ A word listed here replaces CMU's whole entry for it.
 - **Fixes for segmenter splits that read wrong**, from `sumpin` ("sump in") to `aberrance` ("aber rance").
 - **Inflected forms** the inflection fallback would read, each reviewed, so a new stem can't silently change them.
 - **Letter-by-letter readings** for keys the wordlists write as initialisms Phone search would spell (`EGOT`, `GIF`), next to any word reading.
-  Interjections (`brr`, `psst`) get none: their word reading may not pass the spelling check that keeps only spellable readings, and a letter reading beside it would then drop it.
+  Interjections (`brr`, `psst`) get none, since nobody spells them out.
+- **Abbreviations, read the way people say them**: the word for `MT` ("mount"), the letters for `TV`, or both for `NY`.
+  An expansion nobody says in the abbreviation's place stays out, or it matches entries it isn't in: `IN` as "inch", `CO` as "company", `MASS` as "Massachusetts".
+  Where CMU lists one, an entry here overrides it.
+- **Roman numerals**, as a number and an ordinal: `VIII` is "eight" and "eighth".
+  `V` and `X` are only letters, or X-RAY would match "ten".
 - **Accented words CMU has only as another word** (`pâté`, `rosé`), under their accented spelling.
   The plain spelling lists the accented reading too, however uncommon (`rose`, `lame`, `grace` for COUP DE GRACE), unless no English speaker would ever say it that way (`credit`).
   Include it when in doubt: a user can skip a wrong match, but never sees a missing one.
 - **Readings added to CMU's own** where it has only an anglicized one (`nino`, `jalapeno`), under plain letters.
   Since an entry replaces CMU's, it lists CMU's readings too.
-- **Fixes to CMU's own entries**: FLAUBERT, SADIE, SCARECROW's AE R, the -owski and -ov names, and the rest.
+- **Fixes to CMU's own entries**: FLAUBERT, SADIE, SCARECROW's AE R, the -owski and -ov names, words listed with no primary stress (`INSTAGRAM`), and the rest.
 
 It holds single words only.
 A run-together phrase gets no entry even where the segmenter splits it badly; Grawlix reads it however its fallbacks do.
@@ -31,7 +36,8 @@ It agreed with a web-sourced answer key 97% of the time and often beat CMU on fo
 Over the Phone search measure below it took JK's hits from 19,394 to 21,573 (+2,254 / −75) and XWI's from 64,455 to 77,725 (+13,632 / −362); most lost hits are wrong readings it corrected, such as PROKOFIEV no longer rhyming with "rah".
 
 It follows CMU's conventions except one: the vowel of *air*, *care* and *share* is always EH R, never EY R (CMU splits 3,905 to 80 on it).
-The full conventions are in the prompts.
+Every reading with a vowel has a primary stress, except a few words said unstressed (`THA`, `DYA`, `IN`).
+The full conventions are in the prompts, and [`cmu-supplement.test.js`](../tests/unit/cmu-supplement.test.js) checks the stress, the phones and the numbering.
 
 ## Excluded tokens
 
@@ -67,7 +73,7 @@ Each pass is the same loop:
 | Readings a change moved | `drift.mjs [REF]` | `drift.md` | NEW, PRON |
 
 A PRON answer is one or more pronunciations separated by ` | `, and replaces whatever entry the token had.
-`merge.mjs` also gives every key the wordlists write as an initialism its letter-by-letter reading, if it lacks one.
+`merge.mjs` also gives every key the wordlists write as an initialism its letter-by-letter reading, if it lacks one, and drops every entry identical to CMU's.
 
 After adding words, run the last three passes in order: new stems let the inflection fallback read more tokens, new keys may be phrases, and a new stem can change how a token with no entry reads (CARPE turns CARPED from CARP + ED into CARPE + D).
 `REF` is the git ref to compare against, `HEAD` by default.

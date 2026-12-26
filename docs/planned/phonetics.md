@@ -165,7 +165,14 @@ The algorithm produces, for example:
 
 **Two modes.** (a) Spoonerize a *query* and look the results up; (b) **mine** the wordlist for entry-pairs whose onset-swap yields two *other* valid entries.
 Both are the same syllabify-and-swap engine over the phonemized, cached wordlist.
-Entry-to-entry spoonerisms, one entry trading into another, ship as the Spoonerisms tool on CMU readings ([`../phonetics.md`](../phonetics.md) § *Spoonerisms*); what remains here is spoonerizing text into words that aren't one entry.
+Entry-to-entry spoonerisms, one entry trading into another, ship as the Spoonerisms tool on CMU readings ([`../phonetics.md`](../phonetics.md) § *Spoonerisms*).
+Its DIY mode also swaps the openings of two whole words in a listed entry, into words that needn't form an entry.
+What remains here is typed text, swaps inside words, and results whose word breaks move.
+
+**Under consideration: a separate sound swap tool.**
+What remains may become a tool of its own, and Spoonerisms' Loose mode may move into it.
+Loose's matches, such as BUTTERFLY / FLUTTERBY and NO FEE / PHONY, mostly aren't what people think of as spoonerisms, so they may fit better there.
+Neither is decided.
 
 ### Other phonetic tools
 

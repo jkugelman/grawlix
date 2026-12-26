@@ -37,8 +37,7 @@ for (const A of ents) {
     seen.add(k);
     const h = scorer.score(A.e, B.e, 0.6), h2 = scorer.score(B.e, A.e, 0.6);
     const best = [h, h2].filter(Boolean).sort((x, y) => x.loose - y.loose)[0];
-    const route = !best ? '-' : best.spoon ? 'spoon' : best.swap ? 'swap' : best.reorder ? 'reorder' : best.rhyme ? 'rhyme' : best.run ? 'run' : best.sound ? 'sound' : 'letters';
-    out.push({ a: A.e.display, b: B.e.display, loose: best?.loose ?? Infinity, route, diff: best?.diff ?? '' });
+    out.push({ a: A.e.display, b: B.e.display, loose: best?.loose ?? Infinity, route: best?.route ?? '-', diff: best?.diff ?? '' });
   }
 }
 out.sort((x, y) => x.loose - y.loose);

@@ -208,7 +208,7 @@ test('no matches shows "No results"', async ({ page }) => {
 
 // One "hot" group of 100 "H.. of T.." phrases + the HOT anchor. Members sort
 // alphabetically, so "Hall of Tan" (first) is a visible inline member while
-// "Home of Tip" (deep in the list) sits past both the inline slot and firstChains
+// "Home of Tip" (deep in the list) sits past both the inline slot and the shipped chains
 // (64) — exercising the hidden-member reveal + chain fetch. Both are unique.
 function initialismsFixture() {
   const entries = ['HOT'], scores = [9000];

@@ -42,18 +42,16 @@ async function seedCorpus(page) {
 // Drive the REAL search-bar input (not setStack, which recreates the scroller and
 // closes the panel). Typing here re-runs via refreshMergedScroller → updateEntries
 // → rebindEntry, the path that keeps the panel open and re-anchors it.
-async function setSearch(page, pattern) {
-  await page.locator('.search-bar input[data-key="pattern"]').fill(pattern);
-  await page.evaluate(() => window.__grawlixTest.pipelineIdle());
-  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-}
+const setSearch = (page, pattern) => setInput(page, '.search-bar input[data-key="pattern"]', pattern);
+const setScoreRange = (page, range) => setInput(page, '#score-range-input', range);
 
-async function setScoreRange(page, range) {
-  await page.evaluate(r => {
-    const input = document.querySelector('#score-range-input');
-    input.value = r;
+// By script: the page behind the open panel is inert, so fill() would type into the panel.
+async function setInput(page, selector, value) {
+  await page.evaluate(([sel, v]) => {
+    const input = document.querySelector(sel);
+    input.value = v;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-  }, range);
+  }, [selector, value]);
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }

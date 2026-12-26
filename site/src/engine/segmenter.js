@@ -1,12 +1,11 @@
 'use strict';
 
+import { dataAsset } from './data-asset.js';
 import { toNorm } from './norm.js';
 
 // ─── Unigram corpus & phrase segmenter ───────────────────────────────────────
 
 export const UNIGRAM_CORPUS_URL = 'https://raw.githubusercontent.com/rspeer/wordfreq/master/wordfreq/data/large_en.msgpack.gz';
-export const UNIGRAM_CORPUS_IDB_KEY = 'corpus_unigrams_decoded';
-export const UNIGRAM_CORPUS_SIZE_KEY = 'corpus_unigrams_size';
 
 export const SPACE_OUT_WINDOWS = { few: 5, many: 10 };
 export const SPACE_OUT_PART_PENALTY = 7;
@@ -159,30 +158,29 @@ function bigramBonus(norms) {
   return SPACE_OUT_BIGRAM_WEIGHT * bonus;
 }
 
-// Injected so this engine module never imports the data layer (IDB/localStorage).
-let _idbGet = null;
-let _idbPut = null;
-
-export function configureIO({ idbGet, idbPut }) {
-  _idbGet = idbGet;
-  _idbPut = idbPut;
-}
-
 let unigramLogFreqs = null;
 let unigramMinLogFreq = -Infinity;
-let unigramLoadPromise = null;
+
+// wordfreq is frozen upstream, so there is nothing to check for: ship a newer copy by
+// bumping `dataIdbKey`, which orphans the old record and fetches afresh.
+export const unigrams = dataAsset({
+  key: 'unigrams', url: UNIGRAM_CORPUS_URL, autoUpdate: false,
+  dataIdbKey: 'corpus_unigrams_decoded', sizeIdbKey: 'corpus_unigrams_size',
+  recordOf: async resp => buildCorpusFromMsgpack(msgpackDecode(await gunzipBytes(new Uint8Array(await resp.arrayBuffer())))),
+  valueOf: record => (record?.map ? record : null),
+  onChange(corpus) {
+    unigramLogFreqs = corpus?.map ?? null;
+    unigramMinLogFreq = corpus?.minLog ?? -Infinity;
+  },
+});
+export const { load: loadUnigramCorpus, invalidate: invalidateUnigramCorpus, has: hasUnigramCorpus } = unigrams;
 
 export function setUnigramCorpus(freqs, minLog) {
   const entries = Object.entries(freqs);
-  unigramLogFreqs = new Map(entries);
-  unigramMinLogFreq = minLog !== undefined ? minLog
-    : entries.length ? Math.min(...entries.map(([, lf]) => lf)) : -Infinity;
-  unigramLoadPromise = null;
-}
-
-export function invalidateUnigramCorpus() {
-  unigramLogFreqs = null;
-  unigramLoadPromise = null;
+  unigrams.set({
+    map: new Map(entries),
+    minLog: minLog ?? (entries.length ? Math.min(...entries.map(([, lf]) => lf)) : -Infinity),
+  });
 }
 
 function creditedStem(word) {
@@ -297,38 +295,6 @@ export function buildCorpusFromMsgpack(decoded) {
     lastNonEmpty = bucket;
   }
   return { map, minLog: -lastNonEmpty * Math.LN10 / 100 };
-}
-
-export async function loadUnigramCorpus() {
-  if (unigramLogFreqs) return;
-  if (unigramLoadPromise) return unigramLoadPromise;
-  unigramLoadPromise = (async () => {
-    const cached = await _idbGet(UNIGRAM_CORPUS_IDB_KEY);
-    if (cached && cached.map) {
-      unigramLogFreqs = cached.map;
-      unigramMinLogFreq = cached.minLog;
-      return;
-    }
-    const resp = await fetch(UNIGRAM_CORPUS_URL);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
-    const gz = await resp.arrayBuffer();
-    const decompressed = await gunzipBytes(new Uint8Array(gz));
-    const { map, minLog } = buildCorpusFromMsgpack(msgpackDecode(decompressed));
-    unigramLogFreqs = map;
-    unigramMinLogFreq = minLog;
-    await _idbPut(UNIGRAM_CORPUS_IDB_KEY, { map, minLog });
-    const size = resp.headers.get('content-length');
-    if (size) await _idbPut(UNIGRAM_CORPUS_SIZE_KEY, size);
-  })();
-  try {
-    await unigramLoadPromise;
-  } finally {
-    if (!unigramLogFreqs) unigramLoadPromise = null;
-  }
-}
-
-export function hasUnigramCorpus() {
-  return !!unigramLogFreqs;
 }
 
 const isDigit = c => c >= '0' && c <= '9';

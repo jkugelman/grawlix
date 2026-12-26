@@ -20,7 +20,7 @@ const isPart = p => p.length > 1 || p === 'a' || p === 'i';
 const best = new Map();
 for (const { letters, written, score } of wordlistTokens(rows)) {
   if (score < minScore || skip.has(letters) || (best.get(letters)?.score ?? -Infinity) >= score) continue;
-  if (lookup(letters, written)) continue;
+  if (lookup(written, true)) continue;
   const guess = spacing.guess(letters);
   if (guess && guess.length > 1 && guess.every(p => isPart(p) && lookup(p))) best.set(letters, { score, split: guess.join(' ') });
 }

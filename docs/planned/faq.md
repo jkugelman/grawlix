@@ -20,8 +20,9 @@ Markers: **[★ advertise]** = shows off a feature / nook. **[deep]** = needs a 
 
 6. **Four wordlists all score the same word differently.
    Now what?** — *the problem Grawlix exists to solve; rescore-to-common-scale then merge.* **[★]**
-7. **When I merge, why did the lower-scoring list win?** — *merge picks the highest-*priority* enabled list that has the word, not the highest score; priority = your list order.
-   Common surprise.*
+7. **When I merge, why did the lower-scoring list win?** — *the default, First wins, picks the highest-*priority* enabled list that has the word; priority = your list order.
+   Manage wordlists can switch it to Highest or Lowest score wins.
+   My Edits always wins.*
 8. **The same word shows up twice — bug?** — *no: rich lists deliberately split spellings (theirs vs. "the IRS"); dark-corner explainer.*
 9. **Can I see every list a word came from, even disabled ones?** — *the provenance panel: click an entry, see every wordlist's score/spelling/comment in priority order.
    A genuinely cool nook.* **[★]**
@@ -75,7 +76,7 @@ Markers: **[★ advertise]** = shows off a feature / nook. **[deep]** = needs a 
     Underadvertised.* **[★]**
 32. **Can I filter by score by dragging on the histogram?** — *click/drag across the histogram to set the score range; it's a control, not just a chart.* **[★]**
 33. **Can I export just what I'm looking at?** — *the Share popover: copy to clipboard (markdown or plain), plus download as wordlist .txt, CSV, or JSON — reflects your current filtered view.* **[★]**
-34. **Any keyboard shortcuts?** — *Alt-T tools, Alt-S search, Alt-W whole-word, Alt-C score range, Alt-M dark mode.
+34. **Any keyboard shortcuts?** — *Alt-T tools, Alt-S search, Alt-W whole-word, Alt-C score range, Alt-U undo, Alt-M dark mode.
     Tips-style.* **[★]**
 35. **Can I control how entries get written out (spaces, accents, punctuation)?** — *the Output format setting; match what your software can read (e.g. strip specials for Crosserville).*
 36. **Dark mode?** — *Auto/Light/Dark, Alt-M to cycle.

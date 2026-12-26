@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { executePipeline, configureExecutorYield, makeRunProgress, plannedPasses } from '../../site/src/engine/executor.js';
 import { makeToolRow } from '../../site/src/engine/tools.js';
-import { setCmuDict } from '../../site/src/engine/phonetics.js';
+import { setCmuDict } from '../../site/src/engine/cmu-dict.js';
 import { setUnigramCorpus, invalidateUnigramCorpus } from '../../site/src/engine/segmenter.js';
 import { merged } from './tools/harness.js';
 

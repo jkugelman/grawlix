@@ -1,21 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setCmuDict, parseCmuDict } from '../../../site/src/engine/phonetics.js';
+import { setCmuDict, parseCmuDict } from '../../../site/src/engine/cmu-dict.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
-import { makeScorer, prep, prepServices, normOf, configureRunModel, configureSwapTable } from '../../../site/src/engine/twins.js';
-import { makeWordTable, contentOf } from '../../../site/src/engine/twins-swap.js';
+import { makeScorer, prep, prepServices } from '../../../site/src/engine/twins.js';
+import { makeWordTable, contentOf, WordStore } from '../../../site/src/engine/twins-swap.js';
 import { sharedRun, letterModel } from '../../../site/src/engine/twins-run.js';
-import { rhymeKeys, readEntry, prepReading } from '../../../site/src/engine/twins-sound.js';
-import { tableSplits } from '../../../site/src/engine/phone-reading.js';
-import { candidates, letterFilter } from '../../../site/src/engine/twins-filter.js';
+import { rhymeKeys as keysOfReading } from '../../../site/src/engine/twins-sound.js';
+import { rhymeSoundsOf } from '../../../site/src/engine/rhyme-keys.js';
+import { prepReading, readAloud, readEntry, tableSplits } from '../../../site/src/engine/phone-reading.js';
+import { PHONES } from '../../../site/src/engine/phones.js';
 import { parseRelations, makeRelations } from '../../../site/src/engine/twins-wordnet.js';
 import { TOOLS } from '../../../site/src/engine/tools.js';
 import { rowLastEntry } from '../../../site/src/engine/executor.js';
-import { collectVocab, configureSpellings } from '../../../site/src/engine/morphology.js';
+import { collectRowVocab, configureSpellings } from '../../../site/src/engine/morphology.js';
 import { displayOf } from '../../../site/src/engine/norm.js';
 import { visible, sameVisible, run } from './harness.js';
 
+const rhymeKeys = display => keysOfReading(readAloud(display, null, rhymeSoundsOf));
 const svc = { segment: null, vocab: null, isWord: () => false, sound: () => null };
 const entry = (display) => prep({ display }, svc);
 const loose = (a, b) => makeScorer().score(entry(a), entry(b), 1)?.loose ?? null;
@@ -39,7 +41,7 @@ test('a pair scores the same whichever side is typed', () => {
 test('inflections and spelling variants are boring, not twins', () => {
   assert.equal(loose('cat', 'cats'), null);
   configureSpellings('colour color');
-  const vocab = collectVocab(['color', 'colour']);
+  const vocab = collectRowVocab([{ display: 'color' }, { display: 'colour' }]);
   const e = (display) => prep({ display }, { ...svc, vocab });
   assert.equal(makeScorer().score(e('color'), e('colour'), 1), null);
 });
@@ -91,13 +93,21 @@ test('a swap partner missing from the word table is found and filed', () => {
   const svcS = prepServices({ norms: new Set(), vocab: null });
   const table = makeWordTable((w) => svcS.readWord(w));
   svcS.swap('zebra crossing', table);
-  configureSwapTable(table);
-  const scorer = makeScorer();
+  const scorer = makeScorer({}, { swapTable: table });
   const q = { ...prep({ display: 'fresh meat' }, svcS), swap: svcS.swap('fresh meat', table) };
-  assert.equal(scorer.swapFinder(q)('meet in the flesh'), true);
-  assert.equal(scorer.swapFinder(q)('zebra crossing'), false);
+  const gate = scorer.gate(q, 0.1, () => null);
+  assert.equal(gate('meetintheflesh', 'meet in the flesh'), true);
+  assert.equal(gate('zebracrossing', 'zebra crossing'), false);
   assert.ok(table.has('flesh'));
-  configureSwapTable(null);
+});
+
+test('the word store gives back what was filed, unreadable words included', () => {
+  const store = new WordStore(), table = makeWordTable((w) => (w === 'zzz' ? null : { p: Uint8Array.of(...[...w].map((c) => c.charCodeAt(0) - 97)), s: Uint8Array.of(...[...w].map(() => 1)) }), store);
+  for (const w of ['meat', 'zzz', 'flesh']) table.file(w);
+  assert.equal(table.add('zzz'), null);
+  const { text, p, s } = table.add('flesh');
+  assert.deepEqual([text, p, s], ['flesh', Uint8Array.of(5, 11, 4, 18, 7), Uint8Array.of(1, 1, 1, 1, 1)]);
+  assert.equal(store.size, 3);
 });
 
 test('the tool keeps a word swap the letter filter rejects', async () => {
@@ -105,7 +115,6 @@ test('the tool keeps a word swap the letter filter rejects', async () => {
   setCmuDict(SWAP_DICT);
   const out = await visible(['meet in the flesh', 'zebra crossing'], [{ tool: 'twins', params: { entry: 'fresh meat' } }]);
   sameVisible(out, ['meet in the flesh']);
-  configureSwapTable(null);
 });
 
 test('a spoonerism scores near the top, shared words and all', () => {
@@ -122,13 +131,13 @@ test('a spoonerism scores near the top, shared words and all', () => {
     return e;
   };
   const score = (a, b, knobs) => makeScorer(knobs).score(prepS(a), prepS(b), 0.4);
-  assert.equal(score('blow your nose', 'know your blows')?.spoon, true);
+  assert.equal(score('blow your nose', 'know your blows')?.route, 'spoon');
   assert.equal(score('blow your nose', 'know your blows', { spoon: Infinity }), null);
   assert.ok(score('blow your nose', 'know your blows').loose < 0.1);
   assert.equal(score('new you', 'you knew')?.loose, 0.2, 'the same words spelled anew rank lower');
   assert.equal(score('no fee', 'phony')?.loose, 0.06, 'word breaks may move');
-  assert.notEqual(score('day one', 'wade in')?.spoon, true, 'a reduced IN is no ONE');
-  assert.equal(score('too true', 'true to')?.spoon, true, 'though TRUE is the only content word of TRUE TO');
+  assert.notEqual(score('day one', 'wade in')?.route, 'spoon', 'a reduced IN is no ONE');
+  assert.equal(score('too true', 'true to')?.route, 'spoon', 'though TRUE is the only content word of TRUE TO');
 });
 
 test('reorders score by kind: glued above plain, meaning-keeping below', () => {
@@ -142,9 +151,9 @@ test('reorders score by kind: glued above plain, meaning-keeping below', () => {
 test('anagrams and reversals score by length, long ones near the top', () => {
   const route = (a, b) => makeScorer().score(entry(a), entry(b), 0.45);
   const long = route('marisa tomei', "it's a me mario"), short = route('slots in', 'tonsils');
-  assert.equal(long?.diff, '⇆ anagram');
+  assert.equal(long?.route, 'anagram');
   assert.ok(long.loose < 0.25 && short.loose > 0.35, `${long.loose} ${short.loose}`);
-  assert.equal(route('dracula', 'alucard')?.diff, '⇆ reversal');
+  assert.equal(route('dracula', 'alucard')?.how, 'reversed');
   assert.ok(route('cosmic horror', 'horror comics').loose > route('easter island', 'trained seals').loose, 'a shared word costs more');
   assert.equal(makeScorer({ anagram: Infinity }).score(entry('marisa tomei'), entry("it's a me mario"), 0.4), null);
 });
@@ -168,7 +177,7 @@ test('a whole rhyme scores mid-list however far apart the letters are', () => {
   assert.ok(Math.abs(score('spruce tree', 'blue sea')?.loose - 0.32) < 1e-9, 'a near rhyme costs more');
   assert.equal(score('cherry tree', 'marry me', { rhyme: Infinity }), null);
   assert.equal(score('cherry tree', 'zebra'), null);
-  assert.equal(score('crazing', 'blaming')?.rhyme, undefined, 'two one-stress words are an ordinary rhyme');
+  assert.notEqual(score('crazing', 'blaming')?.route, 'rhyme', 'two one-stress words are an ordinary rhyme');
   assert.ok(Math.abs(score('career fair', 'tahrir square')?.loose - 0.24) < 1e-9, 'unstressed openings may differ');
   assert.equal(score('career fair', 'tahrir square', { rhymeFromStress: false }), null);
 });
@@ -186,20 +195,22 @@ test('one phone moved costs one edit while the rest matches', () => {
     return e;
   };
   const sound = (a, b, knobs) => makeScorer({ rhyme: Infinity, ...knobs }).score(prepS(a), prepS(b), 0.4);
+  const moved = h => (h?.how.path ?? []).filter(o => o.move)
+    .map(o => PHONES[o.t === '+' ? h.how.readings[1].p[o.j] : h.how.readings[0].p[o.i]]);
   const truck = sound('fire truck', 'friar tuck');
-  assert.ok(truck?.loose < 0.2 && truck.diff.includes('↷R'), 'the R moves');
+  assert.ok(truck?.loose < 0.2 && moved(truck).includes('R'), 'the R moves');
   const off = sound('fire truck', 'friar tuck', { soundMove: Infinity });
-  assert.ok(!off?.diff.includes('↷R') && (off?.loose ?? 1) > truck.loose, 'without moves the R costs two gaps');
-  assert.ok(sound('know best', 'no bets')?.diff.includes('⇄'), 'neighbors swap');
+  assert.ok(!moved(off).includes('R') && (off?.loose ?? 1) > truck.loose, 'without moves the R costs two gaps');
+  assert.deepEqual(moved(sound('know best', 'no bets')), ['S', 'T'], 'neighbors swap');
   const honor = sound('hire on', 'high honor');
-  assert.ok(honor?.loose < 0.2 && honor.diff.includes('↷ER'), 'an R moves to an ER');
+  assert.ok(honor?.loose < 0.2 && moved(honor).includes('ER'), 'an R moves to an ER');
   const rainbow = sound('rainbow', 'brenner');
-  assert.ok(!rainbow || !rainbow.diff.includes('↷'), 'no cheap move when other phones change too');
+  assert.deepEqual(moved(rainbow), [], 'no cheap move when other phones change too');
 });
 
 test('a rare run one word shares with a phrase across a word break', () => {
   const words = new Set(['egg', 'noodle', 'eggnog', 'at', 'most']);
-  const services = { normOf, isWord: (w) => words.has(w), wordOf: (x) => !/\s/.test(x.display) };
+  const services = { isWord: (w) => words.has(w), wordOf: (x) => !/\s/.test(x.display) };
   const run = (a, b) => sharedRun({ display: a }, { display: b }, services);
   assert.deepEqual(run('psilocybin', 'PS I love you'), { run: 'psilo', atStart: true, cover: 0.5 });
   assert.equal(run('eggnog', 'egg noodle'), null, 'a compound, not a coincidence');
@@ -211,19 +222,8 @@ test('a rare run one word shares with a phrase across a word break', () => {
   const model = letterModel(['psilocybin', 'interact', 'internal', 'interview', 'into', 'intern', 'interim']);
   assert.ok(model('psilo', true) > model('inter', true), 'a common opening carries less surprise');
 
-  configureRunModel(() => 9);
-  const score = makeScorer().score(entry('psilocybin'), entry('PS I love you'), 0.4);
-  assert.equal(score?.run?.run, 'psilo');
-  configureRunModel(null);
-});
-
-test('the per-row letter filter keeps what the packed scan keeps', () => {
-  const corpus = ['ball marker', 'bulwarked', 'zebra crossing', 'submarket', 'xylophone'].map(entry);
-  const q = entry('bull market');
-  for (const cut of [0.2, 0.3, 0.45]) {
-    const kept = new Set(candidates(corpus, q, cut, { phones: false })), passes = letterFilter(q, cut);
-    corpus.forEach((e, i) => assert.equal(passes(e.norm), kept.has(i), `${e.display} at ${cut}`));
-  }
+  const score = makeScorer({}, { runBits: () => 9 }).score(entry('psilocybin'), entry('PS I love you'), 0.4);
+  assert.equal(score?.how.run, 'psilo');
 });
 
 test('words are related when a lemma of each shares a key', () => {
@@ -278,10 +278,10 @@ test('spoonerisms trade clusters inside words and parts of clusters, a tier lowe
     return e;
   };
   const score = (a, b, knobs) => makeScorer(knobs).score(prepS(a), prepS(b), 0.4);
-  assert.equal(score('butterfly', 'flutterby')?.diff, '⇄ inner spoonerism');
-  assert.equal(score('brushland', 'shrubland', { blockSwap: Infinity })?.diff, '⇄ partial spoonerism', 'a block swap of letters scores it better still');
-  assert.notEqual(score('cottage', 'dockage')?.spoon, true, 'a flapped T is no D');
-  assert.notEqual(score('keery', 'rickey')?.spoon, true, 'an R leaving a vowel recolors it');
+  assert.equal(score('butterfly', 'flutterby')?.how, 'inner');
+  assert.equal(score('brushland', 'shrubland', { blockSwap: Infinity })?.how, 'partial', 'a block swap of letters scores it better still');
+  assert.notEqual(score('cottage', 'dockage')?.route, 'spoon', 'a flapped T is no D');
+  assert.notEqual(score('keery', 'rickey')?.route, 'spoon', 'an R leaving a vowel recolors it');
   assert.ok(score('leaping', 'pealing').loose > score('leapy', 'pealy').loose, 'a shared -ING costs more');
 });
 
@@ -297,6 +297,28 @@ test('the tool keeps a shared run the letter filter rejects', async () => {
   setCmuDict({});
   const out = await visible(['Je suis Charlie', 'zebra crossing', 'interval'], [{ tool: 'twins', params: { entry: 'Jesuit' } }]);
   sameVisible(out, ['Je suis Charlie']);
+});
+
+test('letters that fold to others match them, and an accent breaks no word', async () => {
+  assert.equal(entry('Straße').norm, 'strasse');
+  assert.equal(entry('smørrebrød').norm, 'smorrebrod');
+  assert.deepEqual(contentOf('Pâté maison'), contentOf('Pate maison'));
+  assert.deepEqual(entry('Ægir rød').breaks, entry('Aegir rod').breaks);
+});
+
+test('a query on one wordlist leaves another query scoring as it did', async () => {
+  invalidateUnigramCorpus();
+  setCmuDict({});
+  const def = TOOLS.twins, prepare = def.prepare, prepared = [];
+  def.prepare = async (...args) => { const p = await prepare.apply(def, args); prepared.push(p); return p; };
+  try {
+    const twins = (words) => run(words, [{ tool: 'twins', params: { entry: 'Jesuit' } }]);
+    await twins(['zebra crossing', 'interval']);
+    await twins(Array.from({ length: 200 }, (_, i) => `jesuit ${String.fromCharCode(97 + i % 26)}${i}`));
+  } finally {
+    def.prepare = prepare;
+  }
+  assert.deepEqual(def.run({ norm: 'jesuischarlie', display: 'Je suis Charlie', score: 0, comment: '' }, prepared[0]), []);
 });
 
 const EXAMPLE_PAIRS = TOOLS.twins.examples.flatMap(e => e.out.map(out => [e.in, out]));
@@ -324,4 +346,13 @@ test("the tool's examples are twins with at least three bars, the same typed fro
   } finally {
     def.prepare = prepare;
   }
+});
+
+test('only a pair in range has its meanings looked up', () => {
+  let asked = 0;
+  const scorer = makeScorer({}, { relationOf: () => { asked++; return null; } });
+  assert.equal(scorer.score(entry('bull market'), entry('fell parked'), 0.2), null);
+  assert.equal(asked, 0);
+  assert.ok(scorer.score(entry('bull market'), entry('bullet mark'), 0.4));
+  assert.ok(asked > 0);
 });

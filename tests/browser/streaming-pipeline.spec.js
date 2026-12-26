@@ -33,12 +33,12 @@ async function streamedAndBuffered(page, stack, { chains }) {
     const T = window.__grawlixTest;
     const rowsOf = async () => {
       if (!chains) return (await T.fetchWorkerRows(0, 1e9)).rows.map(r => r.norm);
-      const reply = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+      const reply = await T.fetchWorkerAllRows(T.lastCompletedRunId());
       return reply.rows.map(c => c.atoms.map(a => (a.glyph || '') + a.wlEntry.norm).join(' '));
     };
     T.configureResultCacheForTest({ minMs: 0 });
     T.setWorkerYieldIntervalForTest(STREAM_MS);
-    const capture = chains ? T.captureWorkerChainPartialsForTest() : T.captureWorkerPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     await T.setStack(stack);
     await T.pipelineIdle();
     const partials = capture.stop();
@@ -46,7 +46,7 @@ async function streamedAndBuffered(page, stack, { chains }) {
     const streamed = await rowsOf();
     await T.setStack([]);
     await T.pipelineIdle();
-    const again = chains ? T.captureWorkerChainPartialsForTest() : T.captureWorkerPartialsForTest();
+    const again = T.captureWorkerPartialsForTest();
     await T.setStack(stack);
     await T.pipelineIdle();
     const bufferedPartials = again.stop();
@@ -127,12 +127,12 @@ test('a mirror pair folds to the same direction whichever arrives first', async 
   const run = lead => page.evaluate(async ({ lead, STREAM_MS, SHIPPED_MS }) => {
     const T = window.__grawlixTest;
     T.setWorkerYieldIntervalForTest(STREAM_MS);
-    const capture = T.captureWorkerChainPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     await T.setStack([{ tool: 'leading', params: { lead } }, { tool: 'semordnilap', params: {} }]);
     await T.pipelineIdle();
     const partials = capture.stop();
     T.setWorkerYieldIntervalForTest(SHIPPED_MS);
-    const reply = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+    const reply = await T.fetchWorkerAllRows(T.lastCompletedRunId());
     return {
       firstTotal: partials[0]?.total ?? 0,
       rows: reply.rows.map(c => c.atoms.map(a => (a.glyph || '') + a.wlEntry.norm).join(' ')),

@@ -61,6 +61,7 @@ The header gear opens the **Settings** dialog (`ui/dialogs/settings.js`), one ro
 - **Auto-update wordlists** — [`wordlists.md`](wordlists.md) § *Fetching & updates*.
 - **Output format** — [`wordlists.md`](wordlists.md) § *Output format*.
 - **Reset browser data** — a **Reset** button that, behind a confirm, wipes Grawlix's localStorage keys and IndexedDB and reloads (`resetAllDataAndReload`).
+  It empties the database rather than deleting it, because a delete waits for the worker to close its connection.
 
 **The wordmark is the start-over button.**
 It's a real `<a>` pointing at the bare URL — the affordance every site trains you to expect — but a plain click doesn't reload.
@@ -154,12 +155,15 @@ The global shortcuts, where Ctrl/Cmd means Cmd on Apple platforms and Ctrl elsew
 - **Alt-L** — focus the length box, unless it's disabled for a tuple tool ([`pipeline.md`](pipeline.md) § *Length filter*).
 - **Alt-A** — add an entry, same as the floating **+** button: a blank entry panel that saves into My Edits; inert while the panel is already open.
 - **Alt-↑ / Alt-↓** — walk to the previous / next entry with the entry panel open, saving the current edit ([`entry-panel.md`](entry-panel.md) § *Walking a set*); with it closed, they move the table cursor like the plain arrows.
+- **Alt-U** — focus Undo, or whatever action the newest toast offers.
+  The toast stays up while its button has focus, and focus goes back where it was afterward.
+  The key is left alone when no toast offers an action, and in text fields on Apple platforms, where Option-U types an umlaut.
 - **Alt-M** — cycle dark mode (§ *Settings*).
 - **Alt-0 … Alt-9** — retier a score in All Wordlists or My Edits: the open tier picker's entry, else the selected rows; Alt-0 is the lowest tier.
   In the entry panel it fills the Score field without saving (§ *The score cell is a tier quick-pick*).
 
-The Alt shortcuts and Ctrl/Cmd+K live in one document `keydown` handler, `onShortcut` (`app/actions.js`).
-While a dialog or the entry panel is open, the ones that act on the page behind it do nothing; Alt-M always works, and Alt-digits still work in the entry panel.
+The Alt shortcuts and Ctrl/Cmd+K live in one document `keydown` handler, `onShortcut` (`app/events.js`).
+While a dialog or the entry panel is open, the ones that act on the page behind it do nothing; Alt-M and Alt-U still work, and Alt-digits still work in the entry panel.
 They match `e.code`, not `e.key`, because macOS Option turns `e.key` into a symbol (Option-S is `ß`).
 The entries table's own keys (arrows, Shift/Ctrl selection, Space, Enter, Esc, Delete) are in § *Keyboard navigation & multi-select*.
 
@@ -277,6 +281,7 @@ The URL key is `mode=full|start|end|word|span`, absent when off; the retired `wh
 Its param shares the `mode` key (a value-carrying checkbox, `mode=span` in the URL; any other mode value decodes as off), so growing it into the full mode menu later won't break links.
 
 `rerenderRows` rebuilds only the user tool rows on a stack mutation, leaving the Search bar's DOM untouched — so its input focus survives an add/remove.
+A rebuilt row's focus goes to the same control in the new row, or the next row's when the row is gone (`keepFocus`, `ui/focus.js`).
 A full re-render (`mountPanel`) does rebuild the bar.
 
 **The find/replace widget.**
@@ -503,7 +508,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
 
 - Sound-alike swaps (C/K/S, S/Z, I/Y, F/V…), vowel-for-vowel swaps and a collapsed doubled letter are cheap; opening a gap costs more than extending one, so inserting one chunk counts as about one edit.
   Inserted letters cost by kind (vowels least, H L N R S T next, F J K Q V W X Z most), so TOWEL OFF's added Fs cost more than EARHART's R and H.
-- A few rearrangements count as one operation each: a moved block (BULL MARK·ET / BULL·ET MARK), two letters trading places (TOVE LO / LOVE TO), a run of two to four letters the other entry contains (INDIGO / INDIEGOGO), and two short blocks trading places (SEMAPHORE / SOPHOMORE), the last tried only when letter counts nearly match, and 0.2 dearer when a block spans a word break.
+- A few rearrangements count as one operation each: two letters trading places (TOVE LO / LOVE TO), a run of two to four letters the other entry contains (INDIGO / INDIEGOGO), and two short blocks trading places (SEMAPHORE / SOPHOMORE), the last tried only when letter counts nearly match.
 - Long unbroken runs of edits cost extra, so one clean cut (MARIE ANTOINETTE / MARIONETTE) beats scattered changes.
 - Shared words and shared affixes of three or more letters come out of the length the cost is divided by, never below four letters, so a pair is judged on what differs: SAINTLIEST / SPINDLIEST is a short changed core, not a long near match.
 - A **sound route** scores the pair's CMU readings with a phone aligner ([`engine/twins-sound.js`](../site/src/engine/twins-sound.js)) and keeps the better of the two routes, the sound one with 0.06 added (HARRY CAREY / HARA-KIRI, DINOSAUR / DINAH SHORE).
@@ -594,6 +599,7 @@ Affix relatives (ENTHUSIAST / ENTHUSIASM) are charged, not dropped, so a respaci
 **Entries are read the way the rest of Grawlix reads them.**
 A run-together entry is segmented by the spacing table's first tier (its compound fallback invents breaks like PRESENTER → PRE SENTER, which would read as moved word breaks), family keys come from the merged vocabulary, and readings from the CMU core.
 The WordNet data is a shipped extract, [`site/data/twins-wordnet.txt`](../site/data/twins-wordnet.txt) (2.8 MB, 1.1 MB gzipped, from [`scripts/gen-twins-wordnet.js`](../scripts/gen-twins-wordnet.js)), listing each lemma's parts of speech and a set of keys (its synsets, itself, and the lemmas its derivation links reach); two words are related when lemmas of theirs share a key, which covers a shared synset, a direct link and a shared neighbor in one test.
+A relation only adds cost, so it's looked up only for pairs whose score is still under the cutoff, few enough that nothing is remembered between lookups.
 It is a worker data asset like CMU, freed when no row needs it.
 
 **Speed.**
@@ -601,15 +607,16 @@ It is a worker data asset like CMU, freed when no row needs it.
 Each row's `run` first screens the entry's letters (letter-count difference and missing letter pairs, against thresholds fit to keep every known hit, plus a margin), then preps and scores the survivors, about two-fifths of the list.
 A row the screen rejects is still checked for a shared run when it opens or closes with the query's first or last five letters, and for a rhyme, since most rhymes fail the screen.
 The screen reads letters only.
-Also keeping entries whose phones alone are close (`prefilterPhones`, off) adds a few hits between 0.29 and 0.40 at the tool's cutoff (KOREAN AIR / CRENEL, JACUZZI / JOKERS), mostly junk, for about 400 MB of readings, 3 seconds to read every entry, and queries half again as slow.
-Letters alone lose sound-alikes only at the harness's tighter cutoffs, a pair's own looseness.
-`prepare` reads every entry's rhyme keys into an index by display text, builds the word-swap table, and trains the shared-run letter model, one artifact in `ctx.cache` ([`pipeline.md`](pipeline.md) § *Pipeline execution*): about 5.6 seconds and 38 MB on a 740k-entry list, shown as its own progress pass.
+Also keeping entries whose phones alone are close was tried: it added a few hits between 0.29 and 0.40 at the tool's cutoff (KOREAN AIR / CRENEL, JACUZZI / JOKERS), mostly junk, for about 400 MB of readings, 3 seconds to read every entry, and queries half again as slow.
+`prepare` reads every entry's rhyme keys into an index by display text, builds the word-swap table, and trains the shared-run letter model, one artifact in `ctx.cache` ([`pipeline.md`](pipeline.md) § *Pipeline execution*): about 5.6 seconds and 27 MB on a 740k-entry list, shown as its own progress pass.
 The rhyme keys take 23 MB of that, packed into typed arrays: each distinct syllable is stored once, a reading is a string of syllable numbers, entries with the same keys share one copy, and a display is found by binary search on a pair of 32-bit hashes of its text.
 A Map of strings would price them at 45 MB, and the index with the 18 MB spacing table would overflow the cache pool, evicting the spacing table on every query.
+The word table is packed too: 3 MB for fifty thousand words that held 61 MB as objects, and finding the words that sound like a typed one scans them all.
 The three share an artifact because the model and the word table each build under the cache's one-second admission floor and would be refused.
 Neither is repaired on an edit: an entry's display text keys its rhyme keys, so an edited entry reads its own on first sight, and one entry barely moves the model's counts.
 The index competes for the shared 64 MB cache budget, so a query after it is evicted pays the 5.6 seconds again.
 Over the full wordlist a query takes about 4 seconds after the first, between the harness's 2.3 s at 0.30 and 5.3 s at 0.45.
+The index holds plain data and nothing that reads it, and a query's scorer holds the index only while its run or its result on screen needs it, so an evicted index is freed.
 Kept rows' scores live in a slot per query, filed under its merged corpus so a replaced corpus is freed with them, since the column, the highlights and the result caches all ask about kept rows without the same `prepared` ([`pipeline.md`](pipeline.md) § *Pipeline execution*).
 
 **Tuning happens offline.**
@@ -915,7 +922,7 @@ Copy and the downloads list the entry once.
 A multi-row rescore or delete plans the N selected atoms, merges their write-sets into one, applies it optimistically once, ships a single `editEntry`, and shows one Undo toast ("Rescored 12 entries to 60").
 The worker applies an arbitrary-size write-set in **O(affected norms)** (§ worker-protocol `editEntry`), so batch is one round-trip regardless of N — no protocol change.
 `mergeWriteSets` is plain concatenation, safe only because a pure rescore renames nothing (no keep-copy/downscore siblings, no `(norm, display)` collisions); its `primary` is null (no single focus for a batch — the worker ignores it and the refresh re-runs).
-Each target's seed is resolved through the same `fetchEditSeed` the panel uses, so the batch and single-rescore paths can't drift.
+Each target's seed is resolved through the same `fetchEditSeeds` the panel uses, so the batch and single-rescore paths can't drift.
 
 **Hover is not a target.**
 The row-level shortcuts act on the selection, never the *hovered* row; honoring both hover and selection would leave two "which row does Alt+# hit?" inputs that could disagree (mouse over row 12, keyboard on row 5).
@@ -925,7 +932,7 @@ One target is cleaner, and the succession workflow hover would serve — rescore
 Enter — and a click on the entry text, or a double-click — opens the panel with the **entry field focused as a caret** (no selection, so typing appends), ready to retype.
 On close focus returns to the listbox with the cursor intact, so the arrow → Enter → edit → save → back-on-the-row → arrow-to-next loop makes serial editing fast.
 (A touch **tap** opens view-first with no auto-focus, so the soft keyboard doesn't spring up until a field is tapped.)
-A polite live region announces the result count (debounced) when a search or filter changes it.
+A polite live region announces the result count (debounced) when a search or filter changes it: *20 entries*, or *20 entries in 7 groups*.
 
 **Parked.**
 The multi-atom tiers (transform, group) and a deeper multi-entry *panel* editor — editing a selection's shared fields (one comment template, one score) at once, past the per-member walk ([`entry-panel.md`](entry-panel.md) § *Walking a set*) — are deferred with a designed-in path, not a rewrite.
@@ -940,13 +947,13 @@ It is **find, not filter** — non-destructive, leaving the sort and any tool fi
 On the editable **flat tier** it drives the cursor and single-selection: the current match becomes the selected row, so closing find (Esc) lands **edit-ready** — Enter opens the entry panel on it, Alt+digit retiers it — and because Alt+digit already acts on the selection, retiering works straight from the open bar too, making a type→`Alt`+digit→`Enter` sweep down every match.
 Non-flat tiers aren't selectable, so there find stays navigate-only.
 
-The full result lives only in the worker, so find is a worker scan (`find` / `findResult`, § worker-protocol) rather than a DOM walk: `engine/find.js` holds the pure occurrence finder and the 999-match cap; `worker.js` scans the retained result of whichever tier the run produced and returns ordered match coordinates (capped, with a `capped` flag so the counter reads "N/999+").
+The full result lives only in the worker, so find is a worker scan (`find` / `findResult`, § worker-protocol) rather than a DOM walk: `engine/find.js` holds the pure occurrence finder and the 999-match cap; `worker/find-rows.js` scans the retained result of whichever tier the run produced and returns ordered match coordinates (capped, with a `capped` flag so the counter reads "N/999+").
 It matches **the text each tier displays** — entry + comment in the chain tiers (flat, transform), **entry only** in group/tuple, whose rows have no comment cell.
 An entry matches the way the Search bar does (§ *Search syntax*), through `buildSearchPattern` in literal mode: case-insensitive, against both the display and the letters-only norm, so `motherteresa` finds `Mother Teresa` and `theirs` finds `the IRS`, but `*`, `?`, and the other wildcards match themselves.
 A comment is a plain case-insensitive substring scan (`findOccurrences`).
 
 `EntriesScroller` owns the bar and the navigation: it builds a row→matches map for O(1) render-time lookup, scrolls a match's row into view — **centering it only when it's off-screen** (an already-visible match just moves the highlight, like the browser), generalizing the cursor scroll-to-index and fetching that window through the ordinary bridges — and composes find-hit ranges into `renderHighlightedText` — a distinct kind for the current match, given tie-break priority so it's never masked by a co-starting search highlight.
-A grouped hit can land in a member hidden behind **+N more**; navigating to it **auto-reveals** the group's popover and lights the member there (fetching its chain if it's past `firstChains`).
+A grouped hit can land in a member hidden behind **+N more**; navigating to it **auto-reveals** the group's popover and lights the member there (fetching its chain if it's past the group's shipped chains).
 Because the scroller only mounts visible rows, "highlight all" paints all *visible* hits and the counter reports the true total — the same behavior as the browser.
 A sort/filter/result change reindexes rows, so find drops its stale coordinates and re-scans (non-navigating, to keep the scroll put); a superseded scan is dropped by a find sequence token.
 Find and the entry panel are mutually exclusive — both dock to the right edge and the panel is modal (its scrim covers the table) — so opening the panel dismisses an open find, and Ctrl/Cmd+F is inert while the panel is up, exactly as it is under an open dialog.
@@ -987,7 +994,7 @@ Surface complexity costs more than the minor friction of users post-processing.
 
 ### Copy to clipboard
 
-**Share** opens a small anchored popover (`openCopyPopover`, in `app/actions.js`) with three targets.
+**Share** opens a small anchored popover (`openCopyPopover`, in `app/export.js`) with three targets.
 The two link targets each pair a read-only field with a **Copy** button; the **Results** target is a split button — **Copy** for the plain results list, plus a menu of the three file downloads (§ *Entries-table export*):
 
 - **Markdown link** — `[Tool description](URL)`, a markdown link to the URL that reproduces the view.
@@ -1010,7 +1017,7 @@ Three visible fields carry no state and read at a glance — worth a slightly ta
 
 **Instant preview, fetch-on-copy.**
 The full result set lives in the worker and can be the whole merged corpus, so the popover never fetches or formats all of it just to open.
-It shows a bounded first-window preview (`exportPreviewRows` — a small windowed fetch on the flat and transform tiers, either of which can run the whole merged corpus; grouped/tuple results are few enough to fetch whole) capped to a few rows, the last reading `+N more` when the result runs longer — that overflow count comes from the result's resident total (`resultRowCount`), no round-trip.
+It shows a bounded first-window preview (`exportPreviewRows` — a small windowed fetch on the flat and transform tiers, either of which can run the whole merged corpus; grouped/tuple results are few enough to fetch whole) capped to a few rows, the last reading `+N more` when the result runs longer — that overflow count comes from the result's resident total (`exportRowCount`), no round-trip.
 The Results **Copy** button is what pulls the full set (`exportRows`) and writes it — the same fetch-then-write the copy has always done — after which a toast confirms with the count; the two link fields copy synchronously.
 A sequence token drops a preview fill superseded by a reopen.
 Every copy confirms with a toast rather than mutating its button.
@@ -1107,7 +1114,7 @@ The downside is that `grawlix-search-ice.txt` can't distinguish `?ICE` from `*IC
 
 ## Help
 
-The header `?` button opens the **Help** dialog (`FaqDialog`) directly — there is no menu.
+The header `?` button opens the **Help** dialog (`HelpDialog`) directly — there is no menu.
 It is one scrollable dialog that gathers everything help-shaped:
 
 - An **FAQ** of collapsible (`<details>`) questions grouped into sections, content authored inline in the module (it can't be sourced from `docs/`: dev serves the raw module graph and `docs/` sits outside `site/`).
@@ -1245,7 +1252,7 @@ Beyond the placeholders [`entry-panel.md`](entry-panel.md) § *Loading and clear
 Related entries is left to collapse: it is legitimately empty for many entries, so a placeholder there would promise content that may never come.
 The retry that clears each placeholder also clears it when the retry *fails*, or a wedged worker would shimmer forever.
 A value equal to its own norm is treated as a **bare** entry (display null) so the worker's bare fallback resolves the winner — otherwise a deep-linked lowercase entry wouldn't seed.
-**A route open also resolves case-insensitively**, via the seed fetch's `bareFallback` (§ *`fetchEditSeed`* in [`worker-protocol.md`](worker-protocol.md)): a spelling absent from the merge falls through to the norm's rows, so `?entry=BAGEL` seeds off lists that spell it `bagel` and the panel re-titles itself to the entry as it actually exists.
+**A route open also resolves case-insensitively**, via the seed fetch's `bareFallback` (§ *`fetchEditSeeds`* in [`worker-protocol.md`](worker-protocol.md)): a spelling absent from the merge falls through to the norm's rows, so `?entry=BAGEL` seeds off lists that spell it `bagel` and the panel re-titles itself to the entry as it actually exists.
 An exact spelling still wins where one exists, so `?entry=Boney M.` round-trips to itself rather than collapsing onto `Boney M`.
 Links are written by hand and by other apps, and crossword tooling writes uppercase — without this every such link opened on a blank score while its provenance table sat right below showing the entry plainly present.
 **Create (＋) isn't routable** — a not-yet-existing entry has nothing to name — so it pushes a paramless history entry (Back-closable, but reload won't reopen it).
@@ -1321,7 +1328,7 @@ These are local-only:
 
 ## Code structure
 
-The app is authored as ES modules under [`site/src/`](../site/src/) — one entry, `main.js`, and a graph of ~75 small modules below it.
+The app is authored as ES modules under [`site/src/`](../site/src/) — one entry, `main.js`, and a graph of about 200 small modules below it.
 Lab pages (§ *Lab pages*) add an entry of their own each.
 `site/index.html` is just a shell: a synchronous `<head>` FOUC script (sets the dark/light class before first paint — it must stay a plain non-module inline script, since module scripts are deferred and would reintroduce the flash), `<link>`s to `css/`, and a single `<script type="module" src="src/main.js">`.
 
@@ -1336,6 +1343,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 - **`core/`** — leaf utilities with no app dependencies: constants, platform detection, the hand-rolled signals primitive, small string helpers.
 - **`engine/`** — the pure, DOM-free, worker-ready core: normalization, ranges, search/regex compilation, the phrase segmenter, the tool catalog (each of the ~23 tools in its own `engine/tools/<slug>.js`, see below), the pipeline executor, and the pure stats/histogram cores.
   Nothing here touches `document`, `window`, `localStorage`, or `navigator`.
+  `engine/worker.js` is the pipeline worker's entry; its parts live in `engine/worker/`.
 - **`data/`** — `state` plus *everything derived from it*: storage (IDB + localStorage), schema migrations, rescoring, merge, the state-reading stats/histogram wrappers, disk sync, persistence, publishers.
   The governing rule is that `data/` is state-and-derivations; `model/` is the thin band above it.
 - **`model/`** — the thin domain band: tier-label logic (`scoring.js`) and the state-coupled score-display helpers (`score-display.js`).
@@ -1343,7 +1351,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 - **`ui/`** — components, dialogs, scrollers, and rendering.
   Owns all DOM.
   The reusable pieces are catalogued in [`components.md`](components.md).
-- **`app/`** — orchestration: the URL router and the action dispatcher (fetch/import/update, My Edits add/delete, merge & download, export, rename).
+- **`app/`** — orchestration: the URL router, startup (`init.js`), the keyboard and header events (`events.js`), the wordlist action dispatcher (`actions.js`), and the actions themselves (`fetch-import.js`, `my-edits.js`, `downloads.js`, `export.js`).
 
 Three modules sit outside the layer stack.
 `boot.js` imports everything and exports the ordered `boot()` (below).
@@ -1356,8 +1364,8 @@ The dev artifact and the shipped artifact are deliberately different, and that s
 **Dev serves the raw module graph statically** — any static server hands the tree to the browser, which walks the `import` graph itself.
 There is no build step, no watch process, no bundler in the local loop: edit a file, refresh.
 **Deploy bundles.**
-`npm run build` runs esbuild from `main.js`, following every `import` into one tree-shaken, minified file, then minifies the HTML shell as before; esbuild touches `dist/` only.
-The reason to bundle is cold-load performance — the unbundled graph waterfalls through ~75 small HTTP requests, while the bundle is one cacheable request.
+`npm run build` runs esbuild from `main.js`, following every `import` into one tree-shaken, minified file; the HTML shell is copied as is, and esbuild touches `dist/` only.
+The reason to bundle is cold-load performance — the unbundled graph waterfalls through about 200 small HTTP requests, while the bundle is one cacheable request.
 The reason to bundle *only at deploy* is that dev doesn't pay the cold-load cost and benefits from editing the exact files the browser runs.
 Bundling is behavior-preserving (concatenation, renaming, dead-code removal — never a semantic change), and the seam is continuously verified: [`playwright.config.js`](../playwright.config.js) parameterizes the served directory via `GRAWLIX_SITE_DIR`, and **CI runs the full suite against the bundled `dist/`** (`GRAWLIX_SITE_DIR=dist`) — the divergence is tested, not trusted.
 
@@ -1409,7 +1417,8 @@ The worker-side seams are wired at the top of `engine/worker.js` or on its `conf
 
 | Seam | Module | Injected | Default before injection |
 |---|---|---|---|
-| `configurePipelineWorker` | `ui/pipeline-worker.js` | `workerURL`, from the entry module | `null`: spawning the worker throws |
+| `configurePipelineWorker` | `ui/pipeline-worker.js` | `workerURL`, from the entry module, and `hooks` for what the worker reports unasked (My Edits changed elsewhere, saved or not, a failed run or build, the worker lost) | `null`: spawning the worker throws; hooks no-op |
+| `configureStorage` | `data/storage.js` | `onSettingsSaved`, told whether every setting is stored | no-op |
 | `configureSite` | `core/site.js` | `root`, the site root, from the entry module | `null`: `siteURL` throws |
 | `configureSyncDialog` | `ui/dialogs/sync.js` | `WordlistActions` | no-op |
 | `configureAddWordlist` | `ui/dialogs/add-wordlist.js` | `addNewWordlist`, `fetchWordlist`, `ingestFile` | no-op |
@@ -1425,8 +1434,7 @@ The worker-side seams are wired at the top of `engine/worker.js` or on its `conf
 | `configureSyncDialogs` | `data/disk-sync.js` | `alert` (`showAlert`), `resolveConflict` (`showEditsConflict`) | no-op; a conflict resolves to `'device'` unasked |
 | `configureMirrorSerializer` | `data/disk-sync.js` | `fetchWorkerSerialize` | `null`: a mirror write serializes on main, and All Wordlists retries |
 | `configureEditsMerger` | `data/disk-sync.js` | `mergeDisk` (`fetchWorkerMergeDisk`) | `mergeDisk` resolves `null` |
-| `configureIO` (imported as `configureSegmenterIO`) | `engine/segmenter.js` | the worker's own `idbGet`/`idbPut` | `null`: loading the unigram corpus throws |
-| `configureIO` | `engine/phonetics.js` | the worker's own `idbGet`/`idbPut`, and the supplement's URL | `null`: loading CMU throws |
+| `configureAssetIO` | `engine/data-asset.js` | the worker's own `idbGet`/`idbPut`, and `shippedUrl`, which finds a file in `site/data/` | `null`: loading an asset throws |
 | `configureSpaceOutBigrams` | `engine/segmenter.js` | `SPACE_OUT_BIGRAMS` | `null`: unigram-only ranking |
 | `configureCommonWords` | `engine/morphology.js` | `COMMON_WORDS`, `LEMMA_BASES` | empty sets |
 | `configureSpellings` | `engine/morphology.js` | `SPELLINGS` | empty map |
@@ -1434,10 +1442,10 @@ The worker-side seams are wired at the top of `engine/worker.js` or on its `conf
 | `configureUmiaq` | `engine/tools/umiaq.js` | `maxResults` from `configTools` | the mobile cap |
 | `configureWeave` | `engine/tools/weave.js` | `maxResults` from `configTools` | the mobile cap |
 
-The `configure*ForTest` exports in `ui/pipeline-worker.js` are test hooks, not seams.
+The `configure*ForTest` functions of `test-api.js` are test hooks, not seams.
 
-**Intra-`ui/` circular imports are permitted.**
-The strict rule is *cross-layer* acyclicity (ui ↛ app, data ↛ ui, engine stays pure), not intra-`ui` acyclicity.
+**Circular imports within `ui/` and within `engine/worker/` are permitted.**
+The strict rule is *cross-layer* acyclicity (ui ↛ app, data ↛ ui, engine stays pure), not acyclicity inside a layer.
 The ui core — scope-selector, rescore-editor, rendering, tool-stack, app-view, entries-table — is genuinely mutually recursive, and because imports are define-only they resolve as live bindings even in a cycle.
 Carving those together with circular imports is a deliberate choice over force-inverting every cycle into a callback seam; the cheap one-directional seams (e.g. the severity builders living in the leaf `ui/sync-indicators.js`, with `renderSyncIndicators` up in `ui/scope-selector.js`) are used where they're natural, and circular imports where they aren't.
 
@@ -1445,9 +1453,10 @@ Carving those together with circular imports is a deliberate choice over force-i
 
 The `engine/` layer being DOM-free is what lets the pipeline executor run in the worker: the worker `import`s `engine/` directly and runs the identical module text the main thread would, so a tool can't drift between threads.
 The concrete main↔worker interface — data ownership, the message protocol, and the cancellation policy — is specified in [`worker-protocol.md`](worker-protocol.md).
-The one function that straddles the DOM line is the unigram-corpus loader: it mixes pure decode with I/O, and `localStorage` isn't worker-safe.
-Rather than let the engine reach into `data/storage` (an engine→data upward edge), `engine/segmenter.js` takes its I/O **injected** — `configureIO({ idbGet, idbPut })`, which `engine/worker.js` imports as `configureSegmenterIO` and calls once at startup with its own handle on the same IndexedDB store; the loader closes over the stashed deps and records the fetched size itself (`UNIGRAM_CORPUS_SIZE_KEY`).
-`engine/phonetics.js` takes the CMU dictionary's I/O the same way, plus the supplement's URL: the worker resolves it against its own `import.meta.url`, since it sits at `src/engine/worker.js` in both builds, while the main bundle inlines `phonetics.js` at `src/`, where the same relative path lands outside the site.
+`engine/data-asset.js` loads the four large data files: the unigram corpus, the CMU dictionary, its supplement, and the WordNet extract.
+Rather than let the engine reach into `data/storage` (an engine→data upward edge), it takes its I/O **injected**: `engine/worker.js` calls `configureAssetIO` once at startup with `core/idb.js`'s functions, made to shrug off errors since the assets are only cached.
+Each module declares its own asset, with how to make the cached record from a response and the value in use from a record.
+The worker also resolves the URLs of the files Grawlix ships, against its own `import.meta.url`, since it sits at `src/engine/worker.js` in both builds, while the main bundle inlines the engine at `src/`, where the same relative path lands outside the site.
 A tool's `prepare` then calls the segmenter's own loader (an engine-internal call), never `data/`.
 The corpus *mutators* — `setUnigramCorpus` / `invalidateUnigramCorpus` — are exported setters because ES modules forbid reassigning another module's `let` from outside.
 `invalidateUnigramCorpus` is the corpus's `invalidate` hook in the data-asset registry (`engine/assets.js`), which the worker calls to reap an asset its stack no longer needs or to drop one its remote-freshness check finds changed; `setUnigramCorpus` is the Test API's stub (the worker's `__testSetUnigramCorpus` message).
@@ -1470,7 +1479,7 @@ Existing users notice nothing.
 - **esbuild multi-entry for `engine/worker.js`.**
   The worker can't share the main bundle's scope, so `build.js` emits it as a second entry point, its outfile mirroring the source path so the `new URL('./engine/worker.js', import.meta.url)` that `main.js` hands to `boot()` resolves the same against `site/` and `dist/`.
 - **The corpus loader fetches its own data.**
-  The unigram-corpus seam landed as injected-I/O rather than ship-the-map: the worker opens the same per-origin IndexedDB store directly and decodes the corpus itself (the segmenter's `configureIO`, above), instead of the main thread building the frequency map and shipping it.
+  The unigram-corpus seam landed as injected-I/O rather than ship-the-map: the worker opens the same per-origin IndexedDB store directly and decodes the corpus itself (`configureAssetIO`, above), instead of the main thread building the frequency map and shipping it.
 - **Source maps ship.** esbuild emits them cheaply (`sourcemap: true`), so a production stack trace points back into source rather than minified bundle code.
 
 ### Lab pages
@@ -1532,7 +1541,7 @@ Small, and none is a corpus:
 | shipped scoped histogram layout (`_shippedScopedLayout`) | module (`data/derived.js`) | the worker's per-run scoped layout, scope-keyed | replaced by the next run's layout; scope-key guard rejects a stale scope's |
 | shipped config counts (`_shippedSourceCounts` / `_shippedMergedCount`) | module (`data/merge.js`) | the worker's `selfReady`/`editAck` summaries, version-guarded | replaced by a newer-version `setShippedConfigCounts` |
 | `_layoutCache` | module (`engine/histogram.js`), keyed `scoped:<key>` / `all` | a scope's score distribution | `invalidateHistogramLayout()` (called from `invalidateRescoredCache`) |
-| scroller `_winCache` / `_groupWinCache` | per-`EntriesScroller` instance | the worker's shipped rows / group rows, by index | runId change (a new result re-orders everything); bounded + evicted |
+| scroller `_cache` (`WindowCache`) | per-`EntriesScroller` instance | the worker's shipped rows, by index | runId change (a new result re-orders everything); bounded + evicted |
 
 The per-wordlist `_rescored*` caches are a **My-Edits-only** thing on main: `getRescoredEntries` caches `_rescored` when My Edits is downloaded or baked, and that is the only resident source.
 Every other source's rescore is the worker's job — the histogram axis, the merge, the edit plan, and the provenance table all come from it — so main builds no non-Edits `_rescored*`.
@@ -1547,13 +1556,12 @@ Two composite invalidation helpers remain:
   It touches no merged cache, because main holds none; the worker rebuilds its corpus (and drops its prefix tiles by corpus identity) on the `resyncWorkerConfig` the same change fires.
 
 **The scroller windows the result; it holds no corpus.**
-Rendering is asynchronous ([`pipeline.md`](pipeline.md) § *Cooperative runtime*): the flat scroller keeps `_winCache` (rich rows by index, seeded from the result's inline first window, runId-invalidated, bounded and evicted) and the grouped scroller keeps `_groupWinCache` (decoded group rows by index, same lifecycle).
-A miss renders a shimmer skeleton and fetches the window (`fetchRows`/`fetchGroups`); a new run bumps the runId, which clears the cache and re-seeds it from the new inline window.
-The caches are scoped to the live scroller instance and a per-request sequence number drops superseded fetches — they hold no authority, just a bounded view of what the worker owns.
+Rendering is asynchronous ([`pipeline.md`](pipeline.md) § *Cooperative runtime*): the scroller keeps one `WindowCache` (decoded rows by index, seeded from the result's inline first window, bounded and evicted) and one `_view` (the total and summaries the worker shipped).
+A miss renders a shimmer skeleton and fetches the window (`fetchRows`); a new run clears the cache and re-seeds it from the new inline window.
+The cache is scoped to the live scroller instance and a per-request sequence number drops superseded fetches — it holds no authority, just a bounded view of what the worker owns.
 
 **Read live, don't snapshot.**
 A rendered row holds a `wordlist` reference (resolved from the shipped `sourceId`), not copied-out display fields like `name`, so a rename propagates through the cosmetic effect without invalidating any data cache.
-The virtual scroller follows the same convention — `currentWordlist` is a ref, not a name string.
 
 **Canonical keys throughout.**
 `_rescoredByNorm` and the worker's `norms` are keyed by `wlEntry.norm`, the canonical letter form computed once at parse, so construction allocates no extra strings and lookups never re-normalize; an exact (norm, display) row is found by `findRow`, a binary search over the norm-sorted entries.
@@ -1568,7 +1576,7 @@ Rule edits stage in Manage wordlists and reach the worker once, on Save, however
 
 **Hot path: editing My Edits.**
 A score/comment edit, a new-entry add, or a delete routes through `applyEditsChange(edits, mutate)`: it applies the mutation to My Edits' resident `rawEntries`, drops My Edits' own derived caches (`invalidateRescoredCache`), and refreshes the count/legend displays — main holds no merged corpus to patch (the worker's prefix cache is invalidated worker-side by the splice's corpus-identity purge, not from here).
-The corpus update is the **worker's**: the caller fires an `editEntry`/`deleteEntry` command alongside, and the worker splices the affected norms into `ownedMerged` (and the scoped `ownedCorpus` when scoped to My Edits) in O(affected norms), writes the My Edits IDB itself, and ships back the refreshed per-config summaries on the ack ([`worker-protocol.md`](worker-protocol.md)).
+The corpus update is the **worker's**: the caller fires an `editEntry` command alongside, and the worker splices the affected norms into `ownedMerged` (and the scoped `ownedCorpus` when scoped to My Edits) in O(affected norms), saves My Edits itself, and ships back the refreshed per-config summaries on the ack ([`worker-protocol.md`](worker-protocol.md)).
 When the edit leaves each norm's variant set intact (a score/comment change), the splice reconciles fields onto the existing row objects in place and keeps the worker's prefix tiles, so the re-run reuses the cached tool output instead of re-running the stack.
 A **respelling** — spacing, case, or punctuation, same norm — patches in place too when the displayed result is a Search-only flat list and the worker proves (by re-testing the respelled row against the search, and reading the old verdict off the retained join) that no row joins or leaves the result: the worker swaps the new rows into the norm's existing slots, so positions hold, and main reprojects exactly as for a score edit.
 The patch is what keeps the reader's place: a re-run re-streams the search, and a first streamed snapshot shorter than the scroll position shrinks the page and clamps the scroll.
@@ -1581,6 +1589,33 @@ Keeping My Edits' `rawEntries` resident on main is what lets the edited row pain
 A keystroke re-runs the pipeline on the worker, which seeds the whole user stack from its longest prefix tile and re-runs only the search row ([`pipeline.md`](pipeline.md) § *Streaming results*), shipping a survivor count plus an inline first window ([`pipeline.md`](pipeline.md) § *Cooperative runtime*).
 Main does no per-keystroke filtering or sorting over hundreds of thousands of entries — the scroller renders the window the worker sends and fetches more as it scrolls.
 The two costs that would dominate a main-thread filter (normalizing each entry, re-sorting the survivors) are the worker's, and the worker pre-sorts the flat survivors so main never re-sorts.
+
+### Adding a cache
+
+Mobile browsers kill a tab that uses too much memory, and a full merged list runs to hundreds of thousands of entries, so 100 bytes an entry is tens of megabytes.
+Before keeping anything whose size grows with the wordlist or with what the user types:
+
+1. **Decide whether it's a cache.**
+   Data the app needs for as long as the list is loaded, such as the corpus itself, is permanent and belongs outside the cache system.
+   Anything that can be dropped and recomputed is a cache, and the rest of these rules apply.
+2. **Count it.**
+   A large cache goes in the worker's shared 64 MB pool, through `ctx.cache` for a tool, where it is evicted under pressure.
+   One outside the pool needs a small fixed limit, stated beside it, and must be cleared along with the data it was read from.
+   A module-level `Map` or a property stamped on every entry has neither.
+3. **Pack it.**
+   Per entry, use typed arrays, one long string with offsets, or indices into the corpus, not objects, arrays or a `Map` of strings.
+   Text whose characters are all below U+0100 takes one byte a character in place of two.
+   `engine/byte-keys.js` numbers distinct byte strings, and `engine/sound-index.js`, `engine/word-sounds.js`, `engine/twins-swap.js`, `engine/packed-rows.js` and `engine/packed-join.js` are examples.
+4. **Measure it.**
+   Compare the heap with and without it on a full merged list, and check that against the `bytes` it reports.
+   An underpriced entry pushes the pool past its budget, and one priced over the budget is refused and rebuilt on every query.
+5. **Check what its closures hold.**
+   Functions created in one scope share everything any of them captures, so a small callback kept in a cache can keep a builder's temporary tables alive.
+   Create a long-lived callback at module level, where it captures only its arguments.
+6. **Consider IndexedDB** for a large value that is slow to build and rarely read.
+   It can be saved, dropped from memory and read back.
+   A tool's artifact does this by passing `ctx.cache.put` a `record` ([`worker-protocol.md`](worker-protocol.md) § *Saved artifacts*).
+   Its key must cover everything it was built from: the list, the code version and any data files.
 
 ### Reactivity
 
@@ -1651,9 +1686,19 @@ Per-wordlist field categories beyond the cosmetic four:
   Freshly built rows (panel mount, tool add/remove/reorder) self-init their marks at build time; the effect covers the state changes that *don't* rebuild the DOM.
 
 **The edit path repaints directly, not through `cacheVersion$`.**
-`applyEditsChange` doesn't bump `cacheVersion$`: a per-entry My Edits change drives the worker `editEntry`/`deleteEntry` command (an O(affected-norms) splice, not a config rebuild), and the ack's refreshed summaries repaint via `configSummary$`.
+`applyEditsChange` doesn't bump `cacheVersion$`: a per-entry My Edits change drives the worker `editEntry` command (an O(affected-norms) splice, not a config rebuild), and the ack's refreshed summaries repaint via `configSummary$`.
 Routing the edit through the render effect would `resyncWorkerConfig` — a full off-thread corpus rebuild from IDB — for a change the command already applied surgically.
 So the edit path invalidates My Edits' own caches and refreshes the derived displays directly, and lets the command + ack carry the corpus and the summaries.
+
+### Several tabs at once
+
+Every tab holds the settings in memory and `persistMeta()` writes all of them, so a tab with old ones would undo another tab's changes.
+`app/tab-sync.js` adopts what other tabs save, on the browser's `storage` event, and again when a tab is shown, since a sleeping tab can miss events.
+It updates each wordlist object in place, because the open panel and dialogs hold it, and it never saves: two tabs answering each other's saves would loop.
+A tab reloads when another one has reset or migrated the data.
+Manage wordlists keeps its unsaved changes and applies them to the adopted lists on Save.
+
+My Edits' entries take a different path, since the worker saves them: [`worker-protocol.md`](worker-protocol.md) § *The My Edits store*.
 
 ### Mutation helpers
 

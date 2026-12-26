@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { familyKey, collectVocab, inflectForms, generateRelativeNorms, configureCommonWords, configureSpellings } from '../../site/src/engine/morphology.js';
+import { familyKey, collectRowVocab, inflectForms, generateRelativeNorms, configureCommonWords, configureSpellings } from '../../site/src/engine/morphology.js';
 import { COMMON_WORDS, LEMMA_BASES } from '../../site/src/engine/common-words-data.js';
 import { SPELLINGS } from '../../site/src/engine/spellings-data.js';
 
@@ -30,6 +30,7 @@ const GROUPS = [
   ['man-at-arms', 'men-at-arms'],
   ['aide-de-camp', 'aides-de-camp'],
 ];
+const collectVocab = texts => collectRowVocab(texts.map(display => ({ display })));
 const vocab = collectVocab(GROUPS.flat());
 
 for (const group of GROUPS) {

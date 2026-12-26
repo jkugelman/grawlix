@@ -7,23 +7,29 @@
 import { currentAtomCount } from '../engine/executor.js';
 import { prerollContext } from '../engine/preroll.js';
 import { anyAssetAutoUpdates } from '../engine/assets.js';
-import { state, bumpErrorMarks } from '../data/state.js';
+import { parseWordlist } from '../engine/norm.js';
+import { serializeEntries } from '../engine/serialize.js';
+import { applyEditsWriteSet } from '../engine/edit-plan.js';
+import { idbUpdate } from '../core/idb.js';
+import { state, bumpErrorMarks, getEditsWordlist } from '../data/state.js';
 import { setShippedAllSourcesAxis, setShippedScopedLayout } from '../data/derived.js';
 import { setShippedConfigCounts, setShippedRescoreChanges } from '../data/merge.js';
 import { getMergeMode } from '../data/serialize.js';
 import { MERGED_ID, TUPLE_CAP_MOBILE, TUPLE_CAP_DESKTOP, WEAVE_CAP_MOBILE, WEAVE_CAP_DESKTOP } from '../core/constants.js';
 import { isMobile } from '../core/platform.js';
 import { AppView, activeScoreRange, activeLengthRange } from './app-view.js';
-import { entryPanelRebindQuery, streamFlatBatchToScroller, streamGroupBatchToScroller, streamTransformBatchToScroller, ingestReprojectToScroller, setPipelineProgress } from './entries-table.js';
+import { entryPanelRebindQuery } from './entry-panel.js';
+import { streamToScroller, reprojectToScroller, setPipelineProgress } from './entries-table.js';
 
 let workerURL = null;
 let worker = null;
 
-function workerOwnsCorpus() { return true; }
-export { workerOwnsCorpus };
-
+// Two crashes close together mean the worker can't get past something. Further apart
+// they are unrelated, and giving up would strand a long session.
 const MAX_CRASHES = 2;
+const CRASH_WINDOW_MS = 5 * 60 * 1000;
 let crashCount = 0;
+let lastCrashAt = -Infinity;
 let workerUnavailable = false;
 
 // Client-side mirror of which scope the worker's owned corpus is fresh for, so a
@@ -34,11 +40,10 @@ let ownedFreshScope = null;
 function ownedFreshFor(scope) { return ownedFreshScope === scope; }
 
 // Resolves on the next COMMITTED build (selfReady with built:true), or immediately
-// when one already stands. A save whose plan came back null (the pre-first-sync
-// ownedBuilt===null window) awaits this before retrying, so it never silently drops
-// the edit. A timeout resolves false so a wedged/absent worker bails, not hangs.
+// when one already stands. A timeout resolves false so a wedged/absent worker bails, not hangs.
 let _committedWaiters = [];
 export function whenWorkerCommitted(timeout = 5000) {
+  if (workerUnavailable) return Promise.resolve(false);
   if (ownedFreshScope !== null) return Promise.resolve(true);
   return new Promise(resolve => {
     const entry = ok => { clearTimeout(timer); _committedWaiters = _committedWaiters.filter(w => w !== entry); resolve(ok); };
@@ -47,11 +52,61 @@ export function whenWorkerCommitted(timeout = 5000) {
   });
 }
 
-export function configurePipelineWorker(opts) {
-  workerURL = opts.workerURL;
+// A null answer is the window before the first build lands. Asks once more after it, so
+// an edit made then isn't silently dropped.
+export async function askOnceCommitted(ask) {
+  const answer = await ask();
+  if (answer) return answer;
+  await whenWorkerCommitted();
+  return ask();
 }
 
+let _hooks = { onEditsChanged() {}, onEditsSaved() {}, onWorkerLost() {}, onBuildFailed() {}, onRunFailed() {} };
+export function configurePipelineWorker(opts) {
+  if (opts.workerURL) workerURL = opts.workerURL;
+  _hooks = { ..._hooks, ...opts.hooks };
+}
+
+// ─── Requests ────────────────────────────────────────────────────────────────
+// One id space and one listener (onWorkerMessage) for every message that wants a reply.
+// Resolves with the reply, or null when none came: the worker died, or `timeout` passed.
+// Give a timeout to a request the worker may drop without answering (one that names a
+// superseded run). Give none when the reply's size, and so its time, grows with the
+// user's lists: a deadline there reads as "no data" on a slow phone.
+const requests = new Map();   // requestId → { resolve, timer }
+let requestCount = 0;
+
+function request(message, timeout = null) {
+  // With a timeout, the wait still runs once the worker is given up on: the entry panel
+  // re-asks until it gets an answer, and an instant null would spin it.
+  if (workerUnavailable && timeout == null) return Promise.resolve(null);
+  const requestId = ++requestCount;
+  return new Promise(resolve => {
+    const timer = timeout == null ? null : setTimeout(() => settleRequest(requestId, null), timeout);
+    requests.set(requestId, { resolve, timer });
+    getWorker().postMessage({ ...message, requestId });
+  });
+}
+
+function settleRequest(requestId, reply) {
+  const waiting = requests.get(requestId);
+  if (!waiting) return false;
+  clearTimeout(waiting.timer);
+  requests.delete(requestId);
+  waiting.resolve(reply);
+  return true;
+}
+
+function settleRequests() {
+  for (const requestId of [...requests.keys()]) settleRequest(requestId, null);
+}
+
+// Swallows messages once the worker is given up on, so a caller's own timeout answers it.
+// Starting a real one here would run without a corpus.
+const deadWorker = Object.assign(new EventTarget(), { postMessage() {} });
+
 function getWorker() {
+  if (workerUnavailable) return deadWorker;
   if (!worker) {
     worker = new Worker(workerURL, { type: 'module' });
     worker.addEventListener('message', onWorkerMessage);
@@ -84,7 +139,12 @@ function onWorkerCrash() {
   // lands; clearing the mirror forces every in-flight/incoming run to defer until
   // then (settle path 3) rather than dispatching against the dead worker.
   ownedFreshScope = null;
+  settleRequests();
+  if (pendingReproject) { pendingReproject.resolve({ stale: true }); pendingReproject = null; }
 
+  const now = Date.now();
+  if (now - lastCrashAt > CRASH_WINDOW_MS) crashCount = 0;
+  lastCrashAt = now;
   crashCount++;
 
   const run = pendingRun;
@@ -100,6 +160,10 @@ function onWorkerCrash() {
     workerUnavailable = true;
     if (run) run.resolve(erroredResult(run.stack));
     if (deferred) deferred.resolve(erroredResult(deferred.stack));
+    for (const resolve of _configWaiters.values()) resolve(0);
+    _configWaiters.clear();
+    saveWithoutWorker();
+    _hooks.onWorkerLost();
     return;
   }
 
@@ -110,6 +174,10 @@ function onWorkerCrash() {
   // gate them (they defer until the rebuild's selfReady). No-hang settle path 5
   // (crash-while-deferred, respawn).
   syncWorkerConfig(state.sources);
+  for (const [editId, edit] of unsavedEdits) {
+    edit.acked = false;
+    getWorker().postMessage({ type: 'editEntry', editId, writes: edit.writes });
+  }
   if (run) runOnWorker(run.stack, run.sort).then(run.resolve);
   if (deferred) runOnWorker(deferred.stack, deferred.sort).then(deferred.resolve);
 }
@@ -168,7 +236,7 @@ let deferredRun = null;   // { stack, sort, scope, resolve }
 
 function erroredResult(stack) {
   return {
-    aborted: false, errored: true, rows: [],
+    aborted: false, errored: true,
     atomCount: currentAtomCount(stack),
   };
 }
@@ -282,74 +350,38 @@ export function repatchPipeline(stack, sort, scoreRange, lengthRange) {
   });
 }
 
+function handleReply(data) {
+  // The worker queued a fetch's apply behind a live run. The real reply follows when
+  // that run ends, so the wait no longer has a deadline.
+  if (data.deferred) { clearTimeout(requests.get(data.requestId)?.timer); return; }
+  // Nobody is left to free a late reply's diff, so the worker would hold it forever.
+  if (!settleRequest(data.requestId, data) && data.type === 'fetchApplied') sendFreeDiff(data.diffId);
+}
+
 function onWorkerMessage({ data }) {
   if (!data) return;
+  if (data.type === 'editAck') {
+    const edit = unsavedEdits.get(data.editId);
+    if (edit) edit.acked = true;
+  }
+  if (data.requestId != null) { handleReply(data); return; }
   if (data.type === 'selfReady') { handleSelfReady(data); return; }
+  if (data.type === 'editsSaved') { settleEditsSave(data.editIds); return; }
+  if (data.type === 'editsSaveFailed') { _hooks.onEditsSaved(false); return; }
+  if (data.type === 'editsChanged') {
+    // The worker had not seen the unacked edits when it sent this list.
+    for (const { writes, acked } of unsavedEdits.values()) if (!acked) applyEditsWriteSet(data.rawEntries, writes);
+    _hooks.onEditsChanged(data);
+    return;
+  }
   if (data.type === 'partial') {
     // Same supersession gate as `result`: a partial from a stale stream must
     // never paint over the live run. Crucially it does NOT settle pendingRun —
     // only `result`/supersession do — or pipelineIdle() would resolve mid-stream
     // and the whole pipeline-idle contract (the suite gates on it) would break.
     if (!pendingRun || data.runId !== pendingRun.runId) return;
-    // Stash the scoped layout so scopedHistogramLayout() returns the axis the worker
-    // bucketed histogramCounts against, mirroring the partialGroups handler.
     setShippedScopedLayout(data.histogramLayout ?? null, pendingRun.scope);
-    streamFlatBatchToScroller({
-      runId: data.runId,
-      version: data.version,
-      windowStart: data.windowStart ?? 0,
-      total: data.total,
-      repeats: data.repeats ?? null,
-      firstRows: data.firstRows ?? null,
-      widthHints: data.widthHints,
-      stats: data.stats ?? null,
-      histogramCounts: data.histogramCounts ?? null,
-      histogramLayout: data.histogramLayout ?? null,
-      filtered: !!data.filtered,
-    });
-    return;
-  }
-  if (data.type === 'partialGroups') {
-    // Same supersession + never-settle-pendingRun discipline as the flat `partial`.
-    if (!pendingRun || data.runId !== pendingRun.runId) return;
-    // Stash the scoped layout so scopedHistogramLayout() returns the axis the worker
-    // bucketed histogramCounts against, mirroring materializeResult's grouped path.
-    setShippedScopedLayout(data.histogramLayout ?? null, pendingRun.scope);
-    const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-    streamGroupBatchToScroller({
-      runId: data.runId,
-      version: data.version,
-      windowStart: data.windowStart ?? 0,
-      atomCount: data.atomCount,
-      total: data.total,
-      chainCount: data.chainCount,
-      firstGroups: (data.firstGroups ?? []).map(g => decodeGroup(g, sourceById)),
-      groupWidthHints: data.groupWidthHints ?? null,
-      stats: data.stats ?? null,
-      histogramCounts: data.histogramCounts ?? null,
-      histogramLayout: data.histogramLayout ?? null,
-      filtered: !!data.filtered,
-    });
-    return;
-  }
-  if (data.type === 'partialChains') {
-    // Same supersession + never-settle-pendingRun discipline as the flat `partial`.
-    if (!pendingRun || data.runId !== pendingRun.runId) return;
-    setShippedScopedLayout(data.histogramLayout ?? null, pendingRun.scope);
-    const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-    streamTransformBatchToScroller({
-      runId: data.runId,
-      version: data.version,
-      windowStart: data.windowStart ?? 0,
-      atomCount: data.atomCount,
-      total: data.total,
-      firstChains: (data.firstChains ?? []).map(c => decodeChain(c, sourceById)),
-      widthHints: data.widthHints ?? null,
-      stats: data.stats ?? null,
-      histogramCounts: data.histogramCounts ?? null,
-      histogramLayout: data.histogramLayout ?? null,
-      filtered: !!data.filtered,
-    });
+    streamToScroller(decodeView(data));
     return;
   }
   if (data.type === 'prerollState') { _prerollListener?.(data); return; }
@@ -363,18 +395,13 @@ function onWorkerMessage({ data }) {
   if (data.type === 'reprojected') {
     // A view re-derive for the displayed run: ingest to the scroller WITHOUT settling
     // pendingRun or the deferred queue — a reproject is not a run.
-    const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
     // A sort/filter reproject leaves the scoped histogram layout invariant, but a rescore
     // or refresh-on-consent reproject re-buckets over a CHANGED corpus whose layout can
     // gain/lose slots — adopt the shipped one (scoped runs only; merged ships null and
     // rides the ack's axis), or the stats bar buckets fresh counts against a stale-length
     // layout, trips its length-mismatch guard, and blanks every bar.
     if (data.histogramLayout) setShippedScopedLayout(data.histogramLayout, state.selected?.dbKey);
-    ingestReprojectToScroller({
-      ...data,
-      firstGroups: data.firstGroups && data.firstGroups.map(g => decodeGroup(g, sourceById)),
-      firstChains: data.firstChains && data.firstChains.map(c => decodeChain(c, sourceById)),
-    });
+    reprojectToScroller(decodeView(data));
     if (pendingReproject?.reprojectId === data.reprojectId) { pendingReproject.resolve({ stale: false }); pendingReproject = null; }
     return;
   }
@@ -387,7 +414,10 @@ function onWorkerMessage({ data }) {
     const run = pendingRun;
     pendingRun = null;
     lastResultRunId = data.runId;
-    run.resolve(materializeResult(data, run.stack, run.scope));
+    // Every result re-stamps the holder, even with a null layout: a layout from the last
+    // scope left behind would silently mis-bin this scope's histogram.
+    setShippedScopedLayout(data.histogramLayout ?? null, run.scope);
+    run.resolve({ ...decodeView(data), aborted: false, rebindEntry: rebuildRebindEntry(data.rebindEntry) });
     return;
   }
   if (data.type === 'error') {
@@ -397,76 +427,19 @@ function onWorkerMessage({ data }) {
     if (data.stackRowIndex != null && run.stack[data.stackRowIndex]) {
       run.stack[data.stackRowIndex]._error = data.message;
       bumpErrorMarks();
-    }
+    } else _hooks.onRunFailed();
     run.resolve(erroredResult(run.stack));
   }
 }
 
-// ─── Result materialization ── inverse of engine/worker.js's postResult ───────
-function materializeResult(data, stack, scope) {
-  const { laneKind, atomCount, payload } = data;
+// ─── Decoding ── inverse of worker/rows.js's encodeView ──────────────────────
+export function decodeView({ type: _type, reprojectId: _reprojectId, histogramLayout: _layout, ...view }) {
+  return { ...view, rows: decodeRows(view) };
+}
 
-  if (laneKind === 'single' && !payload.firstChains) {
-    // Every flat result must re-stamp the holder — even a null-layout one — so a
-    // scope switch can't leave a previous scope's layout behind for the scope-key
-    // guard to wrongly accept.
-    setShippedScopedLayout(payload.histogramLayout ?? null, scope);
-    return {
-      flat: true,
-      count: payload.count,
-      repeats: payload.repeats ?? null,
-      widthHints: payload.widthHints,
-      stats: payload.stats ?? null,
-      histogramCounts: payload.histogramCounts ?? null,
-      histogramLayout: payload.histogramLayout ?? null,
-      existsInScope: payload.existsInScope ?? null,
-      rebindQuery: payload.rebindQuery ?? null,
-      rebindEntry: rebuildRebindEntry(payload.rebindEntry),
-      rebindExists: payload.rebindExists ?? null,
-      firstRows: payload.firstRows ?? null,
-      filtered: !!payload.filtered,
-      ranAgainstOwned: !!data.ranAgainstOwned,
-      atomCount, aborted: false,
-    };
-  }
-
-  // Rebuilt each pass (not memoized) so an add/remove/reorder between runs can't
-  // resolve a rich atom's sourceId to a stale wordlist.
-  const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-  // Stamp the holder so scopedHistogramLayout() returns the SAME axis the worker
-  // bucketed histogramCounts against; otherwise the scoped histogram renders counts
-  // against a mismatched axis and silently mis-bins. Both windowed tiers need it.
-  setShippedScopedLayout(payload.histogramLayout ?? null, scope);
-  if (laneKind !== 'single') {
-    return {
-      rows: payload.groups.map(g => decodeGroup(g, sourceById)),
-      atomCount, aborted: false,
-      stats: payload.stats ?? null,
-      histogramCounts: payload.histogramCounts ?? null,
-      histogramLayout: payload.histogramLayout ?? null,
-      groupWidthHints: payload.groupWidthHints ?? null,
-      chainCount: payload.chainCount ?? null,
-      groupCount: payload.groupCount ?? null,
-      capped: !!data.capped,
-      filtered: !!payload.filtered,
-    };
-  }
-  return {
-    transform: true,
-    firstChains: payload.firstChains.map(c => decodeChain(c, sourceById)),
-    chainCount: payload.chainCount ?? 0,
-    atomCount, aborted: false,
-    stats: payload.stats ?? null,
-    histogramCounts: payload.histogramCounts ?? null,
-    histogramLayout: payload.histogramLayout ?? null,
-    widthHints: payload.widthHints ?? null,
-    existsInScope: payload.existsInScope ?? null,
-    rebindQuery: payload.rebindQuery ?? null,
-    rebindEntry: rebuildRebindEntry(payload.rebindEntry),
-    rebindExists: payload.rebindExists ?? null,
-    filtered: !!payload.filtered,
-    ranAgainstOwned: !!data.ranAgainstOwned,
-  };
+const ROW_DECODERS = { flat: decodeFlatRow, transform: decodeChain, group: decodeGroup };
+function decodeRows({ tier, rows }) {
+  return decodeAll(rows, ROW_DECODERS[tier]);
 }
 
 function rebuildRebindEntry(row) {
@@ -499,6 +472,18 @@ function decodeAtom(atom, sourceById) {
   return out;
 }
 
+// The map is rebuilt per reply, not memoized, so an add/remove/reorder in between can't
+// resolve a sourceId to a stale wordlist.
+function decodeAll(items, decode) {
+  const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
+  return items.map(item => decode(item, sourceById));
+}
+
+function decodeFlatRow({ atoms, norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds, ...row }, sourceById) {
+  const { wlEntry } = decodeAtom({ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds }, sourceById);
+  return { ...row, atoms: atoms.map(a => ({ wlEntry, highlights: a.highlights, glyph: a.glyph })) };
+}
+
 function decodeChain(chain, sourceById) {
   const atoms = chain.atoms.map(a => decodeAtom(a, sourceById));
   const withColumn = atoms.find(a => a.column !== undefined);
@@ -507,143 +492,41 @@ function decodeChain(chain, sourceById) {
   return out;
 }
 
-function decodeGroupEnvelope(g, sourceById) {
-  return {
-    key: g.key,
-    anchor: g.anchor ? decodeAtom(g.anchor, sourceById).wlEntry : null,
-    _minScore: g._minScore,
-    _maxScore: g._maxScore,
-    _minLength: g._minLength,
-    _maxLength: g._maxLength,
-    _count: g._count,
-  };
-}
-
 function decodeGroup(g, sourceById) {
-  return { ...decodeGroupEnvelope(g, sourceById), chains: g.firstChains.map(c => decodeChain(c, sourceById)) };
-}
-
-function decodeGroupFull(g, sourceById) {
-  return { ...decodeGroupEnvelope(g, sourceById), chains: g.chains.map(c => decodeChain(c, sourceById)) };
+  return {
+    ...g,
+    anchor: g.anchor ? decodeAtom(g.anchor, sourceById).wlEntry : null,
+    chains: g.chains.map(c => decodeChain(c, sourceById)),
+  };
 }
 
 export function pipelineWorkerState() {
   return { workerUnavailable, crashCount };
 }
 
-export function installWorkerFixtureToolsForTest() {
-  getWorker().postMessage({ type: '__testInstallFixtureTools' });
-}
-
-export function releaseWorkerFixtureHoldForTest() {
-  getWorker().postMessage({ type: '__testReleaseFixtureHold' });
-}
-
-export function crashWorkerForTest() {
-  getWorker().postMessage({ type: '__testCrash' });
-}
-
 export function forceWorkerCrashForTest() {
   onWorkerCrash();
 }
 
-export function failNextWorkerBuildForTest() {
-  getWorker().postMessage({ type: '__testFailNextBuild' });
+export function postToWorkerForTest(type, fields) {
+  getWorker().postMessage({ ...fields, type });
 }
 
-// Pairs with the `__grawlixStallBuild` init-script flag: releases the held boot build so
-// the suite can assert the un-ready panel first, then the same panel once the corpus lands.
-export function stallNextWorkerBuildForTest() {
-  getWorker().postMessage({ type: '__testStallNextBuild' });
+export async function askWorkerForTest(type, fields, timeout = 2000) {
+  const reply = await request({ ...fields, type }, timeout);
+  if (!reply) return null;
+  const { type: _type, requestId: _requestId, ...rest } = reply;
+  return rest;
 }
 
-export function releaseWorkerBuildForTest() {
-  getWorker().postMessage({ type: '__testReleaseBuild' });
-}
-
-// Test-only: a small corpus finishes before the worker's ~30ms yield, so it never
-// streams `partial`s; shrinking the interval makes it cross many yield boundaries.
-export function setWorkerYieldIntervalForTest(intervalMs) {
-  getWorker().postMessage({ type: '__testYieldInterval', intervalMs });
-}
-
-export function stopRunAfterTotalForTest(total) {
-  getWorker().postMessage({ type: '__testStopRunAfterTotal', total });
-}
-
-export function holdRunAtTotalForTest(total) {
-  getWorker().postMessage({ type: '__testHoldRunAtTotal', total });
-}
-
-export function releaseRunForTest() {
-  getWorker().postMessage({ type: '__testReleaseRun' });
-}
-
-export function setWorkerUnigramCorpusForTest(freqs) {
-  getWorker().postMessage({ type: '__testSetUnigramCorpus', freqs });
-}
-
-// Test-only: collect streamed `partial`s for assertion against the final result.
-export function captureWorkerPartialsForTest() {
+export function captureWorkerMessagesForTest(type, pick) {
   const w = getWorker();
-  const partials = [];
-  function onMessage({ data }) {
-    if (data?.type !== 'partial') return;
-    partials.push({
-      runId: data.runId,
-      version: data.version,
-      total: data.total,
-      stats: data.stats ?? null,
-      firstRows: data.firstRows ?? null,
-    });
-  }
+  const captured = [];
+  const onMessage = ({ data }) => { if (data?.type === type) captured.push(pick(data)); };
   w.addEventListener('message', onMessage);
   return {
-    peek() { return partials.slice(); },
-    stop() { w.removeEventListener('message', onMessage); return partials; },
-  };
-}
-
-// Test-only: collect streamed `partialGroups` (tuple tier) for assertion.
-export function captureWorkerGroupPartialsForTest() {
-  const w = getWorker();
-  const partials = [];
-  function onMessage({ data }) {
-    if (data?.type !== 'partialGroups') return;
-    partials.push({
-      runId: data.runId,
-      version: data.version,
-      total: data.total,
-      chainCount: data.chainCount,
-      laneKind: data.laneKind,
-      groupKeys: (data.firstGroups ?? []).map(g => g.key),
-    });
-  }
-  w.addEventListener('message', onMessage);
-  return {
-    peek() { return partials.slice(); },
-    stop() { w.removeEventListener('message', onMessage); return partials; },
-  };
-}
-
-// Test-only: collect streamed `partialChains` (transform tier) for assertion.
-export function captureWorkerChainPartialsForTest() {
-  const w = getWorker();
-  const partials = [];
-  function onMessage({ data }) {
-    if (data?.type !== 'partialChains') return;
-    partials.push({
-      runId: data.runId,
-      version: data.version,
-      total: data.total,
-      laneKind: data.laneKind,
-      entries: (data.firstChains ?? []).map(c => c.atoms.map(a => a.s?.display ?? a.display ?? a.norm)),
-    });
-  }
-  w.addEventListener('message', onMessage);
-  return {
-    peek() { return partials.slice(); },
-    stop() { w.removeEventListener('message', onMessage); return partials; },
+    peek() { return captured.slice(); },
+    stop() { w.removeEventListener('message', onMessage); return captured; },
   };
 }
 
@@ -658,6 +541,7 @@ export function syncConfigsSent() { return configRequestId; }
 const _configWaiters = new Map();
 
 export function syncWorkerConfig(sources) {
+  if (workerUnavailable) return Promise.resolve(0);
   const w = getWorker();
   const scope = state.selected === MERGED_ID ? MERGED_ID : state.selected?.dbKey ?? MERGED_ID;
   // Mirror the worker clearing ownedCorpusFresh synchronously at syncConfig start:
@@ -667,10 +551,16 @@ export function syncWorkerConfig(sources) {
   ownedFreshScope = null;
   requeueRun(scope);
   const configId = ++configRequestId;
-  const payload = {
-    type: 'syncConfig',
-    configId,
-    scope,
+  const config = configPayload(sources);
+  lastConfigSent = JSON.stringify(config);
+  return new Promise(resolve => {
+    _configWaiters.set(configId, resolve);
+    w.postMessage({ type: 'syncConfig', configId, scope, ...config });
+  });
+}
+
+function configPayload(sources) {
+  return {
     mergeMode: getMergeMode(),
     sources: sources.map(wl => ({
       sourceId: wl.dbKey,
@@ -681,17 +571,24 @@ export function syncWorkerConfig(sources) {
       })),
     })),
   };
-  return new Promise(resolve => {
-    _configWaiters.set(configId, resolve);
-    w.postMessage(payload);
-  });
+}
+
+let lastConfigSent = null;
+export function workerConfigOutdated() { return JSON.stringify(configPayload(state.sources)) !== lastConfigSent; }
+
+// `counts` is null while a build is pending: its own selfReady brings both.
+export function adoptConfigSummary({ axis, counts, rescoreChanges }) {
+  if (counts) {
+    setShippedAllSourcesAxis(axis, counts.version);
+    setShippedConfigCounts(counts);
+  }
+  setShippedRescoreChanges(rescoreChanges);   // absent on editAck, which keeps the last
 }
 
 function handleSelfReady(data) {
-  setShippedAllSourcesAxis(data.axis, data.version);
-  setShippedConfigCounts(data.sourceCounts ?? null, data.sourceTotals ?? null, data.mergedCount ?? null, data.mergedWidthBound ?? null, data.version);
-  setShippedRescoreChanges(data.rescoreChanges);
+  adoptConfigSummary(data);
   applySelfReadyFreshness(data);
+  if (data.failed && data.configId === configRequestId) _hooks.onBuildFailed();
   const resolve = _configWaiters.get(data.configId);
   if (resolve) { _configWaiters.delete(data.configId); resolve(data.count); }
 }
@@ -731,177 +628,6 @@ export function resyncWorkerConfig() {
   syncWorkerConfig(state.sources);
 }
 
-export function dumpWorkerCorpus(scope, { fresh = false, timeout = 10000 } = {}) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve({ entries: [], error: 'timeout' }); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'corpusDump' || data.scope !== scope) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ entries: data.entries, counts: data.counts, error: data.error });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'dumpCorpus', scope, fresh });
-  });
-}
-
-let queryEntryRequestId = 0;
-export function queryWorkerEntry(scope, norm, display, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++queryEntryRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'entry' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve(data.entry);
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'queryEntry', requestId, scope, norm, display });
-  });
-}
-
-// Test-only: the real 5s recompute floor makes the cross-run result cache inert
-// under sub-second test queries; drop it so a fast run is cacheable. Fire-and-forget.
-export function configureResultCacheForTest(opts) {
-  getWorker().postMessage({ type: '__testResultCacheConfig', ...opts });
-}
-
-export function resultCacheStateForTest(timeout = 2000) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== '__testResultCacheState') return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ size: data.size, bytes: data.bytes, hits: data.hits, misses: data.misses, keys: data.keys });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: '__testResultCacheState' });
-  });
-}
-
-export function configurePrefixCacheForTest(opts) {
-  getWorker().postMessage({ type: '__testPrefixCacheConfig', ...opts });
-}
-
-export function prefixCacheStateForTest(timeout = 2000) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== '__testPrefixCacheState') return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ size: data.size, bytes: data.bytes, hits: data.hits, misses: data.misses, keys: data.keys, seedFrom: data.seedFrom });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: '__testPrefixCacheState' });
-  });
-}
-
-export function configurePartialCacheForTest(opts) {
-  getWorker().postMessage({ type: '__testPartialCacheConfig', ...opts });
-}
-
-export function partialCacheStateForTest(timeout = 2000) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== '__testPartialCacheState') return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ size: data.size, bytes: data.bytes, hits: data.hits, stashes: data.stashes, resumedFrom: data.resumedFrom, keys: data.keys });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: '__testPartialCacheState' });
-  });
-}
-
-export function configureArtifactCacheForTest(opts) {
-  getWorker().postMessage({ type: '__testArtifactCacheConfig', ...opts });
-}
-
-export function colsCacheStateForTest(timeout = 2000) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== '__testColsCacheState') return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      const { type, ...state } = data;
-      resolve(state);
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: '__testColsCacheState' });
-  });
-}
-
-export function artifactCacheStateForTest(timeout = 2000) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== '__testArtifactCacheState') return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ size: data.size, bytes: data.bytes, hits: data.hits, misses: data.misses, keys: data.keys });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: '__testArtifactCacheState' });
-  });
-}
-
-export function retainedResultInfoForTest(timeout = 2000) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== '__testRetainedResultInfo') return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ packed: data.packed, laneKind: data.laneKind, count: data.count, atoms: data.atoms, bytes: data.bytes });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: '__testRetainedResultInfo' });
-  });
-}
-
-export function workerAssetStateForTest(timeout = 2000) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve({}); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== '__testAssetState') return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve(data.state);
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: '__testAssetState' });
-  });
-}
-
-export function pingWorker(timeout = 2000) {
-  const w = getWorker();
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(false); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'pong') return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve('pong');
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'ping' });
-  });
-}
-
 // ─── Pending-edit barrier ── see docs/worker-protocol.md ─────────────────────
 // An edit posts its `editEntry` command only after its plan round-trips (saveEntry
 // awaits planForSave); the corpus reads below post synchronously, so FIFO lands them
@@ -919,73 +645,32 @@ export function endPendingEdit() {
 }
 
 // ─── Edit-seed fetch bridge ── see docs/worker-protocol.md ───────────────────
-// Own requestId space, independent of the run's runId: an entry-panel query must not
-// touch run supersession. Resolves `{ winner, ready }` for fetchWorkerFamily's reason:
-// an un-ready worker must stay distinguishable from a genuine miss, so the panel can
-// retry instead of seeding a real entry blank. A timeout is un-ready — no answer, so
-// nothing to mistake for one.
-let fetchEditSeedRequestId = 0;
+// Resolves `{ winner, ready }` for fetchWorkerFamily's reason: an un-ready worker must
+// stay distinguishable from a genuine miss, so the panel can retry instead of seeding a
+// real entry blank. No reply counts as un-ready.
 export async function fetchWorkerEditSeed(norm, display, bareFallback = false, timeout = 5000) {
+  const winners = await fetchWorkerEditSeeds([{ norm, display }], bareFallback, timeout);
+  return { winner: winners?.[0] ?? null, ready: !!winners };
+}
+
+export async function fetchWorkerEditSeeds(ids, bareFallback = false, timeout = null) {
   await pendingEditBarrier;
-  const w = getWorker();
-  const requestId = ++fetchEditSeedRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve({ winner: null, ready: false }); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'editSeed' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ winner: data.winner ?? null, ready: !!data.ready });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchEditSeed', requestId, norm, display, bareFallback });
-  });
+  return (await request({ type: 'fetchEditSeeds', ids, bareFallback }, timeout))?.winners ?? null;
 }
 
 // ─── Family fetch bridge ── see docs/worker-protocol.md ──────────────────────
-// Its own requestId space. Resolves `{ members, ready }` rather than a bare array so
-// an un-ready worker (corpus mid-rebuild) stays distinguishable from a genuine "no
-// relatives" — the panel retries the former and would otherwise show an empty
-// Related list for the life of the panel. A timeout is un-ready for the same reason:
-// no answer, so nothing to mistake for one.
-let fetchFamilyRequestId = 0;
+// Resolves `{ members, ready }` rather than a bare array so an un-ready worker (corpus
+// mid-rebuild) stays distinguishable from a genuine "no relatives" — the panel retries
+// the former and would otherwise show an empty Related list for the life of the panel.
+// No reply counts as un-ready.
 export async function fetchWorkerFamily(norm, display, boundNorm, boundDisplay, timeout = 5000) {
   await pendingEditBarrier;
-  const w = getWorker();
-  const requestId = ++fetchFamilyRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => {
-      w.removeEventListener('message', onMessage);
-      resolve({ members: [], ready: false });
-    }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'family' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ members: data.members ?? [], ready: !!data.ready });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchFamily', requestId, norm, display, boundNorm, boundDisplay });
-  });
+  const reply = await request({ type: 'fetchFamily', norm, display, boundNorm, boundDisplay }, timeout);
+  return { members: reply?.members ?? [], ready: !!reply?.ready };
 }
 
-// Own requestId space; a timeout resolves [] so the walk's list falls back to
-// bare entries rather than hanging.
-let fetchWinnersRequestId = 0;
-export function fetchWorkerWinners(ids, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchWinnersRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve([]); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'winners' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve(data.members ?? []);
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchWinners', requestId, ids });
-  });
+export async function fetchWorkerWinners(ids, timeout = 5000) {
+  return (await request({ type: 'fetchWinners', ids }, timeout))?.members ?? [];
 }
 
 // No pending-edit barrier (unlike the family/provenance reads): the hint is
@@ -993,61 +678,19 @@ export function fetchWorkerWinners(ids, timeout = 5000) {
 // changes. Longer timeout than its sibling bridges, though — a cold query
 // triggers the multi-MB unigram download in the worker; even if that outruns the
 // timeout the corpus still lands, so a later query (a keystroke, a reopen) uses it.
-let fetchSpaceOutRequestId = 0;
-export function fetchWorkerSpaceOut(norm, timeout = 15000) {
-  const w = getWorker();
-  const requestId = ++fetchSpaceOutRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => {
-      w.removeEventListener('message', onMessage);
-      resolve({ suggestion: null, ready: false });
-    }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'spaceOut' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ suggestion: data.suggestion ?? null, ready: !!data.ready });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchSpaceOut', requestId, norm });
-  });
+export async function fetchWorkerSpaceOut(norm, timeout = 15000) {
+  const reply = await request({ type: 'fetchSpaceOut', norm }, timeout);
+  return { suggestion: reply?.suggestion ?? null, ready: !!reply?.ready };
 }
 
-let fetchPhoneQueryRequestId = 0;
-export function fetchWorkerPhoneQuery(text, replacement = false, timeout = 15000) {
-  const w = getWorker();
-  const requestId = ++fetchPhoneQueryRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => {
-      w.removeEventListener('message', onMessage);
-      resolve({ lines: [], error: null, ready: false });
-    }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'phoneQuery' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ lines: data.lines ?? [], error: data.error ?? null, ready: !!data.ready });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchPhoneQuery', requestId, text, replacement });
-  });
+export async function fetchWorkerPhoneQuery(text, replacement = false, timeout = 15000) {
+  const reply = await request({ type: 'fetchPhoneQuery', text, replacement }, timeout);
+  return { lines: reply?.lines ?? [], error: reply?.error ?? null, ready: !!reply?.ready };
 }
 
-let fetchRandomEntryRequestId = 0;
-export function fetchWorkerRandomEntry(timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchRandomEntryRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'randomEntry' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve(data.display ?? null);
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchRandomEntry', requestId, scoreRange: activeScoreRange() || null, lengthRange: activeLengthRange() || null });
-  });
+export async function fetchWorkerRandomEntry(timeout = 5000) {
+  const message = { type: 'fetchRandomEntry', scoreRange: activeScoreRange() || null, lengthRange: activeLengthRange() || null };
+  return (await request(message, timeout))?.display ?? null;
 }
 
 // ─── Dice pre-roll ── see docs/worker-protocol.md § `preroll` ─────────────────
@@ -1074,420 +717,172 @@ export function sendPreroll(stack, row) {
   getWorker().postMessage({ type: 'preroll', ...req });
 }
 
-export function holdPrerollForTest() { getWorker().postMessage({ type: '__testHoldPreroll' }); }
-export function releasePrerollForTest() { getWorker().postMessage({ type: '__testReleasePreroll' }); }
-
 export function stopPreroll() {
   if (worker) worker.postMessage({ type: 'prerollStop' });
 }
 
-let fetchWordCaseRequestId = 0;
-export function fetchWorkerWordCase(norm, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchWordCaseRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => {
-      w.removeEventListener('message', onMessage);
-      resolve({ display: null, ready: false });
-    }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'wordCase' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ display: data.display ?? null, ready: !!data.ready });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchWordCase', requestId, norm });
-  });
+export async function fetchWorkerWordCase(norm, timeout = 5000) {
+  const reply = await request({ type: 'fetchWordCase', norm }, timeout);
+  return { display: reply?.display ?? null, ready: !!reply?.ready };
 }
 
 // ─── Provenance + preview fetch bridge ── see docs/worker-protocol.md ────────
-// Its own requestId space, independent of both the run's runId and the edit-seed
-// lane: an entry-panel query must not touch run or seed supersession. A timeout resolves
-// {preview:null,rows:null} so main falls back to its local corpus reads.
-let fetchProvenanceRequestId = 0;
 export async function fetchWorkerProvenance(typedRaw, previewRaw, clickedNorm, clickedDisplay, timeout = 5000) {
   await pendingEditBarrier;
-  const w = getWorker();
-  const requestId = ++fetchProvenanceRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve({ preview: null, rows: null }); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'provenance' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ preview: data.preview ?? null, rows: data.rows ?? null });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchProvenance', requestId, typedRaw, previewRaw, clickedNorm, clickedDisplay });
-  });
+  const reply = await request({ type: 'fetchProvenance', typedRaw, previewRaw, clickedNorm, clickedDisplay }, timeout);
+  return { preview: reply?.preview ?? null, rows: reply?.rows ?? null };
 }
 
 // ─── Rule counts bridge ── see docs/worker-protocol.md ───────────────────────
-// Its own requestId space. Resolves null on a timeout or when the worker has no
-// data for the source yet (a list added in this Manage session).
-let ruleCountsRequestId = 0;
-export function fetchRuleCounts({ sourceId, rules, probes = [] }, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++ruleCountsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'ruleCounts' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve(data.result ?? null);
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({
-      type: 'ruleCounts', requestId, sourceId, probes,
-      rules: rules.map(r => ({ query: r.query ?? '', output: r.output ?? '' })),
-    });
-  });
+export async function fetchRuleCounts({ sourceId, rules, probes = [] }, timeout = 5000) {
+  const reply = await request({
+    type: 'ruleCounts', sourceId, probes,
+    rules: rules.map(r => ({ query: r.query ?? '', output: r.output ?? '' })),
+  }, timeout);
+  return reply?.result ?? null;
 }
 
 // ─── Entry-edit plan fetch bridge ── see docs/worker-protocol.md ─────────────
-// Its own requestId space; the worker owns every source's rescore index, so it
-// plans the edit. A timeout resolves null so the caller falls back rather than
-// hanging — the preview keeps its last-good plan, a save retries then bails.
-let fetchEditPlanRequestId = 0;
-export function fetchWorkerEditPlan({ mode, clicked, typed, trashScore }, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchEditPlanRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'editPlan' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve(data.plan ?? null);
-    }
-    w.addEventListener('message', onMessage);
-    // Lean `clicked` to the two fields planEntryWrite reads: a raw wlEntry carries a
-    // `wordlist` back-reference (the whole source + its rawEntries) that would
-    // structured-clone across the boundary — megabytes for a two-field read.
-    const leanClicked = clicked && { norm: clicked.norm, display: clicked.display ?? null };
-    w.postMessage({ type: 'planEdit', requestId, mode, clicked: leanClicked, typed, trashScore });
-  });
+export async function fetchWorkerEditPlan({ mode, clicked, typed, trashScore }) {
+  return (await fetchWorkerEditPlans({ mode, edits: [{ clicked, typed }], trashScore }))?.[0] ?? null;
+}
+
+export async function fetchWorkerEditPlans({ mode, edits, trashScore }) {
+  // Lean `clicked` to the two fields planEntryWrite reads: a raw wlEntry carries a
+  // `wordlist` back-reference (the whole source + its rawEntries) that would
+  // structured-clone across the boundary — megabytes for a two-field read.
+  const lean = edits.map(({ clicked, typed }) =>
+    ({ clicked: clicked && { norm: clicked.norm, display: clicked.display ?? null }, typed }));
+  return (await request({ type: 'planEdits', mode, edits: lean, trashScore }))?.plans ?? null;
 }
 
 // ─── My Edits edit/add command bridge ── see docs/worker-protocol.md ─────────
 let editEntryId = 0;
 export function sendEditEntry(writes, timeout = 5000) {
-  const w = getWorker();
   const editId = ++editEntryId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'editAck' || data.editId !== editId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ replaced: data.replaced, axis: data.axis, counts: data.counts });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'editEntry', editId, writes });
-  });
+  unsavedEdits.set(editId, { writes, acked: false });
+  if (workerUnavailable) return saveWithoutWorker().then(() => null);
+  return request({ type: 'editEntry', editId, writes }, timeout);
 }
 
-export function sendDeleteEntry({ norm, display }, timeout = 5000) {
-  const w = getWorker();
-  const editId = ++editEntryId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'editAck' || data.editId !== editId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ axis: data.axis, counts: data.counts });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'deleteEntry', editId, norm, display });
-  });
+// A crash or a failed save must not take an edit with it, so each one stays here until
+// the worker says it is stored.
+const unsavedEdits = new Map();   // editId → { writes, acked }
+
+export function retryEditsSave() {
+  if (workerUnavailable) saveWithoutWorker();
+  else getWorker().postMessage({ type: 'saveEdits' });
+}
+
+export function pullEdits() {
+  getWorker().postMessage({ type: 'pullEdits' });
+}
+
+export function sendEditsReplaced() {
+  unsavedEdits.clear();
+  getWorker().postMessage({ type: 'editsReplaced' });
+}
+
+async function saveWithoutWorker() {
+  const editIds = [...unsavedEdits.keys()];
+  const edits = getEditsWordlist();
+  if (!editIds.length || !edits) return;
+  try {
+    await idbUpdate('data_' + edits.dbKey, stored => {
+      const entries = parseWordlist(stored ?? '');
+      for (const id of editIds) applyEditsWriteSet(entries, unsavedEdits.get(id).writes);
+      return serializeEntries(entries);
+    });
+    settleEditsSave(editIds);
+  } catch (err) {
+    console.error('saving My Edits failed', err);
+    _hooks.onEditsSaved(false);
+  }
+}
+
+function settleEditsSave(editIds) {
+  for (const id of editIds) unsavedEdits.delete(id);
+  _hooks.onEditsSaved(true);
 }
 
 // ─── My Edits disk-merge bridge ── see docs/worker-protocol.md ───────────────
-// A timeout resolves null so reconcile()/flush leave the file alone rather than
-// wedging the sync loop on a lost reply.
-let mergeDiskRequestId = 0;
-export function fetchWorkerMergeDisk(fileText, conflictChoice, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++mergeDiskRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'mergeResult' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({
-        mergedText: data.mergedText, corpusChanged: data.corpusChanged, conflicts: data.conflicts,
-        rawEntries: data.rawEntries, axis: data.axis, counts: data.counts,
-      });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'mergeDisk', requestId, fileText, conflictChoice });
-  });
+export async function fetchWorkerMergeDisk(fileText, baseline, choices) {
+  const data = await request({ type: 'mergeDisk', fileText, baseline, choices });
+  return data && !data.failed ? { mergedText: data.mergedText, conflicts: data.conflicts } : null;
 }
 
 // ─── Fetch content-diff bridge ── see docs/worker-protocol.md ────────────────
-// A timeout resolves null so applyWordlistText falls back to a full resync rather
-// than wedging on a lost reply. Generous (10s): the worker parses the whole new
-// text synchronously before replying.
-let applyFetchedRequestId = 0;
+// Resolves the whole ack: applyWordlistText/applyConfigAck read wasEmpty, the capped
+// diff + true counts, and rescoreChanges off it (main holds no old entries). Null on no
+// reply, so applyWordlistText falls back to a full resync. Generous (10s): the worker
+// parses the whole new text synchronously before replying.
 let lastFetchAppliedMode = null;
 export function lastFetchAppliedMode$() { return lastFetchAppliedMode; }
-export function sendApplyFetched(sourceId, text, background = false, timeout = 10000) {
-  const w = getWorker();
-  const requestId = ++applyFetchedRequestId;
-  return new Promise(resolve => {
-    // Keep the listener alive past the timeout: a late fetchApplied still carries a
-    // diffId whose toast/dialog owner main already abandoned (it took the resync
-    // branch), so free that orphan rather than dropping the reply and leaking the
-    // diff in the worker's retainedDiffs forever.
-    let settled = false;
-    const timer = setTimeout(() => { settled = true; resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'fetchApplied' || data.requestId !== requestId) return;
-      // Interim ack: the worker deferred the apply behind a live run and will post the real
-      // ack when it lands. Cancel the timeout (the run's duration would otherwise trip it,
-      // silently falling back to a full resync) but keep the listener for the real ack.
-      if (data.deferred) { clearTimeout(timer); return; }
-      w.removeEventListener('message', onMessage);
-      clearTimeout(timer);
-      if (settled) { sendFreeDiff(data.diffId); return; }
-      lastFetchAppliedMode = data.mode ?? null;
-      // Forward the whole ack: applyWordlistText/applyConfigAck read wasEmpty, the
-      // capped diff + true counts, and rescoreChanges off it (main holds no old entries).
-      resolve(data);
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'applyFetched', requestId, sourceId, text, background });
-  });
+export async function sendApplyFetched(sourceId, text, background = false, timeout = 10000) {
+  const reply = await request({ type: 'applyFetched', sourceId, text, background }, timeout);
+  if (reply) lastFetchAppliedMode = reply.mode ?? null;
+  return reply;
 }
 
 // ─── Update-summary diff-row bridges ── see docs/worker-protocol.md ──────────
-// A timeout resolves null so the update dialog stays on its inline first window
-// rather than wedging on a lost reply.
-let fetchDiffRowsRequestId = 0;
-export function diffFetchesSent() { return fetchDiffRowsRequestId; }
+let diffFetches = 0;
+export function diffFetchesSent() { return diffFetches; }
 export function fetchWorkerDiffRows(diffId, section, start, end, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchDiffRowsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'diffRows' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ start: data.start, rows: data.rows });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchDiffRows', requestId, diffId, section, start, end });
-  });
+  diffFetches++;
+  return request({ type: 'fetchDiffRows', diffId, section, start, end }, timeout);
 }
 
 export function sendFreeDiff(diffId) {
   if (diffId != null) getWorker().postMessage({ type: 'freeDiff', diffId });
 }
 
-// ─── Windowed row fetch bridge (test) ── see docs/worker-protocol.md ─────────
-let fetchRowsRequestId = 0;
+// ─── Windowed row fetch bridge ── see docs/worker-protocol.md ─────────
 export function lastCompletedRunId() { return lastResultRunId; }
-export function fetchWorkerRows(runId, start, end, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchRowsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'rows' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ start: data.start, rows: data.rows, version: data.version });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchRows', requestId, runId, start, end });
-  });
+// Supersession (and mid-stream version-drop) belongs to the scroller: a streaming run's
+// window targets _streamRunId, which lastResultRunId (advanced only at `result`) hasn't
+// reached yet, so a guard here would drop every mid-stream window.
+export async function fetchWorkerRows(runId, start, end, timeout = 5000) {
+  const reply = await request({ type: 'fetchRows', runId, start, end }, timeout);
+  return reply && { ...reply, rows: decodeRows(reply) };
 }
 
 // ─── Find-in-page bridge ── see docs/worker-protocol.md ──────────────────────
-let findRequestId = 0;
-export function findInResult(runId, query, timeout = 8000) {
-  const w = getWorker();
-  const requestId = ++findRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'findResult' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      if (runId !== lastResultRunId) { resolve(null); return; }   // superseded run — drop
-      resolve({ matches: data.matches, capped: data.capped });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'find', requestId, runId, query });
-  });
+export async function findInResult(runId, query, timeout = 8000) {
+  const reply = await request({ type: 'find', runId, query }, timeout);
+  return reply && runId === lastResultRunId ? reply : null;
 }
 
 // ─── Row-locate bridge ── see docs/worker-protocol.md ────────────────────────
-let locateRequestId = 0;
-export function locateInResult(runId, norm, display, timeout = 8000) {
-  const w = getWorker();
-  const requestId = ++locateRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(-1); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'locateResult' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      if (runId !== lastResultRunId) { resolve(-1); return; }   // superseded run — drop
-      resolve(data.row);
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'locate', requestId, runId, norm, display: display ?? null });
-  });
+export async function locateInResult(runId, norm, display, timeout = 8000) {
+  const reply = await request({ type: 'locate', runId, norm, display: display ?? null }, timeout);
+  return reply && runId === lastResultRunId ? reply.row : -1;
 }
 
 // ─── Windowed grouped-chain fetch bridge ── see docs/worker-protocol.md ──────
-let fetchGroupChainsRequestId = 0;
-export function fetchWorkerGroupChains(runId, groupKey, start, end, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchGroupChainsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'groupChains' || data.requestId !== requestId
-          || data.runId !== runId || data.groupKey !== groupKey) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      if (runId !== lastResultRunId) { resolve(null); return; }   // superseded run — drop
-      const sourceById = new Map(state.sources.map(s => [s.dbKey, s]));
-      resolve({ start: data.start, chains: data.chains.map(c => decodeChain(c, sourceById)) });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchGroupChains', requestId, runId, groupKey, start, end });
-  });
-}
-
-// ─── Windowed group-row fetch bridge ── see docs/worker-protocol.md ──────────
-let fetchGroupsRequestId = 0;
-export function fetchWorkerGroups(runId, start, end, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchGroupsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'groups' || data.requestId !== requestId || data.runId !== runId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      // Supersession (and mid-stream version-drop) moves to the scroller — a
-      // streaming run's window targets _streamRunId, which lastResultRunId (advanced
-      // only at `result`) hasn't reached yet, so a guard here would drop every
-      // mid-stream group window. Mirrors the flat fetchWorkerRows bridge.
-      const sourceById = new Map(state.sources.map(s => [s.dbKey, s]));
-      resolve({ start: data.start, version: data.version, groups: data.groups.map(g => decodeGroup(g, sourceById)) });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchGroups', requestId, runId, start, end });
-  });
+export async function fetchWorkerGroupChains(runId, groupKey, start, end, timeout = 5000) {
+  const reply = await request({ type: 'fetchGroupChains', runId, groupKey, start, end }, timeout);
+  if (!reply || runId !== lastResultRunId) return null;
+  return { start: reply.start, chains: decodeAll(reply.chains, decodeChain) };
 }
 
 // ─── Full-result row fetch bridge (export) ── see docs/worker-protocol.md ────
-let fetchAllRowsRequestId = 0;
-export function allRowsFetchesSent() { return fetchAllRowsRequestId; }
-export function fetchWorkerAllRows(runId, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchAllRowsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'allRows' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve({ rows: data.rows });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchAllRows', requestId, runId });
-  });
-}
-
-// ─── Windowed transform-chain fetch bridge ── see docs/worker-protocol.md ────
-// Drops a reply for a superseded run (like the grouped bridges) so a stale window
-// can't paint over the current result.
-let fetchTransformRowsRequestId = 0;
-export function fetchWorkerTransformRows(runId, start, end, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchTransformRowsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'transformRows' || data.requestId !== requestId || data.runId !== runId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      if (runId !== lastResultRunId) { resolve(null); return; }   // superseded run — drop
-      const sourceById = new Map(state.sources.map(s => [s.dbKey, s]));
-      resolve({ start: data.start, rows: data.chains.map(c => decodeChain(c, sourceById)) });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchTransformRows', requestId, runId, start, end });
-  });
-}
-
-// ─── Full-result transform fetch bridge (export) ── see docs/worker-protocol.md ──
-let fetchAllTransformRowsRequestId = 0;
-export function fetchWorkerAllTransformRows(runId, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchAllTransformRowsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'allTransformRows' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      const sourceById = new Map(state.sources.map(s => [s.dbKey, s]));
-      resolve({ rows: data.chains.map(c => decodeChain(c, sourceById)) });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchAllTransformRows', requestId, runId });
-  });
-}
-
-// ─── Full-result group fetch bridge (export) ── see docs/worker-protocol.md ──
-let fetchAllGroupsRequestId = 0;
-export function allGroupsFetchesSent() { return fetchAllGroupsRequestId; }
-export function fetchWorkerAllGroups(runId, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchAllGroupsRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'allGroups' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      const sourceById = new Map(state.sources.map(s => [s.dbKey, s]));
-      resolve({ groups: data.groups.map(g => decodeGroupFull(g, sourceById)) });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'fetchAllGroups', requestId, runId });
-  });
+let allRowsFetches = 0;
+export function allRowsFetchesSent() { return allRowsFetches; }
+export async function fetchWorkerAllRows(runId) {
+  allRowsFetches++;
+  const reply = await request({ type: 'fetchAllRows', runId });
+  return reply?.rows ? { tier: reply.tier, rows: decodeRows(reply) } : null;
 }
 
 // ─── Corpus serialize bridge ── see docs/worker-protocol.md ──────────────────
-let fetchSerializeRequestId = 0;
-export function serializeFetchesSent() { return fetchSerializeRequestId; }
+let serializeFetches = 0;
+export function serializeFetchesSent() { return serializeFetches; }
 // Resolves { text } on success (text may be ""), { retry: true } when the worker's
-// owned corpus isn't fresh yet, or null on timeout / dead worker. Mishandling a branch
+// owned corpus isn't fresh yet, or null when the worker died. Mishandling a branch
 // writes/downloads empty silently, and `retry` is decided across the worker boundary.
-export function fetchWorkerSerialize(scope, format, timeout = 5000) {
-  const w = getWorker();
-  const requestId = ++fetchSerializeRequestId;
-  return new Promise(resolve => {
-    const timer = setTimeout(() => { w.removeEventListener('message', onMessage); resolve(null); }, timeout);
-    function onMessage({ data }) {
-      if (data?.type !== 'serialized' || data.requestId !== requestId) return;
-      clearTimeout(timer);
-      w.removeEventListener('message', onMessage);
-      resolve(data.retry ? { retry: true } : { text: data.text });
-    }
-    w.addEventListener('message', onMessage);
-    w.postMessage({ type: 'serializeFor', requestId, scope, format });
-  });
+export async function fetchWorkerSerialize(scope, format) {
+  serializeFetches++;
+  const data = await request({ type: 'serializeFor', scope, format });
+  if (!data) return null;
+  return data.retry ? { retry: true } : { text: data.text };
 }

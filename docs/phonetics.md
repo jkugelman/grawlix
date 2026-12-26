@@ -6,9 +6,10 @@ The tools are listed in [`tools.md`](tools.md), and the Phone search box's helpe
 
 ## Pronunciations
 
-The sound-based tools run on the **CMU Pronouncing Dictionary** ([`engine/phonetics.js`](../site/src/engine/phonetics.js)): ~135k pronunciations of ~122k words, each a flat ARPABET phone string carrying a stress digit on every vowel (`1` primary, `2` secondary, `0` unstressed) and no syllable boundaries.
+The sound-based tools run on the **CMU Pronouncing Dictionary** ([`engine/cmu-dict.js`](../site/src/engine/cmu-dict.js)): ~135k pronunciations of ~122k words, each a flat ARPABET phone string carrying a stress digit on every vowel (`1` primary, `2` secondary, `0` unstressed) and no syllable boundaries.
 It is a worker-owned data asset beside the segmenter's corpus (`cmudict` in [`engine/assets.js`](../site/src/engine/assets.js)): fetched from the upstream `cmusphinx/cmudict` repo on first use, parsed, and cached decoded in IndexedDB.
 Upstream still takes the occasional fix, so it auto-updates (`autoUpdate`, [`worker-protocol.md`](worker-protocol.md) § *`check-assets`*).
+The sounds themselves, and the folds that undo CMU's arbitrary spellings, live once in [`engine/phones.js`](../site/src/engine/phones.js), which every sound tool folds through; [`engine/phonetics.js`](../site/src/engine/phonetics.js) reads single words, and [`engine/phone-reading.js`](../site/src/engine/phone-reading.js) whole entries.
 Lookups key on a word's letters, accents folded (`CAFÉ` is `CAFE`).
 An accented word that shares its letters with another word has a supplement entry under its accented spelling, looked up first: `PÂTÉ` and `PATE`, `ROSÉ` and `ROSE`.
 Written without its accents, it reads as the plain word, and also as the accented one unless no English speaker would say it that way: `ROSE` can be `ROSÉ`, but `CREDIT` is never `CRÉDIT`.
@@ -26,6 +27,12 @@ An entry written without spaces has lost its apostrophes too, so when the segmen
 
 `N` is listed in the supplement as both the letter and "'n", since `HOT N COLD` and `GUNS N' ROSES` don't write it the way CMU does.
 
+**A word with a digit in it has no pronunciation.**
+CMU has no numerals, and dropping the digits reads `BUCK22` as "buck" and `1ST` as "street".
+Reading them aloud would take rules for each way they're said (`H2O`, `5TH`, `B52S`), so `H2O` doesn't rhyme with `SNOW`.
+
+**`&` is the word `AND`**, with or without spaces around it: `Q&A` ends in "ay".
+
 **`THE` is "thee" only before a vowel sound.**
 `THE APPLE` and `THE HOUR` can be read either way; `THE RACE` and `THE UNIVERSITY` are only "thuh".
 At the end of an entry, or before a word that can't be read, both readings stay.
@@ -35,12 +42,31 @@ At the end of an entry, or before a word that can't be read, both readings stay.
 It holds the words CMU lacks that the wordlists use, transcribed by an LLM with wordlist context, and fixes to CMU's bad entries (SCARECROW's AE R, FLAUBERT read as "flow-burt"); [`cmu-supplement.md`](cmu-supplement.md) covers what's in it and how to add to it.
 A word it lists replaces CMU's whole list rather than adding to it, which is what lets a fix remove a wrong reading.
 Its entries are read as listed: the fallbacks below (inflection, letter by letter, the segmenter) run only for a word neither dictionary has.
-An initialism carries its letter-by-letter reading as one of its entries, next to any word reading (TXT as "text" and as T-X-T); an abbreviation expansion beside it is then dropped, since only readings the letters spell survive (§ *Phone search and letter–sound alignment*).
+An initialism carries its letter-by-letter reading as one of its entries, next to any word reading (TXT as "text" and as T-X-T).
+An abbreviation is said as its word, its letters or both, whichever the dictionaries list: `ACT IV` ends in "four", and `TV` is never "television".
 Unchanged CMU entries stay upstream's, so the supplement holds only differences, and an update to it never refetches CMU's 3.6 MB.
 
-**A word CMU lacks is read through the segmenter.**
-It is split into words the dictionary might know, via the spacing table's `guess` ([`segmenter.md`](segmenter.md) § *The spacing table*).
-A word that still can't be read has no pronunciation; there is no letter-to-sound fallback. eSpeak NG would supply one; it was evaluated and not adopted ([`planned/phonetics.md`](planned/phonetics.md)).
+**Every sound tool reads an entry the same way**, through `itemsOf` in [`engine/phone-reading.js`](../site/src/engine/phone-reading.js), so an entry one tool can hear, the others can too.
+It gives one item per word, or a null for a word that can't be read.
+Each word is tried in turn as:
+
+1. An initial: a lone letter beside a period is said as its name, so L.A. ends in "ay", not "uh".
+2. A word one of the dictionaries lists.
+3. An inflection: morphology's `stemsOf` strips an *-s*, *-es*, *-ies*, *-ed*, *-ied* or *-ing*, and the longest stem CMU knows is read with the ending's sound after it.
+   The ending's sound depends on the stem's last sound: *-s* is IH Z after a hissing sound, S after a voiceless one, and Z otherwise; *-ed* is IH D after T or D, T after a voiceless sound, and D otherwise.
+   So FROGGED, ASTROTURFS and BAMBOOZLING read, and DIMED is read from DIME, not DIM.
+4. An initialism: a word the rescore rules would call one (`wordKinds`, so all-caps NCAA, MVPs, or IV but not II) is read letter by letter, with a plural *s* as its ending: ENVY finds NV.
+   That comes after CMU, so NASA keeps its word reading, and before the segmenter, which would split NCAA into something else.
+   It relies on the parser keeping only meaningful capitals (`detectCase`, [`wordlists.md`](wordlists.md) § *Rich wordlists*), so an all-caps wordlist's entries aren't spelled out.
+   Only up to five letters, not counting a plural *s*: the longer all-caps words CMU lacks are mostly said as words (CAPTCHA, README, QWERTY), the shorter ones mostly spelled out.
+   A short acronym said as a word (COVID, FUBAR) is listed in the supplement, or it would be misread as letters.
+5. Words run together, split by the spacing table's `guess` ([`segmenter.md`](segmenter.md) § *The spacing table*).
+   An unknown word among them hides only itself, as it would in a spaced entry, so SELFMADEMILLIONAIRES still rhymes on its last word.
+   One lone letter is said as its name, as in `GEORGECSCOTT` and `FSTOP`.
+   Two of them, or one at the end, count as unknown, because that is how the segmenter splits a word it doesn't know, and `DEFOGGERS` read as DEFOGGE R S would hear ARE in it.
+
+The tools differ only in which pronunciations they keep: Rhymes keeps the weak forms (§ *Rhymes*).
+A word that still can't be read, or that contains a digit, has no pronunciation; there is no letter-to-sound fallback. eSpeak NG would supply one; it was evaluated and not adopted ([`planned/phonetics.md`](planned/phonetics.md)).
 
 **The cot–caught merger is folded, except before R.** CMU records the AO/AA split, and records it arbitrarily: CAUGHT is listed both ways, GONE only AO, DON only AA, ON both; 10,164 of the 10,574 AO headwords carry no AA variant, so the exceptions are coin flips.
 Honoring the split tears rhyme families in half along those flips: GONE PRO and COINTREAU bucketed away from DON HO, JOHN DOE, and TONTO, with ON AUX, ON LOW, and ON TOE stranded in each half, which reads as a duplicate-row bug.
@@ -81,11 +107,14 @@ Loose (the default) anchors on the last vowel with primary *or* secondary stress
 Stress is stripped from the suffix so a secondary anchor still meets a primary one.
 
 **A phrase rhymes on its last word, and sharing it is a repeat.**
-Loose and Strict look up only the last word.
+Loose and Strict read only the last word of an entry (`lastWordAloud`), since reading every word takes nearly twice as long on a full merged list.
 An entry whose last word is the target's last word is excluded, so a word never rhymes with itself or with a phrase ending in it (AGATHA and AUNT AGATHA).
 
+**Weak forms rhyme.**
+`GET` said "git" can rhyme with `SIT`, so Rhymes keeps the weak forms the other sound tools drop (§ *Phone search and letter–sound alignment*).
+
 **Unspaced entries are spaced out first.**
-An unspaced entry CMU doesn't know whole is read through the segmenter's `guess`, which forces a compound split where the corpus would call the entry one word (`RICKROLL` → `RICK ROLL`; [`segmenter.md`](segmenter.md) § *The compound reading*).
+An unspaced entry that can't be read whole goes through the segmenter's `guess`, which forces a compound split where the corpus would call the entry one word (`RICKROLL` → `RICK ROLL`; [`segmenter.md`](segmenter.md) § *The compound reading*).
 Measured on XWI, Spread the Wordlist, and Broda, this takes the share of entries that can rhyme from 13–22% to 75–80%.
 The dictionary wins where it has the whole string, so NOTABLE stays NOTABLE rather than NO TABLE, and a spaced entry is used as written.
 The **typed** entry gets a second pass at the wider `many` window: at the default window the scorer prunes `time machine`, because wordfreq carries `timemachine` as a token, so a pasted unspaced entry would return nothing with nothing on screen to say why.
@@ -127,14 +156,14 @@ It isn't a separate mode, since syllable-by-syllable is the more general relatio
 ## Assonance and Consonance
 
 Assonance and Consonance ([`engine/tools/assonance.js`](../site/src/engine/tools/assonance.js), [`engine/tools/consonance.js`](../site/src/engine/tools/consonance.js)) keep entries whose vowel sounds, or consonant sounds, come in the same order as the typed entry's: OUTHOUSE finds BROWN COW and COW TOWN, WHISKEY finds A WISE GUY.
-They are the sound counterparts of Same vowels and Same consonants, built from one factory ([`engine/tools/sound_skeleton.js`](../site/src/engine/tools/sound_skeleton.js)), and like them they ignore word breaks, so a phrase can meet a word.
-An entry's key is its **sound skeleton**, the vowels or the consonants of its pronunciation in order, from `soundSkeletonsOf` ([`engine/phonetics.js`](../site/src/engine/phonetics.js)).
+They are the sound counterparts of Same vowels and Same consonants, built from the factory Rhymes uses too ([`engine/tools/sound_match.js`](../site/src/engine/tools/sound_match.js)), and like them they ignore word breaks, so a phrase can meet a word.
+An entry's key is its **sound skeleton**, the vowels or the consonants of its pronunciation in order, from `soundSkeletonsOf` ([`engine/rhyme-keys.js`](../site/src/engine/rhyme-keys.js), which holds the rhyme keys too).
 Entries are read as Rhymes reads them, unspaced ones through the spacing table and the typed entry at the wider window (§ *Rhymes*).
 
 **Every word must be readable.**
-As in Whole rhyme, one word neither dictionary knows leaves the entry with no key.
+As in Whole rhyme, one word that can't be read leaves the entry with no key.
 An entry gets one key per reading, the product of its words' pronunciations capped at 16, so LIVES sits in both the AY and the IH group.
-Unlike Whole rhyme, only citation pronunciations count (§ *Phone search and letter–sound alignment*): CMU's weak AND (AH N D) would file every *X and Y* entry under a second key.
+Unlike in Rhymes, only citation pronunciations count (§ *Phone search and letter–sound alignment*): CMU's weak AND (AH N D) would file every *X and Y* entry under a second key.
 THE is "thee" only before a vowel sound, as everywhere (`settleThe`).
 
 **Assonance keys every vowel and its stress.**
@@ -205,7 +234,7 @@ Each fold is written into the set in both directions, so a sound on either side 
 - **A secondary "ah" or "uh"** (AA2, AE2, AH2) becomes `[AA AE AH AO AX]`: CMU writes ACHOO's first vowel AA2, so without it ACHOO can't find MASSACHUSETTS (AH0) or STATUE (AE1).
   It stops there: an unstressed vowel widened the same way has TUBA find TOO BAD, and a secondary I has INSULT find CONSULT.
 - **The flap:** a T or D between a vowel (or R) and an unstressed vowel in the word becomes `[D T]`, so PUTTING finds TOFU PUDDING, but not before a syllabic N, so BURDEN doesn't find BURTON.
-- **AY and AW before R:** CMU writes TIRE AY ER but SPIRE AY R, so a word with either gets both as alternatives.
+- **AY and AW before R:** CMU writes TIRE AY ER but SPIRE AY R, so after AY or AW either one becomes `[ER R]`, and what's left of TIRE without its T finds IRE.
 - **-ing:** a query ending in an unstressed IY gets an alternative ending `IH (NG)`, so `tabby` finds STABBING and `lackey` finds BLACK INK, since many speakers say the IH of -ing and ink as IY before NG.
   Elsewhere IH is short, so MONEY doesn't find FEMINIST.
 - **YOU** runs into the consonant before it across a word break: T, D, S and Z become CH, JH, SH and ZH, and CH, JH, SH and ZH absorb the Y. A query gets the joined reading as an alternative, and an entry is read both ways, so ACHOO finds CATCH YOU LATER and ISSUE finds KISS YOU.
@@ -228,37 +257,24 @@ Parenthesized sounds are outside the match, so `T AE B IH (NG)` can't count as e
 A `*` matches greedily, so when the mode rejects the longest match at a start, the shorter ends the mode could accept are tried too.
 
 **The search words themselves never match.**
-An occurrence that is the query's own words is dropped: it starts on a word break, runs through words spelled as the query's, and ends in its last word or an inflection of it (morphology's `candidates`).
+An occurrence that is the query's own words is dropped: it starts on a word break, runs through words spelled as the query's, and ends in its last word or an inflection of it (morphology's `stemsOf`).
 `FIGURE` skips `FIGURES` and `FIGURE SKATING` but keeps `CONFIGURE`.
 A sound search that returns the typed word is noise, and under Whole entry this rule is what turns the search into a homophone finder.
 It applies to an alternative typed as words alone; sounds name no word to hide, so `F IH G Y ER` finds FIGURE, and this is the one way a pasted translation searches differently from its words.
 
 **Reading an entry.**
-A word neither CMU nor the supplement knows is first tried as an inflection: morphology's `candidates` strips an *-s*, *-es*, *-ies*, *-ed*, *-ied* or *-ing*, and the longest stem CMU knows is read with the ending's sound after it.
-The ending's sound depends on the stem's last sound: *-s* is IH Z after a hissing sound, S after a voiceless one, and Z otherwise; *-ed* is IH D after T or D, T after a voiceless sound, and D otherwise.
-So FROGGED, ASTROTURFS and BAMBOOZLING read, and DIMED is read from DIME, not DIM.
-Only Phone search reads inflections this way.
-A word neither dictionary knows that the rescore rules would call an initialism (`wordKinds`, so all-caps NCAA, MVPs, or IV but not II) is read letter by letter, with a plural *s* as its ending: ENVY finds NV.
-That comes after CMU, so NASA keeps its word reading, and before the segmenter, which would split NCAA into something else.
-It relies on the parser keeping only meaningful capitals (`detectCase`, [`wordlists.md`](wordlists.md) § *Rich wordlists*), so an all-caps wordlist's entries aren't spelled out.
-Only up to five letters, not counting a plural *s*: the longer all-caps words CMU lacks are mostly said as words (CAPTCHA, README, QWERTY), the shorter ones mostly spelled out.
-A short acronym said as a word is listed in the supplement, or it would be misread as letters.
-A word that still isn't known is read through the spacing table's `guess` ([`segmenter.md`](segmenter.md) § *The spacing table*).
-If a word still can't be read, or it contains a digit, it reads as a **hole**: one code unit that no sound matches.
+A word that can't be read (§ *Pronunciations*) is a **hole**: one code unit that no sound matches.
 A run of sounds can't be heard across a hole, and a hole keeps its place in the entry, so Whole entry can't match an entry with an unreadable word (Starts entry can, when the hole comes after the sounds).
 An entry's readings are the product of its words' pronunciations, capped at 16.
 The match-mode control sets where the sounds sit: **Whole entry** finds homophones (`KNIGHT` finds `NIGHT`), **Starts entry** and **Ends entry** pin one end (`KNEE` finds `NEON` and `HONEY` respectively), **Whole word** needs word breaks at both ends (`TEA` finds `TEE` but not `ARTY`), and **Spans words** needs a break inside (`TEA` finds `NOT EVEN`).
 The breaks are Search's (`WORD_BREAK_RE`) plus the splits inside a word read through the spacing table: the entry is read aloud in pieces split at every punctuation mark, so `U.S.A.` is three letter names, but `R&R` is one word to Whole word, as it is to Search.
 
 **Only citation pronunciations are used.**
-CMU lists weak forms (`ARE` as ER, `FOR` as F ER) and abbreviation expansions (`CO.` as "company") alongside a word's ordinary pronunciation.
-If they were kept, `ARE` would find `BUTCHER` and `KNEE` would find `AND CO`.
+CMU lists weak forms (`ARE` as ER, `FOR` as F ER) alongside a word's ordinary pronunciation.
+If they were kept, `ARE` would find `BUTCHER`.
 `citationProns` drops the weak forms listed in `WEAK_FORMS`: 22 pronunciations of 20 common words (`ARE`, `FOR`, `TO`, `AND`, `HIM`…).
 A weak form is only a sound or two, found all over the wordlist, so searching the bare word would flood.
 The list is explicit rather than a rule like "drop every unstressed alternate": such a rule also drops readings that are real, like `A` as "uh" and `THE` as "thee", which a phrase such as `A LOT` needs, and multi-syllable alternates like `COMPARABLE` as "COMP-ruh-ble".
-It also drops an expansion: a pronunciation the spelling can't produce (`spellsOut`, below), when some other pronunciation of the word can.
-In a word over three letters it must also have at least two more sounds than the word has letters, which keeps real readings the letters don't suggest, like `NINO` as "NEE-nyoh" and `ASSOCIATION` as "uh-soh-shee-AY-shun".
-For the same reason, a split into parts drops any one-letter part other than `a` and `i`, because CMU reads a stray `r` as its letter name and would hear ARE in `DEFOGGERS`.
 
 **Replacing works on sounds, so its output is any entry that sounds like the result.**
 With the replace field open ([`design.md`](design.md) § *The find/replace widget*), the row becomes **Phone replace**, a transform.
@@ -268,6 +284,8 @@ Its words translate to exactly the sounds they would in the search box, so eithe
 A replacement's `(…)` and `(^ …)` apply to the spliced result: `pa`'s `P AO (^ R)` keeps MA → PA from turning MARSHA into PORSCHE.
 The rest of the entry is heard the way a typed word is, its sounds widened into the same sets, or ARBITER's unstressed -biter couldn't meet BITTER.
 A word's last AA or AO there loses AO when the splice puts an R right after it, as the merger stops before R. The result is a pattern over a whole entry, matched against an index of every corpus entry's readings built in `prepare` and kept in the prepare-artifact cache, so the output is whatever entries are pronounced that way, spelled however they are.
+The index is packed: readings of one length sit end to end in one string, a byte a sound, with typed arrays beside it for lookup ([`engine/sound-index.js`](../site/src/engine/sound-index.js)), 32 MB on a 753k-entry list.
+As an object per reading it would come to 135 MB, over the cache's 64 MB ceiling, and every query would rebuild it.
 The index keys each reading coarsely (T and D share a key, every vowel shares one), and a pattern looks up every key its sets combine into: `[S Z]` two, `#` twenty-three.
 Past 1,024 keys (three `#`) it checks every reading of its length instead.
 Since there's no way to spell a sound string, there is no **Allow unlisted**.
@@ -284,7 +302,7 @@ On the full CMU dictionary, 99.7% of words align without a guessed step, and alm
 A matched run of sounds is highlighted on the letters of the steps that produced it.
 Silent letters just outside the matched sounds are included only when they run to the edge of the word (the final `e` of `phone`, the `k` of `knight`).
 When any matched sound in a word has no letters of its own, the whole word is highlighted.
-That happens with an abbreviation CMU reads as its full word (`DR` as "drive") or a schwa no letter spells (`SHOULD'VE`).
+That happens with an abbreviation read as its full word (`DR` as "drive") or a schwa no letter spells (`SHOULD'VE`).
 Marking only the letters that do have sounds (the `r` of `DR` for "rye") would pass off a guess as a letter-for-sound match.
 A run that crosses words highlights each word's part separately.
 Alignments are computed only for matching entries and are cached per word and pronunciation.
@@ -293,7 +311,8 @@ Alignments are computed only for matching entries and are cached per word and pr
 The prices trade off against each other, so a tweak usually fixes some words and breaks others.
 [`scripts/phone-align-diff.js`](../scripts/phone-align-diff.js) aligns every CMU word with the working tree and with a git ref, and lists the words whose alignment changed; run it before committing a change.
 Highlights that have been checked by hand are rows in [`tests/unit/tools/phone_search.cases.js`](../tests/unit/tools/phone_search.cases.js), run offline against the real CMU lines in `tests/unit/fixtures/cmu-cases.dict`.
-After adding a row with new words, refresh that file with `node scripts/phone-cases-dict.js`.
+[`sound.cases.js`](../tests/unit/tools/sound.cases.js) does the same for what each sound tool finds and doesn't, with the supplement layered over.
+After adding a row with new words to either, refresh that file with `node scripts/phone-cases-dict.js`.
 
 ## Stress shift
 
@@ -375,7 +394,7 @@ Trades come in these kinds:
 - the trade remakes the same words spelled anew (NEW YOU / YOU KNEW).
 
 A trade that moves an R onto or off a vowel, or a nasal beside AE, is out, since either recolors the vowel (ARDOR / RODDER).
-Twins' other rules hold too: no pair of two forms of one entry, or of the same words reordered (COULDA WOULDA SHOULDA), and spelled-out letters only where two words trade whole openings.
+Twins' other rules hold too: no pair of the same words reordered (COULDA WOULDA SHOULDA), and spelled-out letters only where two words trade whole openings.
 
 **Strict trades the openings of two separate words that keep their places** (LIGHT RAIN / RIGHT LANE, CAT FLAP / FLAT CAP).
 Each word of the result has as many sounds as the partner's word in its place, so a sound that crosses a space is out: TREE POSE / PETE ROSE (the T lands in PETE), NO FEE / PHONY, OFF KEY / COFFEE.
@@ -396,8 +415,10 @@ They aren't rows of their own because each swap has several spellings: about 137
 A new word must be a single word: when every spelling in the merged list has a space, it doesn't count.
 CMU knows DOI, so without this A BOY AND HIS DOG would become A DO I AND HIS BOG.
 No list of common words is consulted, since wordlists are full of fresh words and names; the cost is that BACKUP is missed when every list has only "back up".
+The words are filed by sound in a packed hash table ([`engine/word-sounds.js`](../site/src/engine/word-sounds.js)), and each result keeps the table it was made with: repainting its marks needs it at once, and can't wait for a rebuild.
 The letter–sound alignment decides which letters are the opening (QU of QUICK, KN of KNIGHT).
-Single letters and unstressed words (THE, OF) never trade, nor do identical openings.
+Each word is read as the entry writes it, so WE'LL is never WELL.
+Single letters and unstressed words (THE, OF, WE'LL) never trade, nor do identical openings.
 
 **Both sides of a pair are tried.**
 Runs stay within a word, so a trade can work from one side only: TREE POSE trades its TR into PETE ROSE, but PETE ROSE's T and R sit in different words.
