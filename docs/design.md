@@ -947,7 +947,7 @@ An entry matches the way the Search bar does (§ *Search syntax*), through `buil
 A comment is a plain case-insensitive substring scan (`findOccurrences`).
 
 `EntriesScroller` owns the bar and the navigation: it builds a row→matches map for O(1) render-time lookup, scrolls a match's row into view — **centering it only when it's off-screen** (an already-visible match just moves the highlight, like the browser), generalizing the cursor scroll-to-index and fetching that window through the ordinary bridges — and composes find-hit ranges into `renderHighlightedText` — a distinct kind for the current match, given tie-break priority so it's never masked by a co-starting search highlight.
-A grouped hit can land in a member hidden behind **+N more**; navigating to it **auto-reveals** the group's popover and lights the member there (fetching its chain if it's past `firstChains`).
+A grouped hit can land in a member hidden behind **+N more**; navigating to it **auto-reveals** the group's popover and lights the member there (fetching its chain if it's past the group's shipped chains).
 Because the scroller only mounts visible rows, "highlight all" paints all *visible* hits and the counter reports the true total — the same behavior as the browser.
 A sort/filter/result change reindexes rows, so find drops its stale coordinates and re-scans (non-navigating, to keep the scroll put); a superseded scan is dropped by a find sequence token.
 Find and the entry panel are mutually exclusive — both dock to the right edge and the panel is modal (its scrim covers the table) — so opening the panel dismisses an open find, and Ctrl/Cmd+F is inert while the panel is up, exactly as it is under an open dialog.
@@ -1534,7 +1534,7 @@ Small, and none is a corpus:
 | shipped scoped histogram layout (`_shippedScopedLayout`) | module (`data/derived.js`) | the worker's per-run scoped layout, scope-keyed | replaced by the next run's layout; scope-key guard rejects a stale scope's |
 | shipped config counts (`_shippedSourceCounts` / `_shippedMergedCount`) | module (`data/merge.js`) | the worker's `selfReady`/`editAck` summaries, version-guarded | replaced by a newer-version `setShippedConfigCounts` |
 | `_layoutCache` | module (`engine/histogram.js`), keyed `scoped:<key>` / `all` | a scope's score distribution | `invalidateHistogramLayout()` (called from `invalidateRescoredCache`) |
-| scroller `_winCache` / `_groupWinCache` | per-`EntriesScroller` instance | the worker's shipped rows / group rows, by index | runId change (a new result re-orders everything); bounded + evicted |
+| scroller `_cache` (`WindowCache`) | per-`EntriesScroller` instance | the worker's shipped rows, by index | runId change (a new result re-orders everything); bounded + evicted |
 
 The per-wordlist `_rescored*` caches are a **My-Edits-only** thing on main: `getRescoredEntries` caches `_rescored` when My Edits is downloaded or baked, and that is the only resident source.
 Every other source's rescore is the worker's job — the histogram axis, the merge, the edit plan, and the provenance table all come from it — so main builds no non-Edits `_rescored*`.
@@ -1549,9 +1549,9 @@ Two composite invalidation helpers remain:
   It touches no merged cache, because main holds none; the worker rebuilds its corpus (and drops its prefix tiles by corpus identity) on the `resyncWorkerConfig` the same change fires.
 
 **The scroller windows the result; it holds no corpus.**
-Rendering is asynchronous ([`pipeline.md`](pipeline.md) § *Cooperative runtime*): the flat scroller keeps `_winCache` (rich rows by index, seeded from the result's inline first window, runId-invalidated, bounded and evicted) and the grouped scroller keeps `_groupWinCache` (decoded group rows by index, same lifecycle).
-A miss renders a shimmer skeleton and fetches the window (`fetchRows`/`fetchGroups`); a new run bumps the runId, which clears the cache and re-seeds it from the new inline window.
-The caches are scoped to the live scroller instance and a per-request sequence number drops superseded fetches — they hold no authority, just a bounded view of what the worker owns.
+Rendering is asynchronous ([`pipeline.md`](pipeline.md) § *Cooperative runtime*): the scroller keeps one `WindowCache` (decoded rows by index, seeded from the result's inline first window, bounded and evicted) and one `_view` (the total and summaries the worker shipped).
+A miss renders a shimmer skeleton and fetches the window (`fetchRows`); a new run clears the cache and re-seeds it from the new inline window.
+The cache is scoped to the live scroller instance and a per-request sequence number drops superseded fetches — it holds no authority, just a bounded view of what the worker owns.
 
 **Read live, don't snapshot.**
 A rendered row holds a `wordlist` reference (resolved from the shipped `sourceId`), not copied-out display fields like `name`, so a rename propagates through the cosmetic effect without invalidating any data cache.

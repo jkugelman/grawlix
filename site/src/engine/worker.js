@@ -99,8 +99,8 @@ let running = false;
 // run resolves position-encoded `_i` against the live corpus) — no crash, just plausibly
 // wrong rows. The run loop drains these between runs and at idle instead.
 const deferredCorpusOps = [];
-let lastFlatResult = null;  // { runId, indices, scope, highlighters } retained to serve `fetchRows`
-let lastGroupedResult = null;  // eager set: { runId, groups, join, scope }; packed record: { runId, packed, join, view, scope } — retained to serve fetchGroups/fetchGroupChains
+let lastFlatResult = null;  // { runId, indices, scope, highlighters }
+let lastGroupedResult = null;  // eager set: { runId, groups, join, scope }; packed record: { runId, packed, join, view, scope }
 let lastTransformResult = null;  // { runId, chains, scope, version } — sorted+filtered transform chains; grows mid-stream, version bumped per batch for the fetch-drop guard
 let diffCounter = 0;
 // diffId -> { added, deleted, rescored } (lean, full, sorted) — retained to serve
@@ -437,7 +437,7 @@ function adoptPrerollProbe(data) {
   const streamState = { streamed: true };
   lastFlatResult = deriveFlatResult(runId, p.join, viewSpec, scope, p.stack);
   lastGroupedResult = lastTransformResult = null;
-  postFlatSnapshot('partial', runId);
+  postSnapshot('partial', lastFlatResult);
   p.emitter = makeStreamEmitter(runId, viewSpec, scope, p.stack, makeSignalShim(runId), streamState, { join: p.join, len: p.join.length, caughtUp: true });
   p.adopted = { runId, data, viewSpec, streamState, t0: performance.now() };
   lastPartialResumeLen = 0;
@@ -600,7 +600,7 @@ async function runOne({ runId, stack: serialized, sort, scope, existsQuery, scor
 async function runRepatch({ runId, reprojectId, stack: serialized, sort, scoreRange, lengthRange }) {
   // A scope/config change since the run would make the retained rows name the wrong
   // entries (the handleReproject guard); reply stale so main re-runs instead of tearing.
-  if (!lastFlatResult || lastFlatResult.runId !== runId || !ownedCorpus || !ownedCorpusFresh || ownedScope !== lastFlatResult.scope) {
+  if (!lastFlatResult || !retainedResult(runId)) {
     postMessage({ type: 'reprojectStale', runId, reprojectId });
     return;
   }
@@ -633,7 +633,7 @@ async function runRepatch({ runId, reprojectId, stack: serialized, sort, scoreRa
   lastGroupedResult = null;
   lastTransformResult = null;
   lastFlatResult.version = prevVersion + 1;   // keep the shared counter monotonic so a late fetchRows still drops
-  postFlatSnapshot('reprojected', runId, reprojectId);
+  postSnapshot('reprojected', lastFlatResult, reprojectId);
 }
 
 // The client's latest reported viewport for the active streaming run. The
@@ -643,15 +643,15 @@ async function runRepatch({ runId, reprojectId, stack: serialized, sort, scoreRa
 let pendingViewport = null;
 
 // The window a streaming snapshot ships: the reported viewport (clamped), or the
-// top `defaultSize` before this run's first viewport message has arrived (the
+// top `FIRST_WINDOW` before this run's first viewport message has arrived (the
 // first partial precedes it, and a fresh run resets to the top regardless).
-function streamWindow(runId, total, defaultSize) {
+function streamWindow(runId, total) {
   if (pendingViewport && pendingViewport.runId === runId) {
     const lo = Math.max(0, Math.min(pendingViewport.start | 0, total));
     const hi = Math.max(lo, Math.min(pendingViewport.end | 0, total));
     return { lo, hi };
   }
-  return { lo: 0, hi: Math.min(defaultSize, total) };
+  return { lo: 0, hi: Math.min(FIRST_WINDOW, total) };
 }
 
 // Reading `viewSpec` per batch (not captured constants) is what lets a mid-stream
@@ -732,24 +732,26 @@ function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, r
     lastFlatResult.widthHints = widthAcc.hints();
     lastFlatResult.stats = flatViewStats(lastFlatResult.indices, ownedCorpus);
 
-    postFlatSnapshot('partial', runId);
+    postSnapshot('partial', lastFlatResult);
     maybeTestStopAfterTotal(lastFlatResult.indices.length);
     return maybeTestHoldAtTotal(lastFlatResult.indices.length);
   };
 }
 
-// Shared by the streaming `partial` and the reprojected snapshot so the two can't drift.
-function postFlatSnapshot(type, runId, reprojectId) {
-  const r = lastFlatResult;
-  const { lo, hi } = streamWindow(runId, r.indices.length, FIRST_WINDOW);
-  postMessage({
-    type, runId, reprojectId, version: r.version, total: r.indices.length, repeats: repeatsOf(r), windowStart: lo,
-    firstRows: buildFlatRows(lo, hi),
-    widthHints: r.widthHints,
-    stats: r.stats,
-    histogramCounts: r.histogram.counts, histogramLayout: r.histogram.layout,
-    filtered: !!parseViewFilter(r.viewSpec),
-  });
+function encodeView(r, lo, hi) {
+  return {
+    tier: tierOf(r), atomCount: currentAtomCount(r.stack),
+    total: resultLength(r), repeats: repeatsOf(r), windowStart: lo, rows: encodeWindow(r, lo, hi),
+    ...(r === lastFlatResult ? {
+      widthHints: r.widthHints, stats: r.stats,
+      histogramCounts: r.histogram.counts, histogramLayout: r.histogram.layout,
+    } : r.summaries),
+  };
+}
+
+function postSnapshot(type, r, reprojectId) {
+  const { lo, hi } = streamWindow(r.runId, resultLength(r));
+  postMessage({ type, runId: r.runId, reprojectId, version: r.version, ...encodeView(r, lo, hi) });
 }
 
 // Resolve against a pinned result's frozen snapshot, not live `ownedCorpus`: inlining
@@ -864,7 +866,7 @@ function makeTupleStreamEmitter(runId, viewSpec, scope, stack, signal, streamSta
     }
     lastGroupedResult.version++;
     lastGroupedResult.summaries = groupSummaries(join, lastGroupedResult.groups, scope, stack, filter);
-    postGroupSnapshot('partialGroups', runId);
+    postSnapshot('partial', lastGroupedResult);
     maybeTestStopAfterTotal(lastGroupedResult.groups.length);
   };
 }
@@ -949,8 +951,8 @@ function makePackedTupleStreamEmitter(runId, viewSpec, scope, stack, signal, str
         : concatInt32(lastGroupedResult.view, batchView);
     }
     lastGroupedResult.version++;
-    lastGroupedResult.summaries = packedTupleSummaries(join, lastGroupedResult.view, ownedCorpus, scope, !!filter);
-    postGroupSnapshot('partialGroups', runId);
+    lastGroupedResult.summaries = packedTupleSummaries(join, lastGroupedResult.view, ownedCorpus, scope);
+    postSnapshot('partial', lastGroupedResult);
     maybeTestStopAfterTotal(lastGroupedResult.view.length);
   };
 }
@@ -974,20 +976,11 @@ function materializePackedRow(r, corpus, i) {
     : materializeGroupRow(r.join, corpus, r.view[i], activeGroupRow(r.stack)?.def ?? null, renderCtx(r.scope));
 }
 
-function encodeGroupWindow(r, lo, hi) {
-  lo = Math.max(0, lo); hi = Math.min(groupResultLength(r), hi);
-  if (!r.packed) return r.groups.slice(lo, hi).map(encodeGroup);
+function encodeGroupWindow(r, lo, hi, encode) {
+  if (!r.packed) return r.groups.slice(lo, hi).map(encode);
   const corpus = corpusFor(r);
   const out = [];
-  for (let i = lo; i < hi; i++) out.push(encodeGroup(materializePackedRow(r, corpus, i)));
-  return out;
-}
-
-function encodeGroupAllFull(r) {
-  if (!r.packed) return r.groups.map(encodeGroupFull);
-  const corpus = corpusFor(r);
-  const out = new Array(r.view.length);
-  for (let i = 0; i < r.view.length; i++) out[i] = encodeGroupFull(materializePackedRow(r, corpus, i));
+  for (let i = lo; i < hi; i++) out.push(encode(materializePackedRow(r, corpus, i)));
   return out;
 }
 
@@ -1024,7 +1017,7 @@ function derivePackedSetView(join, viewSpec, corpus, scope, stack) {
 // The packed-record analogue of groupSummaries for a tuple: histogram over the
 // UNFILTERED join scores, stats over the view, and the tuple's degenerate width
 // hints (computeGroupWidthHints reduces to arity + counts with no anchor/columns).
-function packedTupleSummaries(join, view, corpus, scope, didFilter) {
+function packedTupleSummaries(join, view, corpus, scope) {
   const arity = join.arity;
   const histScores = new Array(join.count * arity);
   let hp = 0;
@@ -1043,26 +1036,9 @@ function packedTupleSummaries(join, view, corpus, scope, didFilter) {
   return {
     stats: computeStatsRaw(statScores),
     histogramCounts, histogramLayout,
-    groupWidthHints: { maxCount: join.count ? arity : 0, groupCount: join.count, maxAnchorDisplayLen: 0, maxAnchorScoreDigits: 0, columnWidestByKey: {} },
+    widthHints: { maxCount: join.count ? arity : 0, groupCount: join.count, maxAnchorDisplayLen: 0, maxAnchorScoreDigits: 0, columnWidestByKey: {} },
     chainCount: view.length * arity,
-    groupCount: view.length,
-    filtered: didFilter,
   };
-}
-
-// Shared by the streaming `partialGroups` and the reprojected snapshot so the two
-// can't drift; the version is the retained result's, monotonic across both.
-function postGroupSnapshot(type, runId, reprojectId) {
-  const r = lastGroupedResult;
-  const total = groupResultLength(r);
-  const { lo, hi } = streamWindow(runId, total, GROUP_ROW_WINDOW);
-  postMessage({
-    type, runId, reprojectId, version: r.version,
-    laneKind: r.laneKind, atomCount: currentAtomCount(r.stack),
-    total, windowStart: lo,
-    firstGroups: encodeGroupWindow(r, lo, hi),
-    ...r.summaries,
-  });
 }
 
 // The transform tier's stream emitter (sibling of makeTupleStreamEmitter), folding
@@ -1159,7 +1135,7 @@ function makeTransformStreamEmitter(runId, viewSpec, scope, stack, signal, strea
     }
     lastTransformResult.version++;
     lastTransformResult.summaries = transformSummaries([...seen.values()], lastTransformResult.chains, scope, filter);
-    postTransformSnapshot('partialChains', runId);
+    postSnapshot('partial', lastTransformResult);
     maybeTestStopAfterTotal(lastTransformResult.chains.length);
   };
 }
@@ -1174,21 +1150,6 @@ function rebuildTransformView(seen, filter, anchors, sort, stack) {
   return sortChainRows(view, sort, stack, anchors);
 }
 
-// Shared by the streaming `partialChains` and the reprojected snapshot so the two
-// can't drift; the version is the retained result's, monotonic across both.
-function postTransformSnapshot(type, runId, reprojectId) {
-  const r = lastTransformResult;
-  const { lo, hi } = streamWindow(runId, r.chains.length, FIRST_WINDOW);
-  postMessage({
-    type, runId, reprojectId, version: r.version,
-    laneKind: 'single', atomCount: currentAtomCount(r.stack),
-    total: r.chains.length, windowStart: lo,
-    firstChains: r.chains.slice(lo, hi).map(encodeChain),
-    repeats: repeatsOf(r),
-    ...r.summaries,
-  });
-}
-
 // A view-only change (sort / score-range) re-derives the view over the RETAINED join,
 // never re-running the pipeline. Same freshness discipline as fetchRows: a scope/config
 // change since the run makes the retained rows name the wrong entries, so reply
@@ -1196,8 +1157,8 @@ function postTransformSnapshot(type, runId, reprojectId) {
 // a still-streaming emitter reads it next batch — and re-derive in place, keeping `join`
 // growing (a fresh object would strand rows produced after the reproject).
 function handleReproject({ runId, reprojectId, sort, scoreRange, lengthRange, recomputeHistogram }) {
-  const r = lastFlatResult || lastGroupedResult || lastTransformResult;
-  if (!r || r.runId !== runId || !ownedCorpus || !ownedCorpusFresh || ownedScope !== r.scope) {
+  const r = retainedResult(runId);
+  if (!r) {
     postMessage({ type: 'reprojectStale', runId, reprojectId });
     return;
   }
@@ -1225,7 +1186,7 @@ function reprojectFlat(r, reprojectId, recomputeHistogram) {
   r.widthHints = computeWidthHints(r.indices, corpus);
   if (recomputeHistogram) r.histogram = flatHistogram(r.join, parseViewFilter(r.viewSpec), r.scope, corpus);
   r.version++;
-  postFlatSnapshot('reprojected', r.runId, reprojectId);
+  postSnapshot('reprojected', r, reprojectId);
 }
 
 function reprojectGroup(r, reprojectId) {
@@ -1234,12 +1195,12 @@ function reprojectGroup(r, reprojectId) {
     const corpus = corpusFor(r);
     if (r.laneKind === 'record') {
       r.view = recordView(r.join, r.viewSpec, corpus);
-      r.summaries = packedTupleSummaries(r.join, r.view, corpus, r.scope, !!parseViewFilter(r.viewSpec));
+      r.summaries = packedTupleSummaries(r.join, r.view, corpus, r.scope);
     } else {
       ({ view: r.view, summaries: r.summaries } = derivePackedSetView(r.join, r.viewSpec, corpus, r.scope, r.stack));
     }
     r.version++;
-    postGroupSnapshot('reprojected', r.runId, reprojectId);
+    postSnapshot('reprojected', r, reprojectId);
     return;
   }
   const filter = parseViewFilter(r.viewSpec);
@@ -1247,7 +1208,7 @@ function reprojectGroup(r, reprojectId) {
   r.groups = sortGroups(view, r.viewSpec.sort, r.stack);
   r.summaries = groupSummaries(r.join, r.groups, r.scope, r.stack, filter);
   r.version++;
-  postGroupSnapshot('reprojected', r.runId, reprojectId);
+  postSnapshot('reprojected', r, reprojectId);
 }
 
 function reprojectTransform(r, reprojectId) {
@@ -1258,7 +1219,7 @@ function reprojectTransform(r, reprojectId) {
   r.chains = sortChainRows(view, r.viewSpec.sort, r.stack, r.anchors);
   r.summaries = transformSummaries(rows, r.chains, r.scope, filter);
   r.version++;
-  postTransformSnapshot('reprojected', r.runId, reprojectId);
+  postSnapshot('reprojected', r, reprojectId);
 }
 
 function mergeSortedGroups(a, b, cmp) {
@@ -1289,7 +1250,7 @@ function resultTier({ laneKind }, stack) {
 // Null, not 0, when no tool can show an entry twice: main labels the count from it, and
 // a 0 that later grew would flip the label mid-stream.
 function repeatsOf(r) {
-  if (!hasMarkings(r.stack)) return null;
+  if (r === lastGroupedResult || !hasMarkings(r.stack)) return null;
   return r.chains ? r.chains.length - distinctEntryRows(r.chains).length : countRepeats(r.indices);
 }
 
@@ -1339,45 +1300,23 @@ function adoptStreamedSlot(tier) {
   return lastFlatResult;
 }
 
-// The single place the three tiers' terminal payloads are built — shared by the
-// terminals and a cache hit, so a hit carries `capped` + the existsInScope/rebind
-// echoes identically rather than dropping them as a reproject snapshot would.
-function shipResult(runId, tier, r, laneKind, atomCount, capped, viewSpec, existsQuery, rebindQuery) {
-  const base = { type: 'result', runId, laneKind, atomCount, capped: !!capped, ranAgainstOwned: true };
-  if (tier === 'group') {
-    // The shipped length is NOT the group count — main sizes from summaries, else it
-    // silently drops every group past the inline window.
-    postMessage({ ...base, payload: { groups: encodeGroupWindow(r, 0, GROUP_ROW_WINDOW), ...r.summaries } });
-    return;
-  }
-  if (tier === 'transform') {
-    postMessage({ ...base, payload: {
-      firstChains: r.chains.slice(0, FIRST_WINDOW).map(encodeChain),
-      chainCount: r.chains.length,
-      repeats: repeatsOf(r),
-      ...r.summaries,
-      ...resolveRebindExists(existsQuery, rebindQuery),
-      rebindQuery: rebindQuery || null,
-    } });
-    return;
-  }
-  const { existsInScope, rebindEntry, rebindExists } = resolveRebindExists(existsQuery, rebindQuery);
-  postMessage({ ...base, payload: {
-    count: r.indices.length, repeats: repeatsOf(r), widthHints: r.widthHints, stats: r.stats,
-    histogramCounts: r.histogram.counts, histogramLayout: r.histogram.layout,
-    existsInScope, rebindQuery: rebindQuery || null, rebindEntry, rebindExists,
-    filtered: !!parseViewFilter(viewSpec),
-    firstRows: buildFlatRows(0, Math.min(FIRST_WINDOW, r.indices.length)),
-  } });
+function shipResult(runId, r, capped, existsQuery, rebindQuery) {
+  postMessage({
+    type: 'result', runId, capped: !!capped,
+    ...encodeView(r, 0, Math.min(FIRST_WINDOW, resultLength(r))),
+    ...(r !== lastGroupedResult && {
+      ...resolveRebindExists(existsQuery, rebindQuery), rebindQuery: rebindQuery || null,
+    }),
+  });
 }
 
 function postResult(runId, out, viewSpec, scope, stack, existsQuery, rebindQuery, streamed) {
-  const { atomCount, laneKind, capped } = out;
+  const { laneKind, capped } = out;
   const tier = resultTier(out, stack);
   const r = streamed
     ? adoptStreamedSlot(tier)
     : deriveSlot(runId, tier, terminalJoin(tier, laneKind, out.rows, stack), viewSpec, scope, stack, laneKind);
-  shipResult(runId, tier, r, laneKind, atomCount, capped, viewSpec, existsQuery, rebindQuery);
+  shipResult(runId, r, capped, existsQuery, rebindQuery);
   return { tier, r };
 }
 
@@ -1426,7 +1365,7 @@ function deriveGroupResult(runId, join, viewSpec, scope, stack, laneKind) {
     const view = recordView(join, viewSpec, ownedCorpus);
     return {
       runId, version: 0, packed: true, join, view, scope, viewSpec, stack, laneKind,
-      summaries: packedTupleSummaries(join, view, ownedCorpus, scope, !!parseViewFilter(viewSpec)),
+      summaries: packedTupleSummaries(join, view, ownedCorpus, scope),
     };
   }
   if (join instanceof PackedGroupJoin) {
@@ -1538,7 +1477,7 @@ function admitResultToCache(key, tier, r, out, scope, elapsed) {
   const corpus = scope === MERGED_ID ? ownedMerged : ownedCorpus;
   if (!corpus) return;
   finishedCache.admit(key, {
-    join: r.join, tier, laneKind: out.laneKind, atomCount: out.atomCount, capped: !!out.capped, scope, corpus,
+    join: r.join, tier, laneKind: out.laneKind, capped: !!out.capped, scope, corpus,
   }, elapsed, () => estimateJoinBytes(tier, r.join));
 }
 
@@ -1550,7 +1489,7 @@ function serveCacheHit(runId, entry, stack, sort, scoreRange, lengthRange, exist
   cacheHits++;
   const viewSpec = { sort, scoreRange, lengthRange };
   const r = deriveSlot(runId, entry.tier, entry.join, viewSpec, entry.scope, stack, entry.laneKind);
-  shipResult(runId, entry.tier, r, entry.laneKind, entry.atomCount, entry.capped, viewSpec, existsQuery, rebindQuery);
+  shipResult(runId, r, entry.capped, existsQuery, rebindQuery);
   finishedCache.touch(entry);   // GDS re-base on access
 }
 
@@ -1660,18 +1599,18 @@ function armPartialResume(runId, cacheKey, tier, viewSpec, scope, stack, streamS
   if (tier === 'flat') {
     lastFlatResult = deriveFlatResult(runId, pe.join, viewSpec, scope, stack);
     lastGroupedResult = lastTransformResult = null;
-    postFlatSnapshot('partial', runId);
+    postSnapshot('partial', lastFlatResult);
     return { join: pe.join, len: pe.join.length };
   }
   if (tier === 'tuple') {
     lastGroupedResult = deriveGroupResult(runId, pe.join, viewSpec, scope, stack, pe.laneKind);
     lastFlatResult = lastTransformResult = null;
-    postGroupSnapshot('partialGroups', runId);
+    postSnapshot('partial', lastGroupedResult);
     return { join: pe.join, len: joinLen };
   }
   lastTransformResult = deriveTransformResult(runId, pe.join, viewSpec, scope, stack);
   lastFlatResult = lastGroupedResult = null;
-  postTransformSnapshot('partialChains', runId);
+  postSnapshot('partial', lastTransformResult);
   return { len: pe.join.length, keys: transformSurvivorKeys(pe.join) };
 }
 
@@ -1700,7 +1639,7 @@ function stashPartialOnAbort(runId, serialized, scope, t0, genAtStart) {
   if (!corpus) return;
   // Freeze transform's live `seen` Map to a survivor array — the key-set + byte estimate below
   // iterate rows, not Map pairs, so storing the Map would silently break resume.
-  const tier = r === lastFlatResult ? 'flat' : r === lastGroupedResult ? 'tuple' : 'transform';
+  const tier = r === lastGroupedResult ? 'tuple' : tierOf(r);
   const join = tier === 'transform' ? transformJoinRows(r.join) : r.join;
   const byteTier = tier === 'tuple' ? 'group' : tier;   // estimateJoinBytes: 'flat' | 'group' | else (transform)
   const admitted = partialCache.admit(resultCacheKey(serialized, scope),
@@ -1737,9 +1676,9 @@ function clearResultCache() {
   pipelineCache.clear();
 }
 
-// The above-the-fold window shipped inline with every flat result. Generous
-// enough to cover a tall viewport plus the scroller's prefetch buffer, so the
-// first paint never shows a skeleton for a result that fits on screen.
+// The above-the-fold window shipped inline with every result. Generous enough to cover a
+// tall viewport plus the scroller's prefetch buffer, so the first paint never shows a
+// skeleton for a result that fits on screen.
 const FIRST_WINDOW = 60;
 
 function shipContributors(e) {
@@ -1758,11 +1697,9 @@ const scoredWords = score => norms => norms.flatMap(n => {
 }).sort((a, b) => b.score - a.score);
 
 // ─── Windowed row fetch ── see docs/worker-protocol.md ───────────────────────
-// Shared by windowed `fetchRows` and unwindowed `fetchAllRows` so the two can't
-// diverge — export bytes would silently drift from the rendered table otherwise.
 // Always rich post-flip: main has no corpus to decode an index against, so a fetch
 // for a window whose ownedCorpus is no longer fresh+scope-matched is dropped
-// upstream (fetchResultFresh) rather than shipping un-decodable indices here.
+// upstream (retainedResult) rather than shipping un-decodable indices here.
 function buildFlatRows(lo, hi) {
   const { indices, highlighters, column, bracketKey, viewSpec } = lastFlatResult;
   const wordsInRange = scoredWords(parseViewFilter(viewSpec)?.score);
@@ -1795,46 +1732,51 @@ function buildFlatRows(lo, hi) {
   return rows;
 }
 
-// A fetch is serveable only against a still-fresh, scope-matched ownedCorpus —
-// lastFlatResult's indices name THAT corpus's entries. A scope/config change
-// between the run and the fetch makes them name the wrong (or no) rows, so drop
-// silently; main re-fetches on the next run rather than rendering garbage.
-function fetchResultFresh(runId) {
-  return !!lastFlatResult && lastFlatResult.runId === runId
-    && ownedCorpus && ownedCorpusFresh && ownedScope === lastFlatResult.scope;
+// A retained result is serveable only against a still-fresh, scope-matched ownedCorpus: its
+// rows name THAT corpus's entries. A scope/config change between the run and the fetch
+// makes them name the wrong (or no) rows, so drop silently; main re-fetches on the next
+// run rather than rendering garbage. (A pinned result resolves through corpusFor, which
+// is why fetching a frozen one mid-refresh stays sound.)
+function retainedResult(runId) {
+  const r = lastFlatResult || lastGroupedResult || lastTransformResult;
+  return r?.runId === runId && ownedCorpus && ownedCorpusFresh && ownedScope === r.scope ? r : null;
+}
+
+const tierOf = r => r === lastFlatResult ? 'flat' : r === lastGroupedResult ? 'group' : 'transform';
+
+function resultLength(r) {
+  if (r === lastFlatResult) return r.indices.length;
+  return r === lastGroupedResult ? groupResultLength(r) : r.chains.length;
+}
+
+function encodeWindow(r, lo, hi, encodeOneGroup = encodeGroup) {
+  if (r === lastFlatResult) return buildFlatRows(lo, hi);
+  if (r === lastGroupedResult) return encodeGroupWindow(r, lo, hi, encodeOneGroup);
+  return r.chains.slice(lo, hi).map(encodeChain);
 }
 
 function handleFetchRows({ requestId, runId, start, end }) {
-  if (!fetchResultFresh(runId)) return;
+  const r = retainedResult(runId);
+  if (!r) return;
   const lo = Math.max(0, start | 0);
-  const hi = Math.min(lastFlatResult.indices.length, end | 0);
-  postMessage({ type: 'rows', requestId, runId, version: lastFlatResult.version, start: lo, rows: buildFlatRows(lo, hi) });
+  const hi = Math.min(resultLength(r), end | 0);
+  postMessage({ type: 'rows', requestId, runId, tier: tierOf(r), version: r.version, start: lo, rows: encodeWindow(r, lo, hi) });
 }
 
 // ─── Full-result row fetch (export) ── see docs/worker-protocol.md ───────────
 // Always replies: the page waits for these with no timeout.
 function handleFetchAllRows({ requestId, runId }) {
+  const r = retainedResult(runId);
   postMessage({
-    type: 'allRows', requestId, runId,
-    rows: fetchResultFresh(runId) ? buildFlatRows(0, lastFlatResult.indices.length) : null,
+    type: 'allRows', requestId, runId, tier: r && tierOf(r),
+    rows: r && encodeWindow(r, 0, resultLength(r), encodeGroupFull),
   });
 }
 
 // ─── Windowed grouped-chain fetch ── see docs/worker-protocol.md ─────────────
-// The grouped analogue of fetchResultFresh. The retained result names THAT run's
-// corpus (an eager group's chains by reference, a packed record's laneIdx by
-// position), so a scope/config change between the run and the fetch makes them name
-// the wrong rows — drop silently, mirroring the flat path; main re-fetches on its
-// next run rather than rendering garbage. (A pinned packed result resolves through
-// corpusFor, which is why fetching a frozen record mid-refresh stays sound.)
-function groupedResultFresh(runId) {
-  return !!lastGroupedResult && lastGroupedResult.runId === runId
-    && ownedCorpus && ownedCorpusFresh && ownedScope === lastGroupedResult.scope;
-}
-
 function handleFetchGroupChains({ requestId, runId, groupKey, start, end }) {
-  if (!groupedResultFresh(runId)) return;
-  const group = findGroupInResult(lastGroupedResult, groupKey);
+  const r = retainedResult(runId);
+  const group = r && r === lastGroupedResult && findGroupInResult(r, groupKey);
   if (!group) return;
   const lo = Math.max(0, start | 0);
   const hi = Math.min(group.chains.length, end | 0);
@@ -1844,62 +1786,16 @@ function handleFetchGroupChains({ requestId, runId, groupKey, start, end }) {
   });
 }
 
-// ─── Windowed group-row fetch ── see docs/worker-protocol.md ─────────────────
-function handleFetchGroups({ requestId, runId, start, end }) {
-  if (!groupedResultFresh(runId)) return;
-  const r = lastGroupedResult;
-  const lo = Math.max(0, start | 0);
-  const hi = Math.min(groupResultLength(r), end | 0);
-  postMessage({
-    type: 'groups', requestId, runId, version: r.version ?? 0, start: lo,
-    groups: encodeGroupWindow(r, lo, hi),
-  });
-}
-
-// ─── Full-result group fetch (export) ── see docs/worker-protocol.md ─────────
-function handleFetchAllGroups({ requestId, runId }) {
-  postMessage({
-    type: 'allGroups', requestId, runId,
-    groups: groupedResultFresh(runId) ? encodeGroupAllFull(lastGroupedResult) : null,
-  });
-}
-
-// ─── Windowed / full transform-chain fetch ── see docs/worker-protocol.md ────
-// The transform analogue of fetchResultFresh: lastTransformResult.chains hold their
-// atoms by reference to THAT run's corpus, so a scope/config change between the run
-// and the fetch makes them name the wrong rows — drop silently; main re-fetches.
-function transformResultFresh(runId) {
-  return !!lastTransformResult && lastTransformResult.runId === runId
-    && ownedCorpus && ownedCorpusFresh && ownedScope === lastTransformResult.scope;
-}
-
-function handleFetchTransformRows({ requestId, runId, start, end }) {
-  if (!transformResultFresh(runId)) return;
-  const lo = Math.max(0, start | 0);
-  const hi = Math.min(lastTransformResult.chains.length, end | 0);
-  postMessage({
-    type: 'transformRows', requestId, runId, start: lo, version: lastTransformResult.version,
-    chains: lastTransformResult.chains.slice(lo, hi).map(encodeChain),
-  });
-}
-
-function handleFetchAllTransformRows({ requestId, runId }) {
-  postMessage({
-    type: 'allTransformRows', requestId, runId,
-    chains: transformResultFresh(runId) ? lastTransformResult.chains.map(encodeChain) : null,
-  });
-}
-
 // ─── Find-in-page scan ── see docs/worker-protocol.md ───────────────────────
 function handleFind({ requestId, runId, query }) {
   const matcher = buildFindMatcher(query);
   if (!matcher) { postMessage({ type: 'findResult', requestId, runId, matches: [], capped: false }); return; }
   const commentNeedle = (query ?? '').toLowerCase();
-  let out;
-  if (fetchResultFresh(runId)) out = scanFlatForFind(matcher, commentNeedle);
-  else if (transformResultFresh(runId)) out = scanTransformForFind(matcher, commentNeedle);
-  else if (groupedResultFresh(runId)) out = scanGroupedForFind(matcher);
-  else return;
+  const r = retainedResult(runId);
+  if (!r) return;
+  const out = r === lastFlatResult ? scanFlatForFind(matcher, commentNeedle)
+    : r === lastTransformResult ? scanTransformForFind(matcher, commentNeedle)
+    : scanGroupedForFind(matcher);
   postMessage({ type: 'findResult', requestId, runId, matches: out.matches, capped: out.capped });
 }
 
@@ -1976,11 +1872,11 @@ function scanGroupedForFind(matcher) {
 // link naming a spelling the result no longer carries still lands on the entry.
 function handleLocate({ requestId, runId, norm, display }) {
   const target = display ?? null;
-  let row;
-  if (fetchResultFresh(runId))          row = locateFlatRow(norm, target);
-  else if (transformResultFresh(runId)) row = locateTransformRow(norm, target);
-  else if (groupedResultFresh(runId))   row = locateGroupedRow(norm, target);
-  else return;
+  const r = retainedResult(runId);
+  if (!r) return;
+  const row = r === lastFlatResult ? locateFlatRow(norm, target)
+    : r === lastTransformResult ? locateTransformRow(norm, target)
+    : locateGroupedRow(norm, target);
   postMessage({ type: 'locateResult', requestId, runId, row });
 }
 
@@ -2435,13 +2331,7 @@ function encodeChain(chain) {
 // and its "+N more" count is silently wrong, with no fetch to recover the rest.
 const GROUP_FIRST_WINDOW = 64;
 
-// The above-the-fold window of group ROWS shipped inline with every grouped
-// result (the group-list analogue of FIRST_WINDOW). Generous enough to cover a
-// tall viewport of group rows plus the scroller's prefetch buffer, so the first
-// paint shows no skeleton group rows for a result that fits on screen.
-const GROUP_ROW_WINDOW = 60;
-
-function encodeGroupEnvelope(g) {
+function encodeGroupFull(g) {
   return {
     key: g.key,
     anchor: g.anchor ? encodeAtom({ wlEntry: g.anchor, highlights: null, glyph: null }) : null,
@@ -2450,27 +2340,17 @@ function encodeGroupEnvelope(g) {
     _minLength: g._minLength,
     _maxLength: g._maxLength,
     _count: g._count,
-  };
-}
-
-function encodeGroup(g) {
-  return {
-    ...encodeGroupEnvelope(g),
-    firstChains: g.chains.slice(0, GROUP_FIRST_WINDOW).map(encodeChain),
-  };
-}
-
-function encodeGroupFull(g) {
-  return {
-    ...encodeGroupEnvelope(g),
     chains: g.chains.map(encodeChain),
   };
 }
 
+function encodeGroup(g) {
+  return encodeGroupFull({ ...g, chains: g.chains.slice(0, GROUP_FIRST_WINDOW) });
+}
+
 // Histogram buckets the UNFILTERED scores (out-of-range bars stay clickable to
-// widen the filter); stats + counts compute over the FILTERED set; `filtered`
-// pairs with main's _workerFiltered guard. The same split the flat branch makes —
-// collapsing it silently drops the out-of-range bars or mis-reports Min/Max under
+// widen the filter); stats + counts compute over the FILTERED set. Collapsing the split
+// silently drops the out-of-range bars or mis-reports Min/Max under
 // a live filter. Width hints stay on the unfiltered set so columns don't shift
 // sideways when a filter cuts the view (main's non-flat slot-width rule).
 // A multi-key group tool (Rhymes) puts one chain in several groups, so the
@@ -2503,10 +2383,8 @@ function groupSummaries(unfiltered, filtered, scope, stack, filter) {
     stats: computeStatsRaw(statScores),
     histogramCounts,
     histogramLayout,
-    groupWidthHints: computeGroupWidthHints(unfiltered, stack),
+    widthHints: computeGroupWidthHints(unfiltered, stack),
     chainCount,
-    groupCount: filtered.length,
-    filtered: !!filter,
   };
 }
 
@@ -2576,7 +2454,6 @@ function transformSummaries(unfiltered, filtered, scope, filter) {
     histogramCounts,
     histogramLayout,
     widthHints: computeTransformWidthHints(unfiltered, filtered),
-    filtered: !!filter,
   };
 }
 
@@ -3099,7 +2976,7 @@ function applyFetchedNow({ requestId, sourceId, text, background }) {
 }
 
 // A missing diffId (freed, or lost on respawn) drops with no reply rather than
-// erroring — like fetchResultFresh, main falls back to its inline window.
+// erroring — like retainedResult, main falls back to its inline window.
 function handleFetchDiffRows({ requestId, diffId, section, start, end }) {
   const d = retainedDiffs.get(diffId);
   if (!d) return;
@@ -3501,24 +3378,8 @@ onmessage = ({ data }) => {
       handleFetchGroupChains(data);
       break;
 
-    case 'fetchGroups':
-      handleFetchGroups(data);
-      break;
-
     case 'fetchAllRows':
       handleFetchAllRows(data);
-      break;
-
-    case 'fetchAllGroups':
-      handleFetchAllGroups(data);
-      break;
-
-    case 'fetchTransformRows':
-      handleFetchTransformRows(data);
-      break;
-
-    case 'fetchAllTransformRows':
-      handleFetchAllTransformRows(data);
       break;
 
     case 'fetchEditSeeds':

@@ -339,12 +339,9 @@ export function buildStatsBarHTML() {
   const scroller = entriesScroller;
   const grouped = scroller ? scroller.sortTier === 'group' : false;
   const tuple = scroller ? scroller.sortTier === 'tuple' : false;
-  const groupCount = grouped ? scroller._groupCount() : null;
-  const countValue = grouped
-    ? (scroller ? scroller._visibleGroupChainCount() : 0)
-    : tuple ? scroller._groupCount()
-    : (scroller ? scroller._renderRowCount() : 0);
-  const results = tuple || (!grouped && scroller?._repeats != null);
+  const groupCount = grouped ? scroller._view.total : null;
+  const countValue = scroller?._renderRowCount() ?? 0;
+  const results = tuple || scroller?._view.repeats != null;
   const layout = scopedHistogramLayout();
 
   const isEmpty = !countValue;
@@ -352,7 +349,7 @@ export function buildStatsBarHTML() {
   // scope switch the live layout updates a frame before the next run re-stamps the
   // counts, so a length mismatch means they're from different runs — show zero bars
   // for that frame rather than index past the stale array.
-  const workerCounts = scroller?._workerHistogramCounts;
+  const workerCounts = scroller?._view.histogramCounts;
   const counts = (workerCounts && workerCounts.length === layout.slots.length)
     ? workerCounts
     : bucketCounts([], layout);
@@ -366,7 +363,7 @@ export function buildStatsBarHTML() {
     return `<div class="histogram-col" title="${title}"><div class="histogram-bar" data-lo="${s.lo}" data-hi="${s.hi}" style="--score-bg:${bg}; height:${barH(c)}px"></div></div>`;
   }).join('');
 
-  const incomplete = !!(tuple && scroller?._capped);
+  const incomplete = !!scroller?._view.capped;
   const countText = countValue.toLocaleString() + (incomplete ? '+' : '');
   const countsHTML = groupCount != null
     ? buildStatItemHTML('Entries', countValue.toLocaleString(), null, 'stat-entries') +

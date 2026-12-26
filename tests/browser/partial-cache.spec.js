@@ -82,15 +82,15 @@ async function readFlatRows(page) {
 async function readGroupKeys(page) {
   return JSON.parse(await page.evaluate(async () => {
     const T = window.__grawlixTest;
-    const { groups } = await T.fetchWorkerAllGroups(T.lastCompletedRunId());
-    return JSON.stringify(groups.map(g => g.key));
+    const { rows } = await T.fetchWorkerAllRows(T.lastCompletedRunId());
+    return JSON.stringify(rows.map(g => g.key));
   }));
 }
 
 async function readTransformRows(page) {
   return JSON.parse(await page.evaluate(async () => {
     const T = window.__grawlixTest;
-    const { rows } = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+    const { rows } = await T.fetchWorkerAllRows(T.lastCompletedRunId());
     return JSON.stringify(rows.map(c =>
       c.atoms.map(a => (a.glyph || '') + (a.wlEntry.display ?? a.wlEntry.norm)).join(' ')));
   }));
@@ -311,7 +311,7 @@ async function abandonTuple(page, stack, detour) {
     const T = window.__grawlixTest;
     T.setWorkerYieldIntervalForTest(STREAM_MS);
     T.stopRunAfterTotalForTest(1);
-    const capture = T.captureWorkerGroupPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     const runA = (async () => { await T.setStack(stack); await T.pipelineIdle(); })();
     const first = await window.__waitFor(() => { const ps = capture.peek(); return ps.length ? ps[0] : null; });
     const aRunId = first ? first.runId : null;
@@ -334,7 +334,7 @@ test('workflow: abandon a slow tuple run, detour, re-enter — resumes the stash
 
   const out = await page.evaluate(async ({ stack, SHIPPED_MS }) => {
     const T = window.__grawlixTest;
-    const capture = T.captureWorkerGroupPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     await T.setStack(stack);
     await T.pipelineIdle();
     const parts = capture.stop().map(p => p.total);
@@ -377,7 +377,7 @@ async function abandonTransform(page, stack, detour) {
     const T = window.__grawlixTest;
     T.setWorkerYieldIntervalForTest(STREAM_MS);
     T.stopRunAfterTotalForTest(1);
-    const capture = T.captureWorkerChainPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     const runA = (async () => { await T.setStack(stack); await T.pipelineIdle(); })();
     const first = await window.__waitFor(() => { const ps = capture.peek(); return ps.length ? ps[0] : null; });
     const aRunId = first ? first.runId : null;
@@ -400,7 +400,7 @@ test('workflow: abandon a slow transform run, detour, re-enter — rebuild-and-s
 
   const out = await page.evaluate(async ({ SHIPPED_MS }) => {
     const T = window.__grawlixTest;
-    const capture = T.captureWorkerChainPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     await T.setStack([{ tool: 'semordnilap', params: {} }]);
     await T.pipelineIdle();
     const parts = capture.stop().map(p => p.total);

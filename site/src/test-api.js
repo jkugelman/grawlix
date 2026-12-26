@@ -41,9 +41,9 @@ import { ToolStack, pipelineIdle } from './ui/tool-stack.js';
 import { setDiceQuietMsForTest, dicePrerollViewForTest } from './ui/dice-preroll.js';
 import {
   runOnWorker, postToWorkerForTest, askWorkerForTest, captureWorkerMessagesForTest, pipelineWorkerState, forceWorkerCrashForTest,
-  syncWorkerConfig, resyncWorkerConfig, fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllGroups, fetchWorkerAllRows, fetchWorkerAllTransformRows, lastCompletedRunId,
+  syncWorkerConfig, resyncWorkerConfig, fetchWorkerGroupChains, fetchWorkerAllRows, decodeView, lastCompletedRunId,
   sendEditEntry,
-  fetchWorkerProvenance, fetchWorkerEditPlan, syncConfigsSent, allRowsFetchesSent, allGroupsFetchesSent, serializeFetchesSent,
+  fetchWorkerProvenance, fetchWorkerEditPlan, syncConfigsSent, allRowsFetchesSent, serializeFetchesSent,
   lastFetchAppliedMode$, diffFetchesSent, fetchWorkerDiffRows,
 } from './ui/pipeline-worker.js';
 import { allSourcesHistogramLayout, shippedAllSourcesAxisVersion, shippedScopedLayoutScopeKey, scopedHistogramLayout } from './data/derived.js';
@@ -52,7 +52,7 @@ import { computeStatsRaw } from './engine/stats.js';
 import {
   getEntriesScroller, setScope, renderSources, renderMergedDetail, refreshMergedScroller,
 } from './ui/rendering.js';
-import { streamFlatBatchToScroller, windowedFlatDebug, workerSummariesDebug, workerGroupsDebug, workerGroupListDebug, existsInScopeDebug, entryPanelSeedDebug, entryPanelProvenanceDebug, entryPanelFamilyDebug, rebindAnswersConsumedDebug, resetRebindAnswersConsumedForTest, groupWindowUnderfillDebug, resetGroupWindowUnderfillForTest } from './ui/entries-table.js';
+import { streamToScroller, windowedFlatDebug, workerSummariesDebug, workerGroupsDebug, workerGroupListDebug, existsInScopeDebug, entryPanelSeedDebug, entryPanelProvenanceDebug, entryPanelFamilyDebug, rebindAnswersConsumedDebug, resetRebindAnswersConsumedForTest, groupWindowUnderfillDebug, resetGroupWindowUnderfillForTest } from './ui/entries-table.js';
 import { applyScoringChange, propagateDefaults as _propagateDefaults } from './model/scoring.js';
 import {
   addNewWordlist, applyWordlistText, bakeRescoring, saveEdit, saveEntry, deleteFromEdits, storeWordlistText, scheduleEditsSync,
@@ -306,18 +306,11 @@ const __grawlixTest = {
   colsCacheState: () => askWorkerForTest('__testColsCacheState'),
   retainedResultInfo: () => askWorkerForTest('__testRetainedResultInfo'),
   captureWorkerPartialsForTest: () => captureWorkerMessagesForTest('partial',
-    ({ runId, version, total, stats = null, firstRows = null }) => ({ runId, version, total, stats, firstRows })),
-  captureWorkerGroupPartialsForTest: () => captureWorkerMessagesForTest('partialGroups',
-    ({ runId, version, total, chainCount, laneKind, firstGroups = [] }) =>
-      ({ runId, version, total, chainCount, laneKind, groupKeys: firstGroups.map(g => g.key) })),
-  captureWorkerChainPartialsForTest: () => captureWorkerMessagesForTest('partialChains',
-    ({ runId, version, total, laneKind, firstChains = [] }) =>
-      ({ runId, version, total, laneKind, entries: firstChains.map(c => c.atoms.map(a => a.s?.display ?? a.display ?? a.norm)) })),
+    ({ runId, version, tier, total, chainCount, stats, rows }) => ({ runId, version, tier, total, chainCount, stats, rows })),
   fetchWorkerAllRows: runId => fetchWorkerAllRows(runId ?? lastCompletedRunId()),
-  fetchWorkerAllTransformRows,
   // Drive the streaming render with synthetic snapshot batches. No worker backs the
-  // synthetic runId, so a row past `firstRows` can't be fetched and shows a skeleton
-  // — each snapshot's firstRows must cover the visible window. `version` climbs per
+  // synthetic runId, so a row past `rows` can't be fetched and shows a skeleton
+  // — each snapshot's rows must cover the visible window. `version` climbs per
   // snapshot. `scores`, when given, is the snapshot's CUMULATIVE survivor scores
   // (not a delta): the worker ships cumulative stats/histogram per snapshot, so this
   // stand-in computes them the same way against the live layout. Omit it for specs
@@ -325,28 +318,26 @@ const __grawlixTest = {
   streamSyntheticBatch: (spec) => {
     const scores = spec.scores ? new Int32Array(spec.scores) : null;
     const layout = scopedHistogramLayout();
-    streamFlatBatchToScroller({
+    streamToScroller(decodeView({
+      tier: 'flat',
+      atomCount: 1,
       runId: spec.runId,
       version: spec.version ?? 1,
       windowStart: spec.windowStart ?? 0,
       total: spec.total,
-      firstRows: spec.firstRows ?? null,
+      rows: spec.rows,
       widthHints: spec.widthHints,
       stats: scores ? computeStatsRaw(scores) : null,
       histogramCounts: scores ? bucketCounts(scores, layout) : null,
-      histogramLayout: layout,
-      filtered: spec.filtered ?? false,
-    });
+    }));
   },
   syncWorkerConfig: (sources = state.sources) => syncWorkerConfig(sources),
   dumpWorkerCorpus,
-  fetchWorkerRows: (start, end, runId, timeout) =>
-    fetchWorkerRows(runId ?? lastCompletedRunId(), start, end, timeout),
+  // The rows as the worker ships them, undecoded.
+  fetchWorkerRows: (start, end, runId, timeout = 5000) =>
+    askWorkerForTest('fetchRows', { runId: runId ?? lastCompletedRunId(), start, end }, timeout),
   fetchWorkerGroupChains: (groupKey, start, end, runId, timeout) =>
     fetchWorkerGroupChains(runId ?? lastCompletedRunId(), groupKey, start, end, timeout),
-  fetchWorkerGroups: (start, end, runId, timeout) =>
-    fetchWorkerGroups(runId ?? lastCompletedRunId(), start, end, timeout),
-  fetchWorkerAllGroups: runId => fetchWorkerAllGroups(runId ?? lastCompletedRunId()),
   // Mirror saveMyEditFrom's planner path (not a passthrough) so the worker
   // self-build and a main rebuild converge in the oracle specs.
   sendWorkerEditEntry: async (orig, next, timeout) => {
@@ -368,7 +359,6 @@ const __grawlixTest = {
   // 'splice' | 'rebuild' | null — how the last applyFetched resolved (threshold path).
   lastFetchMode: () => lastFetchAppliedMode$(),
   allRowsFetchesSent,
-  allGroupsFetchesSent,
   serializeFetchesSent,
   diffFetchesSent,
   fetchWorkerDiffRows: (diffId, section, start, end, timeout) => fetchWorkerDiffRows(diffId, section, start, end, timeout),
@@ -420,8 +410,7 @@ const __grawlixTest = {
 
   // Runs a stack on the worker and returns its survivor norms. Post-flip there's
   // no main corpus to compare against, so the caller asserts the worker norms
-  // against an expected set. A flat result holds only positions, so its norms come
-  // from the worker's own fetchAllRows.
+  // against an expected set.
   async workerMirrorsMain(stack) {
     await this.pipelineIdle();
     return { workerNorms: (await this.runStackOnWorker(stack)).norms };
@@ -432,13 +421,8 @@ const __grawlixTest = {
     const result = await runOnWorker(stack.map(r => makeToolRow(r.tool, r.params || {}, !!r.grouped, !!r.invert, !!r.reverse)));
     const outcome = { aborted: !!result.aborted, errored: !!result.errored, norms: [] };
     if (outcome.aborted || outcome.errored) return outcome;
-    if (result.flat) {
-      const reply = await fetchWorkerAllRows(lastCompletedRunId());
-      outcome.norms = reply ? reply.rows.map(r => r.norm) : [];
-    } else {
-      const rows = result.transform ? (await fetchWorkerAllTransformRows(lastCompletedRunId()))?.rows ?? [] : result.rows;
-      outcome.norms = rows.map(r => r.atoms[0].wlEntry.norm);
-    }
+    const reply = await fetchWorkerAllRows(lastCompletedRunId());
+    outcome.norms = reply?.rows.map(r => r.atoms[0].wlEntry.norm) ?? [];
     return outcome;
   },
 
@@ -497,15 +481,13 @@ const __grawlixTest = {
   mergedEntryCount: () => mergedEntryCount(),
   shippedConfigCountsVersion,
 
-  // Resolves when the windowed-flat scroller has no fetchRows in flight. A
+  // Resolves when the scroller has no fetchRows in flight. A
   // fetchRows isn't a pipeline run, so pipelineIdle can't see it.
   windowIdle() { return getEntriesScroller()?.windowIdle() ?? Promise.resolve(); },
 
   // The scroller's live laid-out row count. Read mid-stream (NOT after
   // pipelineIdle, which would only ever see the settled count) to observe the climb.
   scrollerRowCount() { return getEntriesScroller()?._renderRowCount() ?? 0; },
-
-  groupWindowIdle() { return getEntriesScroller()?.groupWindowIdle() ?? Promise.resolve(); },
 
   // The full selection as displayed entry strings — includes off-window rows a DOM
   // read of `.selected` would miss (the virtual scroller only mounts the visible band).
@@ -515,7 +497,7 @@ const __grawlixTest = {
   },
   scrollerCursorIndex() { return getEntriesScroller()?._cursorIndex ?? -1; },
 
-  resultHistogramCounts() { const c = getEntriesScroller()?._workerHistogramCounts; return c ? [...c] : null; },
+  resultHistogramCounts() { const c = getEntriesScroller()?._view.histogramCounts; return c ? [...c] : null; },
 
   // Resolves once init() has fully completed. gotoApp awaits this before the
   // test touches the UI, so init's boot tail can't reset the stack mid-test.

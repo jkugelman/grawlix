@@ -1012,9 +1012,7 @@ async function ingestText(text, file, wordlist, nameOverride) {
 
 export function deleteFromEdits({ norm, display }, refreshFn) {
   const refresh = refreshFn ?? (() => {
-    const scroller = getEntriesScroller();
-    scroller._invalidateSortCache();
-    scroller._sortAndRender();
+    getEntriesScroller()._renderResult();
   });
   return batchDelete([{ norm, display }], refresh, esc(display));
 }
@@ -1051,7 +1049,7 @@ function newEntrySeedQuery() {
   // The add-FAB seed checks the run's SCOPE (existsInScope), the worker's answer
   // for the active scope; a null answer (no run / blank query) defaults to seeding
   // the query — main holds no corpus to check it against.
-  const exists = !!getEntriesScroller()?._existsInScope;
+  const exists = !!getEntriesScroller()?._view.existsInScope;
   return exists ? '' : q;
 }
 

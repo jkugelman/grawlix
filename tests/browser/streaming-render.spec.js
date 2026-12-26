@@ -180,7 +180,7 @@ test('each streamed snapshot renders its sorted top window, reshuffling as bette
 
     T.streamSyntheticBatch({
       runId: 'reshuffle', version: 1, total: 5,
-      firstRows: ['AA', 'CC', 'EE', 'GG', 'II'].map(mk), widthHints: wh,
+      rows: ['AA', 'CC', 'EE', 'GG', 'II'].map(mk), widthHints: wh,
     });
     await frame();
     const snap1 = await T.getVisibleEntries();
@@ -188,7 +188,7 @@ test('each streamed snapshot renders its sorted top window, reshuffling as bette
     // 'BB' arrives and sorts into position 2; the snapshot reshuffles around it.
     T.streamSyntheticBatch({
       runId: 'reshuffle', version: 2, total: 6,
-      firstRows: ['AA', 'BB', 'CC', 'EE', 'GG', 'II'].map(mk), widthHints: wh,
+      rows: ['AA', 'BB', 'CC', 'EE', 'GG', 'II'].map(mk), widthHints: wh,
     });
     await frame();
     const snap2 = await T.getVisibleEntries();
@@ -224,7 +224,7 @@ test('family brackets render mid-stream and grow as members arrive', async ({ pa
     // Families [AA,AB] and [CC,CD,CE] plus a singleton ZZ.
     T.streamSyntheticBatch({
       runId: 'fam', version: 1, total: 6,
-      firstRows: [mk('AA', true), mk('AB', false), mk('CC', true), mk('CD', false), mk('CE', false), mk('ZZ', true)],
+      rows: [mk('AA', true), mk('AB', false), mk('CC', true), mk('CD', false), mk('CE', false), mk('ZZ', true)],
       widthHints: wh,
     });
     await frame();
@@ -233,7 +233,7 @@ test('family brackets render mid-stream and grow as members arrive', async ({ pa
     // A new member AC joins family 1 — the bracket grows.
     T.streamSyntheticBatch({
       runId: 'fam', version: 2, total: 7,
-      firstRows: [mk('AA', true), mk('AB', false), mk('AC', false), mk('CC', true), mk('CD', false), mk('CE', false), mk('ZZ', true)],
+      rows: [mk('AA', true), mk('AB', false), mk('AC', false), mk('CC', true), mk('CD', false), mk('CE', false), mk('ZZ', true)],
       widthHints: wh,
     });
     await frame();
