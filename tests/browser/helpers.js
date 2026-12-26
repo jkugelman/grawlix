@@ -214,12 +214,6 @@ async function settleWindow(page) {
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
-async function settleGroupWindow(page) {
-  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.evaluate(() => window.__grawlixTest.groupWindowIdle());
-  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-}
-
 // ─── Reading async pipeline output ────────────────────────────────────────
 //
 // The entries pipeline is async — setStack / a search / an edit repaints the
@@ -261,7 +255,6 @@ export {
   addTool,
   runSearch,
   settleWindow,
-  settleGroupWindow,
   expectVisible,
   expectGroups,
   readVisible,

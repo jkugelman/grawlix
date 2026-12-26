@@ -37,7 +37,7 @@ test('a key-stable rescore mid-stream rides the tuple run instead of restarting 
 
   const out = await page.evaluate(async stack => {
     const T = window.__grawlixTest;
-    const cap = T.captureWorkerGroupPartialsForTest();
+    const cap = T.captureWorkerPartialsForTest();
     const started = T.setStack(stack);   // dispatches the run; ride it mid-stream
 
     let streamRunId = null;

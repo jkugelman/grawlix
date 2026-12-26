@@ -126,7 +126,7 @@ test.describe('Stats bar layout', () => {
       window.__grawlixTest.streamSyntheticBatch({
         runId: 'syn', version: 1, total: 10,
         scores: Array(10).fill(50),
-        firstRows: rows,
+        rows: rows,
         widthHints: { maxDisplayLen: 5, maxLenDigits: 1, maxScoreDigits: 2 },
       });
     });

@@ -58,16 +58,15 @@ async function seedMirrorPairs(page) {
 }
 
 // Taking the LAST row's entry is what guarantees the link lands below the fold.
-async function lastRowTarget(page, fetch) {
-  return page.evaluate(async fetchName => {
+async function lastRowTarget(page) {
+  return page.evaluate(async () => {
     const T = window.__grawlixTest;
-    const reply = await T[fetchName](T.lastCompletedRunId());
-    const rows = reply.rows ?? reply.groups;
-    const last = rows[rows.length - 1];
+    const reply = await T.fetchWorkerAllRows();
+    const last = reply.rows.at(-1);
     const chain = last.atoms ? last : last.chains[last.chains.length - 1];
     const atom = chain.atoms[chain.atoms.length - 1].wlEntry;
     return { target: atom.display ?? atom.norm, query: location.search };
-  }, fetch);
+  });
 }
 
 // A separate worker scan from the flat one: the entry is an atom inside a chain
@@ -76,7 +75,7 @@ test('a deep link into a transform result scrolls to the chain row holding the e
   await seedMirrorPairs(page);
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'semordnilap', params: {} }]));
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
-  const { target, query } = await lastRowTarget(page, 'fetchWorkerAllTransformRows');
+  const { target, query } = await lastRowTarget(page);
 
   await gotoApp(page, `/?entry=${encodeURIComponent(target)}&${query.replace(/^\?/, '')}`);
   await expect(page.locator('#entry-panel')).toBeVisible();
@@ -90,7 +89,7 @@ test('a deep link into a grouped result scrolls to the group holding the entry',
   await seedMirrorPairs(page);
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'anagrams', grouped: true }]));
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
-  const { target, query } = await lastRowTarget(page, 'fetchWorkerAllGroups');
+  const { target, query } = await lastRowTarget(page);
 
   await gotoApp(page, `/?entry=${encodeURIComponent(target)}&${query.replace(/^\?/, '')}`);
   await expect(page.locator('#entry-panel')).toBeVisible();

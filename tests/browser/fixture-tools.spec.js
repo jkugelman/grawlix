@@ -45,7 +45,7 @@ test('a glyph-less transform that shows its input keeps every row at its atom co
 
   const rows = await page.evaluate(async () => {
     const T = window.__grawlixTest;
-    const reply = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+    const reply = await T.fetchWorkerAllRows(T.lastCompletedRunId());
     return reply.rows.map(c => c.atoms.map(a => a.wlEntry.norm));
   });
   expect(rows.length).toBeGreaterThan(0);

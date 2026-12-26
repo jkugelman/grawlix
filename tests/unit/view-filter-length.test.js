@@ -77,8 +77,7 @@ test('entryPredicate applies both halves to a bare entry', () => {
 
 // ─── parseViewFilter ─────────────────────────────────────────────────────────
 //
-// The null return is a contract: callers key their unfiltered fast path and their
-// shipped `filtered` flag off it, so an empty object here marks results filtered.
+// The null return is a contract: callers key their unfiltered fast path off it.
 
 test('parseViewFilter returns null when neither range is set', () => {
   assert.equal(parseViewFilter({}), null);

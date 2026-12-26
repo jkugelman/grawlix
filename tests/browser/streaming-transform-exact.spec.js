@@ -41,17 +41,17 @@ async function streamThenSettle(page) {
   return page.evaluate(async ({ STREAM_MS, SHIPPED_MS }) => {
     const T = window.__grawlixTest;
     T.setWorkerYieldIntervalForTest(STREAM_MS);
-    const capture = T.captureWorkerChainPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     await T.setStack([{ tool: 'semordnilap', params: {} }]);
     await T.pipelineIdle();
     const partials = capture.stop();
     T.setWorkerYieldIntervalForTest(SHIPPED_MS);
 
     const last = partials[partials.length - 1];
-    const reply = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+    const reply = await T.fetchWorkerAllRows(T.lastCompletedRunId());
     const settled = reply ? reply.rows.map(c => c.atoms.map(a => a.wlEntry.display ?? a.wlEntry.norm)) : [];
 
-    return { streamedCount: partials.length, streamed: last ? last.entries : [], lastTotal: last ? last.total : 0, settled };
+    return { streamedCount: partials.length, streamed: last ? last.rows.map(r => r.atoms.map(a => a.s?.display ?? a.display ?? a.norm)) : [], lastTotal: last ? last.total : 0, settled };
   }, { STREAM_MS, SHIPPED_MS });
 }
 
@@ -104,7 +104,7 @@ test('both spellings of a norm survive a streamed fold and a re-sort', async ({ 
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
   const resorted = await page.evaluate(async () => {
     const T = window.__grawlixTest;
-    const reply = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+    const reply = await T.fetchWorkerAllRows(T.lastCompletedRunId());
     return reply.rows.map(c => c.atoms.map(a => (a.wlEntry.display ?? a.wlEntry.norm) + (a.glyph ?? '')));
   });
   expect(resorted.sort()).toEqual([['ate', 'ETA↔'], ['ate', 'eta↔']]);

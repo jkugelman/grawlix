@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp, settleGroupWindow } from './helpers.js';
+import { stubPublisherFetches, gotoApp, settleWindow } from './helpers.js';
 
 // Equivalence net for grouped-tier windowing, outliving the pre-windowing
-// all-chains path: the worker ships per-group summaries + a firstChains window
+// all-chains path: the worker ships per-group summaries + a window of chains
 // and serves later windows via fetchGroupChains. These specs prove the windowed
-// result REASSEMBLED (resident firstChains ++ every fetched window, per group, in
+// result REASSEMBLED (resident chains ++ every fetched window, per group, in
 // order) equals the worker's full retained group — nothing dropped, duplicated,
 // or reordered at the boundary. The big group must exceed GROUP_FIRST_WINDOW (64)
 // or no boundary is crossed and the fetch path goes unexercised — the silent way
@@ -150,7 +150,7 @@ test('anchored grouped: windowed reassembly equals the full group', async ({ pag
 
 // ─── Group-LIST windowed reassembly ──────────────────────────────────────────
 // The flat-tier analogue one level up: the worker ships only the first window of
-// group ROWS and serves the rest via fetchGroups. Reassemble inline-window ++ every
+// group ROWS and serves the rest via fetchRows. Reassemble inline-window ++ every
 // later group window and assert it equals the worker's full sorted group list.
 async function reassembleGroupList(page) {
   return page.evaluate(async () => {
@@ -158,8 +158,8 @@ async function reassembleGroupList(page) {
     const keys = [...residentKeys];
     const WINDOW = 50;
     for (let start = residentKeys.length; start < groupCount; start += WINDOW) {
-      const reply = await window.__grawlixTest.fetchWorkerGroups(start, start + WINDOW);
-      for (const g of (reply?.groups || [])) keys.push(g.key);
+      const reply = await window.__grawlixTest.fetchWorkerRows(start, start + WINDOW);
+      for (const g of (reply?.rows || [])) keys.push(g.key);
     }
     return { groupCount, residentCount: residentKeys.length, keys };
   });
@@ -179,8 +179,8 @@ test('grouped: windowed group LIST reassembles to the full sorted group list', a
 
   const full = await page.evaluate(async () => {
     const { groupCount } = window.__grawlixTest.workerGroupListDebug();
-    const reply = await window.__grawlixTest.fetchWorkerGroups(0, groupCount);
-    return (reply?.groups || []).map(g => g.key);
+    const reply = await window.__grawlixTest.fetchWorkerRows(0, groupCount);
+    return (reply?.rows || []).map(g => g.key);
   });
   expect(keys.length).toBe(groupCount);
   expect(keys).toEqual(full);
@@ -194,8 +194,8 @@ test('grouped: windowed group LIST reassembles to the full sorted group list', a
 });
 
 // ─── Export covers every chain past the window ───────────────────────────────
-// Regression guard: post-windowing, a resident group carries only its firstChains
-// window (≤64), so exporting from resident groups silently truncates any group
+// Regression guard: post-windowing, a resident group carries only a window
+// of its chains (≤64), so exporting from resident groups silently truncates any group
 // over 64 chains. Export must round-trip the worker for the FULL chains. The "ab"
 // group has 70 chains — past the 64 boundary — so a windowed export caps at 64 and
 // this fails; the full-chains export emits all 70.
@@ -316,7 +316,7 @@ test('grouped: scrolling past the first window fetches later group rows (skeleto
   await gotoApp(page);
   await seedScoped(page, scrollFetchFixture());
   await runGrouped(page, [{ tool: 'prefix_group', grouped: true }]);
-  await settleGroupWindow(page);
+  await settleWindow(page);
 
   // Above the fold paints fully resident — no group-row skeletons on first screen.
   expect((await visibleGroupRows(page)).filter(r => r.skeleton)).toEqual([]);
@@ -324,7 +324,7 @@ test('grouped: scrolling past the first window fetches later group rows (skeleto
   // Scroll to the bottom (the "xyz" group is the last row, ~index 80) — well past
   // GROUP_ROW_WINDOW, so its row misses the inline window and must be fetched.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await settleGroupWindow(page);
+  await settleWindow(page);
 
   // Every visible row is real (no skeleton left), absolute indices contiguous and
   // ascending (no gaps), and the bottom row's index is past the inline window.

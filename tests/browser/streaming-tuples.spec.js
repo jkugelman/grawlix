@@ -2,12 +2,12 @@ import { test, expect } from '@playwright/test';
 import { stubPublisherFetches, gotoApp } from './helpers.js';
 
 // Worker-side streaming for the TUPLE tier: a tuple producer
-// posts SORTED `partialGroups` snapshots of its tuples as the join finds them, and
+// posts SORTED `partial` snapshots of its tuples as the join finds them, and
 // the terminal grouped `result` ships the same sorted order (the incremental merge
 // over a total comparator equals a from-scratch sortGroups). This pins the worker
 // contract: the climbing total, the sorted group prefix per snapshot, and the final
 // result identical with/without forced streaming. See docs/worker-protocol.md
-// § partialGroups.
+// § partial.
 
 test.beforeEach(async ({ page }) => {
   await stubPublisherFetches(page);
@@ -37,14 +37,14 @@ async function runStack(page, stack, { stream } = {}) {
   return page.evaluate(async ({ stack, stream, STREAM_MS, SHIPPED_MS }) => {
     const T = window.__grawlixTest;
     if (stream) T.setWorkerYieldIntervalForTest(STREAM_MS);
-    const capture = T.captureWorkerGroupPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     await T.setStack(stack);
     await T.pipelineIdle();
     const partials = capture.stop();
     if (stream) T.setWorkerYieldIntervalForTest(SHIPPED_MS);
     const runId = T.lastCompletedRunId();
-    const reply = await T.fetchWorkerAllGroups(runId);
-    return { runId, groups: reply ? reply.groups.map(g => g.key) : [], partials };
+    const reply = await T.fetchWorkerAllRows(runId);
+    return { runId, groups: reply ? reply.rows.map(g => g.key) : [], partials };
   }, { stack, stream, STREAM_MS, SHIPPED_MS });
 }
 
@@ -59,7 +59,7 @@ test('a forced-stream tuple run streams many tuple partials', async ({ page }) =
   await seedCorpus(page);
   const { partials } = await runPairs(page, { stream: true });
   expect(partials.length).toBeGreaterThan(1);
-  for (const p of partials) expect(p.laneKind).toBe('record');
+  for (const p of partials) expect(p.tier).toBe('group');
 });
 
 test('the final tuple result is identical with and without forced streaming', async ({ page }) => {
@@ -88,16 +88,17 @@ test('a tuple run with a downstream filter streams only the filtered tuples', as
   expect(streamed.groups.length).toBeLessThan(unfiltered.groups.length);   // the filter dropped some
 
   expect(streamed.partials.length).toBeGreaterThan(1);
-  for (const p of streamed.partials) expect(p.laneKind).toBe('record');
+  for (const p of streamed.partials) expect(p.tier).toBe('group');
 
   const finalSet = new Set(streamed.groups);
-  for (const p of streamed.partials) for (const k of p.groupKeys) {
+  for (const p of streamed.partials) for (const k of p.rows.map(g => g.key)) {
     expect(finalSet.has(k)).toBe(true);            // no raw tuple ever painted
   }
 
   const last = streamed.partials[streamed.partials.length - 1];
-  expect(last.groupKeys.length).toBeGreaterThan(0);
-  expect(last.groupKeys).toEqual(streamed.groups.slice(0, last.groupKeys.length));   // sorted prefix of the final
+  const lastKeys = last.rows.map(g => g.key);
+  expect(lastKeys.length).toBeGreaterThan(0);
+  expect(lastKeys).toEqual(streamed.groups.slice(0, lastKeys.length));   // sorted prefix of the final
 });
 
 test('a streamed run hands off cleanly to a settled tuple render', async ({ page }) => {
@@ -122,7 +123,7 @@ test('a streamed run hands off cleanly to a settled tuple render', async ({ page
   expect(visibleKeys.length).toBeGreaterThan(0);
   const runId = await page.evaluate(() => window.__grawlixTest.lastCompletedRunId());
   const fullKeys = await page.evaluate(rid =>
-    window.__grawlixTest.fetchWorkerAllGroups(rid).then(r => r.groups.map(g => g.key)), runId);
+    window.__grawlixTest.fetchWorkerAllRows(rid).then(r => r.rows.map(g => g.key)), runId);
   expect(visibleKeys).toEqual(fullKeys.slice(0, visibleKeys.length));
 });
 
@@ -142,8 +143,9 @@ test('tuple partials stream a climbing total and a sorted group prefix', async (
 
   // The last snapshot's sorted group-key prefix matches the final result's prefix —
   // proof the stream painted a correctly-sorted prefix, not arrival order.
-  expect(last.groupKeys.length).toBeGreaterThan(0);
-  expect(last.groupKeys).toEqual(groups.slice(0, last.groupKeys.length));
+  const lastKeys = last.rows.map(g => g.key);
+  expect(lastKeys.length).toBeGreaterThan(0);
+  expect(lastKeys).toEqual(groups.slice(0, lastKeys.length));
 });
 
 // The retained tuple join is index-packed, not the eager atom object graph: a lane is

@@ -2,12 +2,9 @@ import { test, expect } from '@playwright/test';
 import { stubPublisherFetches, gotoApp, scopeTo } from './helpers.js';
 
 // Result export off the worker. exportRows() pulls the full result from the
-// worker and main keeps formatting. Post-flip there's no local corpus, so the
-// flat export ALWAYS round-trips the worker (one fetchAllRows per format); the
-// grouped export likewise round-trips (one fetchAllGroups per format) because the
-// grouped tier windows each group's chains, so the resident groups carry only a
-// firstChains window — exporting from them would silently truncate every group
-// over the window. Transform export stays fully local. See docs/worker-protocol.md.
+// worker (one fetchAllRows per format) and main keeps formatting. The resident rows
+// are only a window, and a resident group carries only a window of its chains, so
+// exporting from them would silently truncate. See docs/worker-protocol.md.
 //
 // No flag-off local baseline survives the flip, so these assert the export is
 // non-vacuous (real rows formatted), round-trips the worker, and that the four
@@ -60,18 +57,12 @@ async function captureExports(page) {
   });
 }
 
-const ranAgainstOwned = page =>
-  page.evaluate(() => window.__grawlixTest.windowedFlatDebug().ranAgainstOwned);
 const allRowsFetches = page =>
   page.evaluate(() => window.__grawlixTest.allRowsFetchesSent());
-const allGroupsFetches = page =>
-  page.evaluate(() => window.__grawlixTest.allGroupsFetchesSent());
 
 // The flat export round-trips the worker once per format and produces real rows.
 async function assertWorkerExport(page, setup, { minEntries }) {
   await setup();
-  expect(await ranAgainstOwned(page)).toBe(true);
-
   const before = await allRowsFetches(page);
   const exports = await captureExports(page);
   expect(await allRowsFetches(page) - before).toBe(4);   // 4 formats × the worker round-trip
@@ -112,7 +103,7 @@ test('scoped source: flat export round-trips the worker', async ({ page }) => {
   }, { minEntries: 24 });
 });
 
-// Grouped export round-trips the worker (fetchAllGroups), never fetchAllRows: the
+// Grouped export round-trips the worker too (fetchAllRows): the
 // grouped tier windows each group's chains, so resident groups carry only a
 // firstChains window — exporting from them must pull the full chains off the worker.
 test('grouped result: export round-trips the worker for full chains', async ({ page }) => {
@@ -127,10 +118,8 @@ test('grouped result: export round-trips the worker for full chains', async ({ p
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'anagrams', grouped: true }]));
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
 
-  const beforeRows = await allRowsFetches(page);
-  const beforeGroups = await allGroupsFetches(page);
+  const before = await allRowsFetches(page);
   const exports = await captureExports(page);
-  expect(await allRowsFetches(page) - beforeRows).toBe(0);       // never the flat path
-  expect(await allGroupsFetches(page) - beforeGroups).toBe(4);   // 4 formats × the grouped round-trip
+  expect(await allRowsFetches(page) - before).toBe(4);   // 4 formats × the round-trip
   expect(exports.wordlist.length).toBeGreaterThan(0);
 });

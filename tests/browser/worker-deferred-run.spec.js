@@ -30,7 +30,7 @@ test('boot first-paint settles against the owned corpus, no hang', async ({ page
     { timeout: 5000 }
   ).toBe(true);
   const dbg = await page.evaluate(() => window.__grawlixTest.windowedFlatDebug());
-  expect(dbg.ranAgainstOwned).toBe(true);
+  expect(dbg.isFlatTier).toBe(true);
 });
 
 test('the run queue self-heals after a forced build failure (errored settle, no hang)', async ({ page }) => {

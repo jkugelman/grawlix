@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp, expectGroups, settleGroupWindow } from './helpers.js';
+import { stubPublisherFetches, gotoApp, expectGroups, settleWindow } from './helpers.js';
 
 // Fictional words, shaped on ROCKET/ROCKETTE and PROJECT's two readings. Swap in
 // real ones and the suite silently passes against the live dict instead of the stub.
@@ -31,13 +31,13 @@ const marks = page => page.evaluate(() =>
 test('groups homophones stressed apart, marking the stressed syllable', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'stress_shift' }]));
   await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['zocket', 'zockette']]);
-  await settleGroupWindow(page);
+  await settleWindow(page);
   expect(await marks(page)).toEqual(['ckette', 'zock']);
 });
 
 test('heteronyms list an entry once per stress', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'stress_shift', params: { show: 'heteronyms' } }]));
   await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['zroject', 'zroject']]);
-  await settleGroupWindow(page);
+  await settleWindow(page);
   expect(await marks(page)).toEqual(['ject', 'zroj']);
 });

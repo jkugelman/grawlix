@@ -112,7 +112,7 @@ test('a packed tuple result frozen behind the chip resolves against the pinned p
   const info = await page.evaluate(() => window.__grawlixTest.retainedResultInfo());
   expect(info.packed).toBe(true);                                  // the pin only matters on the packed path
   const keysBefore = await page.evaluate(rid =>
-    window.__grawlixTest.fetchWorkerAllGroups(rid).then(r => r.groups.map(g => g.key)), before);
+    window.__grawlixTest.fetchWorkerAllRows(rid).then(r => r.rows.map(g => g.key)), before);
   expect(keysBefore.length).toBeGreaterThan(0);
 
   feed.updated = true;
@@ -126,7 +126,7 @@ test('a packed tuple result frozen behind the chip resolves against the pinned p
   // Re-materialize the frozen result from the worker AFTER the reindex — identical keys prove
   // it resolved laneIdx against the pinned snapshot, not the shifted live corpus.
   const keysAfter = await page.evaluate(rid =>
-    window.__grawlixTest.fetchWorkerAllGroups(rid).then(r => r.groups.map(g => g.key)), before);
+    window.__grawlixTest.fetchWorkerAllRows(rid).then(r => r.rows.map(g => g.key)), before);
   expect(keysAfter).toEqual(keysBefore);
 });
 

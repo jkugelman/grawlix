@@ -50,9 +50,8 @@ export function matchesRange(value, ranges) {
   return false;
 }
 
-// Null when neither range is set — every caller keys its unfiltered fast path and
-// its shipped `filtered` flag off that null, so returning an empty object instead
-// silently marks unfiltered results filtered.
+// Null when neither range is set — every caller keys its unfiltered fast path
+// off that null, so an empty object would silently slow every unfiltered run.
 export function parseViewFilter({ scoreRange, lengthRange }) {
   const score  = scoreRange  ? parseRanges(scoreRange)  : null;
   const length = lengthRange ? parseRanges(lengthRange) : null;

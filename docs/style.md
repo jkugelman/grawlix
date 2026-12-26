@@ -149,7 +149,7 @@ The definitions are pinned, and everything in code, UI, and docs follows from th
 - **Wordlist entry** (`wlEntry`) — a single record within a wordlist: `{ norm, display, score, comment }`.
   The record carries the canonical letters, the rich form (or `null` for plain sources), and the entry's metadata.
   Variable name when a record is in scope: `wlEntry` (singular) or just `e` for tight closures.
-  The plural is *entries* (`rawEntries`, `allEntries`) — context disambiguates from string-entries.
+  The plural is *entries* (`rawEntries`) — context disambiguates from string-entries.
 - **Word** (the English noun) — reserved for places where we literally mean an English word, not the data concept.
   Allowed: the "Whole word" / "Spans words" match modes (they constrain matches against a phrase's literal words), tool descriptions like "drop the first letter to get a new word", the `nameToInitials` helper that splits a publisher name on whitespace.
   Forbidden in record-data contexts.

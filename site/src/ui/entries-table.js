@@ -47,7 +47,7 @@ import { isRicher } from '../engine/canonical.js';
 import {
   getEntriesScroller, refreshMergedScroller, reprojectMergedScroller, setScope,
 } from './rendering.js';
-import { fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllRows, fetchWorkerAllGroups, fetchWorkerTransformRows, fetchWorkerAllTransformRows, lastCompletedRunId, fetchWorkerEditSeed, fetchWorkerEditSeeds, fetchWorkerFamily, fetchWorkerWinners, fetchWorkerProvenance, fetchWorkerEditPlan, fetchWorkerSpaceOut, whenWorkerCommitted, askOnceCommitted, sendViewport, findInResult, locateInResult } from './pipeline-worker.js';
+import { fetchWorkerRows, fetchWorkerGroupChains, fetchWorkerAllRows, lastCompletedRunId, fetchWorkerEditSeed, fetchWorkerEditSeeds, fetchWorkerFamily, fetchWorkerWinners, fetchWorkerProvenance, fetchWorkerEditPlan, fetchWorkerSpaceOut, whenWorkerCommitted, askOnceCommitted, sendViewport, findInResult, locateInResult } from './pipeline-worker.js';
 
 let _navigate              = () => {};
 
@@ -61,29 +61,22 @@ let _groupWindowUnderfill = 0;
 export function groupWindowUnderfillDebug() { return _groupWindowUnderfill; }
 export function resetGroupWindowUnderfillForTest() { _groupWindowUnderfill = 0; }
 
-// _winCache rows kept beyond the viewport on each side before eviction prunes
-// the rest. Stakes: drop it under VS_BUFFER and eviction discards rows the next
-// scroll is about to need, re-fetching them in a thrash that surfaces only as
-// silent scroll jank.
-const WINDOW_CACHE_KEEP = VS_BUFFER * 6;
 export function windowedFlatDebug() {
   const s = getEntriesScroller();
   if (!s) return { error: 'no entries scroller mounted' };
   return {
     isFlatTier: s._flat,
-    scoreFilterActive: !!s._scoreIntervals,
-    lengthFilterActive: !!s._lengthIntervals,
+    scoreFilterActive: !!(s.scoreRange && parseRanges(s.scoreRange)),
     sortTier: s.sortTier,
-    winCacheSize: s._winCache ? s._winCache.size : 0,
-    richRowsConsumed: s._richRowsConsumed ?? 0,
-    ranAgainstOwned: !!s._ranAgainstOwned,
+    winCacheSize: s._cache.size,
+    richRowsConsumed: s._richRowsConsumed,
   };
 }
 
 export function workerGroupsDebug() {
   const s = getEntriesScroller();
   if (!s || s.sortTier !== 'group') return null;
-  return s.entries.map(g => ({
+  return s._view.rows.map(g => ({
     key: g.key,
     count: g._count,
     residentChains: g.chains.map(c => c.atoms.map(a => a.wlEntry.norm)),
@@ -94,26 +87,27 @@ export function workerGroupListDebug() {
   const s = getEntriesScroller();
   if (!s || s.sortTier !== 'group') return null;
   return {
-    groupCount: s._groupCount(),
-    residentKeys: (s._firstGroups ?? []).map(g => g.key),
+    groupCount: s._view.total,
+    residentKeys: s._view.rows.map(g => g.key),
   };
 }
 
 export function workerSummariesDebug() {
   const s = getEntriesScroller();
   if (!s) return { error: 'no entries scroller mounted' };
+  const { stats, histogramCounts } = s._view;
   return {
-    hasWorkerStats: s._workerStats != null,
-    hasWorkerHistogramCounts: s._workerHistogramCounts != null,
-    workerStats: s._workerStats,
-    workerHistogramCounts: s._workerHistogramCounts ? [...s._workerHistogramCounts] : null,
+    hasWorkerStats: stats != null,
+    hasWorkerHistogramCounts: histogramCounts != null,
+    workerStats: stats,
+    workerHistogramCounts: histogramCounts && [...histogramCounts],
   };
 }
 
 export function existsInScopeDebug() {
   const s = getEntriesScroller();
   if (!s) return { error: 'no entries scroller mounted' };
-  return { existsInScope: s._existsInScope };
+  return { existsInScope: s._view.existsInScope };
 }
 
 export function entryPanelSeedDebug() {
@@ -132,20 +126,12 @@ export function configureEntriesTable({ navigate }) {
   if (navigate)              _navigate = navigate;
 }
 
-export function streamFlatBatchToScroller(batch) {
-  getEntriesScroller()?.appendStreamBatch(batch);
+export function streamToScroller(view) {
+  getEntriesScroller()?.appendStreamBatch(view);
 }
 
-export function streamGroupBatchToScroller(batch) {
-  getEntriesScroller()?.appendGroupStreamBatch(batch);
-}
-
-export function streamTransformBatchToScroller(batch) {
-  getEntriesScroller()?.appendTransformStreamBatch(batch);
-}
-
-export function ingestReprojectToScroller(batch) {
-  getEntriesScroller()?.ingestReproject(batch);
+export function reprojectToScroller(view) {
+  getEntriesScroller()?.ingestReproject(view);
 }
 
 // ─── Input helpers ────────────────────────────────────────────────────────────
@@ -215,8 +201,6 @@ export function extendSortList(sortList, key, siblingAxes) {
   else list.push({ key, dir: firstSortDir(key) });
   return list;
 }
-
-const sortSig = list => list.map(s => s.key + ':' + s.dir).join(',');
 
 // Run synchronously on stack mutation and URL load: the sort tier follows
 // the stack, and settling it lazily in the async render let the URL builder
@@ -514,7 +498,7 @@ export const GroupMorePopover = (() => {
   const POPOVER_CHUNK = 200;
   let el = null;
   let anchor = null;
-  let group = null;       // the group whose chains this lists: { key, _count, chains: firstChains }
+  let group = null;       // the group whose chains this lists: { key, _count, chains: the shipped window }
   let scroller = null;
   let runId = null;       // the result run this popover's chains belong to; a fetch reply for a different run is dropped
   // Keyed by ABSOLUTE chain index — not a dense per-window array — so the
@@ -586,7 +570,7 @@ export const GroupMorePopover = (() => {
     sentinel.insertAdjacentHTML('beforebegin', html.join(''));
 
     // One span fetch covers the chunk's non-resident tail: cached indices form a
-    // prefix (firstChains 0..k-1 plus in-order fetched windows), so the first
+    // prefix (shipped chains 0..k-1 plus in-order fetched windows), so the first
     // uncached index begins a contiguous run to `end` with no gap left behind.
     let fetchLo = rendered;
     while (fetchLo < end && chainCache.has(fetchLo)) fetchLo++;
@@ -617,8 +601,8 @@ export const GroupMorePopover = (() => {
     });
   }
 
-  // A member past firstChains renders as a skeleton first, so paintFindTarget also
-  // re-runs from the fetch reply — without that, a hit past firstChains never lights.
+  // A member past the shipped window renders as a skeleton first, so paintFindTarget also
+  // re-runs from the fetch reply — without that, a hit past it never lights.
   function revealMember(nextGroup, anchorEl, nextScroller, targetMember, findRanges) {
     if (anchor !== anchorEl) toggle(nextGroup, anchorEl, nextScroller);
     else clearFindMarks();
@@ -655,7 +639,7 @@ export const GroupMorePopover = (() => {
     scroller = nextScroller;
     runId = lastCompletedRunId();
     chainCache = new Map();
-    nextGroup.chains.forEach((c, i) => chainCache.set(i, c));   // resident firstChains seed indices 0..k-1
+    nextGroup.chains.forEach((c, i) => chainCache.set(i, c));   // shipped chains seed indices 0..k-1
     el.innerHTML = '';
     sentinel = document.createElement('span');
     sentinel.className = 'group-popover-sentinel';
@@ -686,42 +670,102 @@ export const GroupMorePopover = (() => {
   return { mount, toggle, close, revealMember };
 })();
 
+// ─── Results table ────────────────────────────────────────────────────────────
+
+// What the table shows of a run, as the worker's encodeView ships it. `rows` is only the
+// shipped window; `total` counts them all.
+const EMPTY_VIEW = {
+  tier: null,             // 'flat' | 'transform' | 'group'; tuples are 'group'
+  rows: [],
+  total: 0,
+  chainCount: 0,          // 'group' only: the entries across every group
+  repeats: null,          // rows that repeat an entry; null when no tool shows one twice
+  capped: false,
+  widthHints: null,
+  stats: null,
+  histogramCounts: null,
+  existsInScope: null,
+  rebindQuery: null,
+  rebindEntry: null,
+  rebindExists: null,
+};
+
+const STREAM_SORT_TIER = { flat: 'single', transform: 'multi', group: 'tuple' };
+
+// Rows kept beyond the viewport on each side. Under VS_BUFFER, eviction discards rows the
+// next scroll is about to need, a re-fetch thrash that shows only as scroll jank.
+const WINDOW_CACHE_KEEP = VS_BUFFER * 6;
+
+class WindowCache {
+  runId = null;
+  _rows = new Map();
+  _seq = 0;
+  _outstanding = 0;
+
+  get size() { return this._rows.size; }
+  has(i) { return this._rows.has(i); }
+  get(i) { return this._rows.get(i) ?? null; }
+  values() { return this._rows.values(); }
+  entries() { return this._rows.entries(); }
+
+  put(start, rows) {
+    rows.forEach((row, k) => this._rows.set(start + k, row));
+  }
+
+  reset(runId, start = 0, rows = []) {
+    this.runId = runId;
+    this._rows.clear();
+    this.put(start, rows);
+  }
+
+  // The keep-window strictly contains [start, end): the render reads those rows, so one
+  // evicted there blanks silently.
+  evict(start, end) {
+    if (this.size <= (end - start) + WINDOW_CACHE_KEEP * 3) return;
+    for (const i of this._rows.keys()) {
+      if (i < start - WINDOW_CACHE_KEEP || i >= end + WINDOW_CACHE_KEEP) this._rows.delete(i);
+    }
+  }
+
+  // Null when a newer fetch, or dropFetches, superseded this one.
+  async fetch(runId, lo, hi) {
+    const seq = ++this._seq;
+    this._outstanding++;
+    const reply = await fetchWorkerRows(runId, lo, hi);
+    this._outstanding--;
+    return seq === this._seq ? reply : null;
+  }
+
+  dropFetches() { this._seq++; }
+
+  idle(timeout = 5000) {
+    if (this._outstanding === 0) return Promise.resolve();
+    return new Promise(resolve => {
+      const deadline = performance.now() + timeout;
+      const tick = () => {
+        if (this._outstanding === 0 || performance.now() >= deadline) resolve();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+}
+
 export class EntriesScroller extends BaseVirtualScroller {
   constructor(host) {
     super(host, 'entries-table-rows');
-    // `allEntries` / `entries` hold ChainRow[] — `{ atoms: Atom[] }`, where an
-    // Atom is `{ wlEntry, highlights, glyph }`. `atomCount` is the (static,
-    // catalog-derived) atom count every row in the pipeline shares — the row's
-    // height in lines. `sortTier` ('single' | 'multi') picks the sort axes.
+    // `atomCount` is the (static, catalog-derived) atom count every row in the pipeline
+    // shares — the row's height in lines. `sortTier` picks the sort axes.
     this.atomCount = 1;
     this.sortTier = 'single';
-    this.allEntries = [];
-    this.entries = [];
+    this._view = EMPTY_VIEW;
+    this._cache = new WindowCache();
+    this._richRowsConsumed = 0;
     // The ResizeObserver renders the empty scroller before the first updateEntries,
     // so the footer needs to tell pending from empty — false until a run lands.
     this._resolved = false;
-    this._flat = false;
-    this._workerStats = null;
-    this._workerHistogramCounts = null;
-    this._workerGroupWidthHints = null;
-    this._workerChainCount = null;
-    this._workerGroupCount = null;
-    this._workerFlatCount = null;
-    this._repeats = null;          // rows that repeat an entry; null when no tool shows one twice
-    this._capped = false;
-    this._workerFiltered = false;
-    this._ranAgainstOwned = false;
-    this._existsInScope = null;
-    this._rebindQuery = null;
-    this._rebindEntry = null;
-    this._rebindExists = null;
-    this._widthHints = null;
-    this._errored = false;
-    this.sortList = AppView.sortList;
     this.scoreRange = AppView.scoreRange;
-    this._scoreIntervals = this.scoreRange ? parseRanges(this.scoreRange) : null;
     this.lengthRange = activeLengthRange();
-    this._lengthIntervals = this.lengthRange ? parseRanges(this.lengthRange) : null;
     this._onSave = null;
     this._onDeleteRow = null;
     this._onBatchRescore = null;
@@ -755,25 +799,11 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._suppressClick = false;
     this._liveRegion = null;
     this._liveTimer = null;
-    // Sorted view of allEntries cached across keystrokes. Filter preserves
-    // order, so a sorted source means the filter result is already sorted —
-    // no per-keystroke re-sort needed. Invalidated when allEntries change.
-    this._sortedSource = null;
-    this._sortedSourceSig = null;
-
-    this._winCache = new Map();
-    this._winCacheRunId = null;
-    this._firstRows = null;
-    this._winReqSeq = 0;
-    this._fetchOutstanding = 0;
-    this._richRowsConsumed = 0;
-
     // Don't "simplify" _render back to clear-and-rebuild: wiping the sizer each frame
     // swaps a row's node out between a click's mousedown and mouseup mid-stream, so the
     // click fires on the sizer and silently resolves to nothing.
     this._mounted = new Map();
 
-    this._streamTotal = null;
     // The in-flight run a mid-stream fetch must name — lastCompletedRunId() only
     // advances at completion, so a fetch keyed off it would target the prior run
     // and serve wrong rows. Null when not streaming; the terminal result clears it.
@@ -784,13 +814,6 @@ export class EntriesScroller extends BaseVirtualScroller {
     // rather than painted into the live (newer) snapshot — see _fetchWindow.
     this._streamVersion = null;
     this._streamStatsRaf = 0;
-
-    // The grouped tier's _winCache: Map<absolute group index, decoded group>.
-    this._groupWinCache = new Map();
-    this._groupWinCacheRunId = null;
-    this._firstGroups = null;
-    this._groupReqSeq = 0;
-    this._groupFetchOutstanding = 0;
 
     // Here, not on a run path: the header shows from mount, and any run path
     // that skips the seed ellipsizes "Length" until its result lands.
@@ -826,7 +849,7 @@ export class EntriesScroller extends BaseVirtualScroller {
             // so a lone tap opens the panel rather than selecting a row it can't act on.
             // View-first — don't pop the keyboard until a field is tapped.
             if (isMobile()) {
-              const wlEntry = this._winCache.get(idx)?.atoms?.[0]?.wlEntry;
+              const wlEntry = this._cache.get(idx)?.atoms?.[0]?.wlEntry;
               if (wlEntry) EntryPanel.open(wlEntry, rowEl, this, null);
               return;
             }
@@ -887,12 +910,9 @@ export class EntriesScroller extends BaseVirtualScroller {
       row = target.closest('.entry-row');
       const atomEl = target.closest('.atom');
       if (!row || !atomEl) return null;
-      // A rendered row is always in the window cache (it was pulled from there);
-      // this.entries holds only the inline first window, so it can't resolve a
-      // clicked atom past it.
       wlEntry = this._flat
         ? row._wlEntry
-        : this._winCache.get(parseInt(row.dataset.idx, 10))?.atoms[parseInt(atomEl.dataset.atom, 10)]?.wlEntry;
+        : this._cache.get(parseInt(row.dataset.idx, 10))?.atoms[parseInt(atomEl.dataset.atom, 10)]?.wlEntry;
     }
     if (!wlEntry) return null;
     const field = target.classList.contains('atom-score') ? 'score' : 'entry';
@@ -911,8 +931,13 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _rowIdentity(idx) {
-    const row = this._winCache.get(idx), wl = row?.atoms?.[0]?.wlEntry;
-    return wl ? { norm: wl.norm, display: wl.display ?? null, marking: row.marking ?? 0 } : null;
+    const row = this._cache.get(idx);
+    return row && this._identityOf(row);
+  }
+
+  _identityOf(row) {
+    const { norm, display } = row.atoms[0].wlEntry;
+    return { norm, display: display ?? null, marking: row.marking ?? 0 };
   }
 
   // A transform chain row holds several atoms and the panel can open on any of
@@ -921,7 +946,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // An id without a marking (the panel's) names an entry and matches its first row.
   _locateIdentity(id) {
     const key = this._entryKey(id);
-    for (const [i, decoded] of this._winCache) {
+    for (const [i, decoded] of this._cache.entries()) {
       const atoms = decoded.atoms;
       const first = this._flat ? !decoded.before : !decoded.marking;
       if (!atoms || !(id.marking == null ? first : (decoded.marking ?? 0) === id.marking)) continue;
@@ -985,7 +1010,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (n === 0) return;
     const reply = await fetchWorkerAllRows(this._currentStreamRunId());
     if (!reply) return;
-    this._setSelection(reply.rows.map(r => ({ norm: r.norm, display: r.display ?? null, marking: r.marking ?? 0 })));
+    this._setSelection(reply.rows.map(r => this._identityOf(r)));
     this._render();
   }
 
@@ -1135,7 +1160,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // Focus the entry field as a caret (no selection, so typing appends).
   _openCursorPanel() {
     if (this._cursorIndex < 0) return;
-    const wlEntry = this._winCache.get(this._cursorIndex)?.atoms?.[0]?.wlEntry;
+    const wlEntry = this._cache.get(this._cursorIndex)?.atoms?.[0]?.wlEntry;
     if (!wlEntry) return;
     const rowEl = this._mounted.get(this._cursorIndex)?.node ?? null;
     // ≥2, not ≥1: a lone selected row walks the table rather than dead-ending as a
@@ -1153,7 +1178,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // The cursor wins when it already sits on that entry: locating finds only its first
   // row, so a step off a later one would land back where it started.
   _walkBase(fromId) {
-    const atom = fromId ? (this._winCache.get(this._cursorIndex)?.atoms ?? [])
+    const atom = fromId ? (this._cache.get(this._cursorIndex)?.atoms ?? [])
       .findIndex(a => this._entryKey(a.wlEntry) === this._entryKey(fromId)) : -1;
     if (atom >= 0) return { row: this._cursorIndex, atom };
     const loc = fromId ? this._locateIdentity(fromId) : { row: -1, atom: 0 };
@@ -1162,7 +1187,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   // The panel walks entries, so a step leaves from the near edge of the entry's rows.
   _walkEdge(row, delta) {
-    const { before = 0, after = 0 } = this._winCache.get(row) ?? {};
+    const { before = 0, after = 0 } = this._cache.get(row) ?? {};
     return row + (delta > 0 ? after : -before);
   }
 
@@ -1176,7 +1201,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // and Esc-then-Enter reopens it); the transform tier has no selection, so 'move'
     // just cursors + scrolls the row into view.
     await this._moveCursor(target, this._flat ? 'replace' : 'move');
-    const atoms = this._winCache.get(this._cursorIndex)?.atoms;
+    const atoms = this._cache.get(this._cursorIndex)?.atoms;
     return atoms?.[Math.min(atom, atoms.length - 1)]?.wlEntry ?? null;
   }
 
@@ -1376,15 +1401,13 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._navigateToCurrentFind();
   }
 
-  _isGroupedTier() { return this.sortTier === 'group' || this.sortTier === 'tuple'; }
-  _windowIdleForTier() { return this._isGroupedTier() ? this.groupWindowIdle() : this.windowIdle(); }
 
   async _navigateToCurrentFind() {
     const m = this._find?.matches[this._find.current];
     if (!m) { this._render(); return; }
     this._scrollIndexToCenter(m.row);
     this._render();
-    await this._windowIdleForTier();
+    await this.windowIdle();
     if (!this._find || this._find.matches[this._find.current] !== m) return;   // closed / moved on while awaiting
     // Adopt the match as cursor+selection so Esc lands edit-ready. Flat-tier only:
     // _selectSingleAt reads the flat-only _rowIdentity; non-flat rows aren't selectable.
@@ -1396,7 +1419,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // A member's chain node is in the row exactly when it's visible (already lit by
   // the render); its absence means it's behind "+N more" — the only case to reveal.
   _revealGroupMatch(m) {
-    if (!this._isGroupedTier() || m.member == null || m.member < 0) return;
+    if (!isMultiLaneTier(this.sortTier) || m.member == null || m.member < 0) return;
     const rowNode = this._mounted.get(m.row)?.node;
     if (!rowNode || rowNode.querySelector(`.group-chain[data-chain="${m.member}"]`)) return;
     const moreBtn = rowNode.querySelector('.group-more');
@@ -1426,7 +1449,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (row < 0 || token !== this._revealToken || runId !== this._currentStreamRunId()) return;
     if (!this._rowInView(row)) this._scrollIndexToCenter(row);
     this._render();
-    await this._windowIdleForTier();
+    await this.windowIdle();
     if (token !== this._revealToken) return;
     if (this._flat) this._selectSingleAt(row);
     else this._render();
@@ -1478,7 +1501,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     }
     if (cached.length === hi - lo + 1) return cached;
     const reply = await fetchWorkerRows(this._currentStreamRunId(), lo, hi + 1);
-    return reply ? reply.rows.map(r => ({ norm: r.norm, display: r.display ?? null, marking: r.marking ?? 0 })) : [];
+    return reply ? reply.rows.map(r => this._identityOf(r)) : [];
   }
 
   async _selectRange(a, b) {
@@ -1495,7 +1518,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._cursorIndex = target;
     this._scrollCursorIntoView();
     this._render();
-    if (!this._winCache.has(target)) await this.windowIdle();
+    if (!this._cache.has(target)) await this.windowIdle();
     if (token !== this._navToken) return;
     const id = this._rowIdentity(target);
     this._cursorIndex = target;   // a streamed batch may have put it back on the old row
@@ -1582,19 +1605,17 @@ export class EntriesScroller extends BaseVirtualScroller {
     clearTimeout(this._liveTimer);
     this._liveTimer = setTimeout(() => {
       const n = this._renderRowCount();
-      this._liveRegion.textContent = n === 0 ? 'No matches' : this._repeats == null ? `${n} ${n === 1 ? 'entry' : 'entries'}` : `${n} ${n === 1 ? 'result' : 'results'}`;
+      this._liveRegion.textContent = n === 0 ? 'No matches' : this._view.repeats == null ? `${n} ${n === 1 ? 'entry' : 'entries'}` : `${n} ${n === 1 ? 'result' : 'results'}`;
     }, 500);
   }
 
   updateEntries(result, atomCount = this.atomCount, sortTier = this.sortTier) {
     ScorePicker.close();
     SortMenu.close();
-    const tierChanged = this._setChainShape(atomCount, sortTier);
+    this._setChainShape(atomCount, sortTier);
     this._ingestResult(result);
-    this._invalidateSortCache();
-    if (tierChanged) rebuildEntryHeaders();
-    this._sortAndRender();
-    // Must follow _sortAndRender: it reseeds the win cache to the new window, which
+    this._renderResult();
+    // Must follow _renderResult: it reseeds the window cache, which
     // _reconcileSelectionCursor scans — run before, and it maps identities against
     // the prior run's window and silently lands the cursor on the wrong row.
     if (this._reconcileSelectionCursor()) this._render();
@@ -1602,271 +1623,63 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._consumePendingReveal();
   }
 
-  // Empties the table to the tuple-streaming shape with the dots up, ahead of the
-  // first batch. Leaves _streamRunId null on purpose: the first batch's fresh branch
-  // re-inits off the mismatch, and the terminal result settles a no-result run.
-  beginStreamPending() {
+  _startStream(atomCount, sortTier) {
     GroupMorePopover.close();
     ScorePicker.close();
     SortMenu.close();
+    this._cancelStreamStatsRefresh();
+    this._setChainShape(atomCount, sortTier);
+    this._panel()?.classList.add('pipeline-streaming');
+  }
+
+  // Empties the table to the tuple-streaming shape with the dots up, ahead of the
+  // first batch. Leaves _streamRunId null on purpose: the first batch re-inits off the
+  // mismatch, and the terminal result settles a no-result run.
+  beginStreamPending() {
+    this._startStream(this.atomCount || 1, 'tuple');
+    // An empty table reads as "searching" (dots, no quip), not "No matches", until the
+    // first batch/result.
+    this._resolved = false;
     this._streamPending = true;
     this._streamRunId = null;
     this._streamVersion = null;
-    this._cancelStreamStatsRefresh();
-    const tierChanged = this._setChainShape(this.atomCount || 1, 'tuple');
-    // _setChainShape marks the result resolved; unset it so an empty table reads as
-    // "searching" (dots, no quip), not "No matches", until the first batch/result.
-    this._resolved = false;
-    if (tierChanged) rebuildEntryHeaders();
-    this._flat = false;
-    this._transform = false;
-    this._streamTotal = null;
-    this._workerGroupCount = 0;
-    this._capped = false;
-    this._workerChainCount = 0;
-    this._workerStats = null;
-    this._workerHistogramCounts = null;
-    this._workerGroupWidthHints = null;
-    this._workerFiltered = !!(this._scoreIntervals || this._lengthIntervals);
-    this._firstGroups = null;
-    this._firstChains = null;
-    this._firstRows = null;
-    this.allEntries = [];
-    this._groupWinCache.clear();
-    this._groupWinCacheRunId = null;
-    this._winCache.clear();
-    this._winCacheRunId = null;
-    this._existsInScope = null;
-    this._rebindQuery = null;
-    this._rebindEntry = null;
-    this._rebindExists = null;
-    this._panel()?.classList.add('pipeline-streaming');
-    this._invalidateSortCache();
-    // _sortAndRender repaints the stats bar (and so the dots) because _streamRunId
-    // is null here — the active-stream rAF-coalesce path it otherwise routes through.
-    this._sortAndRender();
+    this._view = EMPTY_VIEW;
+    this._cache.reset(null);
+    this._renderResult();
   }
 
   // Each batch is a SORTED snapshot, not an append: positions reshuffle as better
-  // matches arrive, so the position-keyed win-cache is wholly rebuilt per batch
-  // (top window re-seeded from firstRows; scrolled-away windows re-fetch against
-  // _streamVersion).
-  appendStreamBatch(batch) {
-    const { runId, version, windowStart = 0, total, firstRows, widthHints,
-            stats, histogramCounts, filtered } = batch;
-    const fresh = this._streamRunId !== runId;
+  // matches arrive. The worker ships the viewport window at windowStart.
+  appendStreamBatch(view) {
+    const fresh = this._streamRunId !== view.runId;
     if (fresh) {
-      GroupMorePopover.close();
-      ScorePicker.close();
-      SortMenu.close();
+      this._startStream(view.atomCount, STREAM_SORT_TIER[view.tier]);
       this._streamPending = false;
-      const tierChanged = this._setChainShape(1, 'single');
-      if (tierChanged) rebuildEntryHeaders();
-      this._flat = true;
-      this._transform = false;
-      this._streamRunId = runId;
-      this._streamTotal = 0;
-      this.allEntries = [];
-      this._firstRows = null;
-      this._firstChains = null;
-      this._firstGroups = null;
-      this._ranAgainstOwned = true;
-      // No streamed rebind answer; null these so a mid-stream findResultEntry can't
-      // consult the prior run's stale answer. The terminal result rebinds the panel.
-      this._existsInScope = null;
-      this._rebindQuery = null;
-      this._rebindEntry = null;
-      this._rebindExists = null;
-      this._winCacheRunId = runId;
-      this._panel()?.classList.add('pipeline-streaming');
+      this._streamRunId = view.runId;
+      // A continuing run keeps its windows, so a scrolled-away position holds its rows
+      // (stale-while-revalidate) instead of blanking to a skeleton each batch.
+      this._cache.reset(view.runId);
     }
-
-    this._streamVersion = version;
-    this._streamTotal = total;
-    this._repeats = batch.repeats ?? null;
-    this._workerStats = stats ?? null;
-    this._workerHistogramCounts = histogramCounts ?? null;
-    this._workerFiltered = !!filtered;
-
-    // A new run clears; a continuing one keeps its windows so a scrolled-away
-    // position holds its rows (stale-while-revalidate) instead of blanking to a
-    // skeleton each batch. The worker ships the viewport window at windowStart.
-    if (fresh) this._winCache.clear();
-    if (firstRows && firstRows.length) {
-      const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-      firstRows.forEach((row, k) =>
-        this._winCache.set(windowStart + k, this._richRowToChain(row, sourceById)));
-    }
-
-    this._followSelection(windowStart, firstRows?.length ?? 0);
-
-    this._widthHints = widthHints;
-    this._invalidateSortCache();
-    this._sortAndRender();
+    this._streamVersion = view.version;
+    this._view = { ...EMPTY_VIEW, ...view };
+    this._cache.put(view.windowStart, view.rows);
+    if (this._flat) this._followSelection(view.windowStart, view.rows.length);
+    this._renderResult();
     // First batch: paint the dots + initial readouts synchronously so the panel
     // class and the dots can't disagree mid-frame; later batches coalesce to rAF.
     if (fresh) this.onFilterChange?.();
     else this._scheduleStreamStatsRefresh();
   }
 
-  // Each batch is a SORTED snapshot (positions reshuffle), so the group window
-  // cache is rebuilt per batch and a scrolled-away window re-fetches against
-  // _streamVersion — a window served at a version the order moved past is dropped.
-  // The worker ships cumulative stats/histogram because main holds no resident lane
-  // scores to recompute from.
-  appendGroupStreamBatch(batch) {
-    const { runId, version, windowStart = 0, atomCount, total, chainCount, firstGroups,
-            groupWidthHints, stats, histogramCounts, filtered } = batch;
-    const fresh = this._streamRunId !== runId;
-    if (fresh) {
-      GroupMorePopover.close();
-      ScorePicker.close();
-      SortMenu.close();
-      this._streamPending = false;
-      const tierChanged = this._setChainShape(atomCount, 'tuple');
-      if (tierChanged) rebuildEntryHeaders();
-      this._flat = false;
-      this._transform = false;
-      this._streamRunId = runId;
-      this._streamTotal = null;
-      this._firstRows = null;
-      this._firstChains = null;
-      this._ranAgainstOwned = false;
-      this._existsInScope = null;
-      this._rebindQuery = null;
-      this._rebindEntry = null;
-      this._rebindExists = null;
-      this._groupWinCacheRunId = runId;
-      this._panel()?.classList.add('pipeline-streaming');
-    }
-
-    this._streamVersion = version;
-    this._workerGroupCount = total;
-    this._workerChainCount = chainCount;
-    this._workerStats = stats ?? null;
-    this._workerHistogramCounts = histogramCounts ?? null;
-    this._workerGroupWidthHints = groupWidthHints ?? null;
-    this._workerFiltered = !!filtered;
-    this._firstGroups = firstGroups;
-
-    // Clear only on a new run; a continuing one keeps scrolled-away windows so they
-    // hold their rows instead of strobing to skeletons (see appendStreamBatch). The
-    // worker ships the viewport window at windowStart.
-    if (fresh) this._groupWinCache.clear();
-    firstGroups.forEach((g, i) => this._groupWinCache.set(windowStart + i, g));
-
-    this._invalidateSortCache();
-    this._sortAndRender();
-    if (fresh) this.onFilterChange?.();
-    else this._scheduleStreamStatsRefresh();
-  }
-
-  // Setting _winCacheRunId here is load-bearing: it makes _invalidateWinCacheIfStale a
-  // no-op so the windowStart-keyed seed below isn't clobbered by a 0-keyed _firstChains
-  // re-seed. firstChains arrive already decoded (pipeline-worker), unlike the flat tier.
-  appendTransformStreamBatch(batch) {
-    const { runId, version, windowStart = 0, atomCount, total, firstChains,
-            widthHints, stats, histogramCounts, filtered, repeats } = batch;
-    const fresh = this._streamRunId !== runId;
-    if (fresh) {
-      GroupMorePopover.close();
-      ScorePicker.close();
-      SortMenu.close();
-      this._streamPending = false;
-      const tierChanged = this._setChainShape(atomCount, 'multi');
-      if (tierChanged) rebuildEntryHeaders();
-      this._flat = false;
-      this._transform = true;
-      this._streamRunId = runId;
-      this._streamTotal = null;
-      this._firstRows = null;
-      this._firstGroups = null;
-      this._firstChains = null;
-      this._workerGroupCount = null;
-      this._workerGroupWidthHints = null;
-      this._ranAgainstOwned = true;
-      this._existsInScope = null;
-      this._rebindQuery = null;
-      this._rebindEntry = null;
-      this._rebindExists = null;
-      this.allEntries = [];
-      this._winCacheRunId = runId;
-      this._panel()?.classList.add('pipeline-streaming');
-    }
-
-    this._streamVersion = version;
-    this._workerChainCount = total;
-    this._repeats = repeats ?? null;
-    this._workerStats = stats ?? null;
-    this._workerHistogramCounts = histogramCounts ?? null;
-    this._workerFiltered = !!filtered;
-    this._widthHints = widthHints;
-
-    if (fresh) this._winCache.clear();
-    if (firstChains && firstChains.length) {
-      firstChains.forEach((row, k) => this._winCache.set(windowStart + k, row));
-    }
-
-    this._invalidateSortCache();
-    this._sortAndRender();
-    if (fresh) this.onFilterChange?.();
-    else this._scheduleStreamStatsRefresh();
-  }
-
-  // Mid-stream a reprojected snapshot rides the continuing-batch path (same runId → the
-  // append's `fresh` guard stays false). Settled it must NOT flow through _ingestResult —
-  // that clears the stream scalars and strobes skeletons — so refresh the view in place.
-  ingestReproject(batch) {
-    if (batch.runId !== this._currentStreamRunId()) return;
-    const tier = batch.firstRows !== undefined ? 'flat'
-      : batch.firstGroups !== undefined ? 'grouped' : 'transform';
-    if (this._streamRunId === batch.runId) {
-      if (tier === 'flat') this.appendStreamBatch(batch);
-      else if (tier === 'grouped') this.appendGroupStreamBatch(batch);
-      else this.appendTransformStreamBatch(batch);
-      return;
-    }
-    this._ingestReprojectSettled(tier, batch);
-  }
-
-  // The order moved but the runId didn't, so the cache's runId-keyed staleness check
-  // won't fire; clear + re-seed here or stale-order rows persist. _sortAndRender then
-  // re-fetches the rest of the visible window at the new order.
-  _ingestReprojectSettled(tier, batch) {
-    this._workerStats = batch.stats ?? null;
-    this._workerHistogramCounts = batch.histogramCounts ?? null;
-    this._workerFiltered = !!batch.filtered;
-    const windowStart = batch.windowStart ?? 0;
-    if (tier === 'flat') {
-      this._workerFlatCount = batch.total ?? 0;
-      this._repeats = batch.repeats ?? null;
-      this._widthHints = batch.widthHints;
-      this._firstRows = batch.firstRows ?? null;
-      this._winCache.clear();
-      if (batch.firstRows?.length) {
-        const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-        batch.firstRows.forEach((row, k) => this._winCache.set(windowStart + k, this._richRowToChain(row, sourceById)));
-      }
-      this._winCacheRunId = batch.runId;
-    } else if (tier === 'grouped') {
-      this._workerGroupCount = batch.total ?? 0;
-      this._workerChainCount = batch.chainCount ?? null;
-      this._workerGroupWidthHints = batch.groupWidthHints ?? null;
-      this._firstGroups = batch.firstGroups ?? null;
-      this._groupWinCache.clear();
-      (batch.firstGroups ?? []).forEach((g, i) => this._groupWinCache.set(windowStart + i, g));
-      this._groupWinCacheRunId = batch.runId;
-    } else {
-      this._workerChainCount = batch.total ?? 0;
-      this._repeats = batch.repeats ?? null;
-      this._widthHints = batch.widthHints;
-      this._firstChains = batch.firstChains ?? null;
-      this._winCache.clear();
-      (batch.firstChains ?? []).forEach((row, k) => this._winCache.set(windowStart + k, row));
-      this._winCacheRunId = batch.runId;
-    }
-    this._invalidateSortCache();
-    this._sortAndRender();
+  // Settled, a reprojected snapshot must NOT flow through _ingestResult — that clears the
+  // stream scalars and strobes skeletons — so refresh the view in place. It carries no
+  // rebind answer or `capped`: those stay the run's own.
+  ingestReproject(view) {
+    if (view.runId !== this._currentStreamRunId()) return;
+    if (this._streamRunId === view.runId) { this.appendStreamBatch(view); return; }
+    this._view = { ...this._view, ...view };
+    this._cache.reset(view.runId, view.windowStart, view.rows);
+    this._renderResult();
   }
 
   _panel() {
@@ -1888,90 +1701,22 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _ingestResult(result) {
-    // Clear the streaming scalars or a completed result keeps sizing from the
-    // stale _streamTotal and keying fetches off the stream's runId forever.
-    const wasStreaming = this._streamRunId != null || this._streamPending;
-    this._streamTotal = null;
-    this._streamRunId = null;
-    this._streamPending = false;
-    this._streamVersion = null;
-    this._errored = !!result.errored;
-    this._flat = !!result.flat;
-    this._transform = !!result.transform;
-    // Every tier paints final order while streaming (flat/tuple by a total
-    // comparator, transform by folding online to the canonical survivor), and
-    // completion adopts that order — so KEEP the stream's win-cache: leaving the
-    // runId set makes the next render's _invalidate*WinCacheIfStale a no-op, so a
-    // scrolled-away viewport doesn't blank to skeletons (the completion flash this
-    // change removes). The seq bumps still run: once _streamRunId clears,
-    // _fetchWindow's seq guard is the only thing left to drop an in-flight fetch
-    // caching a stale row.
-    if (wasStreaming) {
-      this._winReqSeq++;
-      this._groupReqSeq++;
+    // Clear the streaming scalars or a completed result keeps keying fetches off the
+    // stream's runId forever.
+    if (this.isStreaming()) {
+      // The seq guard is the only thing left to drop an in-flight fetch caching a stale row.
+      this._cache.dropFetches();
       this._cancelStreamStatsRefresh();
       this._panel()?.classList.remove('pipeline-streaming');
     }
-    if (this._flat) {
-      this._workerStats = result.stats ?? null;
-      this._workerHistogramCounts = result.histogramCounts ?? null;
-      this._workerFiltered = !!result.filtered;
-      this._workerFlatCount = result.count ?? 0;
-      this._repeats = result.repeats ?? null;
-      this._ranAgainstOwned = !!result.ranAgainstOwned;
-      this._existsInScope = result.existsInScope ?? null;
-      this._rebindQuery = result.rebindQuery ?? null;
-      this._rebindEntry = result.rebindEntry ?? null;
-      this._rebindExists = result.rebindExists ?? null;
-      this._widthHints = result.widthHints;
-      this.allEntries = [];
-      this._firstRows = result.firstRows ?? null;
-      this._firstChains = null;
-      this._firstGroups = null;
-    } else if (this._transform) {
-      // Windowed like flat: allEntries stays empty, so stats / histogram / width
-      // hints / rebind all come from the worker (recomputing locally would see no
-      // rows). Only a first window of chains ships inline.
-      this._workerStats = result.stats ?? null;
-      this._workerHistogramCounts = result.histogramCounts ?? null;
-      this._workerGroupWidthHints = null;
-      this._workerChainCount = result.chainCount ?? 0;
-      this._repeats = result.repeats ?? null;
-      this._workerGroupCount = null;
-      this._workerFiltered = !!result.filtered;
-      this._ranAgainstOwned = !!result.ranAgainstOwned;
-      this._existsInScope = result.existsInScope ?? null;
-      this._rebindQuery = result.rebindQuery ?? null;
-      this._rebindEntry = result.rebindEntry ?? null;
-      this._rebindExists = result.rebindExists ?? null;
-      this._widthHints = result.widthHints;
-      this._firstChains = result.firstChains ?? [];
-      this._firstGroups = null;
-      this.allEntries = [];
-    } else {
-      // The grouped worker stats/counts are FILTERED (the worker applies the score
-      // range), and its histogram is UNFILTERED — _workerFiltered carries that to
-      // the rendering.js guard so it consumes the worker's filtered Min/Max under a
-      // range instead of recomputing.
-      this._workerStats = result.stats ?? null;
-      this._workerHistogramCounts = result.histogramCounts ?? null;
-      this._workerGroupWidthHints = result.groupWidthHints ?? null;
-      this._workerChainCount = result.chainCount ?? null;
-      this._workerGroupCount = result.groupCount ?? null;
-      this._capped = !!result.capped;
-      this._workerFiltered = !!result.filtered;
-      this._ranAgainstOwned = false;
-      this._existsInScope = null;
-      this._rebindQuery = null;
-      this._rebindEntry = null;
-      this._rebindExists = null;
-      // result.rows is only the first WINDOW of groups, not all of them. Leave
-      // allEntries empty so a consumer can't iterate a partial window as the full
-      // group list (silently wrong counts/rebind over a large result); the render
-      // and sync rebind read _groupWinCache (keyed by absolute index) instead.
-      this._firstGroups = result.rows;
-      this._firstChains = null;
-      this.allEntries = [];
+    this._streamRunId = null;
+    this._streamPending = false;
+    this._streamVersion = null;
+    this._view = { ...EMPTY_VIEW, ...result };
+    // Every tier paints final order while streaming and completion adopts that order, so
+    // KEEP the stream's cache: a scrolled-away viewport would otherwise blank to skeletons.
+    if (result.errored || this._cache.runId !== result.runId) {
+      this._cache.reset(result.runId, 0, this._view.rows);
     }
   }
 
@@ -1979,15 +1724,12 @@ export class EntriesScroller extends BaseVirtualScroller {
     const tierChanged = sortTier !== this.sortTier;
     this.atomCount = atomCount;
     this.sortTier = sortTier;
-    this.sortList = AppView.sortList;
     // Unlike the score range, the EFFECTIVE length changes with no setLengthRange
-    // call: entering a tuple tier makes the filter inert. Re-read it here or these
-    // fields describe a filter the worker was never sent.
+    // call: entering a tuple tier makes the filter inert. Re-read it here or this
+    // describes a filter the worker was never sent.
     this.lengthRange = activeLengthRange();
-    this._lengthIntervals = this.lengthRange ? parseRanges(this.lengthRange) : null;
     this._resolved = true;
-    this._errored = false;   // a run after a failed one would stream into unsized columns
-    return tierChanged;
+    if (tierChanged) rebuildEntryHeaders();
   }
 
   // Sort and score-range are VIEW ops: the worker re-derives the view over its retained
@@ -1997,8 +1739,6 @@ export class EntriesScroller extends BaseVirtualScroller {
     const next = range || '';
     if (next === this.scoreRange) return;
     this.scoreRange = next;
-    this._scoreIntervals = next ? parseRanges(next) : null;
-    this._invalidateSortCache();
     this.resetSelectionForViewChange();
     reprojectMergedScroller();
   }
@@ -2007,33 +1747,23 @@ export class EntriesScroller extends BaseVirtualScroller {
     const next = range || '';
     if (next === this.lengthRange) return;
     this.lengthRange = next;
-    this._lengthIntervals = next ? parseRanges(next) : null;
-    this._invalidateSortCache();
     this.resetSelectionForViewChange();
     reprojectMergedScroller();
-  }
-
-  _filterSig() { return `${this.scoreRange}\u0000${this.lengthRange}`; }
-
-  _invalidateSortCache() {
-    this._sortedSource = null;
   }
 
   applySort(key, dir) { this.applySortList([{ key, dir }]); }
 
   applySortList(list) {
     AppView.pickSortList(list);
-    this.sortList = AppView.sortList;
     reprojectMergedScroller();
     _navigate();
   }
 
-  _sortAndRender() {
+  _renderResult() {
     this._revealEmpty = false;
     clearTimeout(this._emptyRevealTimer);
     this._emptyRevealTimer = null;
     this._refreshFindForNewResult();
-    this.entries = this._getSortedSource();
     this._computeSlotWidths();
     this._render();
     this._announceCount();
@@ -2045,40 +1775,13 @@ export class EntriesScroller extends BaseVirtualScroller {
     // input is focused. Reveal it after a typing pause — debounced so the quip
     // settles on the final query rather than re-rolling each keystroke (blur,
     // via _onFocusOut, reveals immediately).
-    if (this.entries.length === 0 && this._isReservationActive()) {
+    if (this._view.total === 0 && this._isReservationActive()) {
       this._emptyRevealTimer = setTimeout(() => {
         this._emptyRevealTimer = null;
         this._revealEmpty = true;
         this._render();
       }, EMPTY_REVEAL_DELAY_MS);
     }
-  }
-
-  _getSortedSource() {
-    const sig = sortSig(this.sortList);
-    if (this._sortedSource
-        && this._sortedSourceSig === sig
-        && this._sortedSourceFilter === this._filterSig()) {
-      return this._sortedSource;
-    }
-
-    // Every tier arrives pre-sorted + pre-filtered from the worker and is windowed:
-    // `entries` here is only the inline first window — non-empty iff the result is
-    // non-empty, the invariant _sortAndRender's empty-state check keys on. The render
-    // sizes from the worker's count and pulls visible rows from the window cache.
-    let sorted;
-    if (this._flat) {
-      sorted = this._firstRows ?? [];
-    } else if (isMultiLaneTier(this.sortTier)) {
-      sorted = this._firstGroups ?? [];
-    } else {
-      sorted = this._firstChains ?? [];
-    }
-
-    this._sortedSource = sorted;
-    this._sortedSourceSig = sig;
-    this._sortedSourceFilter = this._filterSig();
-    return sorted;
   }
 
   // Slot widths derived from the longest values across the full result set, then
@@ -2089,13 +1792,10 @@ export class EntriesScroller extends BaseVirtualScroller {
   // to #detail-panel so both .entry-row and the .entry-headers (which lives in
   // .sticky-stack, a sibling of the scroller's host) inherit the same values.
   _computeSlotWidths() {
-    // An errored or not-yet-streamed result carries no width hints; the
-    // transform/group sizers would destructure null.
     applyToolColumnLayout();
-    if (this._errored || this._streamPending) return;
-    if (isMultiLaneTier(this.sortTier)) { this._computeGroupSlotWidths(); return; }
-    if (this._flat) { this._computeFlatSlotWidths(); return; }
-    this._computeTransformSlotWidths();
+    if (!this._view.widthHints) return;   // errored, or nothing streamed yet
+    if (isMultiLaneTier(this.sortTier)) this._computeGroupSlotWidths();
+    else this._computeRowSlotWidths();
   }
 
   // Only fills unset vars: a content-sized track already floors to the same
@@ -2110,51 +1810,29 @@ export class EntriesScroller extends BaseVirtualScroller {
     seed('--score-w', sortableHeaderPx('Score'));
   }
 
-  _computeFlatSlotWidths() {
+  _computeRowSlotWidths() {
     // The merged corpus's maxes floor every column so the table holds one width
     // across scopes/filters/streams; a result that truly exceeds the floor (a
     // multiplying tool, a disabled-list scope) still grows past it.
     const floor = mergedWidthBound();
-    const countCeil = Math.max(this._streamTotal ?? this._workerFlatCount ?? 0, mergedEntryCount());
+    const countCeil = Math.max(this._view.total, mergedEntryCount());
     const countDigits = countCeil > 0 ? String(countCeil).length : 1;
     const ch = measureMonoChPx();
-    const h = this._widthHints;
-    const maxDisplayLen = Math.max(h.maxDisplayLen, floor?.maxDisplayLen ?? 0);
-    const maxLenDigits = Math.max(h.maxLenDigits, floor?.maxLenDigits ?? 1);
-    const maxScoreDigits = Math.max(h.maxScoreDigits, floor?.maxScoreDigits ?? 1);
-
-    // The +1 char is rounding slack: a <mark> splits a highlighted entry into
-    // separately pixel-rounded text runs whose widths can overshoot the bare string
-    // and trip a false ellipsis. Reserved unconditionally (not just when a search
-    // highlights) so the column holds one width browse vs search.
-    const entryContentW = Math.ceil((Math.min(maxDisplayLen, ENTRY_SLOT_CAP) + 1) * ch) + 1;
-    const target = this.host.closest('#detail-panel') || this.sizer;
-    target.style.setProperty('--count-w', `${(countDigits + 1) * ch}px`);
-    target.style.setProperty('--entry-w', `${Math.max(entryContentW, sortableHeaderPx('Entry'))}px`);
-    target.style.setProperty('--len-w', `${Math.max(maxLenDigits * ch, sortableHeaderPx('Length'))}px`);
-    target.style.setProperty('--score-w', `${Math.max(badgeWidthPx(maxScoreDigits), sortableHeaderPx('Score'))}px`);
-    target.style.setProperty('--source-max', `${sourceColMaxPx(sourceMatrixSlots().length)}px`);
-  }
-
-  _computeTransformSlotWidths() {
-    const floor = mergedWidthBound();
-    const countCeil = Math.max(this._workerChainCount ?? 0, mergedEntryCount());
-    const countDigits = countCeil > 0 ? String(countCeil).length : 1;
-    const ch = measureMonoChPx();
-    const glyphCh = measureAtomGlyphPx() / ch;
-    const h = this._widthHints;
+    const h = this._view.widthHints;
     const maxDisplayLen = Math.max(h.maxDisplayLen, floor?.maxDisplayLen ?? 0);
     const maxLenDigits = Math.max(h.maxLenDigits, floor?.maxLenDigits ?? 1);
     const maxScoreDigits = Math.max(h.maxScoreDigits, floor?.maxScoreDigits ?? 1);
     // The worker ships the widest glyph atom's text length apart from the overall
     // widest (it can't measure the glyph prefix); add the measured glyph width back
     // and max the two, or a glyph row's prefix drops out of the entry slot.
+    const glyphCh = this._flat ? 0 : measureAtomGlyphPx() / ch;
     const maxLen = Math.max(maxDisplayLen, h.maxGlyphDisplayLen > 0 ? h.maxGlyphDisplayLen + glyphCh : 0);
-    // +1 char of rounding slack for a <mark>'s split text runs (see
-    // _computeFlatSlotWidths), reserved unconditionally for a stable column width.
-    const entryContentW = Math.ceil(
-      (Math.min(maxLen, ENTRY_SLOT_CAP + glyphCh) + 1) * ch
-    ) + 1;
+
+    // The +1 char is rounding slack: a <mark> splits a highlighted entry into
+    // separately pixel-rounded text runs whose widths can overshoot the bare string
+    // and trip a false ellipsis. Reserved unconditionally (not just when a search
+    // highlights) so the column holds one width browse vs search.
+    const entryContentW = Math.ceil((Math.min(maxLen, ENTRY_SLOT_CAP + glyphCh) + 1) * ch) + 1;
     const target = this.host.closest('#detail-panel') || this.sizer;
     target.style.setProperty('--count-w', `${(countDigits + 1) * ch}px`);
     target.style.setProperty('--entry-w', `${Math.max(entryContentW, sortableHeaderPx('Entry'))}px`);
@@ -2163,19 +1841,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     target.style.setProperty('--source-max', `${sourceColMaxPx(sourceMatrixSlots().length)}px`);
   }
 
-  // The worker always ships these for a grouped result; the local re-derive is a
-  // null-safety fallback that must NOT iterate the now-partial window — return 0
-  // rather than undercount over a windowed list.
-  _visibleGroupChainCount() {
-    return this._workerChainCount ?? 0;
-  }
-
-  _groupCount() {
-    return this._workerGroupCount ?? 0;
-  }
-
   _groupAt(idx) {
-    return this._groupWinCache.get(parseInt(idx, 10)) ?? null;
+    return this._cache.get(parseInt(idx, 10));
   }
 
   _rowStride() {
@@ -2188,13 +1855,13 @@ export class EntriesScroller extends BaseVirtualScroller {
   // An unfetched row keeps the line open, or paging through rows would flap it.
   _settleOpenRow() {
     const i = this._flat && this._selection.size === 1 ? this._cursorIndex : -1;
-    const row = this._winCache.get(i);
+    const row = this._cache.get(i);
     const opens = row ? row.phrases?.total && this._selection.has(this._idKey(this._rowIdentity(i))) : this._openIndex >= 0;
     this._openIndex = i >= 0 && opens ? i : -1;
   }
 
   _applyPhrases(row, i) {
-    const phrases = i === this._openIndex ? this._winCache.get(i)?.phrases : null;
+    const phrases = i === this._openIndex ? this._cache.get(i)?.phrases : null;
     row.classList.toggle('open', i === this._openIndex);
     let line = row.querySelector('.row-phrases');
     if (!phrases) { line?.remove(); return; }
@@ -2221,19 +1888,15 @@ export class EntriesScroller extends BaseVirtualScroller {
     return this._streamRunId != null || this._streamPending;
   }
 
-  // Transform holds only a window, so size from the worker's count, NOT a resident
-  // array length — the latter would silently cap the scroll at the first window.
+  get _flat() { return this._view.tier === 'flat'; }
+
+  // The entries listed, which for grouped rows isn't the rows laid out (`_view.total`).
   _renderRowCount() {
-    if (this._flat) return this._streamTotal ?? this._workerFlatCount ?? 0;
-    // A tuple renders one row per tuple (_groupCount); _workerChainCount counts
-    // lanes, which double-counts since each lane is its own chain object.
-    if (this.sortTier === 'tuple') return this._groupCount();
-    return this._workerChainCount ?? 0;
+    return this.sortTier === 'group' ? this._view.chainCount : this._view.total;
   }
 
   // Using lastCompletedRunId() during a stream would name the prior run and serve
-  // its rows — the in-flight stream's runId must win while one is active. Shared by
-  // the flat and grouped/tuple fetch paths (a run streams in exactly one tier).
+  // its rows — the in-flight stream's runId must win while one is active.
   _currentStreamRunId() {
     return this._streamRunId ?? lastCompletedRunId();
   }
@@ -2252,13 +1915,12 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _render() {
     const plan = this._renderPlan();
-    const n = plan.rowCount();
+    const n = this._view.total;
     this._renderFooter(n);
 
     const { start, end } = this._visibleRange(n);
     this._reportViewport(start, end);
 
-    plan.invalidateCache();
     this._settleOpenRow();
     this.sizer.style.height = this._sizerHeightFor(this._rowTop(n)) + 'px';
 
@@ -2267,7 +1929,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     let minMiss = -1, maxMiss = -1;
     let prev = null;
     for (let i = start; i < end; i++) {
-      const decoded = plan.cache.get(i) ?? null;
+      const decoded = this._cache.get(i);
       let cls, html, built = null;
       if (decoded) {
         built = plan.buildRow(decoded, i, ctx);
@@ -2329,9 +1991,9 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (minMiss >= 0) {
       const lo = Math.max(0, minMiss - VS_BUFFER);
       const hi = Math.min(n, maxMiss + 1 + VS_BUFFER);
-      plan.fetchWindow(lo, hi);
+      this._fetchWindow(lo, hi);
     }
-    this._evictCache(plan.cache, start, end);
+    this._cache.evict(start, end);
   }
 
   _renderPlan() {
@@ -2343,10 +2005,8 @@ export class EntriesScroller extends BaseVirtualScroller {
   _chainRenderPlan() {
     const activeNorm = EntryPanel.activeNorm(this);
     return {
-      cache: this._winCache,
       rowClass: 'entry-row entry-row-font',
       skeletonClass: 'entry-row entry-row-font skeleton',
-      rowCount: () => this._renderRowCount(),
       buildRenderCtx: () => {
         this._sourceSlots = sourceMatrixSlots();
         return { activeNorm };
@@ -2357,8 +2017,6 @@ export class EntriesScroller extends BaseVirtualScroller {
       decorateRow: (row, i) => {
         if (this._flat) { this._applyRunBracket(row, i); this._applyRowSelection(row, i); }
       },
-      invalidateCache: () => this._invalidateWinCacheIfStale(),
-      fetchWindow: (lo, hi) => this._fetchWindow(lo, hi),
     };
   }
 
@@ -2368,10 +2026,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     const columns = activeGroupColumns(stack);
     const hasAnchor = !!activeGroupAnchorLabel(stack);
     return {
-      cache: this._groupWinCache,
       rowClass: 'group-row entry-row-font',
       skeletonClass: 'group-row entry-row-font skeleton',
-      rowCount: () => this._groupCount(),
       buildRenderCtx: () => ({
         activeNorm, columns, hasAnchor,
         monoCh: this._groupMonoCh || measureMonoChPx(),
@@ -2387,8 +2043,6 @@ export class EntriesScroller extends BaseVirtualScroller {
       }),
       skeletonHTML: i => `<span class="group-rownum">${i + 1}.</span>`,
       decorateRow: () => {},
-      invalidateCache: () => this._invalidateGroupWinCacheIfStale(),
-      fetchWindow: (lo, hi) => this._fetchGroupWindow(lo, hi),
     };
   }
 
@@ -2398,10 +2052,8 @@ export class EntriesScroller extends BaseVirtualScroller {
   _tupleRenderPlan() {
     const activeNorm = EntryPanel.activeNorm(this);
     return {
-      cache: this._groupWinCache,
       rowClass: 'group-row tuple-row entry-row-font',
       skeletonClass: 'group-row entry-row-font skeleton',
-      rowCount: () => this._groupCount(),
       buildRenderCtx: () => ({
         activeNorm,
         monoCh: this._groupMonoCh || measureMonoChPx(),
@@ -2414,8 +2066,6 @@ export class EntriesScroller extends BaseVirtualScroller {
       }),
       skeletonHTML: i => `<span class="group-rownum">${i + 1}.</span>`,
       decorateRow: () => {},
-      invalidateCache: () => this._invalidateGroupWinCacheIfStale(),
-      fetchWindow: (lo, hi) => this._fetchGroupWindow(lo, hi),
     };
   }
 
@@ -2427,90 +2077,15 @@ export class EntriesScroller extends BaseVirtualScroller {
       `<div class="group-chains">${chainsHTML}</div>`;
   }
 
-  // A run change reindexes the corpus, so position-keyed cache entries name the
-  // wrong rows — drop them when the run changes, then seed the cache from the
-  // result's inline first window so the above-the-fold rows render without a
-  // fetchRows round-trip (no skeleton flash for a result that fits on screen).
-  _invalidateWinCacheIfStale() {
-    const runId = this._currentStreamRunId();
-    if (runId === this._winCacheRunId) return;
-    this._winCacheRunId = runId;
-    this._seedWinCache(this._winCache, () => {
-      if (this._flat) {
-        if (!this._firstRows) return;
-        const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-        this._firstRows.forEach((row, i) =>
-          this._winCache.set(i, this._richRowToChain(row, sourceById)));
-      } else if (this._firstChains) {
-        this._firstChains.forEach((row, i) => this._winCache.set(i, row));
-      }
-    });
-  }
-
-  // Mirrors _invalidateWinCacheIfStale: a run change re-orders the groups, so
-  // absolute-index-keyed cache entries name the wrong groups — drop them, then
-  // seed from the inline first window so above-the-fold rows render with no fetch.
-  _invalidateGroupWinCacheIfStale() {
-    const runId = this._currentStreamRunId();
-    if (runId === this._groupWinCacheRunId) return;
-    this._groupWinCacheRunId = runId;
-    this._seedWinCache(this._groupWinCache, () => {
-      if (this._firstGroups) {
-        this._firstGroups.forEach((g, i) => this._groupWinCache.set(i, g));
-      }
-    });
-  }
-
-  _seedWinCache(cache, seed) {
-    cache.clear();
-    seed();
-  }
-
-  // The keep-window strictly contains [start, end): the render reads cache[i] for
-  // i in [start, end), so an entry evicted there would blank a visible row. Narrow
-  // it past the viewport and rows silently go blank — keep WINDOW_CACHE_KEEP > 0.
-  _evictCache(cache, start, end) {
-    const keepLo = start - WINDOW_CACHE_KEEP;
-    const keepHi = end + WINDOW_CACHE_KEEP;
-    if (cache.size <= (end - start) + WINDOW_CACHE_KEEP * 3) return;
-    for (const pos of cache.keys()) {
-      if (pos < keepLo || pos >= keepHi) cache.delete(pos);
-    }
-  }
-
-  _richRowToChain(row, sourceById) {
-    const wlEntry = {
-      norm: row.norm,
-      display: row.display,
-      score: row.score,
-      rawScore: row.rawScore,
-      comment: row.comment,
-      wordlist: sourceById.get(row.sourceId) ?? null,
-      sourceIds: row.sourceIds ?? (row.sourceId ? [row.sourceId] : []),
-      activeIds: row.activeIds ?? (row.sourceId ? [row.sourceId] : []),
-    };
-    // All atoms of a flat row are the same word (stacked highlighting searches),
-    // so they share one wlEntry; each carries its own highlights/glyph slot.
-    return {
-      atoms: row.atoms.map(a => ({ wlEntry, highlights: a.highlights, glyph: a.glyph })),
-      runStart: row.runStart,
-      marking: row.marking,
-      before: row.before,
-      after: row.after,
-      phrases: row.phrases,
-      columnValue: row.columnValue,
-    };
-  }
-
   // Reads each row's runStart flag off the cached chain (worker-stamped under a
   // bracketing sort), so the bracket renders mid-stream too. Any other sort ships
   // no flag → bail. A miss on the next row (off-window) defers the end cap to the
   // render that caches it — a transient, not a wrong run.
   _applyRunBracket(row, i) {
     row.classList.remove('run-member', 'run-start', 'run-end');
-    const cur = this._winCache.get(i);
+    const cur = this._cache.get(i);
     if (!cur || cur.runStart === undefined) return;
-    const next = this._winCache.get(i + 1);
+    const next = this._cache.get(i + 1);
     const isStart = cur.runStart === true;
     const isEnd = i + 1 >= this._renderRowCount() || next?.runStart === true;
     if (isStart && isEnd) return;
@@ -2519,48 +2094,20 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (isEnd) row.classList.add('run-end');
   }
 
-  _fetchWindow(lo, hi) {
+  async _fetchWindow(lo, hi) {
     const runId = this._currentStreamRunId();
-    const seq = ++this._winReqSeq;
-    this._fetchOutstanding++;
-    const fetch = this._flat ? fetchWorkerRows : fetchWorkerTransformRows;
-    fetch(runId, lo, hi).then(reply => {
-      this._fetchOutstanding--;
-      if (seq !== this._winReqSeq) return;            // superseded by a newer scroll
-      if (runId !== this._currentStreamRunId()) return; // superseded by a newer run
-      if (!reply) return;                             // timeout
-      // Mid-stream the sort reshuffles per snapshot; a window served at a version
-      // we've moved past would paint stale-order rows mixed into the live snapshot.
-      if (this._streamRunId != null && reply.version !== this._streamVersion) return;
-      if (this._flat) {
-        // Rebuilt per batch rather than memoized: an add/remove/reorder between
-        // fetches would otherwise resolve sourceId to a stale wordlist object.
-        const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-        for (let k = 0; k < reply.rows.length; k++) {
-          this._richRowsConsumed++;
-          this._winCache.set(reply.start + k, this._richRowToChain(reply.rows[k], sourceById));
-        }
-        this._followSelection(reply.start, reply.rows.length);
-      } else {
-        for (let k = 0; k < reply.rows.length; k++) {
-          this._winCache.set(reply.start + k, reply.rows[k]);
-        }
-      }
-      this._render();
-    });
+    const reply = await this._cache.fetch(runId, lo, hi);
+    if (!reply || runId !== this._currentStreamRunId()) return;
+    // Mid-stream the sort reshuffles per snapshot; a window served at a version
+    // we've moved past would paint stale-order rows mixed into the live snapshot.
+    if (this._streamRunId != null && reply.version !== this._streamVersion) return;
+    this._richRowsConsumed += reply.rows.length;
+    this._cache.put(reply.start, reply.rows);
+    if (this._flat) this._followSelection(reply.start, reply.rows.length);
+    this._render();
   }
 
-  windowIdle(timeout = 5000) {
-    if (this._fetchOutstanding === 0) return Promise.resolve();
-    return new Promise(resolve => {
-      const deadline = performance.now() + timeout;
-      const tick = () => {
-        if (this._fetchOutstanding === 0 || performance.now() >= deadline) resolve();
-        else requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
-  }
+  windowIdle() { return this._cache.idle(); }
 
   // Identity compare against the current match — `byRow` must hold the SAME
   // objects as `matches`, or the find-current style silently never applies.
@@ -2629,41 +2176,10 @@ export class EntriesScroller extends BaseVirtualScroller {
     };
   }
 
-  _fetchGroupWindow(lo, hi) {
-    const runId = this._currentStreamRunId();
-    const seq = ++this._groupReqSeq;
-    this._groupFetchOutstanding++;
-    fetchWorkerGroups(runId, lo, hi).then(reply => {
-      this._groupFetchOutstanding--;
-      if (seq !== this._groupReqSeq) return;            // superseded by a newer scroll
-      if (runId !== this._currentStreamRunId()) return; // superseded by a newer run
-      if (!reply) return;                               // timeout
-      // Mid-stream the order reshuffles per snapshot; drop a window served at a
-      // version the live snapshot has moved past (mirrors the flat _fetchWindow).
-      if (this._streamRunId != null && reply.version !== this._streamVersion) return;
-      for (let k = 0; k < reply.groups.length; k++) {
-        this._groupWinCache.set(reply.start + k, reply.groups[k]);
-      }
-      this._render();
-    });
-  }
-
-  groupWindowIdle(timeout = 5000) {
-    if (this._groupFetchOutstanding === 0) return Promise.resolve();
-    return new Promise(resolve => {
-      const deadline = performance.now() + timeout;
-      const tick = () => {
-        if (this._groupFetchOutstanding === 0 || performance.now() >= deadline) resolve();
-        else requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
-  }
-
   _renderGroupRowHTML(group, rowIdx, columns, hasAnchor, ctx) {
     const chains = group.chains;
     // _count is the group's true size (the badge / "+N more" count); chains.length
-    // is the resident firstChains window the collapsed row lays out from.
+    // is the resident window the collapsed row lays out from.
     const total = group._count;
     let leftEdge = 0;
     let visibleCount = 0;
@@ -2707,7 +2223,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
     // While a search/tool input is focused an empty result is usually transient —
     // hold the parked footer (below the fold) rather than rebuild it each keystroke;
-    // _sortAndRender's reveal timer un-parks it on the typing pause.
+    // _renderResult's reveal timer un-parks it on the typing pause.
     if (empty && existing && this._isReservationActive() && !this._revealEmpty) return;
 
     const key = `${empty}|${scoped}`;
@@ -2726,7 +2242,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _computeGroupSlotWidths() {
-    const hints = this._workerGroupWidthHints;
+    const hints = this._view.widthHints;
     const target = this.host.closest('#detail-panel') || this.sizer;
     const countW = Math.max(
       measureTextWidth(String(hints.maxCount), 'entry-headers-font'),
@@ -2769,44 +2285,30 @@ export class EntriesScroller extends BaseVirtualScroller {
     // Name the in-flight run, not lastCompletedRunId(): mid-stream the latter points
     // at the prior run, whose snapshot the worker dropped, so the export silently empties.
     const runId = this._currentStreamRunId();
-    // Must be the full-chains fetch, not fetchWorkerGroups: that ships each group's
-    // firstChains window only, so any group over the window silently exports
-    // truncated — data loss on an explicit export with no visible symptom.
-    if (isMultiLaneTier(this.sortTier)) {
-      const reply = await fetchWorkerAllGroups(runId);
-      return reply && reply.groups;
-    }
-    if (this._transform) {
-      const reply = await fetchWorkerAllTransformRows(runId);
-      return reply && distinctEntryRows(reply.rows);
-    }
-
     const reply = await fetchWorkerAllRows(runId);
-    if (!reply) return null;
-
-    const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-    return reply.rows.filter(r => !r.before).map(r => this._richRowToChain(r, sourceById));
+    return reply && this._exportable(reply);
   }
 
-  // Transform is corpus-sized like flat, so both bound: a full fetch+format for a few
+  _exportable({ tier, rows }) {
+    if (tier === 'transform') return distinctEntryRows(rows);
+    return tier === 'flat' ? rows.filter(r => !r.before) : rows;
+  }
+
+  // Flat and transform are corpus-sized, so both bound: a full fetch+format for a few
   // preview lines stalls. Grouped/tuple are few enough that exportRows stays cheap.
   async exportPreviewRows(n) {
     if (isMultiLaneTier(this.sortTier)) return await this.exportRows() ?? [];
-    const fetch = this._transform ? fetchWorkerTransformRows : fetchWorkerRows;
     let rows = [];
     for (let size = n; rows.length < n; size *= 4) {
-      const reply = await fetch(this._currentStreamRunId(), 0, size);
+      const reply = await fetchWorkerRows(this._currentStreamRunId(), 0, size);
       if (!reply) return [];
-      rows = this._transform ? distinctEntryRows(reply.rows) : reply.rows.filter(r => !r.before);
+      rows = this._exportable(reply);
       if (reply.rows.length < size) break;
     }
-    rows = rows.slice(0, n);
-    if (this._transform) return rows;   // transform windows arrive decoded
-    const sourceById = new Map(state.sources.map(w => [w.dbKey, w]));
-    return rows.map(r => this._richRowToChain(r, sourceById));
+    return rows.slice(0, n);
   }
 
-  exportRowCount() { return this._renderRowCount() - (this._repeats ?? 0); }
+  exportRowCount() { return this._renderRowCount() - (this._view.repeats ?? 0); }
 
   // The match guard is load-bearing: the shipped answer resolves whatever target
   // rode this run's dispatch, so on a mismatch (the panel re-targeted between
@@ -2814,39 +2316,31 @@ export class EntriesScroller extends BaseVirtualScroller {
   // corpus to fall back to, so a mismatch returns the not-found answer and the
   // panel reconciles on the next run's rebindEntry.
   _rebindAnswerApplies(norm, display) {
-    const applies = !!(this._ranAgainstOwned && this._rebindQuery
-      && this._rebindQuery.norm === norm && (this._rebindQuery.display ?? null) === (display ?? null));
+    const query = this._view.rebindQuery;
+    const applies = !!query && query.norm === norm && (query.display ?? null) === (display ?? null);
     if (applies) rebindAnswersConsumed++;
     return applies;
   }
 
-  // The rows the synchronous rebind search walks. Only reached for the grouped/tuple
-  // tier — flat and transform short-circuit on the worker's shipped answer above.
-  // Those are windowed, so search the cached groups; the panel only ever opens on a
-  // rendered (hence cached) group, so its target is always reachable here.
-  _rebindSearchRows() {
-    return this._groupWinCache.values();
-  }
-
   resultHasEntry(wlEntry) {
-    // Flat and transform both window — no resident rows to walk, so use the worker's
-    // shipped answer. Only the grouped tier still searches its cached rows.
-    if (this._flat || this._transform) {
-      if (this._rebindAnswerApplies(wlEntry.norm, wlEntry.display ?? null)) return this._rebindExists;
+    // Only the grouped tier searches its cached rows: the panel opens on a rendered, hence
+    // cached, group. For the rest the worker ships the answer.
+    if (!isMultiLaneTier(this.sortTier)) {
+      if (this._rebindAnswerApplies(wlEntry.norm, wlEntry.display ?? null)) return this._view.rebindExists;
       return false;
     }
-    for (const a of rowSetAtoms(this._rebindSearchRows())) {
+    for (const a of rowSetAtoms(this._cache.values())) {
       if (a.wlEntry === wlEntry) return true;
     }
     return false;
   }
 
   findResultEntry(norm, display) {
-    if (this._flat || this._transform) {
-      if (this._rebindAnswerApplies(norm, display)) return this._rebindEntry;
+    if (!isMultiLaneTier(this.sortTier)) {
+      if (this._rebindAnswerApplies(norm, display)) return this._view.rebindEntry;
       return null;
     }
-    for (const a of rowSetAtoms(this._rebindSearchRows())) {
+    for (const a of rowSetAtoms(this._cache.values())) {
       if (a.wlEntry.norm === norm && a.wlEntry.display === display) return a.wlEntry;
     }
     return null;

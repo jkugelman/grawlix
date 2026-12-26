@@ -146,7 +146,7 @@ test('a score-range change mid-stream reprojects, not restarts (one run, no new 
   const out = await page.evaluate(async () => {
     const T = window.__grawlixTest;
     T.setWorkerYieldIntervalForTest(1);
-    const cap = T.captureWorkerGroupPartialsForTest();
+    const cap = T.captureWorkerPartialsForTest();
     const started = T.setStack([{ tool: 'umiaq', params: { query: 'ABCDE;EDCBA' } }]);
 
     let streamRunId = null;

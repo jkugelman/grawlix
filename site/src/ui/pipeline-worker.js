@@ -18,7 +18,7 @@ import { getMergeMode } from '../data/serialize.js';
 import { MERGED_ID, TUPLE_CAP_MOBILE, TUPLE_CAP_DESKTOP, WEAVE_CAP_MOBILE, WEAVE_CAP_DESKTOP } from '../core/constants.js';
 import { isMobile } from '../core/platform.js';
 import { AppView, activeScoreRange, activeLengthRange } from './app-view.js';
-import { entryPanelRebindQuery, streamFlatBatchToScroller, streamGroupBatchToScroller, streamTransformBatchToScroller, ingestReprojectToScroller, setPipelineProgress } from './entries-table.js';
+import { entryPanelRebindQuery, streamToScroller, reprojectToScroller, setPipelineProgress } from './entries-table.js';
 
 let workerURL = null;
 let worker = null;
@@ -235,7 +235,7 @@ let deferredRun = null;   // { stack, sort, scope, resolve }
 
 function erroredResult(stack) {
   return {
-    aborted: false, errored: true, rows: [],
+    aborted: false, errored: true,
     atomCount: currentAtomCount(stack),
   };
 }
@@ -379,63 +379,8 @@ function onWorkerMessage({ data }) {
     // only `result`/supersession do — or pipelineIdle() would resolve mid-stream
     // and the whole pipeline-idle contract (the suite gates on it) would break.
     if (!pendingRun || data.runId !== pendingRun.runId) return;
-    // Stash the scoped layout so scopedHistogramLayout() returns the axis the worker
-    // bucketed histogramCounts against, mirroring the partialGroups handler.
     setShippedScopedLayout(data.histogramLayout ?? null, pendingRun.scope);
-    streamFlatBatchToScroller({
-      runId: data.runId,
-      version: data.version,
-      windowStart: data.windowStart ?? 0,
-      total: data.total,
-      repeats: data.repeats ?? null,
-      firstRows: data.firstRows ?? null,
-      widthHints: data.widthHints,
-      stats: data.stats ?? null,
-      histogramCounts: data.histogramCounts ?? null,
-      histogramLayout: data.histogramLayout ?? null,
-      filtered: !!data.filtered,
-    });
-    return;
-  }
-  if (data.type === 'partialGroups') {
-    // Same supersession + never-settle-pendingRun discipline as the flat `partial`.
-    if (!pendingRun || data.runId !== pendingRun.runId) return;
-    // Stash the scoped layout so scopedHistogramLayout() returns the axis the worker
-    // bucketed histogramCounts against, mirroring materializeResult's grouped path.
-    setShippedScopedLayout(data.histogramLayout ?? null, pendingRun.scope);
-    streamGroupBatchToScroller({
-      runId: data.runId,
-      version: data.version,
-      windowStart: data.windowStart ?? 0,
-      atomCount: data.atomCount,
-      total: data.total,
-      chainCount: data.chainCount,
-      firstGroups: decodeAll(data.firstGroups ?? [], decodeGroup),
-      groupWidthHints: data.groupWidthHints ?? null,
-      stats: data.stats ?? null,
-      histogramCounts: data.histogramCounts ?? null,
-      histogramLayout: data.histogramLayout ?? null,
-      filtered: !!data.filtered,
-    });
-    return;
-  }
-  if (data.type === 'partialChains') {
-    // Same supersession + never-settle-pendingRun discipline as the flat `partial`.
-    if (!pendingRun || data.runId !== pendingRun.runId) return;
-    setShippedScopedLayout(data.histogramLayout ?? null, pendingRun.scope);
-    streamTransformBatchToScroller({
-      runId: data.runId,
-      version: data.version,
-      windowStart: data.windowStart ?? 0,
-      atomCount: data.atomCount,
-      total: data.total,
-      firstChains: decodeAll(data.firstChains ?? [], decodeChain),
-      widthHints: data.widthHints ?? null,
-      stats: data.stats ?? null,
-      histogramCounts: data.histogramCounts ?? null,
-      histogramLayout: data.histogramLayout ?? null,
-      filtered: !!data.filtered,
-    });
+    streamToScroller(decodeView(data));
     return;
   }
   if (data.type === 'prerollState') { _prerollListener?.(data); return; }
@@ -455,11 +400,7 @@ function onWorkerMessage({ data }) {
     // rides the ack's axis), or the stats bar buckets fresh counts against a stale-length
     // layout, trips its length-mismatch guard, and blanks every bar.
     if (data.histogramLayout) setShippedScopedLayout(data.histogramLayout, state.selected?.dbKey);
-    ingestReprojectToScroller({
-      ...data,
-      firstGroups: data.firstGroups && decodeAll(data.firstGroups, decodeGroup),
-      firstChains: data.firstChains && decodeAll(data.firstChains, decodeChain),
-    });
+    reprojectToScroller(decodeView(data));
     if (pendingReproject?.reprojectId === data.reprojectId) { pendingReproject.resolve({ stale: false }); pendingReproject = null; }
     return;
   }
@@ -472,7 +413,10 @@ function onWorkerMessage({ data }) {
     const run = pendingRun;
     pendingRun = null;
     lastResultRunId = data.runId;
-    run.resolve(materializeResult(data, run.stack, run.scope));
+    // Every result re-stamps the holder, even with a null layout: a layout from the last
+    // scope left behind would silently mis-bin this scope's histogram.
+    setShippedScopedLayout(data.histogramLayout ?? null, run.scope);
+    run.resolve({ ...decodeView(data), aborted: false, rebindEntry: rebuildRebindEntry(data.rebindEntry) });
     return;
   }
   if (data.type === 'error') {
@@ -487,68 +431,14 @@ function onWorkerMessage({ data }) {
   }
 }
 
-// ─── Result materialization ── inverse of engine/worker.js's postResult ───────
-function materializeResult(data, stack, scope) {
-  const { laneKind, atomCount, payload } = data;
+// ─── Decoding ── inverse of engine/worker.js's encodeView ─────────────────────
+export function decodeView({ type: _type, reprojectId: _reprojectId, histogramLayout: _layout, ...view }) {
+  return { ...view, rows: decodeRows(view) };
+}
 
-  if (laneKind === 'single' && !payload.firstChains) {
-    // Every flat result must re-stamp the holder — even a null-layout one — so a
-    // scope switch can't leave a previous scope's layout behind for the scope-key
-    // guard to wrongly accept.
-    setShippedScopedLayout(payload.histogramLayout ?? null, scope);
-    return {
-      flat: true,
-      count: payload.count,
-      repeats: payload.repeats ?? null,
-      widthHints: payload.widthHints,
-      stats: payload.stats ?? null,
-      histogramCounts: payload.histogramCounts ?? null,
-      histogramLayout: payload.histogramLayout ?? null,
-      existsInScope: payload.existsInScope ?? null,
-      rebindQuery: payload.rebindQuery ?? null,
-      rebindEntry: rebuildRebindEntry(payload.rebindEntry),
-      rebindExists: payload.rebindExists ?? null,
-      firstRows: payload.firstRows ?? null,
-      filtered: !!payload.filtered,
-      ranAgainstOwned: !!data.ranAgainstOwned,
-      atomCount, aborted: false,
-    };
-  }
-
-  // Stamp the holder so scopedHistogramLayout() returns the SAME axis the worker
-  // bucketed histogramCounts against; otherwise the scoped histogram renders counts
-  // against a mismatched axis and silently mis-bins. Both windowed tiers need it.
-  setShippedScopedLayout(payload.histogramLayout ?? null, scope);
-  if (laneKind !== 'single') {
-    return {
-      rows: decodeAll(payload.groups, decodeGroup),
-      atomCount, aborted: false,
-      stats: payload.stats ?? null,
-      histogramCounts: payload.histogramCounts ?? null,
-      histogramLayout: payload.histogramLayout ?? null,
-      groupWidthHints: payload.groupWidthHints ?? null,
-      chainCount: payload.chainCount ?? null,
-      groupCount: payload.groupCount ?? null,
-      capped: !!data.capped,
-      filtered: !!payload.filtered,
-    };
-  }
-  return {
-    transform: true,
-    firstChains: decodeAll(payload.firstChains, decodeChain),
-    chainCount: payload.chainCount ?? 0,
-    atomCount, aborted: false,
-    stats: payload.stats ?? null,
-    histogramCounts: payload.histogramCounts ?? null,
-    histogramLayout: payload.histogramLayout ?? null,
-    widthHints: payload.widthHints ?? null,
-    existsInScope: payload.existsInScope ?? null,
-    rebindQuery: payload.rebindQuery ?? null,
-    rebindEntry: rebuildRebindEntry(payload.rebindEntry),
-    rebindExists: payload.rebindExists ?? null,
-    filtered: !!payload.filtered,
-    ranAgainstOwned: !!data.ranAgainstOwned,
-  };
+const ROW_DECODERS = { flat: decodeFlatRow, transform: decodeChain, group: decodeGroup };
+function decodeRows({ tier, rows }) {
+  return decodeAll(rows, ROW_DECODERS[tier]);
 }
 
 function rebuildRebindEntry(row) {
@@ -588,6 +478,11 @@ function decodeAll(items, decode) {
   return items.map(item => decode(item, sourceById));
 }
 
+function decodeFlatRow({ atoms, norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds, ...row }, sourceById) {
+  const { wlEntry } = decodeAtom({ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds }, sourceById);
+  return { ...row, atoms: atoms.map(a => ({ wlEntry, highlights: a.highlights, glyph: a.glyph })) };
+}
+
 function decodeChain(chain, sourceById) {
   const atoms = chain.atoms.map(a => decodeAtom(a, sourceById));
   const withColumn = atoms.find(a => a.column !== undefined);
@@ -596,24 +491,12 @@ function decodeChain(chain, sourceById) {
   return out;
 }
 
-function decodeGroupEnvelope(g, sourceById) {
-  return {
-    key: g.key,
-    anchor: g.anchor ? decodeAtom(g.anchor, sourceById).wlEntry : null,
-    _minScore: g._minScore,
-    _maxScore: g._maxScore,
-    _minLength: g._minLength,
-    _maxLength: g._maxLength,
-    _count: g._count,
-  };
-}
-
 function decodeGroup(g, sourceById) {
-  return { ...decodeGroupEnvelope(g, sourceById), chains: g.firstChains.map(c => decodeChain(c, sourceById)) };
-}
-
-function decodeGroupFull(g, sourceById) {
-  return { ...decodeGroupEnvelope(g, sourceById), chains: g.chains.map(c => decodeChain(c, sourceById)) };
+  return {
+    ...g,
+    anchor: g.anchor ? decodeAtom(g.anchor, sourceById).wlEntry : null,
+    chains: g.chains.map(c => decodeChain(c, sourceById)),
+  };
 }
 
 export function pipelineWorkerState() {
@@ -947,8 +830,12 @@ export function sendFreeDiff(diffId) {
 
 // ─── Windowed row fetch bridge ── see docs/worker-protocol.md ─────────
 export function lastCompletedRunId() { return lastResultRunId; }
-export function fetchWorkerRows(runId, start, end, timeout = 5000) {
-  return request({ type: 'fetchRows', runId, start, end }, timeout);
+// Supersession (and mid-stream version-drop) belongs to the scroller: a streaming run's
+// window targets _streamRunId, which lastResultRunId (advanced only at `result`) hasn't
+// reached yet, so a guard here would drop every mid-stream window.
+export async function fetchWorkerRows(runId, start, end, timeout = 5000) {
+  const reply = await request({ type: 'fetchRows', runId, start, end }, timeout);
+  return reply && { ...reply, rows: decodeRows(reply) };
 }
 
 // ─── Find-in-page bridge ── see docs/worker-protocol.md ──────────────────────
@@ -970,47 +857,13 @@ export async function fetchWorkerGroupChains(runId, groupKey, start, end, timeou
   return { start: reply.start, chains: decodeAll(reply.chains, decodeChain) };
 }
 
-// ─── Windowed group-row fetch bridge ── see docs/worker-protocol.md ──────────
-// Supersession (and mid-stream version-drop) belongs to the scroller: a streaming run's
-// window targets _streamRunId, which lastResultRunId (advanced only at `result`) hasn't
-// reached yet, so a guard here would drop every mid-stream group window.
-export async function fetchWorkerGroups(runId, start, end, timeout = 5000) {
-  const reply = await request({ type: 'fetchGroups', runId, start, end }, timeout);
-  return reply && { start: reply.start, version: reply.version, groups: decodeAll(reply.groups, decodeGroup) };
-}
-
 // ─── Full-result row fetch bridge (export) ── see docs/worker-protocol.md ────
 let allRowsFetches = 0;
 export function allRowsFetchesSent() { return allRowsFetches; }
 export async function fetchWorkerAllRows(runId) {
   allRowsFetches++;
-  const data = await request({ type: 'fetchAllRows', runId });
-  if (!data?.rows) return null;
-  return { rows: data.rows };
-}
-
-// ─── Windowed transform-chain fetch bridge ── see docs/worker-protocol.md ────
-// Drops a reply for a superseded run (like the grouped bridges) so a stale window
-// can't paint over the current result.
-export async function fetchWorkerTransformRows(runId, start, end, timeout = 5000) {
-  const reply = await request({ type: 'fetchTransformRows', runId, start, end }, timeout);
-  if (!reply || runId !== lastResultRunId) return null;
-  return { start: reply.start, rows: decodeAll(reply.chains, decodeChain) };
-}
-
-// ─── Full-result transform fetch bridge (export) ── see docs/worker-protocol.md ──
-export async function fetchWorkerAllTransformRows(runId) {
-  const data = await request({ type: 'fetchAllTransformRows', runId });
-  return data?.chains ? { rows: decodeAll(data.chains, decodeChain) } : null;
-}
-
-// ─── Full-result group fetch bridge (export) ── see docs/worker-protocol.md ──
-let allGroupsFetches = 0;
-export function allGroupsFetchesSent() { return allGroupsFetches; }
-export async function fetchWorkerAllGroups(runId) {
-  allGroupsFetches++;
-  const data = await request({ type: 'fetchAllGroups', runId });
-  return data?.groups ? { groups: decodeAll(data.groups, decodeGroupFull) } : null;
+  const reply = await request({ type: 'fetchAllRows', runId });
+  return reply?.rows ? { tier: reply.tier, rows: decodeRows(reply) } : null;
 }
 
 // ─── Corpus serialize bridge ── see docs/worker-protocol.md ──────────────────

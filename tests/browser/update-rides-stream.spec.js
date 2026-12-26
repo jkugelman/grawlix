@@ -50,7 +50,7 @@ test('a background structural update mid-stream defers — the tuple run finishe
 
   const out = await page.evaluate(async newBody => {
     const T = window.__grawlixTest;
-    const cap = T.captureWorkerGroupPartialsForTest();
+    const cap = T.captureWorkerPartialsForTest();
     const started = T.setStack([{ tool: 'held_pairs', params: { hold: '1' } }]);   // dispatch the run
 
     // Wait until the run is confirmed in flight (a partial landed) before firing the update,
@@ -72,8 +72,8 @@ test('a background structural update mid-stream defers — the tuple run finishe
     const partialRunIds = [...new Set(cap.stop().map(p => p.runId))];
 
     const runId = T.lastCompletedRunId();
-    const reply = await T.fetchWorkerAllGroups(runId);
-    const tuples = reply ? reply.groups.map(g => g.key.split('\0')) : null;   // key = the tuple's \0-joined lane spellings
+    const reply = await T.fetchWorkerAllRows(runId);
+    const tuples = reply ? reply.rows.map(g => g.key.split('\0')) : null;   // key = the tuple's \0-joined lane spellings
     return { streamRunId, finalRunId: runId, streamingAtUpdate, partialRunIds, tuples, fetchMode: T.lastFetchMode() };
   }, newBody);
 

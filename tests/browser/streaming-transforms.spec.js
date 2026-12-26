@@ -3,7 +3,7 @@ import { stubPublisherFetches, gotoApp } from './helpers.js';
 
 // Worker-side streaming for the TRANSFORM tier (Semordnilap): folds mirror pairs
 // online so the painted total never snaps smaller, and the terminal result is
-// byte-identical to a buffered run. See docs/worker-protocol.md § partialChains.
+// byte-identical to a buffered run. See docs/worker-protocol.md § partial.
 
 test.beforeEach(async ({ page }) => {
   await stubPublisherFetches(page);
@@ -33,12 +33,12 @@ async function runTransform(page, { stream } = {}) {
   return page.evaluate(async ({ stream, STREAM_MS, SHIPPED_MS }) => {
     const T = window.__grawlixTest;
     if (stream) T.setWorkerYieldIntervalForTest(STREAM_MS);
-    const capture = T.captureWorkerChainPartialsForTest();
+    const capture = T.captureWorkerPartialsForTest();
     await T.setStack([{ tool: 'semordnilap', params: {} }]);
     await T.pipelineIdle();
     const partials = capture.stop();
     if (stream) T.setWorkerYieldIntervalForTest(SHIPPED_MS);
-    const reply = await T.fetchWorkerAllTransformRows(T.lastCompletedRunId());
+    const reply = await T.fetchWorkerAllRows(T.lastCompletedRunId());
     const rows = reply ? reply.rows.map(c =>
       c.atoms.map(a => (a.glyph || '') + (a.wlEntry.display ?? a.wlEntry.norm)).join(' ')
     ) : [];
@@ -46,14 +46,14 @@ async function runTransform(page, { stream } = {}) {
   }, { stream, STREAM_MS, SHIPPED_MS });
 }
 
-test('a transform streams partialChains whose total never snaps smaller', async ({ page }) => {
+test('a transform streams partials whose total never snaps smaller', async ({ page }) => {
   await gotoApp(page);
   await seedCorpus(page);
 
   const { partials, rows } = await runTransform(page, { stream: true });
 
   expect(partials.length).toBeGreaterThanOrEqual(1);   // streaming occurred
-  for (const p of partials) expect(p.laneKind).toBe('single');
+  for (const p of partials) expect(p.tier).toBe('transform');
 
   // The painted total climbs monotonically — the online fold promotes a mirror in
   // place rather than appending then collapsing, so the count never drops.
