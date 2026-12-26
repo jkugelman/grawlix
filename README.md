@@ -29,7 +29,7 @@ Start with [CLAUDE.md](CLAUDE.md) and [`docs/design.md`](docs/design.md) for the
 ## Tests
 
 Two tiers: a [`node:test`](tests/unit/) unit suite over the pure engine/data modules, and a [Playwright](tests/browser/) browser suite for user-visible behavior.
-`npm test` runs both against the bundled output; CI runs them on every push to `main`.
+`npm test` runs both against the bundled output; CI runs them on every push to `next` or `main`.
 See [`docs/testing.md`](docs/testing.md).
 
 ## Copyright

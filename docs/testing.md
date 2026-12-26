@@ -6,7 +6,7 @@ A **`node:test` unit tier** ([`tests/unit/`](../tests/unit/)) covers pure logic 
 
 End-to-end smoke is the right shape for this vanilla-JS app: subtle cross-feature breakage like "editing a score in My Edits patches the merged cache wrong" is exactly what it catches.
 Targeted tests at the seams beat comprehensive coverage.
-CI gates the deploy, not the merge: it runs on push to `main` (when `site/`, `tests/`, `scripts/`, or the package/Playwright/workflow config changes), and `deploy` needs `test`.
+CI gates the deploy, not the merge: it runs on push to `next` or `main` (when `site/`, `tests/`, `scripts/`, or the package/Playwright/workflow config changes), and `deploy` runs only on `main` and needs `test`.
 
 ## What earns a test
 
@@ -152,7 +152,7 @@ See *Per-tool specs* below.
 ## Out of scope
 
 - **PR gating / branch protection.**
-  CI runs on push to `main` only, so a failure blocks the Pages deploy but never a merge.
+  CI runs after a push to `next` or `main`, so a failure blocks the Pages deploy but never a merge.
 - **Coverage metrics.**
   Smoke is the target, not comprehensive coverage.
   A coverage number would invite chasing it rather than chasing the bugs.
@@ -480,7 +480,8 @@ When you add an interaction that accumulates state across runs, or one that land
 
 ## CI
 
-GitHub Actions runs the suite on push to `main` only — no PR gating.
+GitHub Actions runs the suite on push to `next`, where finished work collects, and to `main` — no PR gating.
+Only a run on `main` deploys; the deploy job is skipped everywhere else, including a manual run from another branch.
 CI first builds the bundled production artifact (`npm run build` → `dist/`, where esbuild bundles the module graph and minifies) and runs the suite against *that*, not the `site/` source — so a bundling- or minification-induced break fails the build before it can deploy.
 The deploy job ships the exact `dist/` artifact the tests ran against.
 Failed runs upload traces and screenshots as artifacts; download from the run page to inspect.
