@@ -1,10 +1,10 @@
 'use strict';
 
+import { hashOf } from '../byte-keys.js';
 import { hasCmuDict } from '../cmu-dict.js';
 import { SPACING_PASS } from '../space-out.js';
 import { displayOf } from '../norm.js';
-import { prep, prepServices, boring } from '../twins.js';
-import { canon, phoneticSpacing, readEntry, tableSplits } from '../phone-reading.js';
+import { canon, phoneticSpacing, prepReading, readEntry, tableSplits } from '../phone-reading.js';
 import { makeTrades } from '../spoonerisms.js';
 import { WORDS_PASS, prepareSwaps, replaySwaps, swapsOf, phrasesOf } from '../spoonerize.js';
 import { savedIndex } from './shared.js';
@@ -18,7 +18,7 @@ const TRADES = { loose: makeTrades(TIERS, { onsets: true }), strict: makeTrades(
 function isPair(a, b, mode) {
   const [x, y] = a.norm < b.norm ? [a, b] : [b, a];
   if (x.norm === y.norm || Math.min(x.norm.length, y.norm.length) < 3) return false;
-  if ((x.words && x.words === y.words) || boring(x, y) === 'forms') return false;
+  if (x.words === y.words) return false;   // the same words in another order
   const tier = TRADES[mode].pair(x, y);
   return tier !== Infinity && !(tier > TIERS.exact && (x.sound.spelled || y.sound.spelled));
 }
@@ -30,19 +30,14 @@ const READ_PASS = { key: 'spoonerisms/read', artifact: INDEX_KEY, weight: 20 };
 const PAIR_PASS = { key: INDEX_KEY, weight: 7 };
 const BYTES_PER_PAIR_SLOT = 64;
 
-const hashOf = (phones) => {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < phones.length; i++) h = Math.imul(h ^ phones[i], 0x01000193);
-  return h >>> 0;
-};
 const bagHash = (full) => hashOf(full.slice().sort());
 
-function readerOf(ctx, spacing) {
-  const svc = prepServices(ctx.vocab, spacing), splits = tableSplits(spacing);
+function readerOf(spacing) {
+  const splits = tableSplits(spacing);
   return {
     entry({ norm, display }) {
-      const sound = hasCmuDict() ? svc.sound(display) : null;
-      return sound && { ...prep({ norm, display }, svc), sound };
+      const read = hasCmuDict() ? readEntry(display, splits) : null;
+      return read && { norm, words: read.letters.sort().join(' '), sound: prepReading(read) };
     },
     // prepReading's `full` alone, skipping its reduced form: read any other way,
     // the bags no longer match `entry`'s and pairs silently go missing.
@@ -148,7 +143,7 @@ export default {
     passes: [SPACING_PASS, READ_PASS, PAIR_PASS],
     weights: { keys: 0.5, groups: 0.5 },
     async prepare(params, ctx) {
-      const reader = readerOf(ctx, await phoneticSpacing(ctx));
+      const reader = readerOf(await phoneticSpacing(ctx));
       return { keysByNorm: (await pairIndex(ctx, reader))[params.match === 'loose' ? 'loose' : 'strict'] };
     },
     key: (norm, { keysByNorm }) => keysByNorm.get(norm) ?? [],

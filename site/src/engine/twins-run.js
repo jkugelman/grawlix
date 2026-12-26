@@ -3,8 +3,8 @@
 // (PSILOCYBIN / PS I LOVE YOU, ATMOSPHERE / AT MOST).
 
 import { toNorm } from './norm.js';
+import { PREFIXES } from './twins-forms.js';
 
-const PREFIXES = new Set('in un re de dis mis non pre sub over under anti co ex en em im ir il'.split(' '));
 const RUN_MIN = 5;
 
 // ─── Letter model ────────────────────────────────────

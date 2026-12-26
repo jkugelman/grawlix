@@ -8,11 +8,12 @@ import { canon, prepReading, readEntry, spacedReading, tableSplits, typedReading
 import { sharedRun, mayShareRun } from './twins-run.js';
 import { makeSoundScorer, rhymeKeys, rhymeMatch } from './twins-sound.js';
 import { contentOf, shareKey } from './twins-swap.js';
+import { affixed, boring, collapse, realRespace, sameKey, sameWord, sharedAffixLen, STOP } from './twins-forms.js';
 import { stripAccents, toNorm } from './norm.js';
-import { candidates, letterFilter } from './twins-filter.js';
+import { letterFilter } from './twins-filter.js';
 import { makeTrades, sharedSuffix } from './spoonerisms.js';
 
-const codeOf = (str, i, L) => { let c = 0; for (let k = 0; k < L; k++) c = c * 128 + str[i + k]; return c; };
+const chunkCode = (str, i, L) => { let c = 0; for (let k = 0; k < L; k++) c = c * 128 + str[i + k]; return c; };
 
 // Each value was set against John's rated pairs and examples with
 // scripts/twins/harness.mjs; its README's Findings record what each
@@ -89,24 +90,10 @@ export const DEFAULTS = {
   related: 1, // when WordNet links a word of one to a word of the other (relationOf)
   affix: 1, // when the pair differs only by known prefixes or suffixes on a shared stem
   abortSlack: 3, // how far over the cutoff an alignment may run before giving up, for refunds that come after it
-  prefilterPhones: false, // the prefilter also keeps entries whose phones alone are close; off spares the tool a reading of every entry
-  prefilter: 'auto', // skip entries twins-filter.js rules out; 'auto' is on unless an override makes scoring looser (see STRICTER)
 };
-
-// The prefilter's thresholds are fit to DEFAULTS, so an override that lowers
-// a cost would silently lose hits to it. Moving these knobs this way only
-// raises looseness, which the filter tolerates.
-const STRICTER = {
-  up: 'subVowel subSound1 subSound2 subLR subOther gapOpen extVowel extCons extSoft extHard swap blockSwap doubles chunkBase chunkPer shared sharedDilute affixDilute siteSq siteGap sound soundConsFloor soundMove soundSiteSq related affix abortSlack'.split(' '),
-  down: ['sharedFloor', 'soundMoveRest'],
-};
-const prefilterHolds = (overrides) => Object.entries(overrides).every(([k, v]) =>
-  k === 'prefilter' || k === 'prefilterPhones' || k.startsWith('rhyme') || k.startsWith('run') || k.startsWith('wordSwap') || k.startsWith('spoon') || k.startsWith('anagram') || k.startsWith('reorder') || k.startsWith('reversal') || k === 'toolCutoff' || v === DEFAULTS[k] || (STRICTER.up.includes(k) && v >= DEFAULTS[k]) || (STRICTER.down.includes(k) && v <= DEFAULTS[k]));
 
 // ─── Corpus ──────────────────────────────────────────
-export const collapse = (s) => s.replace(/(.)\1+/g, '$1');
-const STOP = new Set('a an the and of in on to for at by or is it as with from'.split(' '));
-const tokensOf = (s) => stripAccents(s).toLowerCase()
+const wordsOf = (s) => stripAccents(s).toLowerCase()
   .replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).map((w) => w.replace(/^'+|'+$/g, '')).filter(Boolean);
 
 // Prep's services over `wordlist` (the merged corpus: { norms, vocab }),
@@ -147,7 +134,7 @@ export function prep(e, svc) {
   const c = collapse(norm);
   const { spaced, ownSpaced, isWord } = spacedOf(norm, e.display, svc);
   const codes = Uint8Array.from(c, (ch) => ch.charCodeAt(0));
-  const tokens = tokensOf(spaced);
+  const tokens = wordsOf(spaced);
   const content = tokens.filter((w) => !STOP.has(w)).map((w) => (svc.vocab ? familyKey(w, svc.vocab) : w));
   const fam = svc.vocab ? familyKey(spaced, svc.vocab) : norm;
   const hist = new Int8Array(36);
@@ -185,7 +172,6 @@ function breaksOf(display) {
 // A route whose service is missing stays off, with no error.
 export function makeScorer(overrides = {}, { relationOf = () => null, runBits = null, swapTable = null } = {}) {
   const K = { ...DEFAULTS, ...overrides };
-  if (K.prefilter === 'auto') K.prefilter = prefilterHolds(overrides);
   const VOW = new Uint8Array(128);
   for (const ch of 'aeiouy') VOW[ch.charCodeAt(0)] = 1;
   const SUB = new Float64Array(128 * 128).fill(K.subOther);
@@ -219,7 +205,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     const map = new Map();
     for (let L = K.chunkMin; L <= K.chunkMax; L++)
       for (let i = 0; i + L <= a.length; i++) {
-        const c = codeOf(a, i, L);
+        const c = chunkCode(a, i, L);
         let xs = map.get(c);
         if (!xs) map.set(c, (xs = []));
         xs.push(i * 8 + L);
@@ -244,7 +230,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
       inB.fill(0, 0, (n + 1) * 8);
       for (let L = K.chunkMin; L <= K.chunkMax; L++)
         for (let j = 0; j + L <= m; j++) {
-          const xs = subA.get(codeOf(b, j, L));
+          const xs = subA.get(chunkCode(b, j, L));
           if (xs) for (const x of xs) inB[x] = 1;
         }
       if (CH.length < (n + 1) * W) CH = new Int8Array((n + 1) * W * 2);
@@ -263,7 +249,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
         let mm = SUB[row + b[j - 1]] + Math.min(M[d], X[d], Y[d]);
         if (CHUNK) {
           for (let L = K.chunkMin; L <= K.chunkMax && L <= j; L++) {
-            if (!subA.has(codeOf(b, j - L, L))) continue;
+            if (!subA.has(chunkCode(b, j - L, L))) continue;
             const src = k - L, c = chunkCost(L) + Math.min(M[src], X[src], Y[src]);
             if (c < mm) { mm = c; CH[k] = L; }
           }
@@ -343,51 +329,39 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     return L;
   }
 
+  const beats = (h, loose, maxLoose) => loose <= maxLoose && !(h && h.loose <= loose);
+
   // Sound looseness must use the letters' diluted length, or shared words
   // would count as resemblance on the sound route only.
   const SOUND = K.sound !== Infinity ? makeSoundScorer({ consFloor: K.soundConsFloor, moveBase: K.soundMove, moveRest: K.soundMoveRest }) : null;
   function soundRoute(q, e, h, maxLoose) {
     if (!SOUND || !q.sound || !e.sound) return h;
     const Lraw = lenOf(q, e), frac = dilutedLen(q, e, Lraw) / Lraw;
-    let rel;
-    const relTerm = () => {
-      if (rel === undefined) rel = K.related ? relationOf(q, e) : null;
-      return rel ? K.related / (Lraw * frac) : 0;
-    };
-    let best = h;
-    const tryReading = (qs, extra, tag) => {
-      const bar = Math.min(maxLoose, best ? best.loose : Infinity) - K.sound;
-      if (!(bar > 0)) return;
-      const r = SOUND.score(qs, e.sound, bar * frac, false);
-      if (!r) return;
-      const loose0 = (r.cost + extra) / (r.len * frac) + K.sound + relTerm();
-      if ((best && best.loose <= loose0) || loose0 > maxLoose) return;
-      const full = SOUND.score(qs, e.sound, Infinity, true);
-      let sq = 0, run = 0, gap = '';
-      for (const o of [...full.path, { t: '=' }]) {
-        if (o.t === '=') { if (run) sq += (run - 1) ** 2; run = 0; gap = ''; continue; }
-        run += (o.t === '-' || o.t === '+') && gap === o.t ? K.siteGap : 1;
-        gap = o.t === '-' || o.t === '+' ? o.t : '';
-      }
-      const loose = loose0 + K.soundSiteSq * sq / (r.len * frac);
-      if ((best && best.loose <= loose) || loose > maxLoose) return;
-      best = { e, cost: loose * Lraw, loose, sound: true, letters: h?.loose ?? null, rel, diff: '♪ ' + tag + full.diff };
-    };
-    tryReading(q.sound, 0, '');
-    return best;
+    const bar = Math.min(maxLoose, h ? h.loose : Infinity) - K.sound;
+    if (!(bar > 0)) return h;
+    const r = SOUND.score(q.sound, e.sound, bar * frac, false);
+    if (!r) return h;
+    let loose = r.cost / (r.len * frac) + K.sound + (K.related && relationOf(q, e) ? K.related / (Lraw * frac) : 0);
+    if (!beats(h, loose, maxLoose)) return h;
+    const full = SOUND.score(q.sound, e.sound, Infinity, true);
+    let sq = 0, run = 0, gap = '';
+    for (const o of [...full.path, { t: '=' }]) {
+      if (o.t === '=') { if (run) sq += (run - 1) ** 2; run = 0; gap = ''; continue; }
+      run += (o.t === '-' || o.t === '+') && gap === o.t ? K.siteGap : 1;
+      gap = o.t === '-' || o.t === '+' ? o.t : '';
+    }
+    loose += K.soundSiteSq * sq / (r.len * frac);
+    return beats(h, loose, maxLoose) ? { e, loose, route: 'sound', how: full } : h;
   }
 
-  // Rhyme pairs mostly fail the letter prefilter, so a caller that scores
-  // only prefiltered rows loses them silently; query and the tool's hitFor
-  // pass rhyme candidates around it.
   function rhymeRoute(q, e, h, maxLoose) {
     if (K.rhyme === Infinity || !q.rhymes?.length || !e.rhymes?.length || sharedOf(q, e).length) return h;
     const m = rhymeMatch(q.rhymes, e.rhymes, K.rhymeFromStress);
     const phrase = /\s/.test(q.spaced.trim()) || /\s/.test(e.spaced.trim());
     if (!m || m.syl < K.rhymeMinSyl || m.stress < (phrase ? K.rhymeStressPhrase : K.rhymeStress)) return h;
     const loose = K.rhyme - K.rhymeSyl * (Math.min(m.syl, K.rhymeMaxSyl) - K.rhymeMinSyl) + (m.near ? K.rhymeNear : 0);
-    if (loose > maxLoose || (h && h.loose <= loose) || (K.related && relationOf(q, e))) return h;
-    return { e, cost: loose * lenOf(q, e), loose, rhyme: m, letters: h?.loose ?? null, diff: `♫ ${m.near ? 'near ' : ''}${m.syl}-syllable rhyme` };
+    if (!beats(h, loose, maxLoose) || (K.related && relationOf(q, e))) return h;
+    return { e, loose, route: 'rhyme', how: m };
   }
 
   function wordDist(a, b) {
@@ -397,7 +371,6 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     const r = SOUND.score({ vs: [a] }, { vs: [b] }, K.wordSwapWord + 1e-9, false);
     return r ? r.loose : Infinity;
   }
-  const sameWord = (a, b) => a.same === b.same || inflects(...(a.same.length <= b.same.length ? [a.same, b.same] : [b.same, a.same])) || affixed(a.same, b.same);
 
   function swapRoute(q, e, h, maxLoose) {
     if (K.wordSwap === Infinity || !SOUND || !q.swap || !e.swap) return h;
@@ -407,12 +380,12 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     if (d1 > K.wordSwapWord) return h;
     const d2 = wordDist(x, x2);
     if (d2 > K.wordSwapWord || wordDist(x, y2) + wordDist(y, x2) <= d1 + d2) return h;
-    const k1 = sameWord(y, y2), k2 = sameWord(x, x2);
+    const k1 = sameWord(y.same, y2.same), k2 = sameWord(x.same, x2.same);
     if (k1 && k2) return h;
     const offKey = (!k1 && y.vowels !== y2.vowels) + (!k2 && x.vowels !== x2.vowels);
     const loose = K.wordSwap + K.wordSwapPer * (d1 + d2) + K.wordSwapVowels * offKey;
-    if (loose > maxLoose || (h && h.loose <= loose) || (K.related && relationOf(q, e))) return h;
-    return { e, cost: loose * lenOf(q, e), loose, swap: true, letters: h?.loose ?? null, diff: `⇄ ${x.text}~${x2.text}, ${y.text}~${y2.text}` };
+    if (!beats(h, loose, maxLoose) || (K.related && relationOf(q, e))) return h;
+    return { e, loose, route: 'swap', how: [[x.text, x2.text], [y.text, y2.text]] };
   }
 
   // Reads no row's sounds: the tool runs it on every row.
@@ -451,7 +424,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
   // Reorders that keep their meaning (FORK AND KNIFE, HITTING HARD / HARD-HITTING).
   const COORD = new Set(['and', 'or', 'nor', 'n', 'to', 'vs', 'versus']);
   const dullReorder = (q, e) => {
-    const t = tokensOf(q.display ?? q.norm);
+    const t = wordsOf(q.display ?? q.norm);
     if (t.some((w) => COORD.has(w))) return true;
     const joined = [q, e].some((x) => /-/.test(x.display ?? '') || !x.words);
     return joined && t.some((w) => w.length >= 5 && /(ing|ed)$/.test(w));
@@ -460,14 +433,14 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
   const gluedOf = (q, e) => {
     const [s, g] = q.words && !e.words ? [q, e] : e.words && !q.words ? [e, q] : [];
     if (!s) return null;
-    const t = tokensOf(s.display ?? s.norm).map(toNorm);
+    const t = wordsOf(s.display ?? s.norm).map(toNorm);
     return t.length === 2 && g.norm === t[1] + t[0] && g.norm !== t[0] + t[1] ? (dullReorder(s, g) ? 'dull' : 'glued') : null;
   };
   function gluedRoute(q, e, h, maxLoose) {
     if (K.reorderGlued === Infinity || gluedOf(q, e) !== 'glued') return h;
     const loose = K.reorderGlued;
-    if (loose > maxLoose || (h && h.loose <= loose) || !toolSees(q, e)) return h;
-    return { e, cost: loose * lenOf(q, e), loose, reorder: true, letters: h?.loose ?? null, diff: '⇄ words glued reordered' };
+    if (!beats(h, loose, maxLoose) || !toolSees(q, e)) return h;
+    return { e, loose, route: 'reorder', how: 'glued' };
   }
 
   // ─── Anagrams and reversals ───────────────────────────
@@ -489,8 +462,8 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     let loose = K.anagram - K.anagramPer * (L - K.anagramMin) - (reversal ? K.reversal : 0);
     loose = Math.max(K.anagramFloor, loose - Math.max(-K.anagramRareMax, Math.min(K.anagramRareMax, K.anagramRare * (bits - 4.24))));
     if (sharedOf(q, e).length || glued(q, e) || glued(e, q)) loose += K.anagramShared;
-    if (loose > maxLoose || (h && h.loose <= loose) || !toolSees(q, e) || (K.related && relationOf(q, e))) return h;
-    return { e, cost: loose * lenOf(q, e), loose, anagram: true, letters: h?.loose ?? null, diff: reversal ? '⇆ reversal' : '⇆ anagram' };
+    if (!beats(h, loose, maxLoose) || !toolSees(q, e) || (K.related && relationOf(q, e))) return h;
+    return { e, loose, route: 'anagram', how: reversal ? 'reversed' : 'mixed' };
   }
   function spoonRoute(q, e, h, maxLoose) {
     if (K.spoon === Infinity || K.spoon > maxLoose || (h && h.loose <= K.spoon) || !q.sound || !e.sound) return h;
@@ -502,10 +475,10 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     let loose = TRADES.pair(x, y);
     if (loose === Infinity || !spoonGate(x, y)) return h;
     if (loose > K.spoon && (q.sound.spelled || e.sound.spelled)) return h;
-    const kind = loose === K.spoon ? '' : loose === K.spoonLoose ? 'loose ' : loose === K.spoonPartial ? 'partial ' : 'inner ';
+    const tier = loose === K.spoon ? 'exact' : loose === K.spoonLoose ? 'loose' : loose === K.spoonPartial ? 'partial' : 'inner';
     if (sharedSuffix(q.norm, e.norm)) loose += K.spoonSuffix;
-    if (loose > maxLoose || (h && h.loose <= loose)) return h;
-    return { e, cost: loose * lenOf(q, e), loose, spoon: true, letters: h?.loose ?? null, diff: `⇄ ${kind}spoonerism` };
+    if (!beats(h, loose, maxLoose)) return h;
+    return { e, loose, route: 'spoon', how: tier };
   }
 
   const runServices = { isWord: isDictWord, wordOf: (x) => !/\s/.test(x.spaced.trim()) };
@@ -514,8 +487,8 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     const r = sharedRun(q, e, runServices);
     if (!r || runBits(r.run, r.atStart) < K.runBits) return h;
     const loose = K.run - K.runCover * (r.cover - 0.4) / 0.6;
-    if (loose > maxLoose || (h && h.loose <= loose) || (K.related && relationOf(q, e))) return h;
-    return { e, cost: loose * lenOf(q, e), loose, run: r, letters: h?.loose ?? null, diff: `⋯ shares ${r.atStart ? 'opening' : 'ending'} ${r.run.toUpperCase()}` };
+    if (!beats(h, loose, maxLoose) || (K.related && relationOf(q, e))) return h;
+    return { e, loose, route: 'run', how: r };
   }
 
   // Swaps keep letter counts; the count gate keeps this off most pairs, which
@@ -546,7 +519,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
         if (!h2) continue;
         const loose = (h2.cost + K.blockSwap) / Ld;
         if (loose <= maxLoose && (!best || loose < best.loose))
-          best = { ...h2, cost: h2.cost + K.blockSwap, loose, blockSwap: [u, v], diff: `⇆${u}|${v} ${h2.diff}` };
+          best = { e, loose, route: 'blockSwap', how: { blocks: [u, v], runs: h2.how } };
       }
     }
     return best;
@@ -574,7 +547,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     if (K.rebreak > maxLoose || !q.ownSpaced || !e.ownSpaced) return null;
     const moved = (a, b) => a.some((i) => !b.includes(i));
     if (!moved(q.breaks, e.breaks) || !moved(e.breaks, q.breaks)) return null;
-    return { e, cost: K.rebreak * lenOf(q, e), loose: K.rebreak, rebreak: true, diff: '␣ word breaks moved' };
+    return { e, loose: K.rebreak, route: 'rebreak' };
   }
 
   function scoreOrdered(q, e, maxLoose) {
@@ -586,7 +559,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     const glued = K.reorderGlued !== Infinity && gluedOf(q, e);
     if ((q.words && q.words === e.words) || glued === 'dull') {
       const loose = glued === 'dull' || dullReorder(q, e) ? K.reorderDull : K.reorder;
-      return loose <= maxLoose ? { e, cost: loose * lenOf(q, e), loose, reorder: true, diff: '⇄ same words reordered' } : null;
+      return loose <= maxLoose ? { e, loose, route: 'reorder', how: 'words' } : null;
     }
     const dull = boring(q, e);
     if (dull) return dull === 'words' ? spoonRoute(q, e, null, maxLoose) : null;
@@ -661,108 +634,18 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     const rel = K.related ? relationOf(q, e) : null;
     const capped = Math.max(0, cost + (rel ? K.related : 0));
     if (capped / L > maxLoose) return null;
-    return { e, cost: capped, loose: capped / L, rel, diff: diffText(runs) };
+    return { e, cost: capped, loose: capped / L, route: 'letters', how: runs };
   }
 
-  function query(q, { maxLoose = 0.45, corpus }) {
-    const hits = [];
-    const idx = K.prefilter ? candidates(corpus, q, maxLoose, { phones: K.prefilterPhones }) : null;
-    let pool = idx ? idx.map((i) => corpus[i]) : corpus;
-    if (idx) {
-      const rhymes = K.rhyme !== Infinity && q.rhymes?.length, runs = K.run !== Infinity && runBits, swaps = swapFinder(q);
-      const spoons = K.spoon !== Infinity && q.sound, anagrams = K.anagram !== Infinity && q.norm.length >= Math.min(K.anagramMin, K.reversalMin);
-      const kept = new Set(pool);
-      pool = pool.concat(corpus.filter((e) => !kept.has(e)
-        && ((rhymes && e.rhymes?.length && rhymeMatch(q.rhymes, e.rhymes, K.rhymeFromStress)) || (runs && mayShareRun(q.norm, e.norm)) || (swaps && swaps(e.display))
-          || (spoons && e.sound && TRADES.hits(q, e) && spoonGate(q, e))
-          || (anagrams && e.norm.length === q.norm.length && (sortedOf(e) === sortedOf(q) || e.norm === reversedOf(q))))));
-    }
-    for (const e of pool) {
-      const h = score(q, e, maxLoose);
-      if (h && h.loose <= maxLoose) hits.push(h);
-    }
-    return hits.sort((x, y) => x.loose - y.loose || (x.e.norm < y.e.norm ? -1 : 1));
+  // Whether an entry could score against `q`, from the little that's cheap to know
+  // of every row, so the rest are never prepped. Shared runs, rhymes and word swaps
+  // mostly fail the letter filter: a route it rejects needs its own clause here, or
+  // its hits are silently lost.
+  function gate(q, maxLoose, rhymesOf) {
+    const passes = letterFilter(q, maxLoose), swaps = swapFinder(q);
+    return (norm, display) => !passes || passes(norm) || mayShareRun(q.norm, norm)
+      || !!(q.rhymes && rhymeMatch(q.rhymes, rhymesOf(display), K.rhymeFromStress)) || !!swaps?.(display);
   }
 
-  return { K, score, detail, query, swapFinder };
-}
-
-function diffText(runs) {
-  return runs.map((r) => {
-    if (r.t === '=') return r.s;
-    if (r.t === '~') return `[${r.s}${r.swap ? '⇄' : '→'}${r.other}]`;
-    if (r.t === 'C+') return `(+⧉${r.s})`;
-    if (r.t === 'C-') return `(-⧉${r.s})`;
-    return r.t === '-' ? `(-${r.s})` : `(+${r.s})`;
-  }).join('');
-}
-
-// Without the family key, FIBER-OPTIC / OPTICAL FIBRE and DRUMMER / DRUM
-// pass as swaps of different words.
-const sameKey = (text, vocab) => collapse(vocab ? familyKey(text, vocab) : text);
-
-const SUFFIXES = ['s', 'es', 'ed', 'd', 'ing', 'er', 'ers', 'ly', 'y'];
-function inflects(short, long) {
-  if (long === short + 'n' && short.endsWith('a')) return true;
-  for (const suf of SUFFIXES) {
-    if (!long.endsWith(suf)) continue;
-    const stem = long.slice(0, -suf.length);
-    if (stem === short || stem + 'e' === short || stem.slice(0, -1) === short && /(.)\1$/.test(stem)
-        || (suf !== 'y' && stem.endsWith('i') && stem.slice(0, -1) + 'y' === short)) return true;
-  }
-  return false;
-}
-
-const PREFIXES = new Set(['', 'un', 're', 'non', 'de', 'dis', 'in', 'im', 'mis', 'over', 'under', 'pre', 'anti', 'sub', 'super']);
-const AFFIX_SUFFIXES = new Set(['', 's', 'es', 'ed', 'ing', 'er', 'ers', 'ly', 'ness', 'ment', 'ments', 'ism', 'isms', 'ist', 'ists',
-  'ian', 'ial', 'al', 'ize', 'ise', 'ized', 'ised', 'izes', 'ises', 'ation', 'ations', 'ity', 'ive', 'able', 'ably', 'ous', 'ously', 'ic', 'ical']);
-const AFFIX_STEM = 4;
-
-const DILUTE_PREFIXES = ['under', 'super', 'over', 'anti', 'non', 'dis', 'mis', 'pre', 'sub', 'un', 're', 'de', 'in', 'im'];
-const DILUTE_SUFFIXES = ['ations', 'ation', 'ments', 'ment', 'liest', 'iest', 'ness', 'ings', 'ists', 'izes', 'ises', 'ized', 'ised', 'ions', 'able', 'ible',
-  'ing', 'ers', 'est', 'ion', 'ity', 'ism', 'ist', 'ous', 'ive', 'ize', 'ise', 'ial', 'ed', 'er', 'es', 'ly', 'al', 's'];
-export function sharedAffixLen(a, b, min = 1) {
-  const pre = DILUTE_PREFIXES.find((x) => x.length >= min && a.startsWith(x) && b.startsWith(x)) ?? '';
-  const suf = DILUTE_SUFFIXES.find((x) => x.length >= min && a.endsWith(x) && b.endsWith(x)) ?? '';
-  return Math.min(pre.length + suf.length, Math.min(a.length, b.length) - 2);
-}
-
-export function affixed(a, b) {
-  for (let k = Math.min(a.length, b.length); k >= AFFIX_STEM; k--)
-    if (a.slice(0, k) === b.slice(0, k) && AFFIX_SUFFIXES.has(a.slice(k)) && AFFIX_SUFFIXES.has(b.slice(k))) return true;
-  for (let k = Math.min(a.length, b.length); k >= AFFIX_STEM; k--)
-    if (a.slice(-k) === b.slice(-k) && PREFIXES.has(a.slice(0, -k)) && PREFIXES.has(b.slice(0, -k))) return true;
-  return false;
-}
-
-const normBreaks = (e) => {
-  const out = new Set();
-  let n = 0;
-  for (const w of e.spaced.split(/[\s\-\/&]+/)) { n += toNorm(w).length; out.add(n); }
-  out.delete(n);
-  return out;
-};
-// A pair whose word breaks sit at different places inside the shorter
-// side is a pun on spacing, not an inflection: SEETHING / SEE THINGS.
-const realRespace = (q, e) => {
-  if ((q.word && e.ownSpaced) || (e.word && q.ownSpaced)) return true;
-  const [s, l] = q.norm.length <= e.norm.length ? [q, e] : [e, q];
-  if (!l.norm.startsWith(s.norm)) return false;
-  const bs = normBreaks(s), bl = normBreaks(l);
-  for (const b of bl) if (b < s.norm.length && !bs.has(b)) return true;
-  for (const b of bs) if (!bl.has(b)) return true;
-  return false;
-};
-
-// 'forms' when the two are one entry in other forms; 'words' when one's
-// content words all appear in the other, which a spoonerism survives, since
-// its trade makes different words (TOO TRUE / TRUE TO, TO being a stop word).
-export function boring(q, e) {
-  if (q.fam === e.fam || q.variant === e.variant) return 'forms';
-  if (q.norm.replace(/[0-9]+/g, '#') === e.norm.replace(/[0-9]+/g, '#')) return 'forms';
-  const infl = (s, l) => inflects(s.norm, l.norm) || inflects(s.variant, l.variant);
-  if (!realRespace(q, e) && (q.norm.length <= e.norm.length && infl(q, e) || e.norm.length <= q.norm.length && infl(e, q))) return 'forms';
-  const A = q.content, B = e.content;
-  if (!A.length || !B.length) return false;
-  return A.every((w) => B.includes(w)) || B.every((w) => A.includes(w)) ? 'words' : false;
+  return { K, score, detail, gate };
 }

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { loadCorpus, makeScorer } from './lib.mjs';
 import { toNorm } from '../../site/src/engine/norm.js';
@@ -31,7 +31,7 @@ if (!isMainThread) {
         const idx = hits.findIndex((x) => x.e.norm === target.norm);
         out = idx < 0
           ? { status: 'filtered', loose: h.loose, diff: h.diff }
-          : { status: 'ranked', rank: idx + 1, loose: h.loose, letters: h.sound ? h.letters : h.loose, diff: h.diff, best: hits[0].loose,
+          : { status: 'ranked', rank: idx + 1, loose: h.loose, diff: h.diff, best: hits[0].loose,
               top: hits.slice(0, 10).map(slim) };
       }
     } else if (job.kind === 'probe') {

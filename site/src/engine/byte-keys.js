@@ -4,7 +4,7 @@
 // Numbers each distinct run of bytes from 0 in the order added: a hash table over one
 // byte array, in a fraction of the memory of a Map keyed by strings.
 
-const hashOf = (bytes) => {
+export const hashOf = (bytes) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193);
   return (h ^ (h >>> 15)) >>> 0;

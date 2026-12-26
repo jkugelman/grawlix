@@ -212,19 +212,15 @@ export function itemsOf(display, splitsOf, lookup) {
 const MAX_VARIANTS = 6;
 
 // An entry read as Phone search reads it, for Twins and Spoonerisms to line up against
-// another. Null when any word is unreadable; else { variants: [{ toks, words }], nWords,
-// split, spelled }: the ways its words' pronunciations combine, whether a token was
-// split, and whether a word was spelled out.
+// another. Null when any word is unreadable; else { letters, variants: [{ words }],
+// spelled }: its words' letters, the ways their pronunciations combine, and whether a
+// word was spelled out.
 export function readEntry(text, splits) {
   const { items } = itemsOf(text, splits, soundsOrSpelled);
   if (!items.length || items.includes(null)) return null;
   return {
-    variants: picksOf(items.map(({ sounds }) => sounds), MAX_VARIANTS).map(said => {
-      const words = said.map(({ toks }) => toks);
-      return { toks: words.flat(), words };
-    }),
-    nWords: items.length,
-    split: items.length > tokensOf(text).length,
+    letters: items.map(({ letters }) => letters),
+    variants: picksOf(items.map(({ sounds }) => sounds), MAX_VARIANTS).map(said => ({ words: said.map(({ toks }) => toks) })),
     spelled: items.some(({ letters }) => !soundsOf(letters)),
   };
 }

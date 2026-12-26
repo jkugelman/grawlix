@@ -10,15 +10,16 @@ import { makeScorer } from '../lib.mjs';
 import { loadAll } from '../readings.mjs';
 
 const CAP = 0.45;
+const CODES = { rhyme: 'R', run: 'U', swap: 'W', sound: 'S', blockSwap: 'B' };
 
 if (!isMainThread) {
   const C = loadAll(40);
-  const scorer = makeScorer({ prefilter: false });
+  const scorer = makeScorer({}, { exact: true });
   parentPort.on('message', ({ id, text }) => {
     const q = C.asEntry(text);
     const t = Date.now();
     const hits = scorer.query(q, { maxLoose: CAP, corpus: C.entries });
-    parentPort.postMessage({ id, ms: Date.now() - t, hits: hits.map((h) => [h.e.norm, +h.loose.toFixed(4), h.rhyme ? 'R' : h.run ? 'U' : h.swap ? 'W' : h.sound ? 'S' : h.blockSwap ? 'B' : 'L']) });
+    parentPort.postMessage({ id, ms: Date.now() - t, hits: hits.map((h) => [h.e.norm, +h.loose.toFixed(4), CODES[h.route] ?? 'L']) });
   });
   parentPort.postMessage({ ready: true });
 } else {

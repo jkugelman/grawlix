@@ -2,6 +2,7 @@
 // (scripts/gen-twins-wordnet.js has the format): two words are related
 // when any lemma of one shares a key with any lemma of the other.
 import { dataAsset } from './data-asset.js';
+import { STOP } from './twins-forms.js';
 
 const SUFFIX = {
   n: [['s', ''], ['ses', 's'], ['xes', 'x'], ['zes', 'z'], ['ches', 'ch'], ['shes', 'sh'], ['men', 'man'], ['ies', 'y']],
@@ -9,7 +10,6 @@ const SUFFIX = {
   a: [['er', ''], ['est', ''], ['er', 'e'], ['est', 'e']],
   r: [],
 };
-const STOP = new Set('a an the of and or to in on at for by is it be as'.split(' '));
 
 export function parseRelations(text) {
   const lemmas = new Map(), exc = new Map();

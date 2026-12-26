@@ -8,7 +8,7 @@ import { makeWordTable, contentOf, WordStore } from '../../../site/src/engine/tw
 import { sharedRun, letterModel } from '../../../site/src/engine/twins-run.js';
 import { rhymeKeys } from '../../../site/src/engine/twins-sound.js';
 import { prepReading, readEntry, tableSplits } from '../../../site/src/engine/phone-reading.js';
-import { candidates, letterFilter } from '../../../site/src/engine/twins-filter.js';
+import { PHONES } from '../../../site/src/engine/phones.js';
 import { parseRelations, makeRelations } from '../../../site/src/engine/twins-wordnet.js';
 import { TOOLS } from '../../../site/src/engine/tools.js';
 import { rowLastEntry } from '../../../site/src/engine/executor.js';
@@ -93,8 +93,9 @@ test('a swap partner missing from the word table is found and filed', () => {
   svcS.swap('zebra crossing', table);
   const scorer = makeScorer({}, { swapTable: table });
   const q = { ...prep({ display: 'fresh meat' }, svcS), swap: svcS.swap('fresh meat', table) };
-  assert.equal(scorer.swapFinder(q)('meet in the flesh'), true);
-  assert.equal(scorer.swapFinder(q)('zebra crossing'), false);
+  const gate = scorer.gate(q, 0.1, () => null);
+  assert.equal(gate('meetintheflesh', 'meet in the flesh'), true);
+  assert.equal(gate('zebracrossing', 'zebra crossing'), false);
   assert.ok(table.has('flesh'));
 });
 
@@ -128,13 +129,13 @@ test('a spoonerism scores near the top, shared words and all', () => {
     return e;
   };
   const score = (a, b, knobs) => makeScorer(knobs).score(prepS(a), prepS(b), 0.4);
-  assert.equal(score('blow your nose', 'know your blows')?.spoon, true);
+  assert.equal(score('blow your nose', 'know your blows')?.route, 'spoon');
   assert.equal(score('blow your nose', 'know your blows', { spoon: Infinity }), null);
   assert.ok(score('blow your nose', 'know your blows').loose < 0.1);
   assert.equal(score('new you', 'you knew')?.loose, 0.2, 'the same words spelled anew rank lower');
   assert.equal(score('no fee', 'phony')?.loose, 0.06, 'word breaks may move');
-  assert.notEqual(score('day one', 'wade in')?.spoon, true, 'a reduced IN is no ONE');
-  assert.equal(score('too true', 'true to')?.spoon, true, 'though TRUE is the only content word of TRUE TO');
+  assert.notEqual(score('day one', 'wade in')?.route, 'spoon', 'a reduced IN is no ONE');
+  assert.equal(score('too true', 'true to')?.route, 'spoon', 'though TRUE is the only content word of TRUE TO');
 });
 
 test('reorders score by kind: glued above plain, meaning-keeping below', () => {
@@ -148,9 +149,9 @@ test('reorders score by kind: glued above plain, meaning-keeping below', () => {
 test('anagrams and reversals score by length, long ones near the top', () => {
   const route = (a, b) => makeScorer().score(entry(a), entry(b), 0.45);
   const long = route('marisa tomei', "it's a me mario"), short = route('slots in', 'tonsils');
-  assert.equal(long?.diff, '⇆ anagram');
+  assert.equal(long?.route, 'anagram');
   assert.ok(long.loose < 0.25 && short.loose > 0.35, `${long.loose} ${short.loose}`);
-  assert.equal(route('dracula', 'alucard')?.diff, '⇆ reversal');
+  assert.equal(route('dracula', 'alucard')?.how, 'reversed');
   assert.ok(route('cosmic horror', 'horror comics').loose > route('easter island', 'trained seals').loose, 'a shared word costs more');
   assert.equal(makeScorer({ anagram: Infinity }).score(entry('marisa tomei'), entry("it's a me mario"), 0.4), null);
 });
@@ -174,7 +175,7 @@ test('a whole rhyme scores mid-list however far apart the letters are', () => {
   assert.ok(Math.abs(score('spruce tree', 'blue sea')?.loose - 0.32) < 1e-9, 'a near rhyme costs more');
   assert.equal(score('cherry tree', 'marry me', { rhyme: Infinity }), null);
   assert.equal(score('cherry tree', 'zebra'), null);
-  assert.equal(score('crazing', 'blaming')?.rhyme, undefined, 'two one-stress words are an ordinary rhyme');
+  assert.notEqual(score('crazing', 'blaming')?.route, 'rhyme', 'two one-stress words are an ordinary rhyme');
   assert.ok(Math.abs(score('career fair', 'tahrir square')?.loose - 0.24) < 1e-9, 'unstressed openings may differ');
   assert.equal(score('career fair', 'tahrir square', { rhymeFromStress: false }), null);
 });
@@ -192,15 +193,17 @@ test('one phone moved costs one edit while the rest matches', () => {
     return e;
   };
   const sound = (a, b, knobs) => makeScorer({ rhyme: Infinity, ...knobs }).score(prepS(a), prepS(b), 0.4);
+  const moved = h => (h?.how.path ?? []).filter(o => o.move)
+    .map(o => PHONES[o.t === '+' ? h.how.readings[1].p[o.j] : h.how.readings[0].p[o.i]]);
   const truck = sound('fire truck', 'friar tuck');
-  assert.ok(truck?.loose < 0.2 && truck.diff.includes('↷R'), 'the R moves');
+  assert.ok(truck?.loose < 0.2 && moved(truck).includes('R'), 'the R moves');
   const off = sound('fire truck', 'friar tuck', { soundMove: Infinity });
-  assert.ok(!off?.diff.includes('↷R') && (off?.loose ?? 1) > truck.loose, 'without moves the R costs two gaps');
-  assert.ok(sound('know best', 'no bets')?.diff.includes('⇄'), 'neighbors swap');
+  assert.ok(!moved(off).includes('R') && (off?.loose ?? 1) > truck.loose, 'without moves the R costs two gaps');
+  assert.deepEqual(moved(sound('know best', 'no bets')), ['S', 'T'], 'neighbors swap');
   const honor = sound('hire on', 'high honor');
-  assert.ok(honor?.loose < 0.2 && honor.diff.includes('↷ER'), 'an R moves to an ER');
+  assert.ok(honor?.loose < 0.2 && moved(honor).includes('ER'), 'an R moves to an ER');
   const rainbow = sound('rainbow', 'brenner');
-  assert.ok(!rainbow || !rainbow.diff.includes('↷'), 'no cheap move when other phones change too');
+  assert.deepEqual(moved(rainbow), [], 'no cheap move when other phones change too');
 });
 
 test('a rare run one word shares with a phrase across a word break', () => {
@@ -218,16 +221,7 @@ test('a rare run one word shares with a phrase across a word break', () => {
   assert.ok(model('psilo', true) > model('inter', true), 'a common opening carries less surprise');
 
   const score = makeScorer({}, { runBits: () => 9 }).score(entry('psilocybin'), entry('PS I love you'), 0.4);
-  assert.equal(score?.run?.run, 'psilo');
-});
-
-test('the per-row letter filter keeps what the packed scan keeps', () => {
-  const corpus = ['ball marker', 'bulwarked', 'zebra crossing', 'submarket', 'xylophone'].map(entry);
-  const q = entry('bull market');
-  for (const cut of [0.2, 0.3, 0.45]) {
-    const kept = new Set(candidates(corpus, q, cut, { phones: false })), passes = letterFilter(q, cut);
-    corpus.forEach((e, i) => assert.equal(passes(e.norm), kept.has(i), `${e.display} at ${cut}`));
-  }
+  assert.equal(score?.how.run, 'psilo');
 });
 
 test('words are related when a lemma of each shares a key', () => {
@@ -282,10 +276,10 @@ test('spoonerisms trade clusters inside words and parts of clusters, a tier lowe
     return e;
   };
   const score = (a, b, knobs) => makeScorer(knobs).score(prepS(a), prepS(b), 0.4);
-  assert.equal(score('butterfly', 'flutterby')?.diff, '⇄ inner spoonerism');
-  assert.equal(score('brushland', 'shrubland', { blockSwap: Infinity })?.diff, '⇄ partial spoonerism', 'a block swap of letters scores it better still');
-  assert.notEqual(score('cottage', 'dockage')?.spoon, true, 'a flapped T is no D');
-  assert.notEqual(score('keery', 'rickey')?.spoon, true, 'an R leaving a vowel recolors it');
+  assert.equal(score('butterfly', 'flutterby')?.how, 'inner');
+  assert.equal(score('brushland', 'shrubland', { blockSwap: Infinity })?.how, 'partial', 'a block swap of letters scores it better still');
+  assert.notEqual(score('cottage', 'dockage')?.route, 'spoon', 'a flapped T is no D');
+  assert.notEqual(score('keery', 'rickey')?.route, 'spoon', 'an R leaving a vowel recolors it');
   assert.ok(score('leaping', 'pealing').loose > score('leapy', 'pealy').loose, 'a shared -ING costs more');
 });
 
