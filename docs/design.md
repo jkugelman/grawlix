@@ -608,13 +608,15 @@ A row the screen rejects is still checked for a shared run when it opens or clos
 The screen reads letters only.
 Also keeping entries whose phones alone are close (`prefilterPhones`, off) adds a few hits between 0.29 and 0.40 at the tool's cutoff (KOREAN AIR / CRENEL, JACUZZI / JOKERS), mostly junk, for about 400 MB of readings, 3 seconds to read every entry, and queries half again as slow.
 Letters alone lose sound-alikes only at the harness's tighter cutoffs, a pair's own looseness.
-`prepare` reads every entry's rhyme keys into an index by display text, builds the word-swap table, and trains the shared-run letter model, one artifact in `ctx.cache` ([`pipeline.md`](pipeline.md) § *Pipeline execution*): about 5.6 seconds and 38 MB on a 740k-entry list, shown as its own progress pass.
+`prepare` reads every entry's rhyme keys into an index by display text, builds the word-swap table, and trains the shared-run letter model, one artifact in `ctx.cache` ([`pipeline.md`](pipeline.md) § *Pipeline execution*): about 5.6 seconds and 27 MB on a 740k-entry list, shown as its own progress pass.
 The rhyme keys take 23 MB of that, packed into typed arrays: each distinct syllable is stored once, a reading is a string of syllable numbers, entries with the same keys share one copy, and a display is found by binary search on a pair of 32-bit hashes of its text.
 A Map of strings would price them at 45 MB, and the index with the 18 MB spacing table would overflow the cache pool, evicting the spacing table on every query.
+The word table is packed too: 3 MB for fifty thousand words that held 61 MB as objects, and finding the words that sound like a typed one scans them all.
 The three share an artifact because the model and the word table each build under the cache's one-second admission floor and would be refused.
 Neither is repaired on an edit: an entry's display text keys its rhyme keys, so an edited entry reads its own on first sight, and one entry barely moves the model's counts.
 The index competes for the shared 64 MB cache budget, so a query after it is evicted pays the 5.6 seconds again.
 Over the full wordlist a query takes about 4 seconds after the first, between the harness's 2.3 s at 0.30 and 5.3 s at 0.45.
+The index holds plain data and nothing that reads it, and a query's scorer holds the index only while its run or its result on screen needs it, so an evicted index is freed.
 Kept rows' scores live in a slot per query, filed under its merged corpus so a replaced corpus is freed with them, since the column, the highlights and the result caches all ask about kept rows without the same `prepared` ([`pipeline.md`](pipeline.md) § *Pipeline execution*).
 
 **Tuning happens offline.**
@@ -1602,7 +1604,7 @@ Before keeping anything whose size grows with the wordlist or with what the user
 3. **Pack it.**
    Per entry, use typed arrays, one long string with offsets, or indices into the corpus, not objects, arrays or a `Map` of strings.
    Text whose characters are all below U+0100 takes one byte a character in place of two.
-   `engine/sound-index.js`, `engine/word-sounds.js` and `engine/packed-join.js` are examples.
+   `engine/byte-keys.js` numbers distinct byte strings, and `engine/sound-index.js`, `engine/word-sounds.js`, `engine/twins-swap.js` and `engine/packed-join.js` are examples.
 4. **Measure it.**
    Compare the heap with and without it on a full merged list, and check that against the `bytes` it reports.
    An underpriced entry pushes the pool past its budget, and one priced over the budget is refused and rebuilt on every query.

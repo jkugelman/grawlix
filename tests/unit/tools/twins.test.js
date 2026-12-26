@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { setCmuDict, parseCmuDict } from '../../../site/src/engine/phonetics.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { makeScorer, prep, prepServices } from '../../../site/src/engine/twins.js';
-import { makeWordTable, contentOf } from '../../../site/src/engine/twins-swap.js';
+import { makeWordTable, contentOf, WordStore } from '../../../site/src/engine/twins-swap.js';
 import { sharedRun, letterModel } from '../../../site/src/engine/twins-run.js';
 import { rhymeKeys, readEntry, prepReading } from '../../../site/src/engine/twins-sound.js';
 import { tableSplits } from '../../../site/src/engine/phone-reading.js';
@@ -96,6 +96,15 @@ test('a swap partner missing from the word table is found and filed', () => {
   assert.equal(scorer.swapFinder(q)('meet in the flesh'), true);
   assert.equal(scorer.swapFinder(q)('zebra crossing'), false);
   assert.ok(table.has('flesh'));
+});
+
+test('the word store gives back what was filed, unreadable words included', () => {
+  const store = new WordStore(), table = makeWordTable((w) => (w === 'zzz' ? null : { p: Uint8Array.of(...[...w].map((c) => c.charCodeAt(0) - 97)), s: Uint8Array.of(...[...w].map(() => 1)) }), store);
+  for (const w of ['meat', 'zzz', 'flesh']) table.file(w);
+  assert.equal(table.add('zzz'), null);
+  const { text, p, s } = table.add('flesh');
+  assert.deepEqual([text, p, s], ['flesh', Uint8Array.of(5, 11, 4, 18, 7), Uint8Array.of(1, 1, 1, 1, 1)]);
+  assert.equal(store.size, 3);
 });
 
 test('the tool keeps a word swap the letter filter rejects', async () => {
