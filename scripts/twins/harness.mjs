@@ -226,7 +226,7 @@ if (isMainThread) {
     let s = Date.now() >>> 0;
     const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 2 ** 32);
     const configs = cmd === 'pool'
-      ? [overrides, { ...overrides, sound: Infinity }, { ...overrides, site: 0.4, shared: 0.5 }, { ...overrides, respace: -0.3 }]
+      ? [overrides, { ...overrides, sound: Infinity }, { ...overrides, siteSq: 0.4, shared: 0.5 }]
       : [overrides];
     const seen = new Set(), rows = [];
     const idxs = Array.from({ length: n }, () => Math.floor(rnd() * total));

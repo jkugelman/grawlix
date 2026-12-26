@@ -13,7 +13,7 @@ Without it, unspaced entries stay one word.
 ## Files
 
 - `lib.mjs` — the Node loaders (wordlist, segmenter, WordNet) for the scorer in `site/src/engine/twins.js`, with the phone scorer in `twins-sound.js` and the prefilter in `twins-filter.js`.
-  `DEFAULTS` lists every knob: substitution, gap and move costs, and the post-alignment features (edit sites, edge gaps, moved word breaks, shared words).
+  `DEFAULTS` lists every knob: substitution and gap costs, rearrangements, shared words and affixes, and the score of each other route (sound, rhyme, spoonerism, anagram…).
   The boring-pair filter uses `familyKey` from `site/src/engine/morphology.js`.
 - `segment.mjs` — loads the wordfreq corpus and the bigram table into `engine/segmenter.js`.
 - `cli.mjs` — query from the command line or interactively; a blank line (or `--random N`) rolls random entries that have lookalikes.
@@ -32,7 +32,7 @@ Without it, unspaced entries stay one word.
 ## Commands
 
 ```bash
-node scripts/twins/cli.mjs "brass tacks" --set respace=-0.3
+node scripts/twins/cli.mjs "brass tacks" --set shared=0.2
 node scripts/twins/harness.mjs eval --set sharedDilute=1
 node scripts/twins/harness.mjs sweep /tmp/sweep.json
 node scripts/twins/harness.mjs pool 40 --out pool.tsv
@@ -50,7 +50,7 @@ Relatedness reads `site/data/twins-wordnet.txt`, the extract the tool ships, thr
 
 ## Sound
 
-`DEFAULTS.sound` turns on the sound route: entries need a `.sound` reading, which `readings.mjs`'s `loadAll` attaches (cached at `~/.cache/grawlix/twins-phon-reads-v7.json`, since reading the list takes about a minute).
+`DEFAULTS.sound` turns on the sound route: entries need a `.sound` reading, which `readings.mjs`'s `loadAll` attaches (cached at `~/.cache/grawlix/twins-phon-reads-v8.json`, since reading the list takes about a minute).
 The rhyme route (`DEFAULTS.rhyme`) needs `.rhymes` as well, which `loadAll` also attaches, and `query` scores rhyme candidates the prefilter rejects.
 The CMU dictionary is read from `~/.cache/grawlix/cmudict.dict`, or wherever `CMUDICT` points; `cmu.mjs` prints the `curl` line that fetches it when it's missing.
 
@@ -126,9 +126,7 @@ What the harness has shown, in the order it was learned:
     Whole-entry sound can't see this, since the phone aligner can't swap either.
     Block swaps on phones scored HOVERCARS / HARDCOVERS close by sound, but no other good block swap (COSMIC DUST and ZYGOMATIC need larger rearrangements plus substitutions), and were dropped once letter block swaps ranked HOVERCARS / HARDCOVERS second on their own.
     Making letter block swaps cost 1.5 so sound decides cut rated junk under 0.30 from 12 to 5 but good from 7 to 4 and OK from 8 to 4, so letter block swaps stay at 0.9.
-    A block that spans a word break in either entry costs 0.2 more.
-    Only 8 rated block swaps cross a break, 4 good (A HELL OF A LOT / HELD ALOFT) and 4 junk (SAT WELL / WEE LADS), so the penalty barely moves the metrics: top-1 rank 40% → 41%, rated junk under 0.25 41% → 40%.
-    Forbidding crossings costs good pairs.
+    Charging more for a block that spans a word break did nothing measurable, and forbidding crossings costs good pairs.
   - The shared-word discount never shrinks the length below four letters; YO-YO MA / YO MAMA and A/B TEST / AP TEST had scored over 1.3.
   - A pair whose word breaks move inside the shorter side is a respacing, never an inflection (SEETHING / SEE THINGS, RACE CAR / RACE CARD).
 - Many "misses" are not failures: John rated most of the entries that outrank a missed partner as good or reasonable (DECADE / DE SADE, GAY MARRY / GAMMA RAY), so top-5 rank understates the tool.
@@ -138,7 +136,7 @@ What the harness has shown, in the order it was learned:
   It charges 3 of 239 good pairs (GRASSHOPPER / GRACE HOPPER, SPOKESTOON / SPOKE TOO SOON, RAKES LEAVES / TAKES LEAVE) and 19% of John's junk; John's junk under 0.25 falls from 49% to 38%, his rated goods from 76% to 74%.
   Hypernym and sister links tie unrelated words (TIME~FITS, SLIP~SKIP) and stay out.
   WordNet misses most morpheme swaps: ENTHUSIAST and ENTHUSIASM have no link.
-- Letter play with letters already present: a gap that exactly repeats the run beside it is cheap (YO HO HO, LULULEMON), but exact copies are rare, so it moves few pairs.
+- Letter play with letters already present: a discount for a gap that exactly repeats the run beside it (YO HO HO, LULULEMON) did nothing measurable, exact copies being rare, and neither did one for a deleted run reinserted elsewhere.
   Discounting any gap letter that echoes a nearby letter (BABEL / BABYBEL) helped chunks and moves as much as it hurt frames, and was dropped; counting the whole entry as nearby let in more junk.
 - His second batch, a random sample spread evenly across looseness, had no good pairs below 0.12 and good pairs out to 0.30, so the cutoff belongs near 0.30.
   The close junk is mostly affix relatives (ENTHUSIAST / ENTHUSIASM, CHIVALROUSLY / UNCHIVALROUSLY), which are demoted, not dropped, so a respacing like VENTILATE / VENTI LATTE is never caught.
@@ -222,7 +220,7 @@ What the harness has shown, in the order it was learned:
   Inner came out 17 good, 13 OK and 7 junk, and partial 20, 10 and 9; the junk was mostly the T–D flap (ADLER / LATTER), vowels recolored by a moved R or a nasal beside AE (ARDOR / RODDER, NAPPER / PANNER), and misreadings, fixed in the supplement (ANSEL, BALLY) or judged sound and relabeled (LIPO as "lippo", PWN as "own").
   Dropping the flap and the folds before R and barring those recolorings left inner 25 good, 9 OK and 1 junk, and partial 27, 6 and 2, counting pairs the route then shows; 16 of 23 rated junk pairs no longer show.
   The pairs a rhyme can't gate, since inner trades re-form syllables (KIMMEL / MICKLE), mostly pass the letter filter at 0.40, the tool's cutoff, so the gate uses that.
-  Rated spoonerisms sharing -ING or -ED came out 0 good, 3 OK and 1 junk, those sharing -ER(S) 6, 5 and 1, -S 6, 2 and 1, and those sharing no ending 65, 5 and 2; charging -ING and -ED 0.10 raised the good-vs-OK-or-junk AUC over both batches from 0.719 to 0.740, and charging -ER too gave 0.738 while sinking six good pairs.
+  Rated spoonerisms sharing -ING or -ED came out 0 good, 3 OK and 1 junk, those sharing -ER(S) 6, 5 and 1, -S 6, 2 and 1, and those sharing no ending 65, 5 and 2; a charge on -ING and -ED moved only those four pairs, none of them out of view, so there isn't one.
   At 0.10 for inner and 0.12 for partial, John's rated AUC rose from 0.726 to 0.769 and every category and the noise stayed put; computing the query's trades once, not each row's, holds the route to about a tenth of query time.
 - Mining the list for exact anagrams found about 37,000 pairs, 2,100 of eleven letters or more, half of those hidden, among them MARISA TOMEI / IT'S A ME MARIO at 0.44.
   John judged them nearly all good, the real question being where they rank: long ones at or near the top, mid-length ones not in top spots, rare letters a nudge, a shared word a small cost.

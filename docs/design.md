@@ -504,7 +504,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
 
 - Sound-alike swaps (C/K/S, S/Z, I/Y, F/V…), vowel-for-vowel swaps and a collapsed doubled letter are cheap; opening a gap costs more than extending one, so inserting one chunk counts as about one edit.
   Inserted letters cost by kind (vowels least, H L N R S T next, F J K Q V W X Z most), so TOWEL OFF's added Fs cost more than EARHART's R and H.
-- A few rearrangements count as one operation each: a moved block (BULL MARK·ET / BULL·ET MARK), two letters trading places (TOVE LO / LOVE TO), a run of two to four letters the other entry contains (INDIGO / INDIEGOGO), and two short blocks trading places (SEMAPHORE / SOPHOMORE), the last tried only when letter counts nearly match, and 0.2 dearer when a block spans a word break.
+- A few rearrangements count as one operation each: two letters trading places (TOVE LO / LOVE TO), a run of two to four letters the other entry contains (INDIGO / INDIEGOGO), and two short blocks trading places (SEMAPHORE / SOPHOMORE), the last tried only when letter counts nearly match.
 - Long unbroken runs of edits cost extra, so one clean cut (MARIE ANTOINETTE / MARIONETTE) beats scattered changes.
 - Shared words and shared affixes of three or more letters come out of the length the cost is divided by, never below four letters, so a pair is judged on what differs: SAINTLIEST / SPINDLIEST is a short changed core, not a long near match.
 - A **sound route** scores the pair's CMU readings with a phone aligner ([`engine/twins-sound.js`](../site/src/engine/twins-sound.js)) and keeps the better of the two routes, the sound one with 0.06 added (HARRY CAREY / HARA-KIRI, DINOSAUR / DINAH SHORE).
@@ -567,7 +567,6 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
     Shared words and related meanings, which keep other routes' pairs out, are allowed: the traded runs make new words, and the old ones are often related (GET LOW / LET GO).
     Trades compare vowels as written, without the sound route's reduced vowels, T–D flap or vowels folded before R: with them, WADE IN matched DAY ONE, COTTAGE matched DOCKAGE and PEERING matched RIPPING, all rated down.
     Nor may an R leave or reach a vowel, or a nasal leave or reach AE, since either recolors the vowel (KEERY / RICKEY, ARDOR / RODDER, NAPPER / PANNER were rated junk); that also costs MAHRE / RAMI.
-    When both entries end in -ING or -ED, the trade sits in the stems and the pair scores 0.10 more: John rated none of those good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated about as well as the rest.
     Spelled-out letters never count (D.C. / CD), and the same words spelled the same (COULDA WOULDA SHOULDA) stay reorders.
     The route only scores pairs that rhyme or pass the letter filter at the tool's cutoff, both of which the tool passes on to scoring, so it surfaces every pair the route scores; it misses a few that do neither (LIKE SO / CYCLO), which the Spoonerisms tool finds.
     The list holds about 2,300 such pairs, and the route adds about a tenth to query time.
