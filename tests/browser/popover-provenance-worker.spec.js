@@ -95,13 +95,10 @@ test('typing into the entry field repaints provenance + preview off the worker',
   await openPanelOnEntry(page, 'ocean');
   const before = await provDebug(page);
   await page.locator('#entry-panel-entry').fill('theirs');
-  await expect.poll(() => page.evaluate(() =>
-    document.querySelector('#entry-panel .entry-panel-prov-entry')?.textContent ?? ''
-  )).not.toBe('');
-  const provTable = await page.evaluate(() =>
-    document.querySelector('#entry-panel .entry-panel-prov')?.innerHTML ?? '');
-  expect(provTable).toContain('Theirs');
-  expect(provTable).toContain('entry-panel-prov-row--added');
+  // Wait for these rows, not just any: OCEAN's table stays up until the retype's answer lands.
+  const table = page.locator('#entry-panel .entry-panel-prov');
+  await expect(table).toContainText('Theirs');
+  await expect(table.locator('.entry-panel-prov-row--added')).not.toHaveCount(0);
 
   // The worker answered the retype, not just the open.
   const after = await provDebug(page);
