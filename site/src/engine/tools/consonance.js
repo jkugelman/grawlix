@@ -1,10 +1,12 @@
 'use strict';
 
-import { makeSoundSkeletonTool } from './sound_skeleton.js';
+import { soundSkeletonsOf } from '../rhyme-keys.js';
+import { makeSoundMatchTool } from './sound_match.js';
 
-export default makeSoundSkeletonTool({
+export default makeSoundMatchTool({
   name: 'Consonance', icon: '👅', released: '2026-12-23',
   desc: 'Same consonant sounds in order',
+  details: 'Compares sounds, not spelling. Strict and Loose set how closely they have to match.',
   keywords: 'poem phonetic pronunciation',
   examples: [
     { in: 'carrot cake', out: ['karate kick'] },
@@ -14,5 +16,7 @@ export default makeSoundSkeletonTool({
     { in: 'no-look pass', out: ['in all caps'] },
     { in: 'know your enemy', out: ['new year, new me'] },
   ],
-  kind: 'consonants', column: 'Consonants',
+  modes: ['Strict', 'Loose'],
+  keysOf: (reading, mode) => soundSkeletonsOf(reading, 'consonants', mode),
+  columns: [{ label: 'Consonants', value: g => g.key.split(' ').length, firstSort: 'desc' }],
 });

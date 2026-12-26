@@ -4,12 +4,12 @@
 // generated file's header and THIRD-PARTY-NOTICES.
 import { writeFile } from 'node:fs/promises';
 import { toNorm } from '../site/src/engine/norm.js';
-import { candidates } from '../site/src/engine/morphology.js';
+import { stemsOf } from '../site/src/engine/morphology.js';
 import { fetchWordNet } from './wordnet.js';
 
 const OUT = new URL('../site/src/engine/irregulars-data.js', import.meta.url);
 
-function ruleReaches(surface, base) { for (const c of candidates(surface)) if (c === base) return true; return false; }
+function ruleReaches(surface, base) { for (const c of stemsOf(surface)) if (c === base) return true; return false; }
 function lcp(a, b) { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; }
 
 function reduce(text) {

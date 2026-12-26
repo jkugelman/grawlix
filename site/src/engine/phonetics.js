@@ -1,6 +1,6 @@
 'use strict';
 
-import { candidates } from './morphology.js';
+import { stemsOf } from './morphology.js';
 import { stripAccents } from './norm.js';
 import { cmuKey, cmuSpelling, hasCmuDict, lettersOf, pronsOf, wordCache } from './cmu-dict.js';
 import { bareOf, codeOf, foldVowels, isVowel, LETTER_NAMES } from './phones.js';
@@ -65,7 +65,7 @@ function endingAfter(word, last) {
 // The longest stem first: DIMED is DIME plus D, not DIM plus D.
 function inflectedProns(key) {
   const word = key.toLowerCase();
-  const stems = [...candidates(word)].filter(stem => stem !== word).sort((a, b) => b.length - a.length);
+  const stems = [...stemsOf(word)].filter(stem => stem !== word).sort((a, b) => b.length - a.length);
   for (const stem of stems) {
     const prons = pronsOf(stem);
     if (!prons) continue;
