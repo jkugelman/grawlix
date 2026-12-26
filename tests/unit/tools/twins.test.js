@@ -6,8 +6,9 @@ import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { makeScorer, prep, prepServices } from '../../../site/src/engine/twins.js';
 import { makeWordTable, contentOf, WordStore } from '../../../site/src/engine/twins-swap.js';
 import { sharedRun, letterModel } from '../../../site/src/engine/twins-run.js';
-import { rhymeKeys } from '../../../site/src/engine/twins-sound.js';
-import { prepReading, readEntry, tableSplits } from '../../../site/src/engine/phone-reading.js';
+import { rhymeKeys as keysOfReading } from '../../../site/src/engine/twins-sound.js';
+import { rhymeSoundsOf } from '../../../site/src/engine/rhyme-keys.js';
+import { prepReading, readAloud, readEntry, tableSplits } from '../../../site/src/engine/phone-reading.js';
 import { PHONES } from '../../../site/src/engine/phones.js';
 import { parseRelations, makeRelations } from '../../../site/src/engine/twins-wordnet.js';
 import { TOOLS } from '../../../site/src/engine/tools.js';
@@ -16,6 +17,7 @@ import { collectRowVocab, configureSpellings } from '../../../site/src/engine/mo
 import { displayOf } from '../../../site/src/engine/norm.js';
 import { visible, sameVisible, run } from './harness.js';
 
+const rhymeKeys = display => keysOfReading(readAloud(display, null, rhymeSoundsOf));
 const svc = { segment: null, vocab: null, isWord: () => false, sound: () => null };
 const entry = (display) => prep({ display }, svc);
 const loose = (a, b) => makeScorer().score(entry(a), entry(b), 1)?.loose ?? null;

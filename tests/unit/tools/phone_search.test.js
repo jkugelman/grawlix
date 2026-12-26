@@ -198,9 +198,9 @@ test('reads an unspaced entry through its spaced-out words', async () => {
     { bobknight: ['knight'], knight: ['knight'] });
 });
 
-test('a lone letter from a split is not read as its letter name', async () => {
+test('a split reads one lone letter as its name, but not two', async () => {
   seed({ tee: -3, r: -6 });
-  sameVisible(await visible(['teertee', 'tee', 'r'], [{ tool: 'phone_search', params: { entry: 'are' } }]), ['r']);
+  sameVisible(await visible(['teertee', 'teerrtee', 'tee', 'r'], [{ tool: 'phone_search', params: { entry: 'are' } }]), ['teertee', 'r']);
 });
 
 const FIGURE_CMU = {

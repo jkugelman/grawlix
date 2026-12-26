@@ -1,28 +1,27 @@
 'use strict';
 
-import { splitWords } from './norm.js';
-import { cmuKey, hasCmuDict, pronsOf } from './cmu-dict.js';
-import { isUnstressedInPhrase, picksOf, settleThe, spellingsOf, wordLookup } from './phonetics.js';
+import { picksOf, isUnstressedInPhrase, wordLookup } from './phonetics.js';
+import { orSpelled } from './phone-reading.js';
 import { bareOf, flapT, foldVowel, foldVowels, isReduced, isVowel, smoothR } from './phones.js';
+
+// Keys are made from an entry read aloud (phone-reading.js readAloud): { items, starts }.
 
 // ─── Last-word rhyme ─────────────────────────────────────────────────────────
 
-const spokenWords = text => splitWords(text.replaceAll('&', ' and '));
-const lastWord = text => spokenWords(text).at(-1) ?? '';
+const phonesOfProns = prons => prons.map(pron => ({ phones: pron.split(' ') }));
 
-export function lastWordKey(text) {
-  return cmuKey(lastWord(text));
-}
+// A rhyme may lean on a casual pronunciation: GO GET finds SIT.
+export const rhymeSoundsOf = orSpelled(wordLookup(phonesOfProns, { inflect: true, casual: true, cached: false }), phonesOfProns);
 
-export function hasPronunciation(text) {
-  return hasCmuDict() && !!pronsOf(lastWord(text));
+export function lastWordKey({ items, starts }) {
+  return items.slice(starts.lastIndexOf(true)).map(item => item?.letters ?? '').join('');
 }
 
 // 'loose' anchors the rhyme on the last stress of either rank, 'strict' only on the
 // primary — so cumberbatch's secondary -batch rhymes with match under loose, not strict.
 // Stress stripped so a secondary anchor still matches a primary under loose (dynamite ~ kite).
-export function rhymingPart(pron, mode = 'loose') {
-  const toks = flapT(smoothR(pron.split(' ')));
+export function rhymingPart(phones, mode = 'loose') {
+  const toks = flapT(smoothR(phones));
   let start = -1;
   for (let i = toks.length - 1; i >= 0; i--) {
     const last = toks[i][toks[i].length - 1];
@@ -32,14 +31,9 @@ export function rhymingPart(pron, mode = 'loose') {
   return foldVowels(tail).map(phone => (isReduced(phone) ? 'AX' : bareOf(phone))).join(' ');
 }
 
-export function rhymingPartsOf(text, mode = 'loose') {
-  if (!hasCmuDict()) return [];
-  if (mode === 'whole') return wholeEntryParts(text);
-  const prons = pronsOf(lastWord(text));
-  if (!prons) return [];
-  const parts = new Set();
-  for (const pron of prons) parts.add(rhymingPart(pron, mode));
-  return [...parts];
+export function rhymingPartsOf({ items }, mode = 'loose') {
+  if (mode === 'whole') return [...wholeEntryReadings(items).keys()];
+  return [...new Set(items.at(-1)?.sounds.map(({ phones }) => rhymingPart(phones, mode)))];
 }
 
 // ─── Syllables & whole-entry rhyme ───────────────────────────────────────────
@@ -131,23 +125,13 @@ function syllableKeys(sylls) {
 // so a 3-syllable phrase can meet a 3-syllable word however their words divide up.
 // One unreadable word and there is no reading at all — unlike the last-word modes,
 // which only ever needed the tail.
-function wholeEntryParts(text) {
-  return [...wholeEntryReadings(text).keys()];
-}
-
+//
 // Each key maps to { stressed, lead }: its stressed-syllable count, the higher
 // where two readings give the key, and how many unstressed syllables open it.
-export function wholeEntryReadings(text) {
+export function wholeEntryReadings(items) {
   const out = new Map();
-  if (!hasCmuDict()) return out;
-  const words = [];
-  for (const word of spokenWords(text)) {
-    const prons = pronsOf(word);
-    if (!prons) return out;
-    words.push({ letters: cmuKey(word).toLowerCase(), sounds: prons.map(pron => ({ phones: pron.split(' ') })) });
-  }
-  settleThe(words);
-  for (const said of picksOf(words.map(({ sounds }) => sounds), MAX_WHOLE_KEYS)) {
+  if (items.includes(null)) return out;
+  for (const said of picksOf(items.map(({ sounds }) => sounds), MAX_WHOLE_KEYS)) {
     const sylls = said.flatMap(({ phones }) => syllabify(flapT(smoothR(phones))));
     const stressed = sylls.filter(({ nucleus }) => isStressed(nucleus)).length;
     const lead = Math.max(0, sylls.findIndex(({ nucleus }) => isStressed(nucleus)));
@@ -167,7 +151,7 @@ export function wholeEntryReadings(text) {
 // writes either way: MARQUEE is AA0 R, FORGET ER0.
 // Stress is stressed or not, primary and secondary alike: CMU's secondaries are
 // unreliable, EVACUATION's AE2 in one reading and AE1 in the other.
-function vowelSkeletonOf(phones, mode, unstressed = false) {
+function vowelSkeletonOf(phones, mode, unstressed) {
   return syllabify(smoothR(phones)).map(({ nucleus, coda }) => {
     const said = unstressed ? bareOf(nucleus) + '0' : nucleus;
     const vowel = nucleusKey(said, coda, mode === 'loose');
@@ -190,38 +174,29 @@ function consonantSkeletonOf(phones, mode) {
   return out;
 }
 
-const SKELETONS = { vowels: vowelSkeletonOf, consonants: consonantSkeletonOf };
-
-const skeletonsOfProns = unstressed => prons => prons.map(pron => {
-  const out = { phones: pron.split(' ') };
-  for (const [kind, of] of Object.entries(SKELETONS)) {
-    out[kind] = {};
-    for (const mode of ['strict', 'loose']) out[kind][mode] = of(out.phones, mode, unstressed).join(' ');
+// A word a phrase says unstressed has vowels for that too, `weak`.
+const skeletonsOfProns = (prons, spelled) => prons.map(pron => {
+  const phones = pron.split(' '), out = { phones, vowels: {}, consonants: {}, weak: isUnstressedInPhrase(spelled) ? {} : null };
+  for (const mode of ['strict', 'loose']) {
+    out.vowels[mode] = vowelSkeletonOf(phones, mode, false).join(' ');
+    out.consonants[mode] = consonantSkeletonOf(phones, mode).join(' ');
+    if (out.weak) out.weak[mode] = vowelSkeletonOf(phones, mode, true).join(' ');
   }
   return out;
 });
-const skeletonsOf = wordLookup(skeletonsOfProns(false));
-const unstressedSkeletonsOf = wordLookup(skeletonsOfProns(true));
+export const skeletonsOf = orSpelled(wordLookup(skeletonsOfProns, { inflect: true }), skeletonsOfProns);
 
 // An empty skeleton is no key, or a typed OH would find every all-vowel entry
 // while All mode, whose bucketize drops an empty key, shows no such group.
-export function soundSkeletonsOf(text, kind, mode = 'loose') {
-  if (!hasCmuDict()) return [];
-  const split = spokenWords(text);
-  const words = [];
-  for (const word of split) {
-    const sounds = spellingsOf(word).flatMap(spelled =>
-      (split.length > 1 && isUnstressedInPhrase(spelled) ? unstressedSkeletonsOf : skeletonsOf)(spelled) ?? []);
-    if (!sounds.length) return [];
-    words.push({ letters: cmuKey(word).toLowerCase(), sounds });
-  }
-  settleThe(words);
+export function soundSkeletonsOf({ items }, kind, mode = 'loose') {
+  if (items.includes(null)) return [];
+  const inPhrase = kind === 'vowels' && items.length > 1;
   let keys = [''];
-  for (const { sounds } of words) {
+  for (const { sounds } of items) {
     const next = new Set();
     for (const key of keys) {
       for (const sound of sounds) {
-        const f = sound[kind][mode];
+        const f = (inPhrase && sound.weak || sound[kind])[mode];
         if (next.size < MAX_WHOLE_KEYS) next.add(key && f ? key + ' ' + f : key + f);
       }
     }

@@ -1,20 +1,20 @@
 'use strict';
 
 import { hasUnigramCorpus, rankedSplits, SPACE_OUT_WINDOWS } from './segmenter.js';
-import { buildNormToDisplay, isUnspaced, stripAccents, toNorm, WORD_BREAK_RE } from './norm.js';
+import { buildNormToDisplay, stripAccents, toNorm, WORD_BREAK_RE } from './norm.js';
 import { alignmentOf, lettersForPhones } from './phone-align.js';
-import { loadCmuDict } from './cmu-dict.js';
+import { loadCmuDict, wordCache } from './cmu-dict.js';
 import { flapT, foldVowels, idOf, isReduced, smoothR } from './phones.js';
-import { picksOf, settleThe, soundsOf, spelledSoundsOf } from './phonetics.js';
-import { hasPronunciation } from './rhyme-keys.js';
-import { buildSpacingTable, loadSpacingCorpus, spaceOutSplits } from './space-out.js';
+import { picksOf, settleThe, soundsOf, soundsOfProns, spelledPron } from './phonetics.js';
+import { buildSpacingTable, loadSpacingCorpus } from './space-out.js';
 import { wordKinds } from './rule-query.js';
 
 // ─── Reading an entry aloud ──────────────────────────────────────────────────
 // `lookup` answers null, never [], for an unknown word: an empty list passes as a
 // word read with no sounds at all, and the segmenter is never asked to split it.
 // A whole token's lookup gets its letters with their apostrophes (`said`: WE'LL isn't
-// WELL), then without them, case and accents intact in both.
+// WELL), then without them, case and accents intact in both, then whether it's an
+// initial: a lone letter beside a period, always said as its name (U.S.A.'s A, not "uh").
 
 // Apostrophes join, or DON'T reads as DON plus a letter-name T. A digit makes the
 // token unreadable, as in phonetics.js cmuSpelling, and "&" is a token of its own, AND.
@@ -28,7 +28,7 @@ export function tokensOf(display) {
     broke = false;
   };
   const close = () => {
-    if (cur) tokens.push({ ...cur, said: cur.said + quotes });
+    if (cur) tokens.push({ ...cur, said: cur.said + quotes, initial: cur.letters.length === 1 && [display[cur.at[0] - 1], display[cur.at[0] + 1]].includes('.') });
     cur = null;
     quotes = '';
   };
@@ -66,50 +66,54 @@ export function tokensOf(display) {
   return tokens;
 }
 
-// A lone letter from a split is the segmenter's escape hatch, not a word: CMU
-// would read DEFOGGERS → DEFOGGE R S's R as its letter name and hear ARE in it.
-const isWordPart = part => part.length > 1 || part === 'a' || part === 'i';
+// A split may have one lone letter, said as its name (GEORGECSCOTT, FSTOP). Two, or one at
+// the end, is the segmenter's escape hatch: DEFOGGERS → DEFOGGE R S would hear ARE in it.
+const isLoneLetter = part => part.length === 1 && part !== 'a' && part !== 'i';
+const saysLetters = parts => !isLoneLetter(parts.at(-1)) && parts.filter(isLoneLetter).length === 1;
 
 // Run-together letters lost their apostrophes too. IM is hardly ever its own word, nor
-// EM past the start of an entry. The rest could be either word except at the end, so a
-// backtick has both read (phonetics.js pronsOf): a list with no spaces or apostrophes
-// has every WE'LL as WELL, and a miss there shows nowhere.
+// EM past the start of an entry. The rest could be either word except at the end, so
+// both are read: a list with no spaces or apostrophes has every WE'LL as WELL, and a
+// miss there shows nowhere.
 const EITHER = {
-  ill: 'i`ll', were: 'we`re', id: 'i`d', well: 'we`ll', hell: 'he`ll', shell: 'she`ll', wed: 'we`d', shed: 'she`d',
+  ill: "i'll", were: "we're", id: "i'd", well: "we'll", hell: "he'll", shell: "she'll", wed: "we'd", shed: "she'd",
 };
 
-const withApostrophes = parts => parts.map((part, i) => {
-  if (part === 'im') return "i'm";
-  if (part === 'em' && i > 0) return "'em";
-  return (i < parts.length - 1 && EITHER[part]) || part;
-});
+const spellingsOf = (part, i, parts) => {
+  if (part === 'im') return ["i'm"];
+  if (part === 'em' && i > 0) return ["'em"];
+  return i < parts.length - 1 && EITHER[part] ? [EITHER[part], part] : [part];
+};
 
 function unitsOfParts(token, parts, lookup) {
   const units = [];
-  const said = withApostrophes(parts);
   let off = 0;
+  // The segmenter spells some words out (I, I'M, IT'S): unfolded, "I" counts as a lone
+  // letter and an apostrophe shifts every later highlight.
+  const norms = parts.map(toNorm), letters = saysLetters(norms);
   for (const [i, spelled] of parts.entries()) {
-    // The segmenter spells some words out (I, I'M, IT'S): unfolded, "I" is refused as a
-    // stray letter and an apostrophe shifts every later highlight.
-    const part = toNorm(spelled);
-    if (!isWordPart(part)) return null;
-    const sounds = lookup(said[i]);
-    if (!sounds) return null;
-    units.push({ letters: part, said: said[i], at: token.at.slice(off, off + part.length), sounds });
+    const part = norms[i];
+    const spellings = spellingsOf(spelled, i, parts);
+    const sounds = letters || !isLoneLetter(part) ? spellings.flatMap(word => lookup(word) ?? []) : [];
+    units.push(sounds.length ? { letters: part, spellings, at: token.at.slice(off, off + part.length), sounds } : null);
     off += part.length;
   }
   return units;
 }
 
+// The first split read in full, or else the first read in part: an unknown word doesn't
+// hide the ones around it, run together (SELFMADEMILLIONAIRES) or spaced.
 function unitsOf(token, splitsOf, lookup, display) {
   if (token.digits || !token.letters) return null;
-  const sounds = lookup(token.said, token.at.map(i => display[i]).join(''));
-  if (sounds) return [{ letters: token.letters, said: token.said, at: token.at, sounds }];
+  const sounds = lookup(token.said, token.at.map(i => display[i]).join(''), token.initial);
+  if (sounds) return [{ letters: token.letters, spellings: [token.said], at: token.at, sounds }];
+  let partial = null;
   for (const parts of splitsOf(token.letters)) {
     const units = unitsOfParts(token, parts, lookup);
-    if (units) return units;
+    if (!units.includes(null)) return units;
+    if (units.some(Boolean)) partial ??= units;
   }
-  return null;
+  return partial;
 }
 
 // What every sound tool loads before it reads: the dictionaries, and the spacing of
@@ -143,54 +147,41 @@ export const widerSplits = spacing => function* (letters) {
   }
 };
 
-// ─── Spacing a whole entry ───────────────────────────────────────────────────
-// Each clause silently corrupts the rhyme if dropped: CMU knowing the whole string
-// settles it (NOTABLE must not read as NO TABLE), and a spaced entry is already spelled.
-//
-// Past those clauses the dictionary has already declined the glued string, so keeping
-// it unsplit is worth exactly nothing — it yields no rhyme at all. That is what earns
-// the reader's `guess` over its `best`, which may legitimately answer "already one
-// word": RICKROLL is unrhymable until something splits it.
-export function spacedReading(display, spacing) {
-  if (!isUnspaced(display) || hasPronunciation(display)) return display;
-  const parts = spacing.guess(toNorm(display));
-  return parts ? withApostrophes(parts).join(' ') : display;
-}
-
-// The typed entry earns a wider search than the wordlist gets. At the default
-// window the scorer prunes `time machine` outright, because wordfreq carries the
-// glued `timemachine` as a token of its own and it outscores the split — so a user
-// who pastes an unspaced entry gets nothing, with nothing on screen to say why.
-// Widening for the whole wordlist instead is what costs: it rescues 4% of XWI but
-// reads them as `orbs → or bs` and `not ate`.
-export function typedReading(text, spacing) {
-  const narrow = spacedReading(text, spacing);
-  if (narrow !== text || !hasUnigramCorpus()) return narrow;
-  if (!isUnspaced(text) || hasPronunciation(text)) return narrow;
-  const wide = spaceOutSplits(toNorm(text), spacing.vocab, { window: SPACE_OUT_WINDOWS.many, limit: 20 })
-    .find(parts => parts.length >= 2 && parts[parts.length - 1].length > 1);
-  return wide ? withApostrophes(wide).join(' ') : narrow;
-}
-
 // ─── Initialisms ─────────────────────────────────────────────────────────────
 
 // Past five letters, the all-caps words CMU lacks are mostly said as words: CAPTCHA,
-// README, QWERTY, CRISPR. Shorter ones are mostly spelled out, COVID aside.
+// README, QWERTY, CRISPR. Shorter ones are mostly spelled out; the supplement lists the
+// ones that aren't, like COVID.
 const MAX_SPELLED = 5;
 
-// After CMU, so NASA keeps its word reading; before the segmenter, which would read
-// NCAA as anything but its letters.
-export function soundsOrSpelled(said, written) {
-  const sounds = soundsOf(said);
-  if (sounds || !written || !wordKinds(written).includes('initialism')) return sounds;
-  const letters = toNorm(said);
-  const plural = written.endsWith('s') && written !== written.toUpperCase();
-  return letters.length - plural <= MAX_SPELLED ? spelledSoundsOf(letters, plural) : null;
+// `lookup`, then the word's letters by name if it's written as an initialism. After CMU, so
+// NASA keeps its word reading; before the segmenter, which would read NCAA as anything but
+// its letters.
+export function orSpelled(lookup, build) {
+  const cache = wordCache();
+  const spell = (letters, plural) => {
+    const key = plural ? letters + '+' : letters;
+    if (!cache.has(key)) {
+      const pron = spelledPron(letters, plural);
+      cache.set(key, pron && build([pron], ''));
+    }
+    return cache.get(key);
+  };
+  return (said, written, initial = false) => {
+    if (initial) return spell(toNorm(said), false);
+    const sounds = lookup(said);
+    if (sounds || !written || !wordKinds(written).includes('initialism')) return sounds;
+    const letters = toNorm(said);
+    const plural = written.endsWith('s') && written !== written.toUpperCase();
+    return letters.length - plural <= MAX_SPELLED ? spell(letters, plural) : null;
+  };
 }
+
+export const soundsOrSpelled = orSpelled(soundsOf, soundsOfProns);
 
 // ─── Reading ─────────────────────────────────────────────────────────────────
 
-// One item per word read: { letters, said, at, sounds }, or null for a word that can't be.
+// One item per word read: { letters, spellings, at, sounds }, or null for a word that can't be.
 // An item boundary isn't always a word break: tokens split at every punctuation mark
 // so U.S.A. reads as three letters, but Whole word must agree with Search that U.S.A.
 // is one word. starts[k] marks a WORD_BREAK_RE gap or a split inside a token.
@@ -206,6 +197,9 @@ export function itemsOf(display, splitsOf, lookup) {
   settleThe(items);
   return { items, starts };
 }
+
+// An entry of the list, or what the user typed, which gets the wider search for a spacing.
+export const readAloud = (display, spacing, lookup, typed = false) => itemsOf(display, (typed ? widerSplits : tableSplits)(spacing), lookup);
 
 // ─── Reading a pair to compare ───────────────────────────────────────────────
 

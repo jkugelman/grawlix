@@ -224,7 +224,7 @@ const syllableId = (k) => {
   return id;
 };
 const READING_SEP = '\uffff';
-export const rhymeKeys = (spaced) => [...wholeEntryReadings(spaced)]
+export const rhymeKeys = ({ items }) => [...wholeEntryReadings(items)]
   .map(([k, { stressed, lead }]) => String.fromCharCode(stressed, lead, ...k.split(' | ').map(syllableId))).join(READING_SEP);
 
 // Syllable keys carry no onsets (rhyme-keys.js syllableKeys), which is what

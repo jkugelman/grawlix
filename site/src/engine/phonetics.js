@@ -9,19 +9,22 @@ import { bareOf, codeOf, foldVowels, isVowel, LETTER_NAMES } from './phones.js';
 
 const SOUND_CACHE_MAX = 200_000;
 
-export function wordLookup(build, { inflect = false } = {}) {
-  const cache = wordCache();
+// How a word is said, as `build` makes of its pronunciations; null for a word CMU lacks.
+// `inflect` reads one from its stem, and `casual` keeps the weak forms (WEAK_FORMS). An
+// uncached lookup is for a reader that goes through the whole wordlist once.
+export function wordLookup(build, { inflect = false, casual = false, cached = true } = {}) {
+  const cache = cached ? wordCache() : null;
   return word => {
     if (!hasCmuDict()) return null;
-    if (cache.size > SOUND_CACHE_MAX) cache.clear();
+    if (cache?.size > SOUND_CACHE_MAX) cache.clear();
     const spelled = cmuSpelling(word);
-    let found = cache.get(spelled);
+    let found = cache?.get(spelled);
     if (found !== undefined) return found;
     const key = lettersOf(spelled);
     const prons = key ? pronsOf(spelled) : null;
-    const said = prons ? citationProns(key, prons) : key && inflect ? inflectedProns(key) : null;
-    found = said ? build(said) : null;
-    cache.set(spelled, found);
+    const said = prons ? (casual ? prons : citationProns(key, prons)) : key && inflect ? inflectedProns(key) : null;
+    found = said ? build(said, spelled) : null;
+    cache?.set(spelled, found);
     return found;
   };
 }
@@ -30,7 +33,7 @@ export function wordLookup(build, { inflect = false } = {}) {
 // show, and pasting them would stop giving the same results (phone-query.js).
 export const soundsOf = wordLookup(soundsOfProns, { inflect: true });
 
-function soundsOfProns(prons) {
+export function soundsOfProns(prons) {
   return [...new Set(prons)].map(pron => soundOf(pron.split(' ')));
 }
 
@@ -97,20 +100,12 @@ function citationProns(key, prons) {
 
 // ─── Words spelled out ───────────────────────────────────────────────────────
 
-const spelledCache = wordCache();
-
 // `plural` because the letters are already lowercase: MVPs and MVPS look alike here.
-export function spelledSoundsOf(letters, plural = false) {
-  const key = plural ? letters + '+' : letters;
-  let found = spelledCache.get(key);
-  if (found !== undefined) return found;
-  if (spelledCache.size > SOUND_CACHE_MAX) spelledCache.clear();
+export function spelledPron(letters, plural = false) {
   const named = [...(plural ? letters.slice(0, -1) : letters)].map(ch => LETTER_NAMES[ch]);
-  let pron = named.join(' ');
-  if (plural) pron += ' ' + endingAfter('s', lastPhoneOf(pron));
-  found = named.includes(undefined) ? null : soundsOfProns([pron]);
-  spelledCache.set(key, found);
-  return found;
+  if (named.includes(undefined)) return null;
+  const pron = named.join(' ');
+  return plural ? `${pron} ${endingAfter('s', lastPhoneOf(pron))}` : pron;
 }
 
 // ─── Words in a phrase ───────────────────────────────────────────────────────
@@ -128,9 +123,6 @@ export const isUnstressedInPhrase = word => {
   const spelled = stripAccents(cmuSpelling(word)).toLowerCase();
   return UNSTRESSED_IN_PHRASE.has(spelled) || UNSTRESSED_IN_PHRASE.has(spelled.replaceAll("'", ''));
 };
-
-// A backtick spelling is two words (pronsOf), and only one may go unstressed: I'LL, not ILL.
-export const spellingsOf = word => (word.includes('`') ? [word.replaceAll('`', "'"), word.replaceAll('`', '')] : [word]);
 
 // THE is "thee" only before a vowel sound: THE APPLE and THE HOUR, not THE RACE or THE
 // UNIVERSITY. It keeps every reading at the end or before a word that can't be read

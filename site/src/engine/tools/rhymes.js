@@ -1,6 +1,6 @@
 'use strict';
 
-import { rhymingPartsOf, lastWordKey } from '../rhyme-keys.js';
+import { lastWordKey, rhymeSoundsOf, rhymingPartsOf } from '../rhyme-keys.js';
 import { makeSoundMatchTool } from './sound_match.js';
 
 export default makeSoundMatchTool({
@@ -12,6 +12,7 @@ export default makeSoundMatchTool({
     { in: 'rhyme', out: ['climb', 'key lime', 'wasted no time', 'cybercrime', 'street mime', 'naptime'] },
   ],
   modes: ['Whole', 'Strict', 'Loose'],
+  lookup: rhymeSoundsOf,
   keysOf: rhymingPartsOf,
   // The same last word is a repeat, not a rhyme: AGATHA / AUNT AGATHA.
   repeatOf: lastWordKey,

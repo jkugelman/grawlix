@@ -46,9 +46,27 @@ An initialism carries its letter-by-letter reading as one of its entries, next t
 An abbreviation is said as its word, its letters or both, whichever the dictionaries list: `ACT IV` ends in "four", and `TV` is never "television".
 Unchanged CMU entries stay upstream's, so the supplement holds only differences, and an update to it never refetches CMU's 3.6 MB.
 
-**A word CMU lacks is read through the segmenter.**
-It is split into words the dictionary might know, via the spacing table's `guess` ([`segmenter.md`](segmenter.md) § *The spacing table*).
-A word that still can't be read has no pronunciation; there is no letter-to-sound fallback. eSpeak NG would supply one; it was evaluated and not adopted ([`planned/phonetics.md`](planned/phonetics.md)).
+**Every sound tool reads an entry the same way**, through `itemsOf` in [`engine/phone-reading.js`](../site/src/engine/phone-reading.js), so an entry one tool can hear, the others can too.
+It gives one item per word, or a null for a word that can't be read.
+Each word is tried in turn as:
+
+1. An initial: a lone letter beside a period is said as its name, so L.A. ends in "ay", not "uh".
+2. A word one of the dictionaries lists.
+3. An inflection: morphology's `stemsOf` strips an *-s*, *-es*, *-ies*, *-ed*, *-ied* or *-ing*, and the longest stem CMU knows is read with the ending's sound after it.
+   The ending's sound depends on the stem's last sound: *-s* is IH Z after a hissing sound, S after a voiceless one, and Z otherwise; *-ed* is IH D after T or D, T after a voiceless sound, and D otherwise.
+   So FROGGED, ASTROTURFS and BAMBOOZLING read, and DIMED is read from DIME, not DIM.
+4. An initialism: a word the rescore rules would call one (`wordKinds`, so all-caps NCAA, MVPs, or IV but not II) is read letter by letter, with a plural *s* as its ending: ENVY finds NV.
+   That comes after CMU, so NASA keeps its word reading, and before the segmenter, which would split NCAA into something else.
+   It relies on the parser keeping only meaningful capitals (`detectCase`, [`wordlists.md`](wordlists.md) § *Rich wordlists*), so an all-caps wordlist's entries aren't spelled out.
+   Only up to five letters, not counting a plural *s*: the longer all-caps words CMU lacks are mostly said as words (CAPTCHA, README, QWERTY), the shorter ones mostly spelled out.
+   A short acronym said as a word (COVID, FUBAR) is listed in the supplement, or it would be misread as letters.
+5. Words run together, split by the spacing table's `guess` ([`segmenter.md`](segmenter.md) § *The spacing table*).
+   An unknown word among them hides only itself, as it would in a spaced entry, so SELFMADEMILLIONAIRES still rhymes on its last word.
+   One lone letter is said as its name, as in `GEORGECSCOTT` and `FSTOP`.
+   Two of them, or one at the end, count as unknown, because that is how the segmenter splits a word it doesn't know, and `DEFOGGERS` read as DEFOGGE R S would hear ARE in it.
+
+The tools differ only in which pronunciations they keep: Rhymes keeps the weak forms (§ *Rhymes*).
+A word that still can't be read, or that contains a digit, has no pronunciation; there is no letter-to-sound fallback. eSpeak NG would supply one; it was evaluated and not adopted ([`planned/phonetics.md`](planned/phonetics.md)).
 
 **The cot–caught merger is folded, except before R.** CMU records the AO/AA split, and records it arbitrarily: CAUGHT is listed both ways, GONE only AO, DON only AA, ON both; 10,164 of the 10,574 AO headwords carry no AA variant, so the exceptions are coin flips.
 Honoring the split tears rhyme families in half along those flips: GONE PRO and COINTREAU bucketed away from DON HO, JOHN DOE, and TONTO, with ON AUX, ON LOW, and ON TOE stranded in each half, which reads as a duplicate-row bug.
@@ -96,7 +114,7 @@ An entry whose last word is the target's last word is excluded, so a word never 
 `GET` said "git" can rhyme with `SIT`, so Rhymes keeps the weak forms the other sound tools drop (§ *Phone search and letter–sound alignment*).
 
 **Unspaced entries are spaced out first.**
-An unspaced entry CMU doesn't know whole is read through the segmenter's `guess`, which forces a compound split where the corpus would call the entry one word (`RICKROLL` → `RICK ROLL`; [`segmenter.md`](segmenter.md) § *The compound reading*).
+An unspaced entry that can't be read whole goes through the segmenter's `guess`, which forces a compound split where the corpus would call the entry one word (`RICKROLL` → `RICK ROLL`; [`segmenter.md`](segmenter.md) § *The compound reading*).
 Measured on XWI, Spread the Wordlist, and Broda, this takes the share of entries that can rhyme from 13–22% to 75–80%.
 The dictionary wins where it has the whole string, so NOTABLE stays NOTABLE rather than NO TABLE, and a spaced entry is used as written.
 The **typed** entry gets a second pass at the wider `many` window: at the default window the scorer prunes `time machine`, because wordfreq carries `timemachine` as a token, so a pasted unspaced entry would return nothing with nothing on screen to say why.
@@ -143,7 +161,7 @@ An entry's key is its **sound skeleton**, the vowels or the consonants of its pr
 Entries are read as Rhymes reads them, unspaced ones through the spacing table and the typed entry at the wider window (§ *Rhymes*).
 
 **Every word must be readable.**
-As in Whole rhyme, one word neither dictionary knows leaves the entry with no key.
+As in Whole rhyme, one word that can't be read leaves the entry with no key.
 An entry gets one key per reading, the product of its words' pronunciations capped at 16, so LIVES sits in both the AY and the IH group.
 Unlike in Rhymes, only citation pronunciations count (§ *Phone search and letter–sound alignment*): CMU's weak AND (AH N D) would file every *X and Y* entry under a second key.
 THE is "thee" only before a vowel sound, as everywhere (`settleThe`).
@@ -239,23 +257,13 @@ Parenthesized sounds are outside the match, so `T AE B IH (NG)` can't count as e
 A `*` matches greedily, so when the mode rejects the longest match at a start, the shorter ends the mode could accept are tried too.
 
 **The search words themselves never match.**
-An occurrence that is the query's own words is dropped: it starts on a word break, runs through words spelled as the query's, and ends in its last word or an inflection of it (morphology's `candidates`).
+An occurrence that is the query's own words is dropped: it starts on a word break, runs through words spelled as the query's, and ends in its last word or an inflection of it (morphology's `stemsOf`).
 `FIGURE` skips `FIGURES` and `FIGURE SKATING` but keeps `CONFIGURE`.
 A sound search that returns the typed word is noise, and under Whole entry this rule is what turns the search into a homophone finder.
 It applies to an alternative typed as words alone; sounds name no word to hide, so `F IH G Y ER` finds FIGURE, and this is the one way a pasted translation searches differently from its words.
 
 **Reading an entry.**
-A word neither CMU nor the supplement knows is first tried as an inflection: morphology's `candidates` strips an *-s*, *-es*, *-ies*, *-ed*, *-ied* or *-ing*, and the longest stem CMU knows is read with the ending's sound after it.
-The ending's sound depends on the stem's last sound: *-s* is IH Z after a hissing sound, S after a voiceless one, and Z otherwise; *-ed* is IH D after T or D, T after a voiceless sound, and D otherwise.
-So FROGGED, ASTROTURFS and BAMBOOZLING read, and DIMED is read from DIME, not DIM.
-Rhymes, Assonance and Consonance read no inflections.
-A word neither dictionary knows that the rescore rules would call an initialism (`wordKinds`, so all-caps NCAA, MVPs, or IV but not II) is read letter by letter, with a plural *s* as its ending: ENVY finds NV.
-That comes after CMU, so NASA keeps its word reading, and before the segmenter, which would split NCAA into something else.
-It relies on the parser keeping only meaningful capitals (`detectCase`, [`wordlists.md`](wordlists.md) § *Rich wordlists*), so an all-caps wordlist's entries aren't spelled out.
-Only up to five letters, not counting a plural *s*: the longer all-caps words CMU lacks are mostly said as words (CAPTCHA, README, QWERTY), the shorter ones mostly spelled out.
-A short acronym said as a word is listed in the supplement, or it would be misread as letters.
-A word that still isn't known is read through the spacing table's `guess` ([`segmenter.md`](segmenter.md) § *The spacing table*).
-If a word still can't be read, or it contains a digit, it reads as a **hole**: one code unit that no sound matches.
+A word that can't be read (§ *Pronunciations*) is a **hole**: one code unit that no sound matches.
 A run of sounds can't be heard across a hole, and a hole keeps its place in the entry, so Whole entry can't match an entry with an unreadable word (Starts entry can, when the hole comes after the sounds).
 An entry's readings are the product of its words' pronunciations, capped at 16.
 The match-mode control sets where the sounds sit: **Whole entry** finds homophones (`KNIGHT` finds `NIGHT`), **Starts entry** and **Ends entry** pin one end (`KNEE` finds `NEON` and `HONEY` respectively), **Whole word** needs word breaks at both ends (`TEA` finds `TEE` but not `ARTY`), and **Spans words** needs a break inside (`TEA` finds `NOT EVEN`).
@@ -267,7 +275,6 @@ If they were kept, `ARE` would find `BUTCHER`.
 `citationProns` drops the weak forms listed in `WEAK_FORMS`: 22 pronunciations of 20 common words (`ARE`, `FOR`, `TO`, `AND`, `HIM`…).
 A weak form is only a sound or two, found all over the wordlist, so searching the bare word would flood.
 The list is explicit rather than a rule like "drop every unstressed alternate": such a rule also drops readings that are real, like `A` as "uh" and `THE` as "thee", which a phrase such as `A LOT` needs, and multi-syllable alternates like `COMPARABLE` as "COMP-ruh-ble".
-For the same reason, a split into parts drops any one-letter part other than `a` and `i`, because CMU reads a stray `r` as its letter name and would hear ARE in `DEFOGGERS`.
 
 **Replacing works on sounds, so its output is any entry that sounds like the result.**
 With the replace field open ([`design.md`](design.md) § *The find/replace widget*), the row becomes **Phone replace**, a transform.
