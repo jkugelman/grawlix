@@ -6,6 +6,7 @@ import { canon, PHONES } from './twins-sound.js';
 import { itemsOf, soundsOrSpelled, tableSplits } from './phone-reading.js';
 import { alignmentOf, lettersForPhones } from './phone-align.js';
 import { spoonKey } from './spoonerisms.js';
+import { WordSounds } from './word-sounds.js';
 import { spacingReader } from './space-out.js';
 import { phoneticSpacing } from './tools/shared.js';
 
@@ -13,7 +14,6 @@ import { phoneticSpacing } from './tools/shared.js';
 
 const WORDS_KEY = 'spoonerize/words';
 export const WORDS_PASS = { key: WORDS_KEY, weight: 2 };
-const BYTES_PER_SOUND = 160;
 
 const phonesOf = (sounds) => {
   const byKey = new Map();
@@ -27,26 +27,22 @@ const phonesOf = (sounds) => {
 function addWord(words, norm) {
   const sounds = norm.length > 1 ? soundsOf(norm) : null;
   if (!sounds) return;
-  for (const { p } of phonesOf(sounds)) {
-    const key = spoonKey(p), list = words.get(key);
-    if (list) list.push(norm); else words.set(key, [norm]);
-  }
+  for (const { p } of phonesOf(sounds)) words.add(p, norm);
 }
 
 const isSpaced = (text) => /\s/.test(text);
 
 // CMU knows DOI, but a wordlist whose only spelling is "do I" has no word that says "doy".
 function wordCollector() {
-  const words = new Map();
+  const words = new WordSounds();
   let norm = null, solid = false;
-  const finish = () => {
+  const close = () => {
     if (solid) addWord(words, norm);
-    return words;
   };
   return {
-    finish,
+    finish() { close(); return words.trim(); },
     add(wlEntry) {
-      if (wlEntry.norm !== norm) { finish(); norm = wlEntry.norm; solid = false; }
+      if (wlEntry.norm !== norm) { close(); norm = wlEntry.norm; solid = false; }
       solid ||= !isSpaced(displayOf(wlEntry));
     },
   };
@@ -58,7 +54,7 @@ async function wordsBySound(ctx) {
   const { add, finish } = wordCollector();
   await ctx.forEach(ctx.vocab.entries, add, WORDS_PASS);
   const words = finish();
-  ctx.cache.put(WORDS_KEY, words, words.size * BYTES_PER_SOUND);
+  ctx.cache.put(WORDS_KEY, words, words.bytes);
   return words;
 }
 
@@ -72,7 +68,8 @@ export async function prepareSwaps(ctx) {
   return { splits: tableSplits(spacing), words: await wordsBySound(ctx) };
 }
 
-// The cache can refuse or drop the words, and repainting can't wait for a build.
+// A result holds the words it was made with (`held`), so a build here, which nothing
+// can interrupt, is the last resort.
 export function replaySwaps(ctx) {
   let words = ctx.cache.get(WORDS_KEY);
   if (!words) {
@@ -91,9 +88,9 @@ function tradeOf(a, b, sidesA, sidesB, words) {
   for (const x of sidesA) for (const y of sidesB) {
     const openX = x.p.slice(0, x.n), openY = y.p.slice(0, y.n);
     if (spoonKey(openX) === spoonKey(openY)) continue;
-    const firsts = words.get(spoonKey([...openY, ...x.p.slice(x.n)]));
+    const firsts = words.get([...openY, ...x.p.slice(x.n)]);
     if (!firsts || firsts.includes(a)) continue;
-    const seconds = words.get(spoonKey([...openX, ...y.p.slice(y.n)]));
+    const seconds = words.get([...openX, ...y.p.slice(y.n)]);
     if (!seconds || (firsts.includes(b) && seconds.includes(a))) continue;
     shown ??= [x, y];
     news[0].push(firsts);

@@ -5,7 +5,7 @@ import { idbGet, idbPut, idbDel, idbHasKey, idbUpdate } from '../core/idb.js';
 import { TOOLS, makeToolRow, toolAssets, configureUmiaq, configureWeave } from './tools.js';
 import { installFixtureTools, releaseFixtureHold } from './fixture-tools.js';
 import { executePipeline, hasMarkings, distinctEntryRows, needsPredicate, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
-import { GdsCache, RoleCache } from './gds-cache.js';
+import { GdsCache, RoleCache, ArtifactCache } from './gds-cache.js';
 import { sortGroups, sortChainRows, activeGroupRow, activeFlatColumn, groupRowComparator, chainRowComparator, chainSortTier, defaultSortFor, entrySortKey, foldAnchor, foldChainAnchor, chainFamily, chainAnchors, usesEntryAxis, compareValues, collationKey } from './sort.js';
 import { PackedRecordJoin, packRecordJoin, materializeRecordRow, recordView, recordComparator, recordPasses, PackedGroupJoin, tryPackGroupJoin, buildGroupFlyweights, materializeGroupRow } from './packed-join.js';
 import {
@@ -1419,7 +1419,7 @@ const partialCache = new RoleCache(pipelineCache, 'partial', admissionOpts);
 let cacheHits = 0, cacheMisses = 0;       // finished-role telemetry (__testResultCacheState)
 let prefixHits = 0, prefixMisses = 0;     // prefix-role telemetry (__testPrefixCacheState)
 let partialHits = 0, partialStashes = 0;  // partial-role telemetry (__testPartialCacheState)
-const artifactCache = new RoleCache(pipelineCache, 'artifact', admissionOpts);
+const artifactCache = new ArtifactCache(pipelineCache, 'artifact', admissionOpts);
 let artifactHits = 0, artifactMisses = 0;
 
 // Keys all three caches. Excludes the view fields (sort, score-range) — they reproject on a
@@ -1465,6 +1465,11 @@ function cacheEntryValid(entry) {
   return !!resident && entry.corpus === resident;
 }
 
+// What replaying a result's rows can't wait to rebuild (a tool's `held`), kept and
+// priced with the result.
+const heldBy = r => (r.highlighters ?? []).flatMap(({ def, prepared }) => def.held?.(prepared) ?? []);
+const heldBytes = held => held.reduce((sum, h) => sum + h.bytes, 0);
+
 // Terminal-only (finished, non-superseded). `corpus` is the serve-time identity anchor —
 // the sole proof of non-staleness; the floor/ceiling live in RoleCache.admit, eviction in the
 // pool. `elapsed` is the caller's derive-from-tile tail, so a tile-cheap result stays out.
@@ -1472,9 +1477,10 @@ function admitResultToCache(key, tier, r, out, scope, elapsed) {
   if (!ownedCorpusFresh || ownedScope !== scope) return;   // only bind a resident, scope-matched corpus
   const corpus = scope === MERGED_ID ? ownedMerged : ownedCorpus;
   if (!corpus) return;
+  const held = heldBy(r);
   finishedCache.admit(key, {
-    join: r.join, tier, laneKind: out.laneKind, capped: !!out.capped, scope, corpus,
-  }, elapsed, () => estimateJoinBytes(tier, r.join));
+    held, join: r.join, tier, laneKind: out.laneKind, capped: !!out.capped, scope, corpus,
+  }, elapsed, () => estimateJoinBytes(tier, r.join) + heldBytes(held));
 }
 
 // A hit takes the non-streamed-terminal path: rehydrate the slot from the retained join,
@@ -1638,9 +1644,10 @@ function stashPartialOnAbort(runId, serialized, scope, t0, genAtStart) {
   const tier = r === lastGroupedResult ? 'tuple' : tierOf(r);
   const join = tier === 'transform' ? transformJoinRows(r.join) : r.join;
   const byteTier = tier === 'tuple' ? 'group' : tier;   // estimateJoinBytes: 'flat' | 'group' | else (transform)
+  const held = heldBy(r);
   const admitted = partialCache.admit(resultCacheKey(serialized, scope),
-    { join, tier, laneKind: r.laneKind ?? 'single', scope, corpus },
-    performance.now() - t0, () => estimateJoinBytes(byteTier, join));
+    { held, join, tier, laneKind: r.laneKind ?? 'single', scope, corpus },
+    performance.now() - t0, () => estimateJoinBytes(byteTier, join) + heldBytes(held));
   if (admitted) partialStashes++;
 }
 
@@ -1651,6 +1658,7 @@ function stashPartialOnAbort(runId, serialized, scope, t0, genAtStart) {
 function purgeDiscardedCacheEntries() {
   const gone = e => e.corpus !== ownedMerged && e.corpus !== ownedCorpus;
   pipelineCache.purge(gone);
+  artifactCache.purge(gone);
 }
 
 // An in-place splice that swapped row objects (replaced===true) leaves the corpus OBJECT
@@ -1658,6 +1666,7 @@ function purgeDiscardedCacheEntries() {
 function purgeCacheForCorpus(corpus) {
   const bound = e => e.corpus === corpus && !e.patch;
   pipelineCache.purge(bound);
+  artifactCache.purge(bound);
 }
 
 // A `patch` exempts an artifact from the replacing-splice purge, so it must hold no row
@@ -1670,6 +1679,7 @@ function patchArtifacts(flippedNorms) {
 
 function clearResultCache() {
   pipelineCache.clear();
+  artifactCache.clear();
 }
 
 // The above-the-fold window shipped inline with every result. Generous enough to cover a

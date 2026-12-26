@@ -819,3 +819,4 @@ Both re-derivation paths — `compileFlatHighlighters` for the flat tier and `ma
 Initialisms needs one: its marks come from the spacing table.
 So both take a `renderCtx(scope)` carrying the vocab and a **read-only peek** at the artifact cache, uncounted so a repaint never skews the cache's hit telemetry.
 A filter whose `prepare` is async or reads `ctx` (Initialisms is both) declares a sync `replay(params, ctx)` that rebuilds the same prepared value, since the render path cannot await — without it the compiler would ship a Promise as `prepared` and every mark would silently vanish.
+A `replay` that needs an artifact too slow to rebuild there declares `held(prepared)`, and the worker keeps that artifact with the result ([`worker-protocol.md`](worker-protocol.md)).

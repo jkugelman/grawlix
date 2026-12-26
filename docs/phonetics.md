@@ -407,6 +407,7 @@ They aren't rows of their own because each swap has several spellings: about 137
 A new word must be a single word: when every spelling in the merged list has a space, it doesn't count.
 CMU knows DOI, so without this A BOY AND HIS DOG would become A DO I AND HIS BOG.
 No list of common words is consulted, since wordlists are full of fresh words and names; the cost is that BACKUP is missed when every list has only "back up".
+The words are filed by sound in a packed hash table ([`engine/word-sounds.js`](../site/src/engine/word-sounds.js)), and each result keeps the table it was made with: repainting its marks needs it at once, and can't wait for a rebuild.
 The letter–sound alignment decides which letters are the opening (QU of QUICK, KN of KNIGHT).
 Each word is read as the entry writes it, so WE'LL is never WELL.
 Single letters and unstressed words (THE, OF, WE'LL) never trade, nor do identical openings.
