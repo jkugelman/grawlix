@@ -110,6 +110,12 @@ Don't treat one as the default and the other as an override.
   Singleton lifecycle components are `XxxComponent` and are created via IIFE (`const XxxComponent = (() => { ... })()`).
   Multi-instance lifecycle components are `class XxxComponent`.
 
+## Writing prose
+
+In docs, comments and commit messages, say what a thing is or does before why it is that way, and define terms on first use.
+Describe what exists, not alternatives never built or states that are gone, and don't argue for what nobody disputes.
+Keep it short by removing sentences and details, not by packing the same content into fewer, denser ones.
+
 ## Markdown documentation
 
 - **One sentence per line.**

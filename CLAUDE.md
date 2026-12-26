@@ -10,12 +10,9 @@ It ships with curated default rules for the popular wordlists so most users get 
 Code lives in ES modules under `site/src/` (`site/index.html` is just the shell; CSS is in `site/css/`).
 See the *Architecture* section below and [`docs/design.md`](docs/design.md) § *Code structure* for the layout.
 
-`TODO.md` at the repo root is the user's personal scratchpad — never edit it.
-Reading it is fine but do not touch it.
-
 **Don't smoke-test by running `python -m http.server`.**
 Serving the module graph locally only verifies that the filesystem can read it, which is theatre.
-For real verification, syntax-check changed JS modules with `node --check <file>` (the pre-approved `check-syntax.js` is a classic-script parser and can't read ESM), read the diff carefully, and say "I can't visually verify" when that's the truth — visual inspection requires the user's browser.
+For real verification, syntax-check changed JS modules with `node --check <file>`, read the diff carefully, and say "I can't visually verify" when that's the truth — visual inspection requires the user's browser.
 Two test tiers: the Playwright browser suite ([`tests/browser/`](tests/browser/), `npm run test:browser`) covers user-visible behavior; a `node:test` unit tier ([`tests/unit/`](tests/unit/), `npm run test:unit`) covers pure logic by importing the engine/data modules directly.
 `npm test` is the everyday gate: unit tier, then **chromium only** against the bundled `dist` (~1 min).
 `npm run test:all` adds firefox and webkit (~4 min); run it before a push that touches storage, the File System Access API, workers, or rendering geometry.
@@ -281,7 +278,16 @@ The naming convention:
 Conventional commit prefix (`feat:`, `fix:`, `refactor:`, `chore:`, etc.), no parenthetical scope — just `fix:` not `fix(scope):`.
 Include a body unless the commit is trivial.
 Hard-wrap the body at 72 columns.
+Write messages and comments in the repo owner's voice, never about the owner in the third person.
 See [`docs/style.md`](docs/style.md).
+
+**Keep the history on `main` well curated.**
+A branch's history can be messy while work is under way, but tidy it before review and merging: fold follow-up fixes into the commits they fix, and put the commits in a sensible order.
+Keep it flat, except to group: when several commits serve one request, land them under a merge commit whose message says what was asked for and why.
+Never merge just to catch up or because the work happened on a branch; rebase instead.
+Each commit should work by itself, so don't knowingly commit a partial change.
+That doesn't take a full test run on every commit: match the testing to the risk.
+A small, safe change can go without; a large or risky one can't.
 
 ## Coding style
 
@@ -296,6 +302,13 @@ See [`docs/style.md`](docs/style.md).
   Before adding a component or a CSS class, grep `site/src/ui/` and `site/css/` for the name you're about to give it — not for what it will look like — and read the whole module you're extending, not just the function.
   A related-but-different hit is not a negative result; keep looking.
   The shared vocabulary is catalogued in [`docs/components.md`](docs/components.md).
+- **Prefer a broad rule to special cases.**
+  Take the simple rule even when it covers a little less.
+  A fact about one word belongs in the data, such as the [pronunciation supplement](docs/cmu-supplement.md), not in a condition in the code.
+  Twins is the exception: its many tuning numbers are deliberate, fitted to rated pairs ([`docs/design.md`](docs/design.md) § *Twins*).
+- **Don't optimize for less churn.**
+  Choose the approach that gives the best code, even when it touches more lines.
+  Existing patterns can be questioned, so raise the better design even when it's the larger change.
 - **Budget memory before you cache.**
   Mobile browsers kill tabs that use too much.
   Before keeping anything that grows with the wordlist (a module-level `Map`, a property on every entry, a tool's `prepare` result), read [`docs/design.md`](docs/design.md#adding-a-cache) § *Adding a cache*: pack it, count it against the shared budget or give it a small limit, and measure what it holds.
