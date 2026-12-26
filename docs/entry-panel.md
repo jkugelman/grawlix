@@ -3,7 +3,7 @@
 The entry panel (`EntryPanel`, in [`ui/entries-table.js`](../site/src/ui/entries-table.js)) opens on one entry from the entries table.
 It edits the entry's text, score, and comment, shows every wordlist that carries the entry, proposes the entry's canonical spelling, lists related entries, and steps through a run of entries without closing.
 Edits always land in My Edits, so they surface wherever My Edits participates — All Wordlists (where My Edits sits on top by default, so the edit wins) and the My Edits scope — but never in another list's scoped view, which always shows that list's own values.
-The worker messages it rides (`fetchEditSeed`, `fetchProvenance`, `fetchFamily`, `fetchSpaceOut`, `fetchWordCase`, `fetchWinners` for the walk, `planEdit`, `editEntry`) are specified in [`worker-protocol.md`](worker-protocol.md), and its URL form in [`design.md`](design.md) § *Entry panel encoding*.
+The worker messages it rides (`fetchEditSeeds`, `fetchProvenance`, `fetchFamily`, `fetchSpaceOut`, `fetchWordCase`, `fetchWinners` for the walk, `planEdits`, `editEntry`) are specified in [`worker-protocol.md`](worker-protocol.md), and its URL form in [`design.md`](design.md) § *Entry panel encoding*.
 
 ## Opening and closing
 
@@ -106,12 +106,12 @@ My Edits is genuinely mixed (typed entries beside imported bares), so this can't
 *One planner, run in the worker.*
 The create-vs-rename decision is a single pure function (`engine/edit-plan.js`, `planEntryWrite`) returning a **write-set** — deletes plus upserts, with a `primary` to re-bind the panel to.
 To decide the **merge-aware duplicate block** (refuse only a spelling My Edits *visibly* shows — not a bare hidden under a foreign one), the keep-rich snapshot (the displayed winner per spelling), and the downscore/keep-bare side-writes, it needs every enabled source's rescored map (`getRescoredByNorm`) resolved through the shared `computeMergedBucket` — a flat per-source scan can't resolve the displayed winner.
-That per-source data lives only in the **worker**, so the planner runs there: main asks via `planEdit` and gets the write-set back on `editPlan`.
+That per-source data lives only in the **worker**, so the planner runs there: main asks via `planEdits` and gets the write-set back on `editPlans`.
 The plan never branches on the typed score/comment (they flow only as inline values into the upserts), so main caches the **structural** plan — re-fetching it on an entry-text / mode / seed change, never on a score/comment keystroke — and re-injects the live score/comment locally, keeping the preview, the Save-gate, and both "already exists" notes synchronous against an at-most-one-keystroke-stale cache (the same async-reply-with-token discipline the provenance table uses).
 A save awaits a fresh plan with the real values.
 The worker applies the resolved write-set verbatim and never re-plans, so one merge view alone decides an edit.
 The `editEntry` command carries that write-set, and `applyEditsWriteSet` is the single shared mutation main and worker both run — one mutation path, no second copy to keep in lockstep — which also returns the inverse set that powers undo, so a rename-plus-downscore-plus-keep-copy or a create-plus-keep-copy reverts as one batch.
-See [`worker-protocol.md`](worker-protocol.md) § `planEdit` / `editEntry`.
+See [`worker-protocol.md`](worker-protocol.md) § `planEdits` / `editEntry`.
 
 *The panel previews the pending write.*
 While the user edits, the panel overlays the pending My Edits state onto the contributor list: a row synthesized at My Edits' top-priority slot when the norm isn't carried yet (an *added* row), or the existing My Edits row updated in place (a *changed* row) — both shown bold.

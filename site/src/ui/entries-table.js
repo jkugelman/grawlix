@@ -16,6 +16,7 @@ import { ROW_HEIGHT, VS_BUFFER, MERGED_ID, MERGED_NAME } from '../core/constants
 import { esc } from '../core/util.js';
 import { isMobile, hasShortcutMod } from '../core/platform.js';
 import { displayOf, projectRangesToDisplay, toNorm, buildUserWlEntry } from '../engine/norm.js';
+import { entriesAtNorms } from '../engine/edit-plan.js';
 import { parseRange, parseRanges } from '../engine/range.js';
 import { renderHighlightedText } from '../engine/search.js';
 import { FIND_MATCH_CAP } from '../engine/find.js';
@@ -46,7 +47,7 @@ import { isRicher } from '../engine/canonical.js';
 import {
   getEntriesScroller, refreshMergedScroller, reprojectMergedScroller, setScope,
 } from './rendering.js';
-import { fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllRows, fetchWorkerAllGroups, fetchWorkerTransformRows, fetchWorkerAllTransformRows, lastCompletedRunId, fetchWorkerEditSeed, fetchWorkerFamily, fetchWorkerWinners, fetchWorkerProvenance, fetchWorkerEditPlan, fetchWorkerSpaceOut, whenWorkerCommitted, sendViewport, findInResult, locateInResult } from './pipeline-worker.js';
+import { fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllRows, fetchWorkerAllGroups, fetchWorkerTransformRows, fetchWorkerAllTransformRows, lastCompletedRunId, fetchWorkerEditSeed, fetchWorkerEditSeeds, fetchWorkerFamily, fetchWorkerWinners, fetchWorkerProvenance, fetchWorkerEditPlan, fetchWorkerSpaceOut, whenWorkerCommitted, askOnceCommitted, sendViewport, findInResult, locateInResult } from './pipeline-worker.js';
 
 let _navigate              = () => {};
 
@@ -1095,23 +1096,25 @@ export class EntriesScroller extends BaseVirtualScroller {
     return true;
   }
 
-  // fetchEditSeed resolves every target — even a visible, cached one — rather than
+  // The worker resolves every target — even a visible, cached one — rather than
   // reading the cached row: a second seed path would silently drift from the single-
   // rescore one, writing subtly wrong scores/comments only for batches.
   async _batchRescoreSelection(score) {
     const ids = this._selectedEntries();
     if (!ids.length) return;
     const edits = getEditsWordlist();
-    const seeds = (await Promise.all(ids.map(id => fetchWorkerEditSeed(id.norm, id.display ?? null)))).map(s => s.winner);
+    const winners = await askOnceCommitted(() => fetchWorkerEditSeeds(ids));
+    if (!winners) { showToast('Couldn’t save those edits. Reload and try again.'); return; }
+    const mine = entriesAtNorms(edits?.rawEntries ?? [], ids.map(id => id.norm));
     const targets = [];
-    seeds.forEach((winner, i) => {
+    winners.forEach((winner, i) => {
       if (!winner) return;
       const src = state.sources.find(s => s.dbKey === winner.sourceId) || null;
       const seed = seedFromWinnerRow(
         { norm: ids[i].norm, display: ids[i].display ?? null, score: winner.score, comment: winner.comment, wordlist: src },
-        edits != null && src === edits);
+        edits != null && src === edits, mine.get(ids[i].norm));
       if (seed.score === score) return;
-      targets.push({ clicked: editBaselineFor(seed), raw: seed.entry, comment: seed.comment });
+      targets.push({ clicked: editBaselineFor(seed, mine.get(seed.norm)), raw: seed.entry, comment: seed.comment });
     });
     if (targets.length) this._onBatchRescore?.(targets, score);
   }
@@ -2873,16 +2876,16 @@ function anchorDropdown(panel, anchorEl) {
   });
 }
 
-function seedFromWinnerRow(row, winnerIsEdits) {
+const editsAt = norm => entriesAtNorms(getEditsWordlist()?.rawEntries ?? [], [norm]).get(norm);
+
+function seedFromWinnerRow(row, winnerIsEdits, editsRows = editsAt(row.norm)) {
   let score = row.score;
-  const edits = getEditsWordlist();
   // Seed the score field from My Edits' RAW score, not the displayed effective:
   // the field edits raw, so seeding effective would re-rescore it on every save
   // and silently drift My Edits. A bare My Edits winner (display null, unified with
   // a foreign spelling) backs the row too, so fall back to it.
-  if (winnerIsEdits && edits) {
-    const backing = edits.rawEntries.find(e => e.norm === row.norm && displayOf(e) === displayOf(row))
-                 ?? edits.rawEntries.find(e => e.norm === row.norm && e.display == null);
+  if (winnerIsEdits) {
+    const backing = editsRows.find(e => displayOf(e) === displayOf(row)) ?? editsRows.find(e => e.display == null);
     if (backing) score = backing.score;
   }
   return {
@@ -2907,12 +2910,10 @@ function resolveScopedEntry(norm, display) {
 // through a bare wildcard (display null, unified with a foreign spelling), feeding
 // that rich spelling as the planner's "clicked" reads as no rename and silently
 // leaves the bare behind as a concrete same-norm sibling — so rewrite the bare.
-function editBaselineFor(base) {
-  const edits = getEditsWordlist();
-  if (!edits) return base;
+function editBaselineFor(base, editsRows = editsAt(base.norm)) {
   const baseDisplay = base.display ?? base.norm;
-  if (edits.rawEntries.some(e => e.norm === base.norm && displayOf(e) === baseDisplay)) return base;
-  const bare = edits.rawEntries.find(e => e.norm === base.norm && e.display == null);
+  if (editsRows.some(e => displayOf(e) === baseDisplay)) return base;
+  const bare = editsRows.find(e => e.display == null);
   return bare ? { norm: bare.norm, display: null, score: bare.score, comment: bare.comment ?? '' } : base;
 }
 

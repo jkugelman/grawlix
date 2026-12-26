@@ -175,25 +175,44 @@ export function planEntryWrite({ mode, clicked, typed, sources, trashScore = 0, 
   return { blockedReason: null, existing: null, primary, deletes, upserts, notes };
 }
 
+// One pass finds the entries at every norm: a scan for each froze big batches.
+export function entriesAtNorms(rawEntries, norms) {
+  const at = new Map(norms.map(norm => [norm, []]));
+  for (const e of rawEntries) at.get(e.norm)?.push(e);
+  return at;
+}
+
 export function applyEditsWriteSet(rawEntries, { deletes = [], upserts = [] }) {
   const invDeletes = [];
   const invUpserts = [];
+  const at = entriesAtNorms(rawEntries, [...deletes, ...upserts].map(w => w.norm));
   // Deletes before upserts: a rename's delete must not shadow its own upsert.
+  const removed = new Set();
   for (const d of deletes) {
-    const idx = rawEntries.findIndex(e => e.norm === d.norm && displayOf(e) === d.display);
+    const group = at.get(d.norm);
+    const idx = group.findIndex(e => displayOf(e) === d.display);
     if (idx < 0) continue;
-    const [removed] = rawEntries.splice(idx, 1);
-    invUpserts.push({ norm: removed.norm, display: removed.display ?? null, score: removed.score, comment: removed.comment ?? '' });
+    const [e] = group.splice(idx, 1);
+    removed.add(e);
+    invUpserts.push({ norm: e.norm, display: e.display ?? null, score: e.score, comment: e.comment ?? '' });
+  }
+  if (removed.size) {
+    let kept = 0;
+    for (const e of rawEntries) if (!removed.has(e)) rawEntries[kept++] = e;
+    rawEntries.length = kept;
   }
   for (const u of upserts) {
     const uDisplay = displayOf(u);
-    const existing = rawEntries.find(e => e.norm === u.norm && displayOf(e) === uDisplay);
+    const group = at.get(u.norm);
+    const existing = group.find(e => displayOf(e) === uDisplay);
     if (existing) {
       invUpserts.push({ norm: existing.norm, display: existing.display ?? null, score: existing.score, comment: existing.comment ?? '' });
       existing.score = u.score;
       existing.comment = u.comment ?? '';
     } else {
-      rawEntries.push({ norm: u.norm, display: u.display ?? null, score: u.score, comment: u.comment ?? '' });
+      const added = { norm: u.norm, display: u.display ?? null, score: u.score, comment: u.comment ?? '' };
+      rawEntries.push(added);
+      group.push(added);
       invDeletes.push({ norm: u.norm, display: uDisplay });
     }
   }

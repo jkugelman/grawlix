@@ -2039,21 +2039,17 @@ function locateGroupedRow(norm, display) {
 // synchronously and only a committed syncConfig (which rebuilds ownedMerged) or an
 // edit command re-sets it — so fresh ⇒ ownedMerged is current. A stale seed
 // silently saves a wrong value, so this guard must not loosen. A miss replies null.
-function handleFetchEditSeed({ requestId, norm, display, bareFallback = false }) {
-  let winner = null;
-  // `ready` separates "no such entry" from "no corpus yet" (as fetchFamily does): a
-  // save writes FROM this seed, so conflating them blanks a real score.
-  const ready = !!(ownedMerged && ownedCorpusFresh);
-  if (ready) {
+function handleFetchEditSeeds({ requestId, ids, bareFallback = false }) {
+  // Null `winners` is "no corpus yet", a null in it "no such entry": a save writes FROM
+  // this seed, so conflating them blanks a real score.
+  const winners = ownedMerged && ownedCorpusFresh ? ids.map(({ norm, display }) => {
     const row = resolveEditSeedWinner(ownedMerged, norm, display ?? null, bareFallback);
-    if (row) {
-      winner = {
-        norm: row.norm, display: row.display ?? null,
-        score: row.score, comment: row.comment || '', sourceId: row.wordlist.dbKey,
-      };
-    }
-  }
-  postMessage({ type: 'editSeed', requestId, winner, ready });
+    return row && {
+      norm: row.norm, display: row.display ?? null,
+      score: row.score, comment: row.comment || '', sourceId: row.wordlist.dbKey,
+    };
+  }) : null;
+  postMessage({ type: 'editSeeds', requestId, winners });
 }
 
 // ─── Related-entries fetch ── see docs/worker-protocol.md ────────────────────
@@ -2261,7 +2257,7 @@ function handleFetchWordCase({ requestId, norm }) {
 // ─── Provenance + preview fetch ── see docs/worker-protocol.md ────────────────
 // ownedCorpusFresh stands in for an ownedMerged/ownedBuilt freshness flag (cleared
 // synchronously by syncConfig, re-set by a committed syncConfig or an edit command
-// — same reasoning as handleFetchEditSeed); a stale answer silently renders the
+// — same reasoning as handleFetchEditSeeds); a stale answer silently renders the
 // wrong table. A miss → {preview:null,rows:null}, which must stay distinguishable
 // from rows:[] (a real table with nothing in it): main retries a null once on the
 // next committed build, because at open it has no last-good render to keep.
@@ -2331,10 +2327,10 @@ function handleRuleCounts({ requestId, sourceId, rules, probes }) {
 // per-source rescore indexes (sourceAccessor/computeMergedBucket over ownedBuilt),
 // never ownedMerged/ownedCorpus, and releasePriorCorpus spares ownedBuilt across a
 // syncConfig gap — so a null plan means only the genuine pre-first-sync window.
-function handlePlanEdit({ requestId, mode, clicked, typed, trashScore }) {
-  if (!ownedBuilt) { postMessage({ type: 'editPlan', requestId, plan: null }); return; }
-  const plan = planEntryWrite({ mode, clicked, typed, sources: ownedBuilt, trashScore, mergeMode: mergeMode() });
-  postMessage({ type: 'editPlan', requestId, plan });
+function handlePlanEdits({ requestId, mode, edits, trashScore }) {
+  const plans = ownedBuilt && edits.map(({ clicked, typed }) =>
+    planEntryWrite({ mode, clicked, typed, sources: ownedBuilt, trashScore, mergeMode: mergeMode() }));
+  postMessage({ type: 'editPlans', requestId, plans });
 }
 
 // Native (norm.localeCompare) order ties differently from the `entry` axis,
@@ -3525,8 +3521,8 @@ onmessage = ({ data }) => {
       handleFetchAllTransformRows(data);
       break;
 
-    case 'fetchEditSeed':
-      handleFetchEditSeed(data);
+    case 'fetchEditSeeds':
+      handleFetchEditSeeds(data);
       break;
 
     case 'fetchFamily':
@@ -3569,8 +3565,8 @@ onmessage = ({ data }) => {
       handleLocate(data);
       break;
 
-    case 'planEdit':
-      handlePlanEdit(data);
+    case 'planEdits':
+      handlePlanEdits(data);
       break;
 
     case 'editEntry':

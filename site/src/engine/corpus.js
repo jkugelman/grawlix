@@ -309,7 +309,7 @@ export function mergedRowsForNorm(merged, norm) {
   return rows;
 }
 
-// Shared by main (resolveSeed) and the worker (fetchEditSeed); never inline this
+// Shared by main (resolveSeed) and the worker (fetchEditSeeds); never inline this
 // resolution on one side or the two threads silently drift on the merge winner.
 // Returns null when the norm is absent from the merge — the caller must supply
 // the clicked-atom fallback (reachable only from a disabled-list scope).
