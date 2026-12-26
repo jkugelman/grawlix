@@ -484,6 +484,8 @@ GitHub Actions runs the suite on push to `next`, where finished work collects, a
 Only a run on `main` deploys; the deploy job is skipped everywhere else, including a manual run from another branch.
 CI first builds the bundled production artifact (`npm run build` → `dist/`, where esbuild bundles the module graph and minifies) and runs the suite against *that*, not the `site/` source — so a bundling- or minification-induced break fails the build before it can deploy.
 The deploy job ships the exact `dist/` artifact the tests ran against.
+On `next`, a test that passes only on a retry fails the run (`failOnFlakyTests` in [`playwright.config.js`](../playwright.config.js)).
+On `main` it doesn't, so a flake can't block a deploy.
 Failed runs upload traces and screenshots as artifacts; download from the run page to inspect.
 To find a commit's runs, pass `gh` the full SHA: `gh run list --commit "$(git rev-parse <sha>)"`.
 One push can start several workflows, so pick the run by its `workflowName`.
@@ -512,10 +514,14 @@ Run it locally with `node scripts/check-links.js`, whose window is two minutes; 
   Don't leave a stale test sitting in `.skip()`.
 - **Assertion no longer matches but the contract didn't change**: rewrite the assertion at a user-visible level, don't just nudge numbers.
   Over-specified assertions break on harmless refactors and are at risk of being silently watered down to make the suite green.
-- **Flake**: don't paper over with `waitForTimeout` — fix the root cause (an assertion that races a render, a missing `await`, an unstubbed network call).
+- **Flake**: fix every one when you see it, including a test that passed on a retry.
+  Retries collect evidence; they don't settle anything.
+  A flake can be a real app bug, so rule that out before changing the test.
+  Don't paper over it with `waitForTimeout` — fix the root cause (an assertion that races a render, a missing `await`, an unstubbed network call).
   See *Debugging a flake* below for how to find it.
 - **More trouble than it's worth**: delete it.
   A smoke suite is allowed to shrink.
+  Flaking is never the reason: find the cause first, then judge the test on what it covers.
 
 ### Debugging a flake
 

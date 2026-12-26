@@ -23,6 +23,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
+  // Off on `main`, where a flake would block a deploy.
+  failOnFlakyTests: process.env.GITHUB_REF === 'refs/heads/next',
   // Not what CI runs: ci.yml's per-job --workers flag overrides this.
   workers: process.env.CI ? 1 : undefined,
   // A cold WebKit boot under a local fully-parallel `npm test` (worker build + IDB +
