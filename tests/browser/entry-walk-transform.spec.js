@@ -1,7 +1,7 @@
 // Entry-panel walk in the transform tier. Regression: the walk keyed off
 // atoms[0] only, so opening on a tool's output atom (never atoms[0]) could not
 // locate its own row, and no cursor is set in this tier — Prev/Next dead-ended.
-// See site/src/ui/entries-table.js EntryPanel + stepPanelCursor.
+// See site/src/ui/entry-panel.js EntryPanel + entries-table.js stepPanelCursor.
 
 import { test, expect } from '@playwright/test';
 import { stubPublisherFetches, gotoApp } from './helpers.js';

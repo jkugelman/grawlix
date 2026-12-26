@@ -112,7 +112,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 - `data/` — `state` and everything derived from it: storage, migrations, rescoring, merge, derived stats/histogram wrappers, disk-sync, persist, publishers.
 - `model/` — thin band: tier-label logic + state-coupled score-display.
 - `ui/` — components, dialogs, scrollers, rendering.
-- `app/` — router + action dispatcher.
+- `app/` — router, startup, event wiring, action dispatcher and the actions.
 
 `main.js` is the thin entry that calls `boot()` from `boot.js`; `test-api.js` is the only every-layer importer (imported last).
 `site/index.html` is just the shell (FOUC script + `<link>`s + `<script type="module" src="src/main.js">`); CSS lives in `site/css/`.
@@ -120,7 +120,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 **Importing a module only *defines*** — no DOM, no `effect()`, no `window` touch, no cross-layer reach at import time.
 All side effects run from one ordered `boot()` in `boot.js`, whose mount/inject order is a load-bearing contract.
 Cross-layer calls that would point upward (ui→app, or into a not-yet-available dep) are inverted via `configureX({...})` injection seams wired at boot; disk-sync repaints route through a `syncStatus$` signal rather than calling ui directly.
-Intra-`ui` circular imports are permitted (the strict rule is cross-layer acyclicity).
+Circular imports within `ui/` and within `engine/worker/` are permitted (the strict rule is cross-layer acyclicity).
 The whys for all of this live in [`docs/design.md`](docs/design.md) § *Code structure*.
 
 **Dev serves the raw module graph; deploy bundles it.**
@@ -203,7 +203,7 @@ Labeling is optional too — merged scores with no tier label still display, jus
 - **IndexedDB**: raw wordlist text per wordlist (keyed `data_<dbKey>`) plus per-list disk-sync targets (keyed `sync_main_<dbKey | __merged__>`: a `FileSystemFileHandle`; `sync_worker_<editsKey>`: My Edits' baseline), plus the worker's derived per-source column cache (`cols_<dbKey>`; see [`worker-protocol.md`](docs/worker-protocol.md) § *Column cache*) and its slow-to-build tables (`artifact_<key>`; [`worker-protocol.md`](docs/worker-protocol.md) § *Saved artifacts*).
   Wordlists can be hundreds of thousands of entries, too large for localStorage.
   Main and the worker both go through `core/idb.js`, whose calls reject on failure: never turn a failed read into "no data", or the next save wipes the list.
-  `storeWordlistText(wordlist, text)` (`app/actions.js`) saves one wordlist's text, before anything in memory changes.
+  `storeWordlistText(wordlist, text)` (`app/fetch-import.js`) saves one wordlist's text, before anything in memory changes.
 
 **Several tabs can be open at once.**
 The worker merges each My Edits save into what is stored, and `app/tab-sync.js` adopts the settings other tabs save.

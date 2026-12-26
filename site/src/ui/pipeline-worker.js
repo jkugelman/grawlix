@@ -18,7 +18,8 @@ import { getMergeMode } from '../data/serialize.js';
 import { MERGED_ID, TUPLE_CAP_MOBILE, TUPLE_CAP_DESKTOP, WEAVE_CAP_MOBILE, WEAVE_CAP_DESKTOP } from '../core/constants.js';
 import { isMobile } from '../core/platform.js';
 import { AppView, activeScoreRange, activeLengthRange } from './app-view.js';
-import { entryPanelRebindQuery, streamToScroller, reprojectToScroller, setPipelineProgress } from './entries-table.js';
+import { entryPanelRebindQuery } from './entry-panel.js';
+import { streamToScroller, reprojectToScroller, setPipelineProgress } from './entries-table.js';
 
 let workerURL = null;
 let worker = null;
@@ -431,7 +432,7 @@ function onWorkerMessage({ data }) {
   }
 }
 
-// ─── Decoding ── inverse of engine/worker.js's encodeView ─────────────────────
+// ─── Decoding ── inverse of worker/rows.js's encodeView ──────────────────────
 export function decodeView({ type: _type, reprojectId: _reprojectId, histogramLayout: _layout, ...view }) {
   return { ...view, rows: decodeRows(view) };
 }

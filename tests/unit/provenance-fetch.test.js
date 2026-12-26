@@ -5,7 +5,7 @@ import { compileRescoreRules, getRescoredByNorm, groupEntries } from '../../site
 import { bestRowForNorm } from '../../site/src/engine/corpus.js';
 import { toNorm } from '../../site/src/engine/norm.js';
 
-// handleFetchProvenance isn't importable (worker.js module scope), so this
+// handleFetchProvenance reads the worker's own corpus and posts its reply, so this
 // transcribes it (workerFetchProvenance) and pins it against an independent local
 // reference — keep the two in lockstep rather than collapsing the duplication.
 
@@ -41,7 +41,7 @@ function fixtureSources() {
 const displayEligible = (d, targetDisplay) =>
   targetDisplay == null || d == null || d === targetDisplay;
 
-// ── main-thread reference (entries-table.js) ──────────────────────────────────
+// ── main-thread reference (entry-panel.js) ────────────────────────────────────
 
 function localGatherProvenance(sources, norm, targetDisplay) {
   const rows = [];
@@ -71,7 +71,7 @@ function localProvTarget(merged, typedRaw, clicked) {
   return { norm, display };
 }
 
-// ── worker projection (worker.js handleFetchProvenance) ───────────────────────
+// ── worker projection (worker/lookups.js handleFetchProvenance) ────────────────
 
 function workerFetchProvenance(ownedBuilt, ownedMerged, { typedRaw, previewRaw, clickedNorm, clickedDisplay }) {
   const previewSrc = previewRaw ?? typedRaw;

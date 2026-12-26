@@ -3,7 +3,8 @@
 import { toNorm } from '../engine/norm.js';
 import { showToast } from '../ui/toasts.js';
 import { AppView, normalizeRangeInput } from '../ui/app-view.js';
-import { defaultSortFor, isValidSortAxis, EntryPanel, entryPanelRouteValue } from '../ui/entries-table.js';
+import { defaultSortFor, isValidSortAxis } from '../engine/sort.js';
+import { EntryPanel, entryPanelRouteValue } from '../ui/entry-panel.js';
 import { ToolStack } from '../ui/tool-stack.js';
 import { encodeRow, decodeRows } from './url-codec.js';
 
