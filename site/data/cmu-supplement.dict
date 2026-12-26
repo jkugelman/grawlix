@@ -2144,6 +2144,8 @@ aftons AE1 F T AH0 N Z
 afts AE1 F T S
 afv EY1 EH1 F V IY1
 afzelii AE0 F Z EH1 L IY0 AY2
+ag AE1 G
+ag(2) EY1 JH IY1
 agadir AE2 G AH0 D IH1 R
 agadir(2) AA2 G AA0 D IH1 R
 agag EY1 G AE2 G
@@ -2708,6 +2710,7 @@ ajs EY1 JH EY2 Z
 ajuga AH0 JH UW1 G AH0
 ajvar AY1 V AA0 R
 ak EY2 K EY1
+ak(2) AH0 L AE1 S K AH0
 akala AA0 K AA1 L AH0
 akalas AA0 K AA1 L AH0 Z
 akamai AA2 K AH0 M AY1
@@ -2801,6 +2804,7 @@ akvavits(2) AA1 K V AH0 V IY2 T S
 akwaala AA0 K W AA1 L AH0
 akwaeke AA0 K W AY1 K EY0
 akyab AE1 K Y AE0 B
+al AE1 L
 alaa AH0 L AA1
 alabam AE1 L AH0 B AE2 M
 alabamensis AE2 L AH0 B AH0 M EH1 N S IH0 S
@@ -6139,6 +6143,7 @@ aojiru(2) AW2 JH IY1 R UW0
 aok EY2 OW2 K EY1
 aokigahara AA0 OW2 K IY0 G AH0 HH AA1 R AH0
 aokis EY0 OW1 K IY0 Z
+aol EY1 OW1 EH1 L
 aoler EY2 OW2 EH1 L ER0
 aolers EY2 OW2 EH1 L ER0 Z
 aols EY1 OW1 EH1 L Z
@@ -9492,6 +9497,8 @@ avaunt AH0 V AO1 N T
 avaya AH0 V AY1 AH0
 avcx EY2 V IY2 S IY2 EH1 K S
 avdp AE2 V ER0 D AH0 P OY1 Z
+ave AA1 V EY2
+ave(2) AE1 V AH0 N UW2
 avea AH0 V EY1 AH0
 avebury EY1 V B EH2 R IY0
 avebury(2) EY1 V B ER0 IY0
@@ -9700,6 +9707,8 @@ awarenesses AH0 W EH1 R N AH0 S IH0 Z
 awarer AH0 W EH1 R ER0
 awarest AH0 W EH1 R AH0 S T
 awayness AH0 W EY1 N AH0 S
+awb AA1 W B
+awb(2) EY1 D AH1 B AH0 L Y UW1 B IY1
 aweary AH0 W IH1 R IY0
 awedly AO1 D L IY0
 awedly(2) AO1 IH0 D L IY0
@@ -9856,6 +9865,7 @@ ayyubids AY0 Y UW1 B IH0 D Z
 ayyy AY1
 az AE1 Z
 az(2) EY1 Z IY1
+az(3) EH2 R AH0 Z OW1 N AH0
 aza AA1 Z AH0
 azadirachta AH0 Z AE2 D IH0 R AE1 K T AH0
 azadirachtin AH0 Z AE2 D IH0 R AE1 K T IH0 N
@@ -11605,8 +11615,7 @@ bazoo B AH0 Z UW1
 bazoos B AH0 Z UW1 Z
 bazuka B AH0 Z UW1 K AH0
 bazz B AE1 Z
-bb D AH1 B AH0 L B IY1
-bb(2) B IY2 B IY1
+bb B IY2 B IY1
 bba B IY2 B IY2 EY1
 bballers B IY1 B AO2 L ER0 Z
 bbas B IY2 B IY2 EY1 Z
@@ -23961,6 +23970,7 @@ cnut K AH0 N UW1 T
 cnut(2) K N UW1 T
 cnuts K AH0 N UW1 T S
 cnuts(2) K N UW1 T S
+co K OW1
 coa K OW2 EY1
 coachbuilder K OW1 CH B IH2 L D ER0
 coachella K OW0 CH EH1 L AH0
@@ -25828,6 +25838,7 @@ conlangs K AA1 N L AE2 NG Z
 conleth K AA1 N L AH0 TH
 conmebol K AA1 N M EH0 B AA2 L
 conmebol(2) K AA2 N M EY0 B OW1 L
+conn K AA1 N
 connacht K AA1 N AA0 K T
 connacht(2) K AA1 N AH0 K T
 connarus K AH0 N EH1 R AH0 S
@@ -26795,6 +26806,7 @@ corot(2) K ER0 OW1
 corots K AO0 R OW1 Z
 corots(2) K ER0 OW1 Z
 corozo K AH0 R OW1 S OW0
+corp K AO1 R P
 corporality K AO2 R P ER0 AE1 L AH0 T IY0
 corporals K AO1 R P ER0 AH0 L Z
 corporals(2) K AO1 R P R AH0 L Z
@@ -28539,6 +28551,9 @@ csos S IY1 EH1 S OW1 Z
 csts S IY1 EH1 S T IY1 Z
 csu S IY2 EH2 S Y UW1
 csx S IY1 EH1 S EH1 K S
+ct K AO1 R T
+ct(2) S IY1 T IY1
+ct(3) K AH0 N EH1 T AH0 K AH0 T
 cta S IY1 T IY1 EY1
 ctc S IY1 T IY1 S IY1
 ctcs S IY1 T IY1 S IY1 Z
@@ -29165,6 +29180,7 @@ cwm K UW1 M
 cws S IY1 D AH1 B AH0 L Y UW0 Z
 cwt HH AH1 N D R IH0 D W EY2 T
 cwts HH AH1 N D R AH0 D W EY2 T S
+cxc S IY1 EH1 K S S IY1
 cxo S IY1 EH1 K S OW1
 cxs S IY1 EH1 K S IH0 Z
 cya S IY1 Y AH0
@@ -32877,6 +32893,7 @@ dflp D IY1 EH1 F EH1 L P IY1
 dfo D IY1 EH1 F OW1
 dft D IY1 EH1 F T IY1
 dfts D IY1 EH1 F T IY1 Z
+dfw D IY1 EH1 F D AH1 B AH0 L Y UW1
 dg D IY1 JH IY1
 dgaf D IY1 JH IY1 EY1 EH1 F
 dgs D IY1 JH IY1 Z
@@ -37131,6 +37148,7 @@ dweebs D W IY1 B Z
 dweeby D W IY1 B IY0
 dweezil D W IY1 Z AH0 L
 dwgs D R AO1 IH0 NG Z
+dwi D IY1 D AH1 B AH0 L Y UW1 AY1
 dwine D W AY1 N
 dwis D IY1 D AH1 B AH0 L Y UW1 AY1 Z
 dwm D IY1 D AH1 B AH0 L Y UW0 EH1 M
@@ -55058,7 +55076,6 @@ hf EY1 CH EH1 F
 hfs EY1 CH EH1 F EH1 S
 hfuhruhurr HH AH0 F ER1 AH0 HH ER2
 hg EY2 CH JH IY1
-hg(2) M ER1 K Y ER0 IY0
 hgs EY1 CH JH IY1 Z
 hgt HH AY1 T
 hgts HH AY1 T S
@@ -57643,6 +57660,9 @@ hystrix HH IH1 S T R IH0 K S
 hytes HH AY1 T S
 hytrin HH AY1 T R IH0 N
 hyung HH Y AH1 NG
+ia IY1 AH0
+ia(2) AY1 AH0 W AH0
+ia(3) AY1 EY1
 iaa AY1 EY1 EY1
 iaaf AY2 EY2 EY2 EH1 F
 iaaf(2) AY2 D AH1 B AH0 L EY2 EH1 F
@@ -58024,8 +58044,7 @@ idyllically(2) AY0 D IH1 L IH0 K AH0 L IY0
 idylls AY1 D AH0 L Z
 idyls AY1 D AH0 L Z
 ie AY2 IY1
-ie(2) DH AE1 T IH0 Z
-ie(3) IY1
+ie(2) IY1
 iearn AY2 ER1 N
 ied AY2 IY2 D IY1
 ieds AY2 IY2 D IY1 Z
@@ -58160,6 +58179,7 @@ ihram(2) IH0 R AA1 M
 ihre IY1 R AH0
 ihren IY1 R AH0 N
 ii T UW1
+ii(2) S EH1 K AH0 N D
 iid AY1 AY1 D IY1
 iii TH ER1 D
 iii(2) TH R IY1
@@ -58898,6 +58918,8 @@ imuran IH1 M Y ER0 AE2 N
 imuran(2) IH1 M Y UH0 R AE2 N
 imvu AY1 EH1 M V IY1 Y UW1
 imvu(2) IH1 M V UW0
+in IH0 N
+in(2) IH1 N
 inaba IH0 N AA1 B AH0
 inabilities IH2 N AH0 B IH1 L IH0 T IY0 Z
 inaccurarte IH0 N AE1 K Y ER0 AH0 T
@@ -58979,6 +59001,7 @@ inbreds IH1 N B R EH2 D Z
 inbreeder IH1 N B R IY2 D ER0
 inbreeders IH1 N B R IY2 D ER0 Z
 inbreeds IH1 N B R IY2 D Z
+inc IH1 NG K
 incalculability IH0 N K AE2 L K Y AH0 L AH0 B IH1 L AH0 T IY0
 incalculableness IH0 N K AE1 L K Y AH0 L AH0 B AH0 L N AH0 S
 incalculably IH0 N K AE1 L K Y AH0 L AH0 B L IY0
@@ -61852,6 +61875,7 @@ ius Y UW1 S
 iut AY2 Y UW2 T IY1
 iv F AO1 R
 iv(2) AY1 V IY1
+iv(3) F AO1 R TH
 ivan AY1 V AH0 N
 ivan(2) IY0 V AA1 N
 ivanas IH2 V AA1 N AH0 Z
@@ -62257,6 +62281,7 @@ jamuna JH AH0 M UW1 N AH0
 jamuna(2) JH AA1 M UH0 N AH0
 jamy JH EY1 M IY0
 jamz JH AE1 M Z
+jan JH AE1 N
 janae JH AH0 N EY1
 janels JH AH0 N EH1 L Z
 jangler JH AE1 NG G L ER0
@@ -64254,7 +64279,6 @@ kcals K EY1 K AE2 L Z
 kcals(2) K IH1 L AH0 K AE2 L ER0 IY0 Z
 kci K EY1 S IY1 AY1
 kcl K EY1 S IY1 EH1 L
-kcl(2) P AH0 T AE1 S IY0 AH0 M K L AO1 R AY2 D
 kco K EY1 S IY1 OW1
 kcs K EY1 S IY1 Z
 kd K EY1 D IY1
@@ -64606,6 +64630,7 @@ kfconsole K EY1 EH1 F S IY1 K AA1 N S OW2 L
 kfcs K EY1 EH1 F S IY1 Z
 kg K EY2 JH IY1
 kg(2) K IH1 L AH0 G R AE2 M Z
+kg(3) K IH1 L AH0 G R AE2 M
 kgbs K EY2 JH IY2 B IY1 Z
 kgs K IH1 L AH0 G R AE2 M Z
 kgs(2) K EY1 JH IY1 Z
@@ -65789,8 +65814,7 @@ kpa(2) K EY1 P IY1 EY1
 kph K EY1 P IY1 EY1 CH
 kph(2) K IH0 L AA1 M AH0 T ER0 Z P ER0 AW1 ER0
 kpop K EY1 P AA2 P
-kr K R IH1 P T AA2 N
-kr(2) K EY1 AA1 R
+kr K EY1 AA1 R
 kra K R AA1
 kraal K R AA1 L
 kraald K R AA1 L D
@@ -68761,6 +68785,8 @@ ligurians L IH0 G Y UH1 R IY0 AH0 N Z
 ligustrina L IH2 G AH0 S T R AY1 N AH0
 ligustrina(2) L IH2 G AH0 S T R IY1 N AH0
 ligustrum L IH0 G AH1 S T R AH0 M
+lii F IH1 F T IY0 T UW1
+liii F IH1 F T IY0 TH R IY1
 lik L IH1 K
 likability L AY2 K AH0 B IH1 L IH0 T IY0
 likableness L AY1 K AH0 B AH0 L N AH0 S
@@ -69338,6 +69364,8 @@ liudmila(2) L Y UW0 D M IY1 L AH0
 liukin L Y UW1 K IH0 N
 liukin(2) L UW1 K IH0 N
 liuzzo L IY0 UW1 Z OW0
+liv L IH1 V
+liv(2) F IH1 F T IY0 F AO1 R
 livability L IH2 V AH0 B IH1 L IH0 T IY0
 livableness L IH1 V AH0 B AH0 L N AH0 S
 liveblogging L AY1 V B L AA2 G IH0 NG
@@ -70055,7 +70083,6 @@ loto L OW1 T OW0
 lotos L OW1 T OW0 S
 lotos(2) L OW1 T AH0 S
 lotr EH1 L OW1 T IY1 AA1 R
-lotr(2) L AO1 R D AH0 V DH AH0 R IH1 NG Z
 lotsa L AA1 T S AH0
 lotses L AA1 T S IH0 Z
 lotso L AA1 T S OW0
@@ -70741,6 +70768,7 @@ luzhou L UW2 JH OW1
 lv F IH2 F T IY0 F AY1 V
 lv(2) EH1 L V IY1
 lves EH1 L V IY1 Z
+lvi F IH1 F T IY0 S IH1 K S
 lviv L AH0 V IY1 V
 lvl L EH1 V AH0 L
 lvov L AH0 V AO1 F
@@ -72924,6 +72952,7 @@ masquerades M AE2 S K ER0 EY1 D Z
 masquers M AE1 S K ER0 Z
 masques M AE1 S K S
 masquinongy M AE1 S K AH0 N AA2 N JH IY0
+mass M AE1 S
 massacrer M AE1 S AH0 K ER0 ER0
 massagist M AH0 S AA1 ZH IH0 S T
 massaman M AA1 S AH0 M AA2 N
@@ -73410,7 +73439,6 @@ mbeya(2) M AH0 B EY1 Y AH0
 mbiras M AH0 B IH1 R AH0 Z
 mbl EH1 M B IY1 EH1 L
 mbmbam EH1 M B IY0 EH1 M B AE1 M
-mbmbam(2) M AY1 B R AH1 DH ER0 M AY1 B R AH1 DH ER0 AH0 N D M IY1
 mbms EH1 M B IY1 EH1 M EH1 S
 mbouguiengue EH0 M B UW2 G IY0 EH1 NG G EY0
 mbouguiyengue EH0 M B UW2 G IY0 Y EH1 NG G EY0
@@ -75001,9 +75029,7 @@ mfc EH1 M EH1 F S IY1
 mfd M AE2 N Y AH0 F AE1 K CH ER0 D
 mfd(2) EH1 M EH1 F D IY1
 mfer EH2 M EH1 F ER0
-mfer(2) M AH1 DH ER0 F AH2 K ER0
 mfers EH2 M EH1 F ER0 Z
-mfers(2) M AH1 DH ER0 F AH2 K ER0 Z
 mff EH1 M EH1 F EH1 F
 mfg M AE2 N Y AH0 F AE1 K CH ER0 IH0 NG
 mfg(2) EH1 M EH1 F JH IY1
@@ -76914,8 +76940,7 @@ mls EH1 M EH1 L EH1 S
 mma EH1 M EH1 M EY1
 mmdd EH1 M EH1 M D IY1 D IY1
 mmes M EY0 D AA1 M
-mmhg M IH1 L AH0 M IY2 T ER0 Z AH1 V M ER1 K Y ER0 IY0
-mmhg(2) EH1 M EH1 M EY1 CH JH IY1
+mmhg EH1 M EH1 M EY1 CH JH IY1
 mmhm AH0 M HH AH1 M
 mmic M IH1 M IH0 K
 mmic(2) EH1 M EH1 M AY1 S IY1
@@ -78395,6 +78420,7 @@ mrsa(2) M ER1 S AH0
 mrta EH2 M AA2 R T IY2 EY1
 mru EH1 M AA1 R Y UW1
 ms M IH1 Z
+ms(2) EH1 M EH1 S
 msa EH2 M EH2 S EY1
 msas EH2 M EH2 S EY1 Z
 msasa M AH0 S AA1 S AH0
@@ -79572,7 +79598,6 @@ nacio N AA1 S IY0 OW0
 nacio(2) N EY1 SH IY0 OW0
 nacion N AA0 S Y OW1 N
 nacl EH2 N EY2 S IY2 EH1 L
-nacl(2) S OW1 D IY0 AH0 M K L AO1 R AY2 D
 nacn EH2 N EY2 S IY2 EH1 N
 nacre N EY1 K ER0
 nacred N EY1 K ER0 D
@@ -79857,7 +79882,6 @@ nanu N AA1 N UW0
 nanus N AA1 N UW0 Z
 naoero N AW0 EH1 R OW0
 naoh EH1 N EY1 OW1 EY1 CH
-naoh(2) S OW1 D IY0 AH0 M HH AY0 D R AA1 K S AY2 D
 naomie N AY0 OW1 M IY0
 naomie(2) N EY0 OW1 M IY0
 naomis N EY0 OW1 M IY0 Z
@@ -81760,10 +81784,13 @@ nmaahc EH1 N EH1 M EY1 EY1 EY1 CH S IY1
 nme EH1 N EH1 M IY1
 nmrs EH2 N EH2 M AA1 R Z
 nms EH1 N EH1 M EH1 S
+nne N AO1 R TH N AO1 R TH IY2 S T
+nne(2) EH1 N EH1 N IY1
 nnedi EH0 N EH1 D IY0
 nneka N EH1 K AH0
 nneka(2) EH0 N EH1 K AH0
 nnrti EH1 N EH1 N AA1 R T IY1 AY1
+nnw N AO1 R TH N AO1 R TH W EH2 S T
 noachian N OW0 EY1 K IY0 AH0 N
 noahic N OW0 EY1 IH0 K
 noams N OW1 M Z
@@ -83387,8 +83414,13 @@ nuyorican(2) N UW2 Y ER0 IY1 K AH0 N
 nuyoricans N UW2 Y AO0 R IY1 K AH0 N Z
 nuytsia N OY1 T S IY0 AH0
 nuzzled N AH1 Z AH0 L D
+nv N AH0 V AE1 D AH0
+nv(2) N AH0 V AA1 D AH0
+nv(3) EH1 N V IY1
 nvh EH1 N V IY1 EY1 CH
 nvs EH2 N V IY2 EH1 S
+nw N AO1 R TH W EH1 S T
+nw(2) EH1 N D AH1 B AH0 L Y UW0
 nwa EH2 N D AH1 B AH0 L Y UW0 EY1
 nwg EH2 N D AH2 B AH0 L Y UW0 JH IY1
 nwhi EH2 N D AH2 B AH0 L Y UW0 EY2 CH AY1
@@ -84505,7 +84537,6 @@ olaus(2) OW0 L EY1 AH0 S
 olav OW1 L AA0 V
 olav(2) OW1 L AH0 F
 olavi OW1 L AA0 V IY0
-olavi(2) OW1 L AA0 V DH AH0 F ER1 S T
 olavs OW1 L AA0 V Z
 olavs(2) OW1 L AH0 F S
 olbermann OW1 L B ER0 M AH0 N
@@ -95952,6 +95983,7 @@ psylla S IH1 L AH0
 psyllidae S IH1 L IH0 D IY2
 pt P IY1 T IY1
 pt(2) P OY1 N T
+pt(3) P AA1 R T
 pta P IY2 T IY2 EY1
 ptah P T AA1
 ptah(2) T AA1
@@ -98762,6 +98794,8 @@ rct AA1 R S IY1 T IY1
 rct(2) R IH0 K R UW1 T
 rcts AA1 R S IY1 T IY1 Z
 rcvr R IH0 S IY1 V ER0
+rd R OW1 D
+rd(2) AA1 R D IY1
 rdi AA2 R D IY2 AY1
 rdio AA1 R D IY0 OW0
 rdm AA1 R D IY1 EH1 M
@@ -101292,6 +101326,7 @@ reos R IY1 OW0 Z
 reos(2) AA1 R IY1 OW1 Z
 reoviridae R IY2 OW0 V IH1 R IH0 D IY2
 reovirus R IY1 OW0 V AY2 R AH0 S
+rep R EH1 P
 repaced R IY0 P EY1 S T
 repacify R IY0 P AE1 S AH0 F AY2
 repacifying R IY0 P AE1 S AH0 F AY2 IH0 NG
@@ -103503,7 +103538,7 @@ rm R UW1 M
 rm(2) AA1 R EH1 M
 rmdr R IH0 M EY1 N D ER0
 rms AA1 R EH1 M EH1 S
-rms(2) R UW1 T M IY1 N S K W EH1 R
+rms(2) R UW1 M Z
 rmt AA1 R EH1 M T IY1
 rn AA2 R EH1 N
 rnas AA2 R EH2 N EY1 Z
@@ -107661,6 +107696,8 @@ scythia S IH1 TH IY0 AH0
 scythians S IH1 TH IY0 AH0 N Z
 scything S AY1 DH IH0 NG
 scène S EH1 N
+sd S AW1 TH D AH0 K OW1 T AH0
+sd(2) EH1 S D IY1
 sdd EH1 S D IY1 D IY1
 sdeath Z D EH1 TH
 sdgs EH1 S D IY1 JH IY1 Z
@@ -109313,7 +109350,6 @@ sfumatos S F UW0 M AA1 T OW0 Z
 sfz S F AO0 R T S AA1 N D OW0
 sfz(2) EH1 S EH1 F Z IY1
 sg EH2 S JH IY1
-sg(2) S IY1 B AO2 R G IY0 AH0 M
 sgaw S G AO1
 sgaw(2) S AH0 G AO1
 sgc EH1 S JH IY1 S IY1
@@ -112175,7 +112211,6 @@ slys S L AY1 Z
 slytherin S L IH1 DH ER0 IH0 N
 slytherins S L IH1 DH ER0 IH0 N Z
 sm EH2 S EH1 M
-sm(2) S AH0 M EH1 R IY0 AH0 M
 smaak S M AA1 K
 smackdown S M AE1 K D AW2 N
 smackdowns S M AE1 K D AW2 N Z
@@ -112429,7 +112464,6 @@ smuttiness S M AH1 T IY0 N AH0 S
 smutting S M AH1 T IH0 NG
 smyrnium S M ER1 N IY0 AH0 M
 sn EH2 S EH1 N
-sn(2) T IH1 N
 sna EH1 S EH1 N EY1
 snab S N AE1 B
 snabs S N AE1 B Z
@@ -115252,6 +115286,7 @@ sssh SH
 ssss S
 sssss S
 sssssss S
+ssw S AW1 TH S AW1 TH W EH2 S T
 stabat S T AA1 B AA0 T
 stabber S T AE1 B ER0
 stabbers S T AE1 B ER0 Z
@@ -120176,7 +120211,6 @@ tbsp T EY1 B AH0 L S P UW2 N
 tbsps T EY1 B AH0 L S P UW2 N Z
 tbts T IY1 B IY1 T IY1 Z
 tc T IY1 S IY1
-tc(2) T EH0 K N IY1 SH IY0 AH0 M
 tch T IH1 S K
 tch(2) CH
 tchad CH AE1 D
@@ -121302,7 +121336,6 @@ tgirls T IY1 G ER2 L Z
 tgs T IY1 JH IY1 Z
 tgs(2) T IY1 JH IY1 EH1 S
 tgtbt T IY1 JH IY1 T IY1 B IY1 T IY1
-tgtbt(2) T UW1 G UH1 D T AH0 B IY1 T R UW1
 tgts T AA1 R G AH0 T S
 tha DH AH0
 tha(2) DH AH1
@@ -125888,6 +125921,7 @@ tuyeres T W IY0 Y EH1 R Z
 tuyeres(2) T UW0 Y EH1 R Z
 tuzigoot T UW1 Z IY0 G UW2 T
 tuzo T UW1 Z OW0
+tv T IY1 V IY1
 tva T IY1 V IY1 EY1
 tver T V EH1 R
 tversky T V ER1 S K IY0
@@ -130696,6 +130730,7 @@ usus Y UW1 S AH0 S
 usv Y UW1 EH1 S V IY1
 usw Y UW1 EH1 S D AH1 B AH0 L Y UW0
 ut Y UW1 T IY1
+ut(2) Y UW1 T AO2
 uta UW1 T AH0
 utac Y UW1 T AE2 K
 utada UW0 T AA1 D AH0
@@ -132219,6 +132254,10 @@ vgear V IY1 G IH2 R
 vhone V OW1 N
 vhs V IY1 EY1 CH EH1 S
 vhses V IY1 EY1 CH EH1 S IH0 Z
+vi V AY1
+vi(2) V IY1
+vi(3) S IH1 K S
+vi(4) S IH1 K S TH
 viabilities V AY0 AH0 B IH1 L AH0 T IY0 Z
 viably V AY1 AH0 B L IY0
 viae V AY1 IY0
@@ -132424,6 +132463,9 @@ vihara V IH0 HH AA1 R AH0
 vihuela V IY0 W EY1 L AH0
 vihuelas V IY0 W EY1 L AH0 Z
 vii S EH1 V AH0 N
+vii(2) S EH1 V AH0 N TH
+viii EY1 T
+viii(2) EY1 T TH
 viis V IY1 IY0 S
 vij V IH1 JH
 vijay V IY1 JH EY2
@@ -133576,6 +133618,8 @@ wafters W AA1 F T ER0 Z
 wafters(2) W AE1 F T ER0 Z
 wafts W AA1 F T S
 wafts(2) W AE1 F T S
+waga W AA1 G AH0
+waga(2) D AH1 B AH0 L Y UW2 EY1 JH IY1 EY1
 wagamese W AA1 G AH0 M IY2 Z
 wagen V AA1 G AH0 N
 wagen(2) W AA1 G AH0 N
@@ -135698,6 +135742,7 @@ wivern W AY1 V ER0 N
 wiverns W AY1 V ER0 N Z
 wiving W AY1 V IH0 NG
 wiwa W IY1 W AH0
+wiz W IH1 Z
 wizarding W IH1 Z ER0 D IH0 NG
 wizardly W IH1 Z ER0 D L IY0
 wizardries W IH1 Z ER0 D R IY0 Z
@@ -135733,6 +135778,8 @@ wnba D AH2 B AH0 L Y UW0 EH2 N B IY2 EY1
 wnbaer D AH2 B AH0 L Y UW0 EH2 N B IY2 EY1 ER0
 wnbaers D AH2 B AH0 L Y UW0 EH2 N B IY2 EY1 ER0 Z
 wnc D AH1 B AH0 L Y UW0 EH1 N S IY1
+wnw W EH1 S T N AO1 R TH W EH2 S T
+wo W OW1
 woa W OW1
 woad W OW1 D
 woaded W OW1 D IH0 D
@@ -135980,6 +136027,7 @@ wooziness W UW1 Z IY0 N AH0 S
 woozle W UW1 Z AH0 L
 woozles W UW1 Z AH0 L Z
 wopat W OW1 P AE2 T
+wor W AO1 R
 worcesters W UH1 S T ER0 Z
 wordcount W ER1 D K AW2 N T
 worder W ER1 D ER0
@@ -136227,12 +136275,15 @@ wrying R AY1 IH0 NG
 wryneck R AY1 N EH2 K
 wrynecked R AY1 N EH2 K T
 wrynecks R AY1 N EH2 K S
+ws D AH1 B AH0 L Y UW0 Z
+ws(2) D AH1 B AH0 L Y UW0 EH1 S
 wsa D AH1 B AH0 L Y UW0 EH1 S EY1
 wsb D AH1 B AH0 L Y UW0 EH1 S B IY1
 wsc D AH1 B AH0 L Y UW0 EH1 S S IY1
 wsdot D AH1 B AH0 L Y UW0 EH1 S D AA1 T
 wsm D AH1 B AH0 L Y UW0 EH1 S EH1 M
 wsp D AH1 B AH0 L Y UW0 EH1 S P IY1
+wsw W EH1 S T S AW1 TH W EH2 S T
 wsws D AH1 B AH0 L Y UW0 EH1 S D AH1 B AH0 L Y UW0 EH1 S
 wsxp D AH1 B AH0 L Y UW0 EH1 S EH1 K S P IY1
 wt W EY1 T
@@ -136328,11 +136379,12 @@ wwoofers(2) W UW1 F ER0 Z
 wwoofing W UH1 F IH0 NG
 wwoofing(2) W UW1 F IH0 NG
 wwtbam D AH1 B AH0 L Y UW0 D AH1 B AH0 L Y UW0 T IY1 B IY1 EY1 EH1 M
-wwtbam(2) HH UW1 W AA1 N T S T UW1 B IY1 AH0 M IH2 L Y AH0 N EH1 R
 www D AH1 B AH0 L Y UW0 D AH1 B AH0 L Y UW0 D AH1 B AH0 L Y UW0
-www(2) D AH1 B Y AH0 D AH1 B Y AH0 D AH1 B Y AH0
 wwws D AH1 B AH0 L Y UW0 D AH1 B AH0 L Y UW0 D AH1 B AH0 L Y UW0 Z
 wxyz D AH1 B AH0 L Y UW0 EH1 K S W AY1 Z IY1
+wy W EY1
+wy(2) D AH1 B AH0 L Y UW0 W AY1
+wy(3) W AY0 OW1 M IH0 NG
 wyandot W AY1 AH0 N D AA2 T
 wyandotte W AY1 AH0 N D AA2 T
 wyat W AY1 AH0 T
@@ -136366,6 +136418,7 @@ wysiwyg W IH1 Z IY0 W IH2 G
 wystan W IH1 S T AH0 N
 wyvern W AY1 V ER0 N
 wyverns W AY1 V ER0 N Z
+x EH1 K S
 xabi SH AA1 B IY0
 xabi(2) CH AA1 B IY0
 xai EH2 K S EY2 AY1
@@ -136526,6 +136579,9 @@ xfm EH1 K S EH1 F EH1 M
 xhekaj JH EH1 K AY2
 xhosas K OW1 S AH0 Z
 xhosas(2) K AO1 S AH0 Z
+xi SH IY1
+xi(2) IH0 L EH1 V AH0 N
+xi(3) IH0 L EH1 V AH0 N TH
 xia SH Y AA1
 xia(2) SH AA1
 xiaobo SH AW2 B OW1
@@ -136536,6 +136592,10 @@ xicanisma CH IY2 K AA0 N IY1 Z M AH0
 xicanisma(2) CH IY2 K AA0 N IY1 S M AH0
 xicanx CH IY0 K AA1 N EH0 K S
 xicanx(2) CH IH0 K AA1 N EH0 K S
+xii T W EH1 L V
+xii(2) T W EH1 L F TH
+xiii TH ER0 T IY1 N
+xiii(2) TH ER0 T IY1 N TH
 ximena HH IH0 M EY1 N AH0
 ximena(2) HH IY0 M EY1 N AH0
 ximenes Z IH0 M IY1 N IY0 Z
@@ -136565,6 +136625,10 @@ xishuangbanna SH IY2 SH W AA2 NG B AA1 N AH0
 xiu SH UW1
 xiu(2) SH Y OW1
 xiuhtezcatl SH UW0 T EH1 Z K AA2 T AH0 L
+xiv F AO0 R T IY1 N
+xiv(2) F AO0 R T IY1 N TH
+xix N AY0 N T IY1 N
+xix(2) N AY0 N T IY1 N TH
 xizang SH IY2 Z AA1 NG
 xj EH2 K S JH EY1
 xjr EH2 K S JH EY2 AA1 R
@@ -136607,7 +136671,6 @@ xos EH2 K S OW1 Z
 xoth Z OW1 TH
 xoth(2) Z AA1 TH
 xox EH1 K S OW1 EH1 K S
-xox(2) K IH1 S HH AH1 G K IH1 S
 xoxo EH2 K S OW2 EH2 K S OW1
 xoxos EH2 K S OW2 EH2 K S OW1 Z
 xoxoxo EH1 K S OW1 EH1 K S OW1 EH1 K S OW1
@@ -136649,13 +136712,34 @@ xun(2) SH UH1 N
 xuxa SH UW1 SH AH0
 xuzhou SH UW2 JH OW1
 xv F IH0 F T IY1 N
+xv(2) F IH0 F T IY1 N TH
+xvi S IH0 K S T IY1 N
+xvi(2) S IH0 K S T IY1 N TH
+xvii S EH0 V AH0 N T IY1 N
+xvii(2) S EH0 V AH0 N T IY1 N TH
+xviii EY0 T IY1 N
+xviii(2) EY0 T IY1 N TH
 xwf EH2 K S D AH1 B AH0 L Y UW0 EH1 F
 xword K R AO1 S W ER2 D
 xwords K R AO1 S W ER2 D Z
 xx EH1 K S EH1 K S
 xx(2) T W EH1 N T IY0
+xx(3) T W EH1 N T IY0 AH0 TH
+xxi T W EH1 N T IY0 W AH1 N
+xxi(2) T W EH1 N T IY0 F ER1 S T
+xxii T W EH1 N T IY0 T UW1
+xxii(2) T W EH1 N T IY0 S EH1 K AH0 N D
+xxiii T W EH1 N T IY0 TH R IY1
+xxiii(2) T W EH1 N T IY0 TH ER1 D
+xxiv T W EH1 N T IY0 F AO1 R
+xxiv(2) T W EH1 N T IY0 F AO1 R TH
 xxs EH2 K S EH2 K S EH1 S
+xxv T W EH1 N T IY0 F AY1 V
+xxv(2) T W EH1 N T IY0 F IH1 F TH
 xxvi T W EH2 N T IY0 S IH1 K S
+xxx TH ER1 T IY0
+xxx(2) T R IH2 P AH0 L EH1 K S
+xxx(3) EH1 K S EH1 K S EH1 K S
 xxxholic HH AA1 L IH0 K
 xxxholic(2) HH OW1 L IH0 K
 xxxl T R IH2 P AH0 L EH2 K S EH1 L
@@ -137156,7 +137240,6 @@ ygor(2) AY1 G AO2 R
 ygritte IH0 G R IH1 T
 yhear Y AH0 HH IY1 R
 yhlqmdlg W AY2 EY2 CH EH2 L K Y UW2 EH2 M D IY2 EH2 L JH IY1
-yhlqmdlg(2) Y OW2 AA1 G OW0 L OW2 K EY2 M EY2 D AA2 L AA2 G AA1 N AH0
 yhvh Y AA1 W EY2
 yhvh(2) W AY2 EY1 CH V IY2 EY1 CH
 yia Y AA1
@@ -138084,8 +138167,7 @@ zlister Z IY1 L IH2 S T ER0
 zlisters Z IY1 L IH2 S T ER0 Z
 zlot Z L AA1 T
 zmed Z AH0 M EH1 D
-zn Z IH1 NG K
-zn(2) Z IY1 EH1 N
+zn Z IY1 EH1 N
 znet Z IY1 N EH2 T
 zns Z IY2 EH2 N EH1 S
 zo Z OW1
@@ -138288,8 +138370,7 @@ zoysias Z OY1 S IY0 AH0 Z
 zoysias(2) Z OY1 SH AH0 Z
 zozzona Z AA0 Z OW1 N AH0
 zpass Z IY1 P AE2 S
-zr Z ER0 K OW1 N IY0 AH0 M
-zr(2) Z IY2 AA1 R
+zr Z IY2 AA1 R
 zsigmond Z IH1 G M AH0 N D
 zsigmond(2) ZH IH1 G M AO2 N D
 zsigmondy ZH IH1 G M AA0 N D IY0

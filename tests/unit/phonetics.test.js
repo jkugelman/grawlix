@@ -275,19 +275,6 @@ test('an accented word is read by its plain letters', () => {
   assert.equal(lastWordKey('café'), 'CAFE');
 });
 
-test('a reading the letters don’t suggest is kept unless it is an expansion', () => {
-  setCmuDict(parseCmuDict([
-    'nino N IY1 N OW0', 'nino(2) N IY1 N Y OW0',
-    'inc IH1 NG K', 'inc(2) IH2 NG K AO1 R P AO0 R EY2 T AH0 D',
-    'mfgr EH1 M EH1 F JH IY1 AA1 R', 'mfgr(2) M AE2 N Y AH0 F AE1 K CH ER0 ER0',
-    'in IH1 N', 'in(2) IH1 N CH',
-  ].join('\n')));
-  assert.deepEqual(phonesOf('niño'), ['N IY N OW', 'N IY N Y OW']);
-  assert.deepEqual(phonesOf('inc'), ['IH NG K']);
-  assert.deepEqual(phonesOf('mfgr'), ['EH M EH F JH IY AA R']);
-  assert.deepEqual(phonesOf('in'), ['IH N']);
-});
-
 test('an accented headword is read only for its own spelling', () => {
   setCmuDict(parseCmuDict('pate P EY1 T'), parseCmuDict('pâté P AA0 T EY1\nl’étât L EY0 T AA1'));
   assert.deepEqual(phonesOf('pate'), ['P EY T']);

@@ -9,9 +9,9 @@ const LINES = readFileSync(new URL('../../site/data/cmu-supplement.dict', import
   });
 const PHONE = /^((AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW)[012]|B|CH|D|DH|F|G|HH|JH|K|L|M|N|NG|P|R|S|SH|T|TH|V|W|Y|Z|ZH)$/;
 
-// Words said only unstressed: "tha", "dya", the 'n' of rock 'n' roll. A stress on "ler"
+// Words said unstressed: "tha", "dya", the 'n' of rock 'n' roll, IN beside its stressed reading. A stress on "ler"
 // has ENAMELLER rhyme with FUR.
-const UNSTRESSED = new Set(['ans', 'dya', 'ler', 'n', 'othe', 'tha', 'thas', 'thed', 'thes', 'uns', 'à', 'shhs', 'tchs']);
+const UNSTRESSED = new Set(['ans', 'dya', 'in', 'ler', 'n', 'othe', 'tha', 'thas', 'thed', 'thes', 'uns', 'à', 'shhs', 'tchs']);
 
 const failing = holds => LINES.filter((entry, i) => !holds(entry, LINES[i - 1])).map(({ line }) => line);
 
