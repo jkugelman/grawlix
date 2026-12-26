@@ -145,7 +145,7 @@ That is why Space out's **One** enumerates at `few` and keeps one result, and wh
 The rename hint, the most visible single suggestion, depends on this most.
 
 The table ships **bundled** ([`engine/space-out-bigrams-data.js`](../site/src/engine/space-out-bigrams-data.js), injected into the worker), so every user gets the same table whatever wordlists they load.
-That is the reason to ship it rather than mine the live corpus: STWL and Broda carry no spaced entries at all, yet get the full benefit.
+That is the reason to ship it rather than mine the live corpus: Broda's list carries no spaced entries at all, yet gets the full benefit.
 [`scripts/gen-space-out-bigrams.js`](../scripts/gen-space-out-bigrams.js) generates it from the spaced entries of the JK and Nediger lists (both MIT), keeping pairs seen in 5+ entries: ~8k pairs, ~35 KB gzipped, values precomputed as `log(1 + count)`, re-run by hand when those lists move.
 Leave-one-list-out, it lifts top-guess accuracy 1–2.5 points, more for lists the unigrams cover thinly, at a fixed:broke ratio around 15–20:1.
 It complements the override table: overrides respace one glued part that is itself a legal entry (`ofthe`) and carry curated orthography; bigrams fix boundary shifts between two legitimate parts (`these a` → `the sea`).
