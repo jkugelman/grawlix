@@ -64,7 +64,7 @@ The default state stays calm (selector, Download, a `⋮` kebab), and setup live
 **The selector is a pure picker.**
 It lists All Wordlists (top) then the sources as icon+label rows — no checkboxes.
 Rendered via the shared `buildIconHTML` / `getWordlistIcon` (never stored HTML), it is the one control on every viewport.
-A click sets scope.
+A click sets scope, as does Enter or Space on a row reached with the arrow keys.
 A disabled wordlist renders grayed out (a disabled-select-option look, a modifier class — *not* `aria-disabled`/`disabled`, which would block the click) but stays selectable: disabling means "exclude from the All Wordlists merge," not "can't look at it," and the disabled state reads straight off the control with no separate note.
 The closed trigger is a borderless label, the same size as the Tools button below it; the open menu lists the same rows plus two signals — each row's **"X of Y entries used"** contribution count (`wordlistCardMeta` — how many of a list's entries win in the merge (dedup and the merge mode), not its raw count), and an update dot per row, with an aggregate update dot on the collapsed trigger so a folded selector still flags it.
 

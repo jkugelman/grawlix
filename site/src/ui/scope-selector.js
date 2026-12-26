@@ -18,6 +18,7 @@ import {
   syncSignHTML, syncBusyKey, setSyncBusy, applySyncBusy,
   wordlistSeverity, sourcesSeverity, severityTitle,
 } from './sync-indicators.js';
+import { keepFocus } from './focus.js';
 import { ManagePanel } from './manage-panel.js';
 import { setScope } from './rendering.js';
 
@@ -34,6 +35,7 @@ export function buildWordlistCardHTML(icon, name, meta, opts = {}) {
     toggle        = true,
     pinned        = false,
     extraActions  = '',
+    option        = false,
   } = opts;
 
   const classes = ['wordlist-card'];
@@ -45,7 +47,7 @@ export function buildWordlistCardHTML(icon, name, meta, opts = {}) {
 
   const badge = buildBadgeHTML(severity, { title: severityTitle });
 
-  const cardInfo = `<div class="card-info">
+  const cardInfo = `<div class="card-info"${option ? '' : ' role="button" tabindex="0"'}>
       <div class="card-name-row"><div class="card-name">${esc(name)}</div>${badge}</div>
       <div class="card-meta">${meta}</div>
     </div>`;
@@ -60,7 +62,7 @@ export function buildWordlistCardHTML(icon, name, meta, opts = {}) {
   const cardActions = toggleHTML || extraActions
     ? `<div class="card-actions">${toggleHTML}${extraActions}</div>` : '';
 
-  return `<div class="${classes.join(' ')}" data-wordlist tabindex="0" role="option">${dragHandle}${icon}${cardInfo}${cardActions}</div>`;
+  return `<div class="${classes.join(' ')}" data-wordlist${option ? ` role="option" tabindex="-1" aria-selected="${selected}"` : ''}>${dragHandle}${icon}${cardInfo}${cardActions}</div>`;
 }
 
 
@@ -171,10 +173,13 @@ export const WordlistSelector = (() => {
     const hasDate = scope !== MERGED_ID && scope.type !== 'edits' && sourceTotal(scope) && scope.lastUpdated;
     const dateSlot = hasDate ? '<span class="detail-date"></span>' : '';
     const signHTML = syncSignHTML(scope);
-    dlSlot.innerHTML = `${dateSlot}${signHTML}${level === 0 ? downloadBtnHTML() : ''}`;
+    keepFocus(dlSlot, () => { dlSlot.innerHTML = `${dateSlot}${signHTML}${level === 0 ? downloadBtnHTML() : ''}`; });
+    // Replaced only when it changes: a dialog opened from this menu hands focus back
+    // to the ⋮, and Save re-renders the bar first.
+    const kebab = kebabHTML(level);
+    if (kebabSlot._html !== kebab) keepFocus(kebabSlot, () => { kebabSlot.innerHTML = kebabSlot._html = kebab; });
     stampSyncSign(signHTML);
     setSyncBusy(syncBusyKey());
-    kebabSlot.innerHTML = kebabHTML(level);
     if (hasDate) {
       const setDate = () => {
         const dEl = actions.querySelector('.detail-date');
@@ -228,12 +233,12 @@ export const WordlistSelector = (() => {
     if (scope === MERGED_ID) {
       return buildWordlistCardHTML(getMergedIcon(), MERGED_NAME,
         pluralize(mergedEntryCount(), 'entry', 'entries'),
-        { draggable: false, toggle: false, selected });
+        { option: true, draggable: false, toggle: false, selected });
     }
     const severity = wordlistSeverity(scope);
     return buildWordlistCardHTML(getWordlistIcon(scope), scope.name,
       wordlistCardMeta(scope, contribMap),
-      { draggable: false, toggle: false, selected, enabled: scope.enabled, populated: scope.populated,
+      { option: true, draggable: false, toggle: false, selected, enabled: scope.enabled, populated: scope.populated,
         severity, severityTitle: severityTitle(severity) });
   }
 
@@ -244,17 +249,16 @@ export const WordlistSelector = (() => {
   function renderMenu() {
     const scopes = [MERGED_ID, ...state.sources];
     const contribMap = buildContribMap();
-    menu.innerHTML =
-        `<div class="wls-menu-section">Merged</div>`
-      + optionHTML(MERGED_ID, contribMap)
-      + `<div class="wls-menu-section">Sources</div>`
-      + state.sources.map(s => optionHTML(s, contribMap)).join('')
-      + `<button type="button" class="wls-configure-footer">`
-      + `<svg aria-hidden="true"><use href="#icon-settings"/></svg>Manage wordlists</button>`;
-    menu.querySelectorAll('.wordlist-card').forEach((el, i) => {
-      el._scope = scopes[i];
-      el.setAttribute('aria-selected', String(scopes[i] === state.selected));
+    const section = (label, cards) => `<section role="group" aria-label="${label}">`
+      + `<div class="wls-menu-section" aria-hidden="true">${label}</div>${cards}</section>`;
+    keepFocus(menu, () => {
+      menu.innerHTML = `<div role="listbox" aria-label="Wordlists">`
+        + section('Merged', optionHTML(MERGED_ID, contribMap))
+        + section('Sources', state.sources.map(s => optionHTML(s, contribMap)).join(''))
+        + `</div><button type="button" class="wls-configure-footer">`
+        + `<svg aria-hidden="true"><use href="#icon-settings"/></svg>Manage wordlists</button>`;
     });
+    menu.querySelectorAll('.wordlist-card').forEach((el, i) => { el._scope = scopes[i]; });
   }
 
   function open() {
@@ -284,7 +288,7 @@ export const WordlistSelector = (() => {
             <span class="wls-trigger-badge"></span>
             ${buildMenuCaretHTML()}
           </button>
-          <div class="wls-menu" role="listbox" tabindex="-1" popover="manual"></div>
+          <div class="wls-menu" popover="manual"></div>
         </div>
         <div class="wls-actions">
           <span class="wls-dl-slot"></span>

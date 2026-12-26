@@ -155,12 +155,14 @@ The global shortcuts, where Ctrl/Cmd means Cmd on Apple platforms and Ctrl elsew
 - **Alt-L** — focus the length box, unless it's disabled for a tuple tool ([`pipeline.md`](pipeline.md) § *Length filter*).
 - **Alt-A** — add an entry, same as the floating **+** button: a blank entry panel that saves into My Edits; inert while the panel is already open.
 - **Alt-↑ / Alt-↓** — walk to the previous / next entry with the entry panel open, saving the current edit ([`entry-panel.md`](entry-panel.md) § *Walking a set*); with it closed, they move the table cursor like the plain arrows.
+- **Alt-U** — focus Undo, or whatever action the newest toast offers.
+  The toast stays up while its button has focus, and focus goes back where it was afterward.
 - **Alt-M** — cycle dark mode (§ *Settings*).
 - **Alt-0 … Alt-9** — retier a score in All Wordlists or My Edits: the open tier picker's entry, else the selected rows; Alt-0 is the lowest tier.
   In the entry panel it fills the Score field without saving (§ *The score cell is a tier quick-pick*).
 
 The Alt shortcuts and Ctrl/Cmd+K live in one document `keydown` handler, `onShortcut` (`app/actions.js`).
-While a dialog or the entry panel is open, the ones that act on the page behind it do nothing; Alt-M always works, and Alt-digits still work in the entry panel.
+While a dialog or the entry panel is open, the ones that act on the page behind it do nothing; Alt-M and Alt-U always work, and Alt-digits still work in the entry panel.
 They match `e.code`, not `e.key`, because macOS Option turns `e.key` into a symbol (Option-S is `ß`).
 The entries table's own keys (arrows, Shift/Ctrl selection, Space, Enter, Esc, Delete) are in § *Keyboard navigation & multi-select*.
 
@@ -278,6 +280,7 @@ The URL key is `mode=full|start|end|word|span`, absent when off; the retired `wh
 Its param shares the `mode` key (a value-carrying checkbox, `mode=span` in the URL; any other mode value decodes as off), so growing it into the full mode menu later won't break links.
 
 `rerenderRows` rebuilds only the user tool rows on a stack mutation, leaving the Search bar's DOM untouched — so its input focus survives an add/remove.
+A rebuilt row's focus goes to the same control in the new row, or the next row's when the row is gone (`keepFocus`, `ui/focus.js`).
 A full re-render (`mountPanel`) does rebuild the bar.
 
 **The find/replace widget.**
@@ -926,7 +929,7 @@ One target is cleaner, and the succession workflow hover would serve — rescore
 Enter — and a click on the entry text, or a double-click — opens the panel with the **entry field focused as a caret** (no selection, so typing appends), ready to retype.
 On close focus returns to the listbox with the cursor intact, so the arrow → Enter → edit → save → back-on-the-row → arrow-to-next loop makes serial editing fast.
 (A touch **tap** opens view-first with no auto-focus, so the soft keyboard doesn't spring up until a field is tapped.)
-A polite live region announces the result count (debounced) when a search or filter changes it.
+A polite live region announces the result count (debounced) when a search or filter changes it: *20 entries*, or *20 entries in 7 groups*.
 
 **Parked.**
 The multi-atom tiers (transform, group) and a deeper multi-entry *panel* editor — editing a selection's shared fields (one comment template, one score) at once, past the per-member walk ([`entry-panel.md`](entry-panel.md) § *Walking a set*) — are deferred with a designed-in path, not a rewrite.

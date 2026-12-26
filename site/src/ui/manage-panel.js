@@ -22,6 +22,7 @@ import { getMergeMode, setMergeMode, getTrashScore, setTrashScore } from '../dat
 import { applyScoringChange } from '../model/scoring.js';
 import { getWordlistIcon, getMergedIcon } from './icons.js';
 import { makeReorderable, closeMenus, buildChoiceArrowHTML, toggleChoiceMenu } from './components.js';
+import { keepFocus, moveFocus } from './focus.js';
 import { createDialog, showDialog } from './dialogs/dialog.js';
 import { AddWordlistDialog } from './dialogs/add-wordlist.js';
 import { WordlistForm } from './wordlist-form.js';
@@ -150,10 +151,12 @@ export const ManagePanel = (() => {
   }
 
   function renderList() {
-    allEl.innerHTML = allCardHTML();
-    allEl.firstElementChild._wordlist = MERGED_ID;
-    listEl.innerHTML = shadow.order.map(cardHTML).join('');
-    listEl.querySelectorAll('.wordlist-card').forEach((cardEl, i) => { cardEl._wordlist = shadow.order[i]; });
+    keepFocus(homeEl, () => {
+      allEl.innerHTML = allCardHTML();
+      allEl.firstElementChild._wordlist = MERGED_ID;
+      listEl.innerHTML = shadow.order.map(cardHTML).join('');
+      listEl.querySelectorAll('.wordlist-card').forEach((cardEl, i) => { cardEl._wordlist = shadow.order[i]; });
+    });
     renderFooter();
   }
 
@@ -271,15 +274,19 @@ export const ManagePanel = (() => {
     sel = scope;
     renderPage();
     renderFooter();
+    moveFocus(backBtn);
     slideTo(true);
   }
 
-  function showList() {
+  function showList(focusOn = sel) {
+    const ringed = document.activeElement.matches(':focus-visible');
     teardownPage();
     sel = null;
     renderTitle();
     renderList();
     slideTo(false);
+    const card = [...homeEl.querySelectorAll('.wordlist-card')].find(c => c._wordlist === focusOn);
+    moveFocus(card?.querySelector('.card-info'), ringed);
   }
 
   // ─── Save ───────────────────────────────────────────────────────────────
@@ -356,9 +363,10 @@ export const ManagePanel = (() => {
 
   async function deleteSelected() {
     const wl = sel;
+    const at = shadow.order.indexOf(wl);
     if (!await _deleteWordlist(wl) || !shadow) return;
     forget(wl);
-    showList();
+    showList(shadow.order[at] ?? shadow.order.at(-1));
   }
 
   function mount() {
@@ -427,7 +435,7 @@ export const ManagePanel = (() => {
     };
     homeEl.addEventListener('click', pickCard);
     homeEl.addEventListener('keydown', e => {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.wordlist-card')) { e.preventDefault(); pickCard(e); }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card-info')) { e.preventDefault(); pickCard(e); }
     });
 
     // Stage into shadow.order, never reorderSources: that canonical path would
@@ -447,7 +455,7 @@ export const ManagePanel = (() => {
       },
     });
 
-    backBtn.addEventListener('click', showList);
+    backBtn.addEventListener('click', () => showList());
     deleteBtn.addEventListener('click', deleteSelected);
     applyBtn.addEventListener('click', apply);
     el.querySelector('.manage-add-row').addEventListener('click', () => AddWordlistDialog.open(() => {

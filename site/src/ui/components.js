@@ -5,6 +5,7 @@
 // tools, entries) live with their owners.
 
 import { esc } from '../core/util.js';
+import { moveFocus, listTarget } from './focus.js';
 
 // options: array of { value, label }
 export function buildSegCtrlHTML(id, options, activeValue) {
@@ -143,11 +144,15 @@ export function buildParamHTML(param, value, toolKey, wiring) {
     const valuesAttr = ` data-range-values="${esc(choices.map(c => c.value).join(','))}"`;
     const helpAttr = param.help ? ` data-help="${toolKey}/${param.key}"` : '';
     return `<span class="tool-row-param tool-row-range">${labelHTML}<span class="tool-row-range-wrap">`
-      + `<input type="range" min="0" max="${max}" step="1" value="${idx}"${valuesAttr}${helpAttr}${wiring}>`
+      + `<input type="range" min="0" max="${max}" step="1" value="${idx}" aria-valuetext="${esc(choices[idx]?.label ?? '')}"${valuesAttr}${helpAttr}${wiring}>`
       + `<span class="tool-row-range-ticks">${ticks}</span>`
       + `</span></span>`;
   }
   return `<span class="tool-row-param tool-row-param-text"${titleAttr}>${labelHTML}${buildTextInputHTML(param, value, toolKey, wiring)}</span>`;
+}
+
+export function syncRangeText(input) {
+  input.setAttribute('aria-valuetext', input.nextElementSibling.children[input.value].textContent);
 }
 
 const POPOVER_MARGIN = 8;
@@ -290,6 +295,7 @@ export function buildClassRunsHTML(text, classes) {
   return html;
 }
 
+let popupHelpCount = 0;
 export class PopupHelp {
   constructor(anchor, contentHTML, opts = {}) {
     this.anchor = anchor;
@@ -303,6 +309,10 @@ export class PopupHelp {
     // hides the popover before a click on a link inside it can land.
     this.el.addEventListener('mousedown', e => e.preventDefault());
     document.body.appendChild(this.el);
+    if (opts.describe) {
+      this.el.id = `popup-help-${++popupHelpCount}`;
+      anchor.setAttribute('aria-describedby', this.el.id);
+    }
 
     this._onFocus = () => this.show();
     this._onBlur  = () => this.hide();
@@ -373,7 +383,7 @@ export function buildSplitBtn(mainLabel, mainOnclick, menuItems, { primary = fal
   const titleAttr = title ? ` title="${title}"` : '';
   const idAttr = id ? ` id="${id}"` : '';
   const arrow = `<svg width="8" height="5"><use href="#icon-arrow"/></svg>`;
-  const items = menuItems.map(([lbl, fn]) => `<button onclick="${fn}">${lbl}</button>`).join('');
+  const items = menuItems.map(([lbl, fn]) => `<button type="button" role="menuitem" onclick="${fn}">${lbl}</button>`).join('');
   return `<div class="split-btn${primary ? ' primary' : ''}"${idAttr}>` +
     `<button class="split-btn-main"${titleAttr} onclick="${mainOnclick}"${dis}>${mainLabel}</button>` +
     `<button class="split-btn-arrow" onclick="toggleSplitMenu(event)" title="More options" aria-haspopup="menu" aria-expanded="false"${dis}>${arrow}</button>` +
@@ -415,7 +425,9 @@ export function toggleSplitMenu(event) {
 // in-flow menu gets clipped by any scrolling or overflow-hidden ancestor (a
 // dialog, the Manage list, a tool row), and only on the rows near its edge.
 
-let _openMenu = null;   // { menu, trigger, anchor, align, offset, margin, stayOpen, onClose }
+let _openMenu = null;   // { menu, trigger, anchor, align, offset, margin, stayOpen }
+
+const menuItems = menu => [...menu.querySelectorAll('[role^="menuitem"], [role="option"]')].filter(b => !b.disabled);
 
 function placeOpenMenu() {
   const { menu, anchor, align, offset, margin } = _openMenu;
@@ -456,14 +468,20 @@ export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, 
   openMenu(_choiceMenu, trigger, { anchor, align: 'left', offset: 4 });
 }
 
-export function openMenu(menu, trigger, { anchor = trigger, align = 'right', offset = 3, margin, stayOpen = false, onClose = null } = {}) {
+export function openMenu(menu, trigger, { anchor = trigger, align = 'right', offset = 3, margin, stayOpen = false } = {}) {
   closeMenus();
   const stopFollowing = onViewportMove(menu, () => (trigger.isConnected ? placeOpenMenu() : closeMenus()));
-  _openMenu = { menu, trigger, anchor, align, offset, margin, stayOpen, onClose, stopFollowing };
+  _openMenu = { menu, trigger, anchor, align, offset, margin, stayOpen, stopFollowing };
+  // Safari doesn't focus a pressed button; without this, a press would move focus out
+  // of the menu and close it before the click lands.
+  menu.tabIndex = -1;
   menu.showPopover();
   trigger.setAttribute('aria-expanded', 'true');
   trigger.closest('.split-btn')?.classList.add('open');
   placeOpenMenu();
+  if (menu.matches('[role="dialog"]')) return;
+  const items = menuItems(menu);
+  moveFocus(items.find(i => i.matches('[aria-checked="true"], [aria-selected="true"]')) ?? items[0]);
 }
 
 export function toggleMenu(menu, trigger, opts) {
@@ -477,17 +495,43 @@ export function isMenuOpen(menu) {
 
 export function closeMenus() {
   if (!_openMenu) return false;
-  const { menu, trigger, onClose, stopFollowing } = _openMenu;
+  const { menu, trigger, stopFollowing } = _openMenu;
   _openMenu = null;
   stopFollowing();
+  if (menu.contains(document.activeElement)) moveFocus(trigger);
   if (menu.matches(':popover-open')) menu.hidePopover();
   trigger.setAttribute('aria-expanded', 'false');
   trigger.closest('.split-btn')?.classList.remove('open');
-  onClose?.();
   return true;
 }
 
+function onMenuKey(e) {
+  if (!_openMenu) return;
+  if (e.key === 'Escape') {
+    // Close only the menu, not a modal dialog or the Share popover under it.
+    closeMenus();
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
+  const { menu } = _openMenu;
+  const item = e.target.closest?.('[role^="menuitem"], [role="option"]');
+  if (!item || !menu.contains(item) || e.altKey || e.ctrlKey || e.metaKey) return;
+  // Closing returns focus to the trigger, so the browser's own Tab moves on from there.
+  if (e.key === 'Tab' && item.closest('[role="menu"]')) { closeMenus(); return; }
+  const to = listTarget(e.key, menuItems(menu), item);
+  if (to) { to.focus({ focusVisible: true }); to.scrollIntoView({ block: 'nearest' }); }
+  else if ((e.key === 'Enter' || e.key === ' ') && !item.matches('button')) item.click();
+  else return;
+  e.preventDefault();
+}
+
 export function mountMenus() {
+  // Capture phase: focus must be back on the trigger before an item's own handler
+  // opens a dialog, which returns focus to whatever had it.
+  document.addEventListener('click', e => {
+    if (_openMenu && !_openMenu.stayOpen && _openMenu.menu.contains(e.target)) closeMenus();
+  }, true);
   document.addEventListener('click', e => {
     if (!_openMenu || _openMenu.trigger.contains(e.target)) return;
     // composedPath, not contains: the menu's own click handler may have re-rendered
@@ -495,11 +539,12 @@ export function mountMenus() {
     if (_openMenu.stayOpen && e.composedPath().includes(_openMenu.menu)) return;
     closeMenus();
   });
-  // Capture phase, and preventDefault: inside a modal dialog, Escape must
-  // close only the menu, not the dialog under it.
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && closeMenus()) { e.preventDefault(); e.stopPropagation(); }
-  }, true);
+  document.addEventListener('keydown', onMenuKey, true);
+  // relatedTarget is null when a re-render drops the focused control, which isn't leaving.
+  document.addEventListener('focusout', e => {
+    if (!_openMenu?.menu.contains(e.target) || !e.relatedTarget) return;
+    if (!_openMenu.menu.contains(e.relatedTarget) && e.relatedTarget !== _openMenu.trigger) closeMenus();
+  });
 }
 
 export function buildUrlInputHTML(id, placeholder) {

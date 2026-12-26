@@ -380,7 +380,7 @@ The dim lands on `#vs-host` rather than the panel itself so the spinner overlay 
 An **execution error** — a thrown `def.prepare` / `def.run` / group key — is caught at the per-stage boundary in `executePipeline` and wrapped in a `ToolStageError` carrying the offending stack row.
 The worker posts it as an `error` message naming that row's index; the client writes the message to main's copy of the row as `_error` and resolves the run `{ errored: true, rows: [] }`, so the caller clears the stale results rather than continuing to show them.
 `ToolStack.refreshRowMarks()` shows `_error` on the row's `⚠` icon — always rendered, hidden by default, anchored at the input's right edge (the input is pinned to its grid column so a caret-less tool doesn't strand the icon off to the right).
-On a hover device the message rides the button's `title`; on touch a click opens `ErrorPopover` (positioned on click, dismissed on outside-click or Escape).
+Clicking the icon opens the message in `ErrorPopover` (positioned on click, dismissed on outside-click or Escape); it is also the icon's tooltip and accessible name, and is announced once when it appears.
 `runOnWorker` clears every row's `_error` before it dispatches, so the icon clears on the next run.
 
 A **parse error** — an invalid query the tool can't run, like a stray `.` in Umiaq or an unterminated group in Regex — never reaches the icon.

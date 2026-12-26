@@ -9,6 +9,7 @@ import { esc } from '../core/util.js';
 import { analyzeQuery, formatQuery } from '../engine/rule-query.js';
 import { visibleErrors, describeAt } from '../engine/rule-suggest.js';
 import { buildClassRunsHTML, positionPopover, onViewportMove } from './components.js';
+import { markInvalid } from './focus.js';
 
 // ─── Suggestion list ──────────────────────────────────────────────────────────
 
@@ -313,7 +314,7 @@ export class QueryField extends SuggestField {
   paint() {
     const errs = this.errors();
     this.hl.innerHTML = queryHTML(this.text, errs) + ' ';
-    this.input.classList.toggle('invalid', errs.length > 0);
+    markInvalid(this.input, errs.length > 0);
     this.input.style.height = '0px';
     this.input.style.height = this.input.scrollHeight + 'px';
   }

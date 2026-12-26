@@ -29,39 +29,23 @@ test('a throwing tool marks its row with a ⚠ icon and clears stale results', a
   await expectVisible(page, []);
 });
 
-test('a hover-capable device carries the error in the button title and does not open the popover on click', async ({ page }) => {
+test('clicking the ⚠ icon opens the error, which its title and name also carry', async ({ page }) => {
   await gotoApp(page);
   await addLoaderFixture(page);
   await page.evaluate(s => window.__grawlixTest.setStack(s), [THROWING]);
 
-  await expect(page.locator('.tool-row-error-btn')).toHaveAttribute('title', 'deliberate test failure');
+  const icon = page.locator('.tool-row-error-btn');
+  await expect(icon).toHaveAttribute('title', 'deliberate test failure');
+  await expect(icon).toHaveAccessibleName('Tool error: deliberate test failure');
+  await expect(page.locator('[data-announce="error"]')).toContainText('error: deliberate test failure');
 
-  await page.locator('.tool-row-error-btn').click();
-  await expect(page.locator('.tool-row-error-popover')).toHaveCount(0);
-});
-
-test('on a touch device, clicking the ⚠ icon reveals the error popover', async ({ page }) => {
-  await page.addInitScript(() => {
-    const orig = window.matchMedia.bind(window);
-    window.matchMedia = (q) => {
-      if (q === '(hover: hover)') return { matches: false, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } };
-      return orig(q);
-    };
-  });
-  await gotoApp(page);
-  await addLoaderFixture(page);
-  await page.evaluate(s => window.__grawlixTest.setStack(s), [THROWING]);
-
-  await page.locator('.tool-row-error-btn').click();
-  await expect(page.locator('.tool-row-error-popover')).toBeVisible();
-  await expect(page.locator('.tool-row-error-popover')).toContainText('deliberate test failure');
+  await icon.click();
+  await expect(page.locator('.tool-row-error-popover')).toHaveText('deliberate test failure');
+  await icon.click();
+  await expect(page.locator('.tool-row-error-popover')).toBeHidden();
 });
 
 test('the error popover follows its icon when only the visual viewport changes', async ({ page }) => {
-  await page.addInitScript(() => {
-    const orig = window.matchMedia.bind(window);
-    window.matchMedia = q => (q === '(hover: hover)' ? { matches: false, media: q } : orig(q));
-  });
   await gotoApp(page);
   await addLoaderFixture(page);
   await page.evaluate(s => window.__grawlixTest.setStack(s), [THROWING]);

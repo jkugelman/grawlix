@@ -54,8 +54,9 @@ import {
   loadSyncTargets,
 } from '../data/disk-sync.js';
 import { propagateDefaults } from '../model/scoring.js';
-import { showToast, showActionToast, showUndoToast } from '../ui/toasts.js';
+import { showToast, showActionToast, showUndoToast, focusToastAction } from '../ui/toasts.js';
 import { positionMenu, onViewportMove, afterTransition, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
+import { moveFocus } from '../ui/focus.js';
 import { showConfirm, showAlert, showMergeConflict } from '../ui/dialogs/confirm.js';
 import { openUpdateSummaryDialog } from '../ui/dialogs/update-summary.js';
 import { SettingsDialog, cycleDarkMode } from '../ui/dialogs/settings.js';
@@ -1094,6 +1095,7 @@ function onShortcut(e) {
   let handled = true;
   if (digit) handled = !dialogOpen && handleScoreDigitShortcut(parseInt(digit[1], 10));
   else if (e.code === 'KeyM') cycleDarkMode();
+  else if (e.code === 'KeyU') focusToastAction();
   else if (PAGE_SHORTCUTS[e.code]) runOnPage(PAGE_SHORTCUTS[e.code]);
   else handled = false;
   if (handled) e.preventDefault();
@@ -1439,8 +1441,8 @@ function capLines(text, visible, total = null) {
 }
 
 function buildCopyPopoverHTML() {
-  const copyBtn = kind => `<button type="button" class="copy-row-btn" data-copy="${kind}">Copy</button>`;
-  const row = (kind, labelText, fieldHTML, control = copyBtn(kind)) =>
+  const copyBtn = (kind, label) => `<button type="button" class="copy-row-btn" data-copy="${kind}" aria-label="Copy ${label}">Copy</button>`;
+  const row = (kind, labelText, fieldHTML, control = copyBtn(kind, labelText.toLowerCase())) =>
     `<div class="copy-row">` +
       `<div class="dialog-row-label copy-row-label" data-label="${kind}">${labelText}</div>` +
       `<div class="copy-row-field">${fieldHTML}${control}</div>` +
@@ -1451,12 +1453,12 @@ function buildCopyPopoverHTML() {
   const resultsControl =
     `<div class="split-btn copy-row-split">` +
       // copy-row-btn/data-copy keep this on the popover's delegated onCopyClick path.
-      `<button type="button" class="split-btn-main copy-row-btn" data-copy="results">Copy</button>` +
+      `<button type="button" class="split-btn-main copy-row-btn" data-copy="results" aria-label="Copy results">Copy</button>` +
       `<button type="button" class="split-btn-arrow" onclick="toggleSplitMenu(event)" title="Download results" aria-haspopup="menu" aria-expanded="false">${arrow}</button>` +
       `<div class="split-btn-menu" popover="manual" role="menu">` +
-        `<button type="button" onclick="exportWordlist()">Download as wordlist</button>` +
-        `<button type="button" onclick="exportCSV()">Download as CSV</button>` +
-        `<button type="button" onclick="exportJSON()">Download as JSON</button>` +
+        `<button type="button" role="menuitem" onclick="exportWordlist()">Download as wordlist</button>` +
+        `<button type="button" role="menuitem" onclick="exportCSV()">Download as CSV</button>` +
+        `<button type="button" role="menuitem" onclick="exportJSON()">Download as JSON</button>` +
       `</div>` +
     `</div>`;
 
@@ -1479,6 +1481,10 @@ export const openCopyPopover = (() => {
     el.tabIndex = -1;
     el.innerHTML = buildCopyPopoverHTML();
     el.addEventListener('click', onCopyClick);
+    el.addEventListener('focusout', e => {
+      const to = e.relatedTarget;
+      if (isOpen && to && !el.contains(to) && to !== anchor && !to.closest('dialog')) close();
+    });
     document.body.appendChild(el);
   }
 
@@ -1509,7 +1515,7 @@ export const openCopyPopover = (() => {
   function reposition() { if (isOpen) positionMenu(el, anchor, { align: 'right', offset: 6 }); }
 
   const onDocClick = e => { if (isOpen && !el.contains(e.target) && !anchor.contains(e.target)) close(); };
-  const onKeyDown  = e => { if (isOpen && e.key === 'Escape') { close(); anchor.focus(); } };
+  const onKeyDown  = e => { if (isOpen && e.key === 'Escape') close(); };
 
   function show() {
     isOpen = true;
@@ -1526,6 +1532,7 @@ export const openCopyPopover = (() => {
     document.removeEventListener('click', onDocClick, true);
     document.removeEventListener('keydown', onKeyDown, true);
     stopFollowing();
+    if (el.contains(document.activeElement)) moveFocus(anchor);
     el.classList.remove('open');
   }
 
@@ -1553,6 +1560,7 @@ export const openCopyPopover = (() => {
     fill(++seq);
     show();
     reposition();
+    moveFocus(el.querySelector('.copy-row-btn'));
   };
 })();
 

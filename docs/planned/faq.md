@@ -76,7 +76,7 @@ Markers: **[★ advertise]** = shows off a feature / nook. **[deep]** = needs a 
     Underadvertised.* **[★]**
 32. **Can I filter by score by dragging on the histogram?** — *click/drag across the histogram to set the score range; it's a control, not just a chart.* **[★]**
 33. **Can I export just what I'm looking at?** — *the Share popover: copy to clipboard (markdown or plain), plus download as wordlist .txt, CSV, or JSON — reflects your current filtered view.* **[★]**
-34. **Any keyboard shortcuts?** — *Alt-T tools, Alt-S search, Alt-W whole-word, Alt-C score range, Alt-M dark mode.
+34. **Any keyboard shortcuts?** — *Alt-T tools, Alt-S search, Alt-W whole-word, Alt-C score range, Alt-U undo, Alt-M dark mode.
     Tips-style.* **[★]**
 35. **Can I control how entries get written out (spaces, accents, punctuation)?** — *the Output format setting; match what your software can read (e.g. strip specials for Crosserville).*
 36. **Dark mode?** — *Auto/Light/Dark, Alt-M to cycle.

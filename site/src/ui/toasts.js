@@ -2,19 +2,43 @@
 
 // ─── Toasts ───────────────────────────────────────────────────────────────────
 
-import { esc } from '../core/util.js';
 import { hoverCapable } from '../core/platform.js';
 import { notifyStack } from './notify-stack.js';
 import { afterTransition } from './components.js';
+import { moveFocus } from './focus.js';
 
 let _toastContainerEl = null;
-function toastContainer() {
-  if (_toastContainerEl) return _toastContainerEl;
+// Called from boot, ahead of any toast: a live region added along with its text goes unread.
+export function mountToasts() {
   _toastContainerEl = document.createElement('div');
   _toastContainerEl.id = 'toast-container';
+  _toastContainerEl.setAttribute('role', 'status');
+  _toastContainerEl.setAttribute('aria-atomic', 'false');
   notifyStack().appendChild(_toastContainerEl);
-  return _toastContainerEl;
 }
+
+let _focusReturn = null;
+export function focusToastAction() {
+  const btn = [...notifyStack().querySelectorAll('.toast.show .toast-action')].at(-1);
+  if (!btn || btn === document.activeElement) return;
+  if (!btn.closest('.toast').contains(document.activeElement)) _focusReturn = document.activeElement;
+  btn.focus({ focusVisible: true });
+}
+
+function returnFocusFrom(el) {
+  if (el.contains(document.activeElement) && _focusReturn?.isConnected) moveFocus(_focusReturn);
+}
+
+function appendAction(el, label, onClick) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'toast-action';
+  btn.title = `${label} (Alt-U)`;
+  btn.textContent = label;
+  btn.onclick = onClick;
+  el.append(btn);
+}
+
 let _suppressed = false;
 let _suppressedQueue = [];
 export function setToastsSuppressed(on) {
@@ -24,15 +48,20 @@ export function setToastsSuppressed(on) {
 
 function _mountToast(el, duration, onExpire = null) {
   if (_suppressed) { _suppressedQueue.push(() => _mountToast(el, duration, onExpire)); return; }
-  let hovered = false;
-  const arm = () => { clearTimeout(el._timer); el._timer = setTimeout(() => { onExpire?.(); _dismissToast(el); }, duration); };
+  let hovered = false, focused = false;
+  const arm = () => {
+    clearTimeout(el._timer);
+    if (!hovered && !focused) el._timer = setTimeout(() => { onExpire?.(); _dismissToast(el); }, duration);
+  };
   // Without this gate, touch's sticky mouseenter (no mouseleave) pins the toast open forever.
   if (hoverCapable().matches) {
     el.addEventListener('mouseenter', () => { hovered = true; clearTimeout(el._timer); });
     el.addEventListener('mouseleave', () => { hovered = false; if (el.classList.contains('show')) arm(); });
   }
-  el.addEventListener('click', () => { if (!hovered && el.classList.contains('show')) arm(); });
-  toastContainer().appendChild(el);
+  el.addEventListener('focusin', () => { focused = true; clearTimeout(el._timer); });
+  el.addEventListener('focusout', () => { focused = false; if (el.classList.contains('show')) arm(); });
+  el.addEventListener('click', () => { if (el.classList.contains('show')) arm(); });
+  _toastContainerEl.appendChild(el);
   el.offsetWidth; // force reflow so opacity transition fires
   el.classList.add('show');
   arm();
@@ -49,12 +78,12 @@ export function showToast(msg) {
 export function showActionToast(msg, actionLabel, onAction, onExpire = null) {
   const el = document.createElement('div');
   el.className = 'toast';
-  el.innerHTML = msg + `<span class="toast-action">${esc(actionLabel)}</span>`;
-  el.querySelector('.toast-action').onclick = e => {
+  el.innerHTML = msg;
+  appendAction(el, actionLabel, e => {
     e.stopPropagation();
     _dismissToast(el);
     onAction();
-  };
+  });
   _mountToast(el, 10000, onExpire);
 }
 export function showUndoToast(msg, onUndo) {
@@ -71,20 +100,23 @@ export function showNotice(id, msg, actionLabel, onAction) {
   const el = document.createElement('div');
   el.className = 'toast notice show';
   el.setAttribute('role', 'alert');
-  el.innerHTML = msg + `<span class="toast-action">${esc(actionLabel)}</span>`;
-  el.querySelector('.toast-action').onclick = onAction;
+  el.innerHTML = msg;
+  appendAction(el, actionLabel, onAction);
   notifyStack().appendChild(el);
   notices.set(id, el);
 }
 
 export function clearNotice(id) {
-  notices.get(id)?.remove();
+  const el = notices.get(id);
+  if (el) returnFocusFrom(el);
+  el?.remove();
   notices.delete(id);
 }
 
 function _dismissToast(el) {
-  clearTimeout(el._timer);
   el.classList.add('dismissing');
   el.classList.remove('show');
+  returnFocusFrom(el);
+  clearTimeout(el._timer);
   afterTransition(el, () => el.remove(), { property: 'opacity', timeout: 500 });
 }

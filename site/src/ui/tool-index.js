@@ -152,7 +152,6 @@ export const ToolIndex = (() => {
     if (shortWindow) bar.scrollIntoView();   // the header above it would take half the room
     openMenu(panel, openBtn, {
       anchor: bar, align: 'left', stayOpen: true, ...(onPhone() && { offset: 0, margin: 0 }),
-      onClose: () => { if (panel.contains(document.activeElement)) openBtn.focus({ preventScroll: true }); },
     });
     list.innerHTML = buildListHTML(favoriteTools());   // which tools are new changes after mount
     findInput.value = '';
@@ -260,10 +259,6 @@ export const ToolIndex = (() => {
     findInput.addEventListener('focus', () => { if (onPhone()) select(null); });
     panel.querySelector('.dialog-close-btn').addEventListener('click', closeMenus);
     findInput.addEventListener('keydown', onFindKey);
-    // relatedTarget is null when a re-render drops the focused button, which isn't leaving.
-    panel.addEventListener('focusout', e => {
-      if (e.relatedTarget && !panel.contains(e.relatedTarget) && e.relatedTarget !== openBtn) closeMenus();
-    });
     // Keeps focus in the find box, where the arrow keys are read.
     list.addEventListener('mousedown', e => e.preventDefault());
     list.addEventListener('click', e => {

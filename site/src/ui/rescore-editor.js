@@ -16,6 +16,7 @@ import { makeScoringRowStub } from '../model/scoring.js';
 import { buildScoreBadgeHTML } from '../model/score-display.js';
 import { showConfirm } from './dialogs/confirm.js';
 import { buildEditHintHTML, buildTrashIconHTML, buildDragHandleHTML, makeReorderable, buildMoreMenuHTML } from './components.js';
+import { keepFocus } from './focus.js';
 import { attachHelpPopups } from './rendering.js';
 import { buildScoreOptions } from './entries-table.js';
 import { fetchRuleCounts } from './pipeline-worker.js';
@@ -79,7 +80,9 @@ function replaceDraft(rules) {
 function renderDraft() {
   hideSuggestions();
   if (!_host?.isConnected) return;
-  _host.innerHTML = isScoringScope(_scope) ? buildScoringSectionHTML() : buildRescoreSectionHTML();
+  keepFocus(_host, () => {
+    _host.innerHTML = isScoringScope(_scope) ? buildScoringSectionHTML() : buildRescoreSectionHTML();
+  }, addButton);
   refreshEditorMenu();
   makeReorderable(_host.querySelector('.rules-list'), {
     handleSelector: '.drag-handle',
@@ -93,6 +96,8 @@ function renderDraft() {
     scheduleCounts(0);
   }
 }
+
+const addButton = () => _host.querySelector('.rule-add-btn');
 
 function afterDraftChange() {
   recompileDraft();
@@ -252,11 +257,8 @@ function onDraftReorder(fromEl, beforeEl) {
 export function buildRuleRowHTML(i, fieldsHTML, note, onDeleteFn, readOnly = false, details = false) {
   const noteWrap = readOnly
     ? `<span class="rule-note-wrap${note ? ' has-note' : ''}"><span class="rule-note-text">${esc(note||'')}</span></span>`
-    : `<span class="rule-note-wrap${note ? ' has-note' : ''}" onclick="startNoteEdit(this)" title="Click to edit">
-        <span class="rule-note-text">${esc(note||'')}</span>
-        ${buildEditHintHTML('rule-note-pencil', 'startNoteEdit(this.parentElement)')}
-      </span>`;
-  const delBtn = readOnly ? '' : `<button class="icon rule-del" onclick="${onDeleteFn}(${i})" title="Delete row">${buildTrashIconHTML()}</button>`;
+    : `<span class="rule-note-wrap${note ? ' has-note' : ''}" onclick="startNoteEdit(this)" title="Click to edit">${noteDisplayHTML(note || '')}</span>`;
+  const delBtn = readOnly ? '' : `<button class="rule-del icon" onclick="${onDeleteFn}(${i})" title="Delete row">${buildTrashIconHTML()}</button>`;
   const handle = readOnly ? '' : buildDragHandleHTML();
   if (details) {
     return `<div class="rule-row rule-row-wrap" data-i="${i}">
@@ -356,7 +358,7 @@ export function refreshEditorMenu() {
   const html = items.length ? buildMoreMenuHTML(items, { className: 'rescore-kebab', title: 'More actions' }) : '';
   if (_menuHost._html === html) return;
   _menuHost._html = html;
-  _menuHost.innerHTML = html;
+  keepFocus(_menuHost, () => { _menuHost.innerHTML = html; }, addButton);
 }
 
 // ─── Scoring (tier labels) ────────────────────────────────────────────────────
@@ -430,7 +432,8 @@ export function neutralizeRescoreRules() {
 }
 
 function noteDisplayHTML(note) {
-  return `<span class="rule-note-text">${esc(note)}</span><span class="edit-hint rule-note-pencil" aria-hidden="true">✏️</span>`;
+  return `<button type="button" class="rule-note-text" aria-label="${note ? `Note: ${esc(note)}` : 'Add note'}">${esc(note)}</button>`
+    + buildEditHintHTML('rule-note-pencil', 'startNoteEdit(this.parentElement)');
 }
 
 export function startNoteEdit(wrapEl) {
@@ -443,34 +446,34 @@ export function startNoteEdit(wrapEl) {
   const isScoring = isScoringScope(_scope);
   const onSave = note => (isScoring ? saveScoringField : saveRuleField)(i, 'note', note);
 
-  wrapEl.innerHTML = `<input class="rule-note-input" value="${esc(currentNote)}" placeholder="note…">`;
+  wrapEl.innerHTML = `<input class="rule-note-input" value="${esc(currentNote)}" placeholder="note…" aria-label="Note">`;
   const input = wrapEl.querySelector('input');
   input.focus();
   input.select();
 
   let committed = false;
+  function finish(note) {
+    committed = true;
+    if (!wrapEl.isConnected) return;
+    const editing = document.activeElement === input;
+    wrapEl.innerHTML = noteDisplayHTML(note);
+    wrapEl.classList.toggle('has-note', !!note.trim());
+    if (editing) wrapEl.querySelector('button').focus();
+  }
   function commit() {
     if (committed) return;
-    committed = true;
     const newNote = input.value;
+    finish(newNote);
     onSave(newNote);
-    if (wrapEl.isConnected) {
-      wrapEl.innerHTML = noteDisplayHTML(newNote);
-      wrapEl.classList.toggle('has-note', !!newNote.trim());
-    }
   }
   input.addEventListener('blur', commit, { once: true });
   input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { input.blur(); }
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
     if (e.key === 'Escape') {
       // Escape cancels the note, not the Manage dialog around it.
       e.preventDefault();
       e.stopPropagation();
-      committed = true;
-      if (wrapEl.isConnected) {
-        wrapEl.innerHTML = noteDisplayHTML(currentNote);
-        wrapEl.classList.toggle('has-note', !!currentNote.trim());
-      }
+      finish(currentNote);
     }
   });
 }
