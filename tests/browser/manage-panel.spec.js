@@ -509,9 +509,9 @@ test("picking a publisher offers its rules through the editor's reset link, and 
   await detail(page).locator('.rescore-kebab .more-menu-btn').click();
   await reset.click();
   await page.locator('#confirm-dialog #btn-confirm-ok').click();
+  await expect(reset).toHaveCount(0);
   const ruleCount = await detail(page).locator('#rescore-rules .rule-row').count();
   expect(ruleCount).toBeGreaterThan(0);
-  await expect(reset).toHaveCount(0);
 
   await save(page);
   const wl = await page.evaluate(() => window.__grawlixTest.getWordlist('TestFruits'));
