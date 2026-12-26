@@ -22,6 +22,8 @@ See [`docs/testing.md`](docs/testing.md) for what's covered and what isn't.
 **The full browser matrix must run against the bundled `dist`, not the raw `site/`** — `npm test`, `npm run test:all`, and `npm run test:dist` all build first; `npm run test:browser` runs against the unbundled `site/`, which flakes on webkit under the cold-load module waterfall, so use it only for single-browser chromium iteration.
 **Don't re-run the suite just to recover results you already have** — the last run is saved under `test-results/` (`.last-run.json` for status + failed-test IDs, one folder per failed test).
 Read those instead of re-running, and prefer targeted runs (`npm run test:browser -- <file> --project=chromium`) over the full matrix when verifying a fix.
+**While the user is making quick visual tweaks, hold the full suite until they're happy with the result.**
+Show each edit with the `/preview` skill, syntax-check it, then run the tests once at the end, before merging.
 **Browser runs serialize repo-wide** through [`scripts/with-test-lock.sh`](scripts/with-test-lock.sh), so only one worktree runs the suite at a time: `another worktree is running tests, waiting for the lock...` is expected and can last minutes, not a hang — don't kill it and don't route around it.
 A bare `npx playwright test` bypasses the lock; the `npm run test:browser -- …` form takes it.
 
