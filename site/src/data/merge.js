@@ -14,7 +14,7 @@ export function invalidateSourceCounts() {
 let _shippedSourceCounts = null, _shippedMergedCount = null, _shippedCountsVersion = -1;
 let _shippedSourceTotals = null;   // Map(dbKey → per-source total entry count)
 let _shippedMergedWidthBound = null;   // merged corpus's column-width maxes (the floor)
-export function setShippedConfigCounts(sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version) {
+export function setShippedConfigCounts({ sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version }) {
   if (version === _shippedCountsVersion) return;
   _shippedSourceCounts = sourceCounts;
   _shippedMergedCount = mergedCount;

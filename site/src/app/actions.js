@@ -40,9 +40,8 @@ import {
   editsLegend, reconcileEditsRulesAfterImport, invalidateRescoredCache,
 } from '../data/rescoring.js';
 import {
-  mergedEntryCount, invalidateSourceCounts,   setShippedConfigCounts, setShippedRescoreChanges, sourceTotal, sourceRescoreChanges, forgetRescoreChanges,
+  mergedEntryCount, invalidateSourceCounts, sourceTotal, sourceRescoreChanges, forgetRescoreChanges,
 } from '../data/merge.js';
-import { setShippedAllSourcesAxis } from '../data/derived.js';
 import { mergeKey } from '../engine/corpus.js';
 import { invalidateWordlistCaches } from '../data/invalidate.js';
 import {
@@ -74,7 +73,7 @@ import {
   refreshMergedScroller, reprojectMergedScroller, repatchMergedScroller, repaintAfterConfigChange, firstPaint,
 } from '../ui/rendering.js';
 import {
-  syncWorkerConfig, resyncWorkerConfig,
+  syncWorkerConfig, resyncWorkerConfig, adoptConfigSummary,
   sendEditEntry, sendEditsReplaced, sendApplyFetched, fetchWorkerSerialize,
   fetchWorkerEditPlans, askOnceCommitted, beginPendingEdit, endPendingEdit,
   checkWorkerAssets, sendFreeDiff,
@@ -454,13 +453,10 @@ export function adoptStoredEdits({ sourceId, rawEntries, replaced, axis, counts 
 
 // An in-place worker command's stand-in for a resync: the command (editEntry,
 // or applyFetched) already recomputed the axis + config counts, so
-// main adopts the shipped values instead of rebuilding. Mirrors syncWorkerConfig's
-// selfReady consumption.
+// main adopts the shipped values instead of rebuilding.
 function applyConfigAck(ack) {
   if (!ack) return;
-  setShippedAllSourcesAxis(ack.axis, ack.counts?.version);
-  if (ack.counts) setShippedConfigCounts(ack.counts.sourceCounts, ack.counts.sourceTotals, ack.counts.mergedCount, ack.counts.mergedWidthBound, ack.counts.version);
-  setShippedRescoreChanges(ack.rescoreChanges);   // present on fetchApplied, absent on editAck (kept)
+  adoptConfigSummary(ack);
   refreshDerivedDisplays();
 }
 
@@ -570,6 +566,23 @@ function refreshAfterEdit(refreshFn, ackPromise) {
   });
 }
 
+function commitEdits(edits, writes, { refresh, message, onUndo }) {
+  const apply = writeSet => {
+    let inverse;
+    applyEditsChange(edits, () => { inverse = applyEditsWriteSet(edits.rawEntries, writeSet); });
+    const ack = sendEditEntry(writeSet).then(a => { applyConfigAck(a); return a; });
+    scheduleEditsSync();
+    refresh(ack);
+    return inverse;
+  };
+  const { deletes, upserts } = apply(writes);
+  if (!message) return;
+  showUndoToast(message, () => {
+    apply({ deletes, upserts, primary: writes.primary });
+    onUndo?.();
+  });
+}
+
 export async function saveEntry(mode, clicked, { raw, score, comment }, refreshFn) {
   const edits = getEditsWordlist();
   if ((mode === 'edit' || mode === 'rescore') && clicked && noEditChange(clicked, raw, score, comment)) { refreshFn?.(); return; }
@@ -587,32 +600,18 @@ export async function saveEntry(mode, clicked, { raw, score, comment }, refreshF
     if (plan.blockedReason || (!plan.deletes.length && !plan.upserts.length)) { refreshFn?.(); return; }
 
     const writes = { deletes: plan.deletes, upserts: plan.upserts, primary: plan.primary };
-    let inverse;
-    applyEditsChange(edits, () => { inverse = applyEditsWriteSet(edits.rawEntries, writes); });
-    if (clicked) {
-      const from = { norm: clicked.norm, display: clicked.display ?? null };
-      getEntriesScroller()?.renameInSelection(from, plan.primary);
-      EntryPanel.renameActive(from, plan.primary);
-    }
-    const ack = sendEditEntry(writes).then(a => { applyConfigAck(a); return a; });
-    scheduleEditsSync();
-    refreshAfterEdit(refreshFn, ack);
-
-    const msg = mode === 'rescore' ? `Rescored ${esc(raw)} to ${score}` : undoToastMessage(mode, plan, clicked);
-    if (msg) {
-      const undoWrites = { deletes: inverse.deletes, upserts: inverse.upserts, primary: plan.primary };
-      showUndoToast(msg, () => {
-        applyEditsChange(edits, () => applyEditsWriteSet(edits.rawEntries, undoWrites));
-        if (clicked) {
-          const back = { norm: clicked.norm, display: clicked.display ?? null };
-          getEntriesScroller()?.renameInSelection(plan.primary, back);
-          EntryPanel.renameActive(plan.primary, back);
-        }
-        const undoAck = sendEditEntry(undoWrites).then(a => { applyConfigAck(a); return a; });
-        scheduleEditsSync();
-        refreshAfterEdit(refreshFn, undoAck);
-      });
-    }
+    const orig = clicked && { norm: clicked.norm, display: clicked.display ?? null };
+    const follow = (from, to) => {
+      if (!orig) return;
+      getEntriesScroller()?.renameInSelection(from, to);
+      EntryPanel.renameActive(from, to);
+    };
+    commitEdits(edits, writes, {
+      refresh: ack => refreshAfterEdit(refreshFn, ack),
+      message: mode === 'rescore' ? `Rescored ${esc(raw)} to ${score}` : undoToastMessage(mode, plan, clicked),
+      onUndo: () => follow(plan.primary, orig),
+    });
+    follow(orig, plan.primary);
   } finally {
     endPendingEdit();
   }
@@ -654,23 +653,12 @@ async function batchRescore(targets, score, refreshFn) {
     const plans = replies.filter(p => !p.blockedReason && (p.deletes.length || p.upserts.length));
     if (!plans.length) { refreshFn?.(); return; }
 
-    const writes = mergeWriteSets(plans);
-    let inverse;
-    applyEditsChange(edits, () => { inverse = applyEditsWriteSet(edits.rawEntries, writes); });
-    const ack = sendEditEntry(writes).then(a => { applyConfigAck(a); return a; });
-    scheduleEditsSync();
-    refreshAfterEdit(refreshFn, ack);
-
     const first = esc(displayOf(plans[0].primary));
-    const msg = plans.length === 1
-      ? `Rescored ${first} to ${score}`
-      : `Rescored ${first} and ${pluralize(plans.length - 1, 'other')} to ${score}`;
-    showUndoToast(msg, () => {
-      const undoWrites = { deletes: inverse.deletes, upserts: inverse.upserts, primary: null };
-      applyEditsChange(edits, () => applyEditsWriteSet(edits.rawEntries, undoWrites));
-      const undoAck = sendEditEntry(undoWrites).then(a => { applyConfigAck(a); return a; });
-      scheduleEditsSync();
-      refreshAfterEdit(refreshFn, undoAck);
+    commitEdits(edits, mergeWriteSets(plans), {
+      refresh: ack => refreshAfterEdit(refreshFn, ack),
+      message: plans.length === 1
+        ? `Rescored ${first} to ${score}`
+        : `Rescored ${first} and ${pluralize(plans.length - 1, 'other')} to ${score}`,
     });
   } finally {
     endPendingEdit();
@@ -688,19 +676,9 @@ async function batchDelete(targets, refreshFn, label = null) {
     .map(t => ({ norm: t.norm, display: t.display }));
   if (!deletes.length) { refreshFn?.(); return; }
 
-  const writes = { deletes, upserts: [], primary: null };
-  let inverse;
-  applyEditsChange(edits, () => { inverse = applyEditsWriteSet(edits.rawEntries, writes); });
-  sendEditEntry(writes).then(applyConfigAck);
-  scheduleEditsSync();
-  refreshFn?.();
-
-  showUndoToast(`Deleted ${label ?? pluralize(deletes.length, 'entry', 'entries')} from ${buildWordlistNameHTML(edits)}`, () => {
-    const undoWrites = { deletes: inverse.deletes, upserts: inverse.upserts, primary: null };
-    applyEditsChange(edits, () => applyEditsWriteSet(edits.rawEntries, undoWrites));
-    sendEditEntry(undoWrites).then(applyConfigAck);
-    scheduleEditsSync();
-    refreshFn?.();
+  commitEdits(edits, { deletes, upserts: [], primary: null }, {
+    refresh: () => refreshFn?.(),
+    message: `Deleted ${label ?? pluralize(deletes.length, 'entry', 'entries')} from ${buildWordlistNameHTML(edits)}`,
   });
 }
 
