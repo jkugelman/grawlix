@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildCorpus, resolveEditSeedWinner, findRow } from '../../site/src/engine/corpus.js';
 
 // resolveEditSeedWinner is the single shared resolution main's resolveSeed and the
-// worker's handleFetchEditSeed both run against a merged corpus (buildMergedWordlist
+// worker's handleFetchEditSeeds both run against a merged corpus (buildMergedWordlist
 // / ownedMerged) — so testing it here proves the two threads pick the SAME winner
 // across the fidelity-critical quirks. The worker reply is the winner row plus its
 // source's dbKey; main does the My-Edits raw-score swap locally. These fixtures pin
@@ -14,8 +14,8 @@ const wlEntry = (norm, score, { display = null, comment = '' } = {}) =>
 const src = (name, rawEntries, { enabled = true } = {}) =>
   ({ name, dbKey: 'db_' + name, enabled, rescoreRules: [], rawEntries });
 
-// What the worker would ship in `editSeed.winner` (lean: no wordlist ref) plus the
-// sourceId — mirroring handleFetchEditSeed's projection of the resolved row.
+// What the worker would ship in an `editSeeds` winner (lean: no wordlist ref) plus the
+// sourceId — mirroring handleFetchEditSeeds's projection of the resolved row.
 const projectWinner = row => row == null ? null : ({
   norm: row.norm, display: row.display ?? null,
   score: row.score, comment: row.comment || '', sourceId: row.wordlist.dbKey,

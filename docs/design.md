@@ -915,7 +915,7 @@ Copy and the downloads list the entry once.
 A multi-row rescore or delete plans the N selected atoms, merges their write-sets into one, applies it optimistically once, ships a single `editEntry`, and shows one Undo toast ("Rescored 12 entries to 60").
 The worker applies an arbitrary-size write-set in **O(affected norms)** (§ worker-protocol `editEntry`), so batch is one round-trip regardless of N — no protocol change.
 `mergeWriteSets` is plain concatenation, safe only because a pure rescore renames nothing (no keep-copy/downscore siblings, no `(norm, display)` collisions); its `primary` is null (no single focus for a batch — the worker ignores it and the refresh re-runs).
-Each target's seed is resolved through the same `fetchEditSeed` the panel uses, so the batch and single-rescore paths can't drift.
+Each target's seed is resolved through the same `fetchEditSeeds` the panel uses, so the batch and single-rescore paths can't drift.
 
 **Hover is not a target.**
 The row-level shortcuts act on the selection, never the *hovered* row; honoring both hover and selection would leave two "which row does Alt+# hit?" inputs that could disagree (mouse over row 12, keyboard on row 5).
@@ -1245,7 +1245,7 @@ Beyond the placeholders [`entry-panel.md`](entry-panel.md) § *Loading and clear
 Related entries is left to collapse: it is legitimately empty for many entries, so a placeholder there would promise content that may never come.
 The retry that clears each placeholder also clears it when the retry *fails*, or a wedged worker would shimmer forever.
 A value equal to its own norm is treated as a **bare** entry (display null) so the worker's bare fallback resolves the winner — otherwise a deep-linked lowercase entry wouldn't seed.
-**A route open also resolves case-insensitively**, via the seed fetch's `bareFallback` (§ *`fetchEditSeed`* in [`worker-protocol.md`](worker-protocol.md)): a spelling absent from the merge falls through to the norm's rows, so `?entry=BAGEL` seeds off lists that spell it `bagel` and the panel re-titles itself to the entry as it actually exists.
+**A route open also resolves case-insensitively**, via the seed fetch's `bareFallback` (§ *`fetchEditSeeds`* in [`worker-protocol.md`](worker-protocol.md)): a spelling absent from the merge falls through to the norm's rows, so `?entry=BAGEL` seeds off lists that spell it `bagel` and the panel re-titles itself to the entry as it actually exists.
 An exact spelling still wins where one exists, so `?entry=Boney M.` round-trips to itself rather than collapsing onto `Boney M`.
 Links are written by hand and by other apps, and crossword tooling writes uppercase — without this every such link opened on a blank score while its provenance table sat right below showing the entry plainly present.
 **Create (＋) isn't routable** — a not-yet-existing entry has nothing to name — so it pushes a paramless history entry (Back-closable, but reload won't reopen it).

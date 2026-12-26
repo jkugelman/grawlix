@@ -1,7 +1,7 @@
 // The edit panel's seed across scopes. A foreign single-list scope is a read-only
 // inspector: it shows the scoped list's own value and fires NO worker seed query. The
 // merged view is editable but stays fully local (the clicked row IS the winner), so it
-// also fires no fetchEditSeed. (My Edits — the one editable non-merged scope — still
+// also fires no fetchEditSeeds. (My Edits — the one editable non-merged scope — still
 // refines off the worker; covered by the seed tests elsewhere.)
 
 import { test, expect } from '@playwright/test';
@@ -102,7 +102,7 @@ test('the merged view opens the panel with no worker query (local path)', async 
   await seedCorpus(page);
 
   // Merged All Wordlists view: the clicked row IS the merge winner, so resolveSeed
-  // stays local and fires no fetchEditSeed.
+  // stays local and fires no fetchEditSeeds.
   await scopeTo(page, null);   // All Wordlists
   await page.evaluate(() => window.__grawlixTest.syncWorkerConfig());
 

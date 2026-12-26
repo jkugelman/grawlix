@@ -9,7 +9,7 @@ import { hasShortcutMod } from '../core/platform.js';
 import {
   toNorm, displayOf, parseWordlist,
 } from '../engine/norm.js';
-import { applyEditsWriteSet } from '../engine/edit-plan.js';
+import { applyEditsWriteSet, entriesAtNorms } from '../engine/edit-plan.js';
 import { sameEditsEntries } from '../engine/edits-merge.js';
 import { parseRanges } from '../engine/range.js';
 import { isLiteralQuery } from '../engine/search.js';
@@ -76,7 +76,7 @@ import {
 import {
   syncWorkerConfig, resyncWorkerConfig,
   sendEditEntry, sendEditsReplaced, sendApplyFetched, fetchWorkerSerialize,
-  fetchWorkerEditPlan, whenWorkerCommitted, beginPendingEdit, endPendingEdit,
+  fetchWorkerEditPlans, askOnceCommitted, beginPendingEdit, endPendingEdit,
   checkWorkerAssets, sendFreeDiff,
 } from '../ui/pipeline-worker.js';
 import { SyncDialog } from '../ui/dialogs/sync.js';
@@ -553,14 +553,8 @@ export function saveEdit(orig, newValues) {
   return saveEntry('edit', orig, newValues);
 }
 
-// The worker owns the foreign rescore indexes, so it plans the edit. A null reply
-// is only the pre-first-sync window (ownedBuilt===null): wait for a committed build
-// and retry ONCE rather than silently dropping the edit; bail if still unavailable.
-async function planForSave(args) {
-  const plan = await fetchWorkerEditPlan(args);
-  if (plan) return plan;
-  await whenWorkerCommitted();
-  return fetchWorkerEditPlan(args);
+function planForSave(mode, edits) {
+  return askOnceCommitted(() => fetchWorkerEditPlans({ mode, edits, trashScore: getTrashScore() }));
 }
 
 // A set-preserving edit (replaced === false) keeps the retained join valid — the corpus
@@ -588,7 +582,7 @@ export async function saveEntry(mode, clicked, { raw, score, comment }, refreshF
     // Adopt deliberately writes values equal to the winner, so it must stay out of
     // the no-op guard above; it plans through the edit branch.
     const planMode = mode === 'adopt' || mode === 'rescore' ? 'edit' : mode;
-    const plan = await planForSave({ mode: planMode, clicked, typed: { raw, score, comment }, trashScore: getTrashScore() });
+    const [plan] = await planForSave(planMode, [{ clicked, typed: { raw, score, comment } }]) ?? [];
     if (!plan) { showToast('Couldn’t save that edit. Reload and try again.'); return; }
     if (plan.blockedReason || (!plan.deletes.length && !plan.upserts.length)) { refreshFn?.(); return; }
 
@@ -654,10 +648,9 @@ async function batchRescore(targets, score, refreshFn) {
   if (!edits || !targets.length) { refreshFn?.(); return; }
   beginPendingEdit();
   try {
-    const replies = await Promise.all(targets.map(t =>
-      planForSave({ mode: 'edit', clicked: t.clicked, typed: { raw: t.raw, score, comment: t.comment }, trashScore: getTrashScore() })
-    ));
-    if (replies.includes(null)) { showToast('Couldn’t save those edits. Reload and try again.'); return; }
+    const replies = await planForSave('edit', targets.map(t =>
+      ({ clicked: t.clicked, typed: { raw: t.raw, score, comment: t.comment } })));
+    if (!replies) { showToast('Couldn’t save those edits. Reload and try again.'); return; }
     const plans = replies.filter(p => !p.blockedReason && (p.deletes.length || p.upserts.length));
     if (!plans.length) { refreshFn?.(); return; }
 
@@ -689,8 +682,9 @@ async function batchRescore(targets, score, refreshFn) {
 async function batchDelete(targets, refreshFn, label = null) {
   const edits = getEditsWordlist();
   if (!edits || !targets.length) { refreshFn?.(); return; }
+  const mine = entriesAtNorms(edits.rawEntries, targets.map(t => t.norm));
   const deletes = targets
-    .filter(t => edits.rawEntries.some(e => e.norm === t.norm && displayOf(e) === t.display))
+    .filter(t => mine.get(t.norm).some(e => displayOf(e) === t.display))
     .map(t => ({ norm: t.norm, display: t.display }));
   if (!deletes.length) { refreshFn?.(); return; }
 

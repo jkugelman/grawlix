@@ -396,6 +396,15 @@ function roundTrip(rawEntries, writes) {
   return { after: snapshot(rawEntries), before };
 }
 
+test('applyEditsWriteSet: a batch deletes in place, keeping the order of the rest', () => {
+  const raw = [wlEntry('a', 1), wlEntry('b', 2), wlEntry('c', 3), wlEntry('d', 4)];
+  const inverse = applyEditsWriteSet(raw, {
+    deletes: [{ norm: 'c', display: 'c' }, { norm: 'a', display: 'a' }, { norm: 'gone', display: 'gone' }],
+  });
+  assert.deepStrictEqual(raw.map(e => e.norm), ['b', 'd']);
+  assert.deepStrictEqual(inverse.upserts.map(e => e.norm), ['c', 'a']);
+});
+
 test('applyEditsWriteSet: rename move (delete + upsert) applies, then inverse reverts', () => {
   const raw = [wlEntry('oceam', 60)];
   applyEditsWriteSet(raw, { deletes: [{ norm: 'oceam', display: 'oceam' }], upserts: [{ norm: 'ocean', display: 'ocean', score: 60, comment: '' }] });

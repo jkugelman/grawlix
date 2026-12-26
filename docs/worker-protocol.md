@@ -39,7 +39,7 @@ The client owns run-id tracking, settling a superseded run as aborted, dropping 
 
 The flat scroller requests its visible rows from the worker via `fetchRows`, rendering shimmer skeletons on a miss (rare, since the first window ships inline with the result) and serving ordinary scrolling from a bounded local cache.
 The grouped scroller windows the same way at two levels: the group-row list via `fetchGroups` (sized from the shipped `groupCount`), and a group's chains via `fetchGroupChains` when the "+N more" popover pages past the inline window.
-Export (`fetchAllRows` flat, `fetchAllGroups` grouped), serialize (`serializeFor`, merged or single-source, for download and the disk mirror), and the entry-panel bridges (`fetchEditSeed`/`fetchProvenance`/`fetchFamily`/`fetchSpaceOut`/`fetchWordCase`) read the owned corpus the same way.
+Export (`fetchAllRows` flat, `fetchAllGroups` grouped), serialize (`serializeFor`, merged or single-source, for download and the disk mirror), and the entry-panel bridges (`fetchEditSeeds`/`fetchProvenance`/`fetchFamily`/`fetchSpaceOut`/`fetchWordCase`) read the owned corpus the same way.
 My Edits add, edit, and delete drive an `editEntry` command that splices the owned corpus in place, in O(affected norms), and saves My Edits from the worker (§ *The My Edits store*).
 A re-fetch or re-import of a populated source drives `applyFetched`, which diffs the new text against the worker's resident copy and splices the same way (batched over the changed norms), falling back to a wholesale rebuild only when the diff approaches the whole list.
 
@@ -438,8 +438,6 @@ The freshness guard above (`fetchResultFresh`) is what makes a rich-only reply s
 #### `fetchAllRows` (full-result row fetch, export)
 `{ type: 'fetchAllRows', requestId, runId }` — **request the ENTIRE retained flat result** (no window) so main can format it for **export** (Copy / .txt wordlist / CSV / JSON).
 It is `fetchRows` with `start = 0, end = indices.length` — same retention, same `fetchResultFresh` guard, same rich row shape (built by the shared `buildFlatRows`, so an export row encodes identically to the same entry's scroller row).
-  It goes through the client's `request()` helper, which has no deadline: a big result on a slow phone is slow, not missing.
-  A worker crash resolves it `null`.
 - `runId` — which flat result to serve; the same `fetchResultFresh` guard as `fetchRows`, but a stale run still gets a reply, with `rows: null`.
   On `null` an export shows an error and downloads nothing.
 
@@ -586,34 +584,37 @@ A download and a disk mirror are the same artifact — a wordlist file for one s
 `text` is the serialized wordlist string (always sorted; merged or single-source per `scope`), present whenever the corpus was fresh (an all-disabled merge serializes to `""`).
 `retry: true` replaces it when the worker wasn't fresh / no source matched `scope`, signalling the caller to ask again rather than write the absence as empty.
 
-#### `fetchEditSeed` (entry-panel seed)
-`{ type: 'fetchEditSeed', requestId, norm, display }` — **resolve the All Wordlists merge winner for a clicked `(norm, display)`** so the inline entry panel can seed without a main-thread corpus read.
-Called only from an **editable** scope: from **My Edits** (the one editable non-merged scope), where the winner may be a *different, higher-priority* wordlist main can't reach without its corpus, and from any **route open** (deep link / Back-Forward, which has no clicked row).
+#### `fetchEditSeeds` (entry-panel and batch-rescore seeds)
+`{ type: 'fetchEditSeeds', requestId, ids, bareFallback }` — **resolve the All Wordlists merge winner for each `(norm, display)`** so an edit can seed without a main-thread corpus read.
+A batch rescore asks for its whole selection at once (`fetchWorkerEditSeeds`); the inline entry panel asks for one (`fetchWorkerEditSeed`).
+The panel asks only from an **editable** scope: from **My Edits** (the one editable non-merged scope), where the winner may be a *different, higher-priority* wordlist main can't reach without its corpus, and from any **route open** (deep link / Back-Forward, which has no clicked row).
 An All Wordlists direct click seeds locally (the clicked row IS the winner); a **read-only foreign scope** doesn't call this at all — it shows the scoped list's *own* value, resolved locally from its rescored entries.
-- No reply resolves `{ winner: null, ready: false }`.
-- `norm` / `display` — the clicked atom's norm and display (`null` for a bare click).
+- The panel's request has a 5 s timeout, and no reply counts as un-ready.
+  A batch has none, since its reply grows with the selection.
+- `ids` — `[{ norm, display }]`; `display` is `null` for a bare click.
 - `bareFallback` — **route opens only**.
   Lets a `display` absent from the merge fall through to the norm's rows instead of resolving to nothing, so `?entry=BAGEL` seeds off a corpus that spells it `bagel` (without it, every differently-cased shared link opened on a blank score).
   Off for clicks and for the multi-select batch rescore, where the display names a row that exists and a silent retarget to a *different* spelling would write scores to the wrong entries.
   An exact hit always wins, flag or not.
 - **Target is `ownedMerged`, never `ownedCorpus`** — the seed is the merged winner regardless of the active scope.
-  **On receipt:** if `ownedMerged` is present **and** `ownedCorpusFresh` (the latter stands in for an `ownedMerged`-specific freshness flag — a `syncConfig` clears it synchronously and only a committed `syncConfig` or an edit command re-sets it, so `fresh ⇒ ownedMerged` is current), resolve the winner via the shared `resolveEditSeedWinner(ownedMerged, norm, display)` — `findRow`, then the **bare-display quirk** (a bare click with no bare merged row picks the first-alphabetical spelled variant, else `bestRowForNorm(merged, norm)`).
-  Reply `editSeed` with `winner = { norm, display, score, comment, sourceId }` (`sourceId` = the winning source's `dbKey`, so main resolves it to `state.sources` and applies the My-Edits raw-score adjustment locally — that adjustment stays on main, where `edits.rawEntries` is resident).
-  When the norm is **absent from the merge**, reply `winner: null` (with `ready: true`) and main falls back to the clicked row (`row._wlEntry`).
-  When the worker **isn't fresh**, reply `winner: null, ready: false` — see the `ready` rule below.
+  **On receipt:** if `ownedMerged` is present **and** `ownedCorpusFresh` (the latter stands in for an `ownedMerged`-specific freshness flag — a `syncConfig` clears it synchronously and only a committed `syncConfig` or an edit command re-sets it, so `fresh ⇒ ownedMerged` is current), resolve each winner via the shared `resolveEditSeedWinner(ownedMerged, norm, display)` — `findRow`, then the **bare-display quirk** (a bare click with no bare merged row picks the first-alphabetical spelled variant, else `bestRowForNorm(merged, norm)`).
+  Reply `editSeeds`, each winner `{ norm, display, score, comment, sourceId }` (`sourceId` = the winning source's `dbKey`, so main resolves it to `state.sources` and applies the My-Edits raw-score adjustment locally — that adjustment stays on main, where `edits.rawEntries` is resident).
+  A norm **absent from the merge** gets a `null` winner, and main falls back to the clicked row (`row._wlEntry`).
+  When the worker **isn't fresh**, `winners` itself is `null`.
 
-#### `editSeed` (entry-panel seed reply)
-`{ type: 'editSeed', requestId, winner, ready }` — reply to `fetchEditSeed`.
-`winner` is `{ norm, display, score, comment, sourceId } | null`.
+#### `editSeeds` (seed reply)
+`{ type: 'editSeeds', requestId, winners }` — reply to `fetchEditSeeds`.
+`winners` holds one `{ norm, display, score, comment, sourceId } | null` per id, in order, or is `null` as a whole when the worker isn't fresh.
 
-- `ready` — `ownedMerged && ownedCorpusFresh`, the same freshness the fetch is guarded by, reported so main can tell **"no such entry"** from **"no corpus to look in yet."**
-  A bare `null` conflates them, and the two demand opposite handling: a genuine miss should enable the fields on the clicked placeholder, while an un-ready reply must leave them disabled — a deep-linked panel opens *ahead of* the first build (see `docs/design.md` § *Code structure*, boot order), so seeding an existing entry blank and enabling Save would let one keystroke write that blank over its real score.
-  On `ready: false` main keeps the fields disabled and re-asks once on `whenWorkerCommitted()`, the shape `fetchFamily` and `fetchProvenance` already use.
+The two nulls tell main **"no such entry"** from **"no corpus to look in yet,"** which demand opposite handling.
+A genuine miss should enable the panel's fields on the clicked placeholder, while an un-ready reply must leave them disabled: a deep-linked panel opens *ahead of* the first build (see `docs/design.md` § *Code structure*, boot order), so seeding an existing entry blank and enabling Save would let one keystroke write that blank over its real score.
+While un-ready, the panel keeps the fields disabled and re-asks after each `whenWorkerCommitted()`, the shape `fetchFamily` and `fetchProvenance` already use.
+A batch re-asks once (`askOnceCommitted`), then says it couldn't save.
 
 #### `fetchFamily` (entry-panel related entries)
 `{ type: 'fetchFamily', requestId, norm, display, boundNorm, boundDisplay }` — **the entry's relatives** for the panel's Related-entries list: its word-family siblings (`cat`/`cats`), the differently-spelled entries that share its norm (`Boney M.`/`Boney M`/`boneym` — kept navigable here even when a concrete click scopes them out of the provenance table; a bare click lists them there too), the **name runs** — a proper-noun entry sitting contiguously inside a longer one (`Menchú` ↔ `Rigoberta Menchú`, `García Márquez` ↔ `Gabriel García Márquez`, `Medicine Hat` ↔ `Medicine Hat, Alberta`) — **and** the entries an inflection of the query reaches across a space or word boundary (`electric bill` ↔ `electricbills`, `hadagraspon` ↔ `hasagraspon`) that no single family key spans.
 Fired at open **and re-fired per entry-text keystroke** (like the provenance query), so `norm`/`display` (the **query**) may be typed text not yet in the corpus; `boundNorm`/`boundDisplay` name the entry the panel is **bound** to (what was opened/clicked), equal to the query except mid-rename.
-Resolved against **`ownedMerged`** (the full enabled merge), *not* the active-scope `ownedCorpus` — Related entries **ignores scope**, so a single-list scope still surfaces every relative across the merged wordlist (same source as `fetchEditSeed`).
+Resolved against **`ownedMerged`** (the full enabled merge), *not* the active-scope `ownedCorpus` — Related entries **ignores scope**, so a single-list scope still surfaces every relative across the merged wordlist (same source as `fetchEditSeeds`).
 No reply resolves `{ members: [], ready: false }`, which the panel retries rather than mistaking for "no relatives" (see the reply below).
 - **The boundary-crossing kin need the unigram asset**, so an unspaced query **awaits** `loadUnigramCorpus()` before scanning (like `fetchSpaceOut`, and normally alongside it — the panel fires both on open).
   Awaiting is load-bearing rather than a fire-and-forget warm-up: **nothing re-asks a family query**, so a load left in flight ships a short list that stays short until the panel is reopened — a cold deep link (`?entry=…`, which opens the panel before anything else has touched the asset) landed on an empty Related list.
@@ -772,29 +773,30 @@ Both attempts ride the same monotonic token, so a straggling retry can never ove
 Main holds the last shipped `rows`/`preview` per open panel and re-renders only when a newer reply lands (the token drops stale replies, never cleared to empty mid-flight — so the table/footer don't flash).
 
 #### The pending-edit barrier (client-side ordering)
-The three entry-panel corpus reads — `fetchEditSeed`, `fetchFamily`, `fetchProvenance` — **await a client-side pending-edit barrier before posting** (`pipeline-worker.js`).
+The three entry-panel corpus reads — `fetchEditSeeds`, `fetchFamily`, `fetchProvenance` — **await a client-side pending-edit barrier before posting** (`pipeline-worker.js`).
 (`fetchSpaceOut` and `fetchWordCase`, the two rename-hint reads, deliberately skip the barrier — they key only on vocab membership and spelling, so a one-keystroke-stale read is invisible; see their entries.)
-An optimistic edit posts its `editEntry` command only **after** its `planEdit` round-trips (`saveEntry`/`batchRescore` `await planForSave`), but a walk or a Related-entries click **opens the next panel synchronously in that gap** and fires these reads immediately.
+An optimistic edit posts its `editEntry` command only **after** its `planEdits` round-trips (`saveEntry`/`batchRescore` `await planForSave`), but a walk or a Related-entries click **opens the next panel synchronously in that gap** and fires these reads immediately.
 Messages being FIFO, an ungated read would reach the worker **ahead** of the pending `editEntry` and resolve against the pre-edit corpus — the just-changed score shows stale (the new panel's Related list, and its seeded score box on return) with no error.
 The edit gesture brackets itself `beginPendingEdit()` → `endPendingEdit()` (intent → command posted); the reads await the barrier so they land **behind** the edit.
-`planEdit` itself is **not** gated (it's the round-trip the barrier is waiting on — gating it would deadlock), and it needn't be: it plans the *next* entry, unaffected by the prior one's rescore.
+`planEdits` itself is **not** gated (it's the round-trip the barrier is waiting on — gating it would deadlock), and it needn't be: it plans the *next* entry, unaffected by the prior one's rescore.
 
-#### `planEdit` (entry-edit planner)
-`{ type: 'planEdit', requestId, mode, clicked, typed, trashScore }` — **plan a My Edits write-set for the entry panel / a save**, so main needs no resident foreign rescore indexes.
+#### `planEdits` (entry-edit planner)
+`{ type: 'planEdits', requestId, mode, edits, trashScore }` — **plan a My Edits write-set for each edit of a save or a batch rescore, or for the entry panel's preview**, so main needs no resident foreign rescore indexes.
 `planEntryWrite` ([`engine/edit-plan.js`](../site/src/engine/edit-plan.js)) walks every enabled source's `getRescoredByNorm`/`computeMergedBucket` (under the synced merge mode) to decide deletes / keep-copies / foreign-downscore / the "already exists" block — data only the worker holds.
-No reply resolves `null`, so the panel keeps its last-good plan and a save retries then bails.
+No timeout, since the reply grows with the batch; a crash resolves `null`, so the panel keeps its last-good plan and a save retries once (`askOnceCommitted`) then bails.
 - `mode` — `'create'` or `'edit'` (rename/override/adopt/rescore all plan through `'edit'`).
+- `edits` — `[{ clicked, typed }]`, one per entry.
 - `clicked` — the edit baseline, **leaned to `{ norm, display }`** (the only two fields `planEntryWrite` reads) — a raw wlEntry's `wordlist` back-reference would structured-clone the whole source.
   `null` for a create.
 - `typed` — `{ raw, score, comment }`, the panel's current values.
-  `score`/`comment` are folded into `upserts` but **never branch** the plan, so a structural plan is reused across score/comment changes; the preview re-injects the live values locally and a save sends a fresh `planEdit` with the real ones.
+  `score`/`comment` are folded into `upserts` but **never branch** the plan, so a structural plan is reused across score/comment changes; the preview re-injects the live values locally and a save sends a fresh `planEdits` with the real ones.
 - `trashScore` — `getTrashScore()` (localStorage-derived, worker-inaccessible), the foreign-downscore value.
-- **On receipt (`handlePlanEdit`):** guarded on **`ownedBuilt` alone** (NOT `ownedCorpusFresh`) — `planEntryWrite` reads only the per-source rescore indexes, which `releasePriorCorpus` spares across a `syncConfig` gap, so `plan: null` is reported only in the genuine pre-first-sync `ownedBuilt === null` window.
-  Otherwise `planEntryWrite({ mode, clicked, typed, sources: ownedBuilt, trashScore })` and reply `editPlan`.
+- **On receipt (`handlePlanEdits`):** guarded on **`ownedBuilt` alone** (NOT `ownedCorpusFresh`) — `planEntryWrite` reads only the per-source rescore indexes, which `releasePriorCorpus` spares across a `syncConfig` gap, so `plans: null` is reported only in the genuine pre-first-sync `ownedBuilt === null` window.
+  Otherwise run `planEntryWrite({ mode, clicked, typed, sources: ownedBuilt, trashScore })` for each and reply `editPlans`.
 
-#### `editPlan` (entry-edit planner reply)
-`{ type: 'editPlan', requestId, plan }` — reply to `planEdit`.
-`plan` is `{ blockedReason, existing, primary, deletes, upserts, notes }` (the `planEntryWrite` shape) or **`null`** when `ownedBuilt` was absent.
+#### `editPlans` (entry-edit planner reply)
+`{ type: 'editPlans', requestId, plans }` — reply to `planEdits`.
+`plans` holds one `{ blockedReason, existing, primary, deletes, upserts, notes }` (the `planEntryWrite` shape) per edit, in order, or is **`null`** when `ownedBuilt` was absent.
 `existing` is **create-only and advisory** — the merged row already covering the typed norm (`{ norm, display, score, comment, sourceId }`, `wordlist` dropped for its `dbKey` since the plan is structured-cloned), or `null` when the norm is new *or* the write is already `blockedReason: 'exists'` (there the red block note owns the click).
 It picks the row spelled the way you typed if there is one, else the norm's best by the shared `preferRow` tie-break, so it can't disagree with `bestRowForNorm` about which spelling stands for a norm.
 Advisory because laying a My Edits row over a foreign one is the normal way to rescore — it never gates the save, it only lets the panel offer a jump.

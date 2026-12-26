@@ -3,7 +3,7 @@
 // instead (fetchProvenance → ownedMerged + ownedBuilt). The rendered table +
 // footer fill from the worker's reply, at open and after typing into the entry
 // field (async, so assert after a settle). The merged-view seed comes from the
-// clicked row (no fetchEditSeed), so the panel does no corpus read for the seed.
+// clicked row (no fetchEditSeeds), so the panel does no corpus read for the seed.
 
 import { test, expect } from '@playwright/test';
 import { stubPublisherFetches, gotoApp, scopeTo, setEnabledViaPanel } from './helpers.js';
@@ -109,11 +109,11 @@ test('typing into the entry field repaints provenance + preview off the worker',
   await closePanel(page);
 });
 
-test('merged-view seed comes from the clicked row: no fetchEditSeed, provenance still from the worker', async ({ page }) => {
+test('merged-view seed comes from the clicked row: no fetchEditSeeds, provenance still from the worker', async ({ page }) => {
   await gotoApp(page);
   await seedCorpus(page);
 
-  // Merged seed = the clicked row (no fetchEditSeed query); provenance from the
+  // Merged seed = the clicked row (no fetchEditSeeds query); provenance from the
   // worker — so the panel does no buildMergedWordlist read on either path.
   await syncWorker(page);
   const seedBefore = await seedDebug(page);
@@ -128,7 +128,7 @@ test('merged-view seed comes from the clicked row: no fetchEditSeed, provenance 
   // On (enabled) wins the merge for OCEAN at 90/big.
   expect(surfaces.seed).toEqual({ entry: 'ocean', score: '90', comment: 'big' });
 
-  // The merged seed fired NO fetchEditSeed (clicked IS the winner), yet provenance
+  // The merged seed fired NO fetchEditSeeds (clicked IS the winner), yet provenance
   // WAS answered by the worker — the panel is corpus-free on both reads.
   const seedAfter = await seedDebug(page);
   const provAfter = await provDebug(page);

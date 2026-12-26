@@ -39,9 +39,7 @@ let ownedFreshScope = null;
 function ownedFreshFor(scope) { return ownedFreshScope === scope; }
 
 // Resolves on the next COMMITTED build (selfReady with built:true), or immediately
-// when one already stands. A save whose plan came back null (the pre-first-sync
-// ownedBuilt===null window) awaits this before retrying, so it never silently drops
-// the edit. A timeout resolves false so a wedged/absent worker bails, not hangs.
+// when one already stands. A timeout resolves false so a wedged/absent worker bails, not hangs.
 let _committedWaiters = [];
 export function whenWorkerCommitted(timeout = 5000) {
   if (workerUnavailable) return Promise.resolve(false);
@@ -51,6 +49,15 @@ export function whenWorkerCommitted(timeout = 5000) {
     const timer = setTimeout(() => entry(false), timeout);
     _committedWaiters.push(entry);
   });
+}
+
+// A null answer is the window before the first build lands. Asks once more after it, so
+// an edit made then isn't silently dropped.
+export async function askOnceCommitted(ask) {
+  const answer = await ask();
+  if (answer) return answer;
+  await whenWorkerCommitted();
+  return ask();
 }
 
 let _hooks = { onEditsChanged() {}, onEditsSaved() {}, onWorkerLost() {}, onBuildFailed() {}, onRunFailed() {} };
@@ -751,9 +758,13 @@ export function endPendingEdit() {
 // stay distinguishable from a genuine miss, so the panel can retry instead of seeding a
 // real entry blank. No reply counts as un-ready.
 export async function fetchWorkerEditSeed(norm, display, bareFallback = false, timeout = 5000) {
+  const winners = await fetchWorkerEditSeeds([{ norm, display }], bareFallback, timeout);
+  return { winner: winners?.[0] ?? null, ready: !!winners };
+}
+
+export async function fetchWorkerEditSeeds(ids, bareFallback = false, timeout = null) {
   await pendingEditBarrier;
-  const reply = await request({ type: 'fetchEditSeed', norm, display, bareFallback }, timeout);
-  return { winner: reply?.winner ?? null, ready: !!reply?.ready };
+  return (await request({ type: 'fetchEditSeeds', ids, bareFallback }, timeout))?.winners ?? null;
 }
 
 // ─── Family fetch bridge ── see docs/worker-protocol.md ──────────────────────
@@ -841,13 +852,17 @@ export async function fetchRuleCounts({ sourceId, rules, probes = [] }, timeout 
 }
 
 // ─── Entry-edit plan fetch bridge ── see docs/worker-protocol.md ─────────────
-export async function fetchWorkerEditPlan({ mode, clicked, typed, trashScore }, timeout = 5000) {
-  if (workerUnavailable) return null;
+export async function fetchWorkerEditPlan({ mode, clicked, typed, trashScore }) {
+  return (await fetchWorkerEditPlans({ mode, edits: [{ clicked, typed }], trashScore }))?.[0] ?? null;
+}
+
+export async function fetchWorkerEditPlans({ mode, edits, trashScore }) {
   // Lean `clicked` to the two fields planEntryWrite reads: a raw wlEntry carries a
   // `wordlist` back-reference (the whole source + its rawEntries) that would
   // structured-clone across the boundary — megabytes for a two-field read.
-  const leanClicked = clicked && { norm: clicked.norm, display: clicked.display ?? null };
-  return (await request({ type: 'planEdit', mode, clicked: leanClicked, typed, trashScore }, timeout))?.plan ?? null;
+  const lean = edits.map(({ clicked, typed }) =>
+    ({ clicked: clicked && { norm: clicked.norm, display: clicked.display ?? null }, typed }));
+  return (await request({ type: 'planEdits', mode, edits: lean, trashScore }))?.plans ?? null;
 }
 
 // ─── My Edits edit/add command bridge ── see docs/worker-protocol.md ─────────
