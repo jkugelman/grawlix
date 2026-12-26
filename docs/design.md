@@ -1745,8 +1745,6 @@ Things explicitly *not* built, so the design doesn't drift back to them:
 
 - **No persistence of in-progress mining state** beyond what the URL encodes.
   No "save my exploration" feature, no session restore.
-- **No cross-wordlist comparison.**
-  "Words in JK but not XWI" set-difference views are not a real workflow.
 - **No scratchpad / working set.**
   My Edits is the only persistence concept.
 - **No batch of independent searches.**
