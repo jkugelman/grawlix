@@ -1,6 +1,6 @@
 'use strict';
 
-import { loadCmuDict, hasCmuDict } from '../phonetics.js';
+import { loadCmuDict, hasCmuDict } from '../cmu-dict.js';
 import { hasUnigramCorpus } from '../segmenter.js';
 import { buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from '../space-out.js';
 import { displayOf, toNorm } from '../norm.js';

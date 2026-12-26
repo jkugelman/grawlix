@@ -71,7 +71,7 @@ Design (each doc holds both the user-visible behavior of its area and the whys b
   Opens with a human-readable overview worth linking to outsiders.
   Read before tuning segmentation.
 - [`docs/phonetics.md`](docs/phonetics.md) — the sound-based tools and their shared CMU pronunciation core: how words are read, Phone search's ARPABET sound dialect and the translation of typed words into it, matching and replace, and the letter–sound alignment behind highlights.
-  Read before touching `engine/phonetics.js`, `phone-*.js`, or any phonetic tool.
+  Read before touching `engine/phones.js`, `cmu-dict.js`, `phonetics.js`, `phone-*.js`, `rhyme-keys.js`, or any phonetic tool.
 - [`docs/cmu-supplement.md`](docs/cmu-supplement.md) — Grawlix's own pronunciation dictionary layered over CMU: what's in it, the tokens judged to need no entry, and the LLM passes and scripts (`scripts/cmu-supplement/`) for adding to it.
   Read before editing `site/data/cmu-supplement.dict`.
 - [`docs/entry-panel.md`](docs/entry-panel.md) — the entry panel: opening and closing, the cross-wordlist provenance view, raw editing and the create-vs-rename planner, the Score combobox, the canonical-form rename hint, tiered loading, Related entries, and the Prev/Next walk.

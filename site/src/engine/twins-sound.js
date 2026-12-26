@@ -1,12 +1,9 @@
 // Phone-level distance for Twins: a Gotoh (affine-gap) alignment over
 // ARPABET phones with feature-weighted substitutions, normalized like the
 // letter scorer (cost / shorter length). See scripts/twins/README.md § Findings.
-import { CONSONANTS, VOWELS } from './phone-dialect.js';
-import { flapsAt, isVowel, soundsOf, wholeEntryReadings } from './phonetics.js';
-import { itemsOf, soundsOrSpelled, tokensOf } from './phone-reading.js';
+import { idOf, isVowelId, PHONES } from './phones.js';
+import { wholeEntryReadings } from './rhyme-keys.js';
 
-export const PHONES = [...CONSONANTS, ...VOWELS];
-const IDX = new Map(PHONES.map((p, i) => [p, i]));
 const NP = PHONES.length;
 
 // ─── Features ────────────────────────────────────────
@@ -58,49 +55,11 @@ export const DEFAULTS = {
   minLen: 3, // phones in the shorter entry
 };
 
-// ─── Canonical form ──────────────────────────────────
-const BEFORE_R = { IY: 'IH', UW: 'UH', EY: 'EH' };
-const WEAK = new Set(['AA', 'AE', 'AH', 'AO', 'EH', 'IH', 'UH']);
-
-// Folds word by word, as phonetics.js does: an R opening the next word colors
-// nothing before it, so SAW RED still merges cot–caught.
-export function canon(words, reduce = true) {
-  const t = words.flatMap((w) => foldToks(w, reduce));
-  const p = new Uint8Array(t.length), s = new Uint8Array(t.length);
-  t.forEach((tok, i) => {
-    const bare = isVowel(tok) ? tok.slice(0, 2) : tok;
-    p[i] = IDX.get(bare);
-    s[i] = isVowel(tok) ? +tok.slice(2) || 0 : 0;
-  });
-  return { p, s };
-}
-
-function foldToks(toks, reduce) {
-  // CMU writes the R after AY/AW as its own syllable or not on a whim.
-  const sm = [];
-  for (let i = 0; i < toks.length; i++) {
-    if (toks[i] === 'ER0' && /^A[YW]\d$/.test(toks[i - 1] ?? '')) sm.push('R');
-    else sm.push(toks[i]);
-  }
-  return sm.map((tok, i) => {
-    if (!isVowel(tok)) return reduce && (tok === 'T' || tok === 'D') && flapsAt(sm, i) ? 'D' : tok;
-    let bare = tok.slice(0, 2);
-    const stress = tok.slice(2);
-    if (sm[i + 1] === 'R') {
-      const next2 = sm[i + 2] ?? '-';
-      if (reduce && bare in BEFORE_R && !(bare === 'EY' && isVowel(next2))) bare = BEFORE_R[bare];
-    } else if (bare === 'AO') bare = 'AA';
-    if (reduce && stress === '0' && WEAK.has(bare)) bare = 'AH';
-    return bare + stress;
-  });
-}
-
 // ─── Scorer ──────────────────────────────────────────
 export function makeSoundScorer(overrides = {}) {
   const K = { ...DEFAULTS, ...overrides };
   const SUB = new Float64Array(NP * NP);
-  const isV = new Uint8Array(NP);
-  PHONES.forEach((p, i) => { isV[i] = VOWELS.includes(p) ? 1 : 0; });
+  const isV = Uint8Array.from(PHONES, (p, i) => isVowelId(i));
   for (let i = 0; i < NP; i++) for (let j = 0; j < NP; j++) {
     const a = PHONES[i], b = PHONES[j];
     let c;
@@ -120,7 +79,7 @@ export function makeSoundScorer(overrides = {}) {
   const O = K.gapOpen;
   const minExt = Math.min(K.extVowel, K.extSchwa, K.extCons, K.extWeak);
   let cap = 0, Mx, Xx, Yx, BM, BX, BY, MK;
-  const ER = IDX.get('ER'), RR = IDX.get('R');
+  const ER = idOf('ER'), RR = idOf('R');
   const ensure = (n) => {
     if (n <= cap) return;
     cap = n * 2;
@@ -201,7 +160,7 @@ export function makeSoundScorer(overrides = {}) {
   // R and ER pair as one moved sound: CMU folds the R of HIRE into the
   // syllable before it and writes HONOR's as a vowel, so HIRE ON / HIGH HONOR
   // would price as two edits.
-  const RHOTIC = PHONES.map((p, i) => (p === 'ER' ? IDX.get('R') : i));
+  const RHOTIC = PHONES.map((p, i) => (p === 'ER' ? RR : i));
   function moveRefund({ cost, ops }, x, y) {
     const lone = (t) => ops.filter((o, k) => o.t === t && ops[k - 1]?.t !== t && ops[k + 1]?.t !== t);
     const ins = lone('+'), phone = (o) => RHOTIC[o.t === '-' ? x.p[o.i] : y.p[o.j]];
@@ -316,41 +275,4 @@ function diffText(ops, x, y) {
     else out.push(`(+${o.move ? '↷' : ''}${nm(y, o.j)})`);
   }
   return out.join(' ');
-}
-
-export function prepReading(read) {
-  if (!read) return null;
-  // Spoonerisms match on `full`, without reductions, flaps or vowels folded
-  // before R: else WADE IN matches DAY ONE, COTTAGE matches DOCKAGE and
-  // PEERING matches RIPPING, all of which John rated down.
-  return { vs: read.variants.map((v) => ({ ...canon(v.words), full: canon(v.words, false).p, wl: v.words.map((w) => w.length) })), spelled: !!read.spelled };
-}
-
-// ─── Reading ─────────────────────────────────────────
-
-const MAX_VARIANTS = 6;
-
-// Reads an entry as Phone search does, `splits` splitting a word CMU lacks
-// (phone-reading.js tableSplits, or widerSplits for typed text). Returns null
-// when any word is unreadable; else { variants: [{ toks, words }], nWords, split,
-// spelled }: the cartesian product of each word's pronunciations (capped, the
-// first-listed ones first), whether a token was split, and whether a word was
-// spelled out.
-export function readEntry(text, splits) {
-  const { items } = itemsOf(text, splits, soundsOrSpelled);
-  if (!items.length || items.includes(null)) return null;
-  let combos = [[]];
-  for (const item of items) {
-    const next = [];
-    for (const c of combos) for (const s of item.sounds) {
-      if (next.length < MAX_VARIANTS * 3) next.push([...c, s.toks]);
-    }
-    combos = next;
-  }
-  const variants = combos.slice(0, MAX_VARIANTS).map((words) => ({ toks: words.flat(), words }));
-  return {
-    variants, nWords: items.length,
-    split: items.length > tokensOf(text).length,
-    spelled: items.some((it) => !soundsOf(it.letters)),
-  };
 }

@@ -4,7 +4,7 @@ import { makeToolRow, TOOLS } from '../../site/src/engine/tools.js';
 import { executePipeline } from '../../site/src/engine/executor.js';
 import { compileFlatHighlighters, materializeFlatRow } from '../../site/src/engine/flat-highlight.js';
 import { setUnigramCorpus } from '../../site/src/engine/segmenter.js';
-import { setCmuDict } from '../../site/src/engine/phonetics.js';
+import { setCmuDict } from '../../site/src/engine/cmu-dict.js';
 
 // Oracle for the relocated materializeFlatRow: it must reproduce the executor's
 // flat-chain output exactly. The equivalence is non-obvious — a highlighting

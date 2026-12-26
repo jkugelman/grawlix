@@ -6,7 +6,7 @@
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseCmuDict } from '../../site/src/engine/phonetics.js';
+import { parseCmuDict } from '../../site/src/engine/cmu-dict.js';
 import { EXCLUDED, SUPPLEMENT, cmuText, excluded, wordKinds, wordlistTokens } from './lib.mjs';
 
 const PHONE = /^((AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW)[012]|B|CH|D|DH|F|G|HH|JH|K|L|M|N|NG|P|R|S|SH|T|TH|V|W|Y|Z|ZH)$/;
