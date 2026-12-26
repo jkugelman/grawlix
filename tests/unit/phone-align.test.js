@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alignWord, lettersForPhones, spellsOut } from '../../site/src/engine/phone-align.js';
+import { alignWord, lettersForPhones } from '../../site/src/engine/phone-align.js';
 
 const pairs = (word, pron) => {
   const phones = pron.split(' ');
@@ -24,9 +24,4 @@ test('lettersForPhones widens over silent letters only at the word’s edges', (
   assert.equal(at('knight', 'N AY T', 0, 2), 'knigh');    // leading kn is one spelling
   assert.equal(at('arbiter', 'AA R B IH T ER', 2, 6), 'biter');
   assert.equal(at('abyssinian', 'AE B S IH N IY AH N', 4, 6), 'ni');   // not `nia`: -ian keeps its a
-});
-
-test('spellsOut rejects a pronunciation the letters can’t make', () => {
-  assert.ok(spellsOut('co', ['K', 'OW']));
-  assert.ok(!spellsOut('co', 'K AH M P AH N IY'.split(' ')));
 });

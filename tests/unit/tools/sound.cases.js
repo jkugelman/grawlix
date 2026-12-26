@@ -6,9 +6,13 @@
 export const CASES = [
   { tool: 'rhymes', typed: 'pinch', finds: ['flinch'], misses: ['all in', 'log in'] },
   { tool: 'rhymes', typed: 'vision', finds: ['division'], misses: ['on TV', 'reality TV'] },
-  { tool: 'rhymes', typed: 'York', finds: ['pork'], misses: ['Albany, NY'] },
+  { tool: 'rhymes', typed: 'York', finds: ['pork', 'Albany, NY'], misses: [] },
   { tool: 'rhymes', typed: 'quiz', finds: ['Dear Ms.'], misses: [] },
   { tool: 'rhymes', typed: 'be', finds: ['on TV'], misses: [] },
+  { tool: 'rhymes', typed: 'store', finds: ['Act IV'], misses: ['on TV'] },
+  { tool: 'phone_search', typed: 'eighth', finds: ['Henry VIII'], misses: ['Leo XIII'] },
+  { tool: 'phone_search', typed: 'mount', finds: ['Mt. Everest'], misses: [] },
+  { tool: 'phone_search', typed: 'knee', finds: ['honey'], misses: ['and co'] },
   // Weak forms still count in Rhymes, unlike in the other sound tools.
   { tool: 'rhymes', typed: 'sit', finds: ['go get'], misses: [] },
 

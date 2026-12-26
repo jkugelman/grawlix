@@ -125,14 +125,13 @@ function vowelRun(word, i) {
 }
 
 // `word` is lowercase letters; `phones` are stress-stripped. Steps run in order,
-// each { from, to, phoneFrom, phoneTo, cost }; a silent letter has no phones.
+// each { from, to, phoneFrom, phoneTo }; a silent letter has no phones.
 export function alignWord(word, phones) {
   const tbl = table();
   const n = word.length, m = phones.length;
   const W = m + 1;
   const cost = new Float64Array((n + 1) * W).fill(Infinity);
   const back = new Int32Array((n + 1) * W * 2).fill(-1);
-  const stepCost = new Float64Array((n + 1) * W);
   cost[0] = 0;
   const relax = (i, j, i2, j2, c) => {
     const at = i2 * W + j2;
@@ -141,7 +140,6 @@ export function alignWord(word, phones) {
       cost[at] = total;
       back[at * 2] = i;
       back[at * 2 + 1] = j;
-      stepCost[at] = c;
     }
   };
   const phonesMatch = (j, seq) => {
@@ -171,11 +169,11 @@ export function alignWord(word, phones) {
   while (i > 0 || j > 0) {
     const at = i * W + j;
     const pi = back[at * 2], pj = back[at * 2 + 1];
-    steps.push({ from: pi, to: i, phoneFrom: pj, phoneTo: j, cost: stepCost[at] });
+    steps.push({ from: pi, to: i, phoneFrom: pj, phoneTo: j });
     i = pi; j = pj;
   }
   steps.reverse();
-  return { steps, cost: cost[n * W + m] };
+  return { steps };
 }
 
 let alignCache = new Map();
@@ -216,12 +214,6 @@ export function lettersForPhones(steps, a, b, wordLength) {
   while (k < steps.length && silent(steps[k])) k++;
   if (k === steps.length) end = wordLength;
   return [start, end];
-}
-
-// Every step but a guess is priced under SILENT_DEFAULT. Price a real spelling at
-// or above it and CMU's ordinary pronunciations start failing citationProns.
-export function spellsOut(word, phones) {
-  return alignWord(word, phones).steps.every(s => s.cost < SILENT_DEFAULT);
 }
 
 export function canSpell(letters, phone) {

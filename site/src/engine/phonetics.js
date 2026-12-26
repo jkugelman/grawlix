@@ -1,6 +1,5 @@
 'use strict';
 
-import { spellsOut } from './phone-align.js';
 import { codeOf } from './phone-dialect.js';
 import { splitWords, stripAccents } from './norm.js';
 import { candidates } from './morphology.js';
@@ -162,7 +161,7 @@ export function rhymingPart(pron, mode = 'loose') {
 export function rhymingPartsOf(text, mode = 'loose') {
   if (!hasCmuDict()) return [];
   if (mode === 'whole') return wholeEntryParts(text);
-  const prons = rhymePronsOf(lastWord(text));
+  const prons = pronsOf(lastWord(text));
   if (!prons) return [];
   const parts = new Set();
   for (const pron of prons) parts.add(rhymingPart(pron, mode));
@@ -291,7 +290,7 @@ export function wholeEntryReadings(text) {
   if (!hasCmuDict()) return out;
   const words = [];
   for (const word of spokenWords(text)) {
-    const prons = rhymePronsOf(word);
+    const prons = pronsOf(word);
     if (!prons) return out;
     words.push({ letters: cmuKey(word).toLowerCase(), sounds: prons.map(pron => ({ pron, phones: pron.split(' ') })) });
   }
@@ -474,35 +473,9 @@ const WEAK_FORMS = {
 
 const isWeakForm = (key, pron) => !!WEAK_FORMS[key]?.includes(pron.replace(/\d/g, ''));
 
-// Longer than its letters by two sounds or more, "company" for CO. A short word gets no
-// leeway: IN is listed as "inch". Any other reading the letters don't suggest is a real
-// one, like JALAPENO's.
-const couldExpand = (word, phones) => word.length <= 3 || phones.length > word.length + 1;
-
-// Only the pronunciations a reader would say for the word: its weak forms and any
-// abbreviation expansion (CO. as "company", which would hear KNEE in AND CO) go,
-// as long as something is left.
 function citationProns(key, prons) {
-  if (prons.length < 2) return prons;
-  let kept = prons.filter(pron => !isWeakForm(key, pron));
-  if (!kept.length) kept = prons;
-  if (kept.length > 1) {
-    const word = key.toLowerCase();
-    const said = kept.filter(pron => {
-      const phones = pron.replace(/\d/g, '').split(' ');
-      return !couldExpand(word, phones) || spellsOut(word, phones);
-    });
-    if (said.length) kept = said;
-  }
-  return kept;
-}
-
-// Citation pronunciations and weak forms: a phrase can rhyme on GET said "git".
-function rhymePronsOf(word) {
-  const prons = pronsOf(word);
-  if (!prons || prons.length < 2) return prons;
-  const key = cmuKey(word), cited = citationProns(key, prons);
-  return prons.filter(pron => cited.includes(pron) || isWeakForm(key, pron));
+  const kept = prons.filter(pron => !isWeakForm(key, pron));
+  return kept.length ? kept : prons;
 }
 
 // THE is "thee" only before a vowel sound: THE APPLE and THE HOUR, not THE RACE or THE

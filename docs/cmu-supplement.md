@@ -15,7 +15,12 @@ A word listed here replaces CMU's whole entry for it.
 - **Fixes for segmenter splits that read wrong**, from `sumpin` ("sump in") to `aberrance` ("aber rance").
 - **Inflected forms** the inflection fallback would read, each reviewed, so a new stem can't silently change them.
 - **Letter-by-letter readings** for keys the wordlists write as initialisms Phone search would spell (`EGOT`, `GIF`), next to any word reading.
-  Interjections (`brr`, `psst`) get none: their word reading may not pass the spelling check that keeps only spellable readings, and a letter reading beside it would then drop it.
+  Interjections (`brr`, `psst`) get none, since nobody spells them out.
+- **Abbreviations, read the way people say them**: the word for `MT` ("mount"), the letters for `TV`, or both for `NY`.
+  An expansion nobody says in the abbreviation's place stays out, or it matches entries it isn't in: `IN` as "inch", `CO` as "company", `MASS` as "Massachusetts".
+  Where CMU lists one, an entry here overrides it.
+- **Roman numerals**, as a number and an ordinal: `VIII` is "eight" and "eighth".
+  `V` and `X` are only letters, or X-RAY would match "ten".
 - **Accented words CMU has only as another word** (`pâté`, `rosé`), under their accented spelling.
   The plain spelling lists the accented reading too, however uncommon (`rose`, `lame`, `grace` for COUP DE GRACE), unless no English speaker would ever say it that way (`credit`).
   Include it when in doubt: a user can skip a wrong match, but never sees a missing one.
@@ -31,7 +36,7 @@ It agreed with a web-sourced answer key 97% of the time and often beat CMU on fo
 Over the Phone search measure below it took JK's hits from 19,394 to 21,573 (+2,254 / −75) and XWI's from 64,455 to 77,725 (+13,632 / −362); most lost hits are wrong readings it corrected, such as PROKOFIEV no longer rhyming with "rah".
 
 It follows CMU's conventions except one: the vowel of *air*, *care* and *share* is always EH R, never EY R (CMU splits 3,905 to 80 on it).
-Every reading with a vowel has a primary stress, except a few words only ever said unstressed (`THA`, `DYA`).
+Every reading with a vowel has a primary stress, except a few words said unstressed (`THA`, `DYA`, `IN`).
 The full conventions are in the prompts, and [`cmu-supplement.test.js`](../tests/unit/cmu-supplement.test.js) checks the stress, the phones and the numbering.
 
 ## Excluded tokens

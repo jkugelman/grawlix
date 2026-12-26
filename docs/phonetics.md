@@ -41,7 +41,8 @@ At the end of an entry, or before a word that can't be read, both readings stay.
 It holds the words CMU lacks that the wordlists use, transcribed by an LLM with wordlist context, and fixes to CMU's bad entries (SCARECROW's AE R, FLAUBERT read as "flow-burt"); [`cmu-supplement.md`](cmu-supplement.md) covers what's in it and how to add to it.
 A word it lists replaces CMU's whole list rather than adding to it, which is what lets a fix remove a wrong reading.
 Its entries are read as listed: the fallbacks below (inflection, letter by letter, the segmenter) run only for a word neither dictionary has.
-An initialism carries its letter-by-letter reading as one of its entries, next to any word reading (TXT as "text" and as T-X-T); an abbreviation expansion beside it is then dropped, since only readings the letters spell survive (§ *Phone search and letter–sound alignment*).
+An initialism carries its letter-by-letter reading as one of its entries, next to any word reading (TXT as "text" and as T-X-T).
+An abbreviation is said as its word, its letters or both, whichever the dictionaries list: `ACT IV` ends in "four", and `TV` is never "television".
 Unchanged CMU entries stay upstream's, so the supplement holds only differences, and an update to it never refetches CMU's 3.6 MB.
 
 **A word CMU lacks is read through the segmenter.**
@@ -90,9 +91,8 @@ Stress is stripped from the suffix so a secondary anchor still meets a primary o
 Loose and Strict look up only the last word.
 An entry whose last word is the target's last word is excluded, so a word never rhymes with itself or with a phrase ending in it (AGATHA and AUNT AGATHA).
 
-**Weak forms rhyme, abbreviations don't stand for their words.**
+**Weak forms rhyme.**
 `GET` said "git" can rhyme with `SIT`, so Rhymes keeps the weak forms the other sound tools drop (§ *Phone search and letter–sound alignment*).
-It drops expansions as they do: `IN` isn't "inch", a rhyme for `PINCH`, and `TV` isn't "television".
 
 **Unspaced entries are spaced out first.**
 An unspaced entry CMU doesn't know whole is read through the segmenter's `guess`, which forces a compound split where the corpus would call the entry one word (`RICKROLL` → `RICK ROLL`; [`segmenter.md`](segmenter.md) § *The compound reading*).
@@ -261,13 +261,11 @@ The match-mode control sets where the sounds sit: **Whole entry** finds homophon
 The breaks are Search's (`WORD_BREAK_RE`) plus the splits inside a word read through the spacing table: the entry is read aloud in pieces split at every punctuation mark, so `U.S.A.` is three letter names, but `R&R` is one word to Whole word, as it is to Search.
 
 **Only citation pronunciations are used.**
-CMU lists weak forms (`ARE` as ER, `FOR` as F ER) and abbreviation expansions (`CO.` as "company") alongside a word's ordinary pronunciation.
-If they were kept, `ARE` would find `BUTCHER` and `KNEE` would find `AND CO`.
+CMU lists weak forms (`ARE` as ER, `FOR` as F ER) alongside a word's ordinary pronunciation.
+If they were kept, `ARE` would find `BUTCHER`.
 `citationProns` drops the weak forms listed in `WEAK_FORMS`: 22 pronunciations of 20 common words (`ARE`, `FOR`, `TO`, `AND`, `HIM`…).
 A weak form is only a sound or two, found all over the wordlist, so searching the bare word would flood.
 The list is explicit rather than a rule like "drop every unstressed alternate": such a rule also drops readings that are real, like `A` as "uh" and `THE` as "thee", which a phrase such as `A LOT` needs, and multi-syllable alternates like `COMPARABLE` as "COMP-ruh-ble".
-It also drops an expansion: a pronunciation the spelling can't produce (`spellsOut`, below), when some other pronunciation of the word can.
-In a word over three letters it must also have at least two more sounds than the word has letters, which keeps real readings the letters don't suggest, like `NINO` as "NEE-nyoh" and `ASSOCIATION` as "uh-soh-shee-AY-shun".
 For the same reason, a split into parts drops any one-letter part other than `a` and `i`, because CMU reads a stray `r` as its letter name and would hear ARE in `DEFOGGERS`.
 
 **Replacing works on sounds, so its output is any entry that sounds like the result.**
@@ -294,7 +292,7 @@ On the full CMU dictionary, 99.7% of words align without a guessed step, and alm
 A matched run of sounds is highlighted on the letters of the steps that produced it.
 Silent letters just outside the matched sounds are included only when they run to the edge of the word (the final `e` of `phone`, the `k` of `knight`).
 When any matched sound in a word has no letters of its own, the whole word is highlighted.
-That happens with an abbreviation CMU reads as its full word (`DR` as "drive") or a schwa no letter spells (`SHOULD'VE`).
+That happens with an abbreviation read as its full word (`DR` as "drive") or a schwa no letter spells (`SHOULD'VE`).
 Marking only the letters that do have sounds (the `r` of `DR` for "rye") would pass off a guess as a letter-for-sound match.
 A run that crosses words highlights each word's part separately.
 Alignments are computed only for matching entries and are cached per word and pronunciation.

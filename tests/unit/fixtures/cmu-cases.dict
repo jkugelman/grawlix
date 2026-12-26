@@ -3,6 +3,7 @@ a(2) EY1
 a. EY1
 abyssinian AE0 B S IH1 N IY2 AH0 N
 ache EY1 K
+act AE1 K T
 air EH1 R
 albany AO1 L B AH0 N IY0
 all AO1 L
@@ -42,6 +43,9 @@ carte K AA1 R T
 cat K AE1 T
 cattle K AE1 T AH0 L
 chord K AO1 R D
+co K OW1
+co. K OW1
+co.(2) K AH1 P AH0 N IY0
 convincing K AH0 N V IH1 N S IH0 NG
 cough K AA1 F
 cough(2) K AO1 F
@@ -60,9 +64,13 @@ ear(2) IH1 R
 eat IY1 T
 edge EH1 JH
 eight EY1 T
+eighth EY1 T TH
+eighth(2) EY1 TH
 eleventh IH0 L EH1 V AH0 N TH
 eleventh(2) IY1 L EH0 V AH0 N TH
 even IY1 V IH0 N
+everest EH1 V ER0 AH0 S T
+everest(2) EH1 V R AH0 S T
 ewe Y UW1
 eye AY1
 feel F IY1 L
@@ -81,6 +89,7 @@ go G OW1
 hallway HH AO1 L W EY2
 height HH AY1 T
 heightens HH AY1 T AH0 N Z
+henry HH EH1 N R IY0
 ho HH OW1
 honda HH AO1 N D AH0
 honey HH AH1 N IY0
@@ -108,6 +117,7 @@ laughter L AE1 F T ER0
 legend L EH1 JH AH0 N D
 legged L EH1 G AH0 D
 legged(2) L EH1 G D
+leo L IY1 OW0
 like L AY1 K
 log L AO1 G
 lot L AA1 T
@@ -121,8 +131,11 @@ luck L AH1 K
 m's EH1 M Z
 m.'s EH1 M Z
 m.s EH1 M Z
+mount M AW1 N T
 ms M IH1 Z
 ms. M IH1 Z
+mt M AW1 N T
+mt(2) EH1 M T IY1
 nasa N AE1 S AH0
 night N AY1 T
 not N AA1 T
@@ -177,6 +190,7 @@ stand S T AE1 N D
 state's S T EY1 T S
 states S T EY1 T S
 states' S T EY1 T S
+store S T AO1 R
 street S T R IY1 T
 talk T AO1 K
 tantrum T AE1 N T R AH0 M

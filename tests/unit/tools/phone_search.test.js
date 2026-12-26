@@ -146,13 +146,6 @@ test('a supplement entry is read as listed, with no inflection or letter-by-lett
   assert.deepEqual(await hits([{ entry: 'GIF' }], 'if'), { GIF: ['IF'] });
 });
 
-test('an initialism\'s letter reading in the supplement drops its abbreviation expansion', async () => {
-  seed();
-  setCmuDict(CMU, { CHR: ['K R AA1 N IH0 K AH0 L Z', 'S IY1 EY1 CH AA1 R'], CRON: ['K R AA1 N'] });
-  assert.deepEqual(await hits([{ entry: 'CHR' }], 'R'), { CHR: ['R'] });
-  assert.deepEqual(await hits([{ entry: 'CHR' }], 'cron'), {});
-});
-
 test('a secondary "ah" in the query meets any "ah" or "uh"; an unstressed one and a secondary I don’t', async () => {
   seed();
   assert.deepEqual(await hits(['massachusetts', 'statuette', 'ritual'], 'achoo'),
@@ -188,12 +181,10 @@ test('searches every pronunciation of the input', async () => {
 
 // CMU's weak ARE is ER, which would find BUTCHER; its CO. expands to "company",
 // which would hear KNEE at the end of AND CO.
-test('skips weak forms and pronunciations the spelling doesn’t spell', async () => {
+test('skips weak forms', async () => {
   seed();
   sameVisible(await visible(['butcher', 'arbiter'], [{ tool: 'phone_search', params: { entry: 'are' } }]),
     ['arbiter']);
-  sameVisible(await visible([{ entry: 'and co' }, 'honey'], [{ tool: 'phone_search', params: { entry: 'knee' } }]),
-    ['honey']);
 });
 
 test('finds nothing when the input has no pronunciation', async () => {
