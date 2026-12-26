@@ -12,7 +12,7 @@ See the *Architecture* section below and [`docs/design.md`](docs/design.md) § *
 
 **Don't smoke-test by running `python -m http.server`.**
 Serving the module graph locally only verifies that the filesystem can read it, which is theatre.
-For real verification, syntax-check changed JS modules with `node --check <file>` (the pre-approved `check-syntax.js` is a classic-script parser and can't read ESM), read the diff carefully, and say "I can't visually verify" when that's the truth — visual inspection requires the user's browser.
+For real verification, syntax-check changed JS modules with `node --check <file>`, read the diff carefully, and say "I can't visually verify" when that's the truth — visual inspection requires the user's browser.
 Two test tiers: the Playwright browser suite ([`tests/browser/`](tests/browser/), `npm run test:browser`) covers user-visible behavior; a `node:test` unit tier ([`tests/unit/`](tests/unit/), `npm run test:unit`) covers pure logic by importing the engine/data modules directly.
 `npm test` is the everyday gate: unit tier, then **chromium only** against the bundled `dist` (~1 min).
 `npm run test:all` adds firefox and webkit (~4 min); run it before a push that touches storage, the File System Access API, workers, or rendering geometry.
