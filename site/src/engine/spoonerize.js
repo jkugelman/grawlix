@@ -1,6 +1,6 @@
 'use strict';
 
-import { isUnstressedInPhrase, soundsOf, spellingsOf } from './phonetics.js';
+import { isUnstressedInPhrase, soundsOf } from './phonetics.js';
 import { displayOf } from './norm.js';
 import { isVowelId } from './phones.js';
 import { canon, itemsOf, phoneticSpacing, soundsOrSpelled, tableSplits } from './phone-reading.js';
@@ -110,9 +110,9 @@ function rangesOf({ letters, at }, { phones, n }, side) {
 export function swapsOf(wlEntry, { splits, words }) {
   const { items } = itemsOf(displayOf(wlEntry), splits, soundsOrSpelled);
   if (items.length < 2 || items.includes(null)) return false;
-  const sides = items.map(({ letters, said }) => {
+  const sides = items.map(({ letters, spellings }) => {
     if (letters.length < 2) return [];
-    const sounds = spellingsOf(said).filter((word) => !isUnstressedInPhrase(word)).flatMap((word) => soundsOf(word) ?? []);
+    const sounds = spellings.filter((word) => !isUnstressedInPhrase(word)).flatMap((word) => soundsOf(word) ?? []);
     return phonesOf(sounds).map((s) => ({ ...s, n: openingOf(s.p) })).filter((s) => s.n);
   });
   const out = [], spans = items.map(({ at }) => [at[0], at[at.length - 1] + 1]);

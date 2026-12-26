@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setCmuDict } from '../../../site/src/engine/cmu-dict.js';
-import { soundSkeletonsOf } from '../../../site/src/engine/rhyme-keys.js';
+import { readAloud } from '../../../site/src/engine/phone-reading.js';
+import { skeletonsOf, soundSkeletonsOf } from '../../../site/src/engine/rhyme-keys.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { TOOLS } from '../../../site/src/engine/tools.js';
 import { visible, sameVisible, groups, groupSeeds } from './harness.js';
@@ -22,7 +23,7 @@ const CMU = {
 // Corpus state is module-global; a seeded unigram corpus from another file would
 // start spacing out these fixtures.
 const seed = () => { invalidateUnigramCorpus(); setCmuDict(CMU); };
-const keys = (text, mode) => soundSkeletonsOf(text, 'vowels', mode);
+const keys = (text, mode, spacing = null) => soundSkeletonsOf(readAloud(text, spacing, skeletonsOf), 'vowels', mode);
 const filter = (entry, match) => [{ tool: 'assonance', params: { entry, match } }];
 
 test('a key is every vowel in order, stressed or not', () => {
@@ -112,7 +113,7 @@ test('a contraction is unstressed in a phrase, the word with its letters stresse
   assert.deepEqual(keys("I'll be", 'strict'), ['AY0 IY0']);
   assert.deepEqual(keys('ill be', 'strict'), ['IH1 IY0']);
   assert.deepEqual(keys('we’ll be', 'strict'), ['IY0 IY0']);
-  assert.deepEqual(keys('i`ll be', 'strict'), ['AY0 IY0', 'IH1 IY0']);
+  assert.deepEqual(keys('illbe', 'strict', { guess: () => ['ill', 'be'] }), ['AY0 IY0', 'IH1 IY0']);
 });
 
 test('word breaks are ignored', async () => {

@@ -2,12 +2,14 @@
 
 import { hasCmuDict } from '../cmu-dict.js';
 import { SPACING_PASS } from '../space-out.js';
-import { phoneticSpacing, spacedReading, typedReading } from '../phone-reading.js';
+import { lastWordAloud, phoneticSpacing, readAloud, typedAloud } from '../phone-reading.js';
 
-// A tool that matches or groups entries by a key of how they sound. `keysOf(reading, mode)`
-// gives an entry's keys, one per way to say it. `repeatOf(reading)`, where given, names what
-// two entries can share without counting as a match.
-export function makeSoundMatchTool({ modes, keysOf, repeatOf = null, columns, ...about }) {
+// A tool that matches or groups entries by a key of how they sound. Entries are read with
+// `lookup`; `keysOf(reading, mode)` gives one's keys, one per way to say it, and `repeatOf(reading)`,
+// where given, names what two entries can share without a match, from the last word alone.
+// Where `needsAll(mode)` is false, the keys need no more than that either.
+export function makeSoundMatchTool({ modes, lookup, keysOf, needsAll = () => true, repeatOf = null, columns, ...about }) {
+  const read = (display, mode, spacing) => (needsAll(mode) ? readAloud : lastWordAloud)(display, spacing, lookup);
   return {
     category: 'phonetics',
     ...about,
@@ -22,15 +24,14 @@ export function makeSoundMatchTool({ modes, keysOf, repeatOf = null, columns, ..
     isInert: params => !(params.entry || '').trim(),
     async prepare(params, ctx) {
       const spacing = await phoneticSpacing(ctx);
-      const entry = typedReading((params.entry || '').trim(), spacing);
       const mode = params.match || 'loose';
+      const entry = typedAloud((params.entry || '').trim(), spacing, lookup);
       return { targetKeys: keysOf(entry, mode), repeat: repeatOf?.(entry), mode, spacing };
     },
     run(display, { targetKeys, repeat, mode, spacing }) {
       if (!hasCmuDict() || !targetKeys.length) return false;
-      const reading = spacedReading(display, spacing);
-      if (repeatOf && repeatOf(reading) === repeat) return false;
-      return keysOf(reading, mode).some(key => targetKeys.includes(key));
+      const reading = read(display, mode, spacing);
+      return keysOf(reading, mode).some(key => targetKeys.includes(key)) && !(repeatOf && repeatOf(reading) === repeat);
     },
     group: {
       passes: [SPACING_PASS],
@@ -38,9 +39,15 @@ export function makeSoundMatchTool({ modes, keysOf, repeatOf = null, columns, ..
       async prepare(params, ctx) {
         return { mode: params.match || 'loose', spacing: await phoneticSpacing(ctx) };
       },
-      key: (display, { mode, spacing }) => keysOf(spacedReading(display, spacing), mode),
-      // Read off the spaced form, so ROADRAGE and PARKINGRAGE count as one RAGE.
-      ...(repeatOf && { keepGroup: (members, { spacing }) => new Set(members.map(m => repeatOf(spacedReading(m, spacing)))).size >= 2 }),
+      key: (display, { mode, spacing }) => keysOf(read(display, mode, spacing), mode),
+      // Read aloud, so ROADRAGE and PARKINGRAGE count as one RAGE.
+      ...(repeatOf && {
+        keepGroup(members, { spacing }) {
+          const repeat = member => repeatOf(lastWordAloud(member, spacing, lookup));
+          const first = repeat(members[0]);
+          return members.some(member => repeat(member) !== first);
+        },
+      }),
       ...(columns && { columns }),
     },
   };

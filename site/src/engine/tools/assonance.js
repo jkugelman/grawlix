@@ -1,6 +1,6 @@
 'use strict';
 
-import { soundSkeletonsOf } from '../rhyme-keys.js';
+import { skeletonsOf, soundSkeletonsOf } from '../rhyme-keys.js';
 import { makeSoundMatchTool } from './sound_match.js';
 
 export default makeSoundMatchTool({
@@ -17,6 +17,7 @@ export default makeSoundMatchTool({
     { in: 'saguaro cactus', out: ['supporting actress'] },
   ],
   modes: ['Strict', 'Loose'],
+  lookup: skeletonsOf,
   keysOf: (reading, mode) => soundSkeletonsOf(reading, 'vowels', mode),
   columns: [{ label: 'Vowels', value: g => g.key.split(' ').length, firstSort: 'desc' }],
 });
