@@ -41,7 +41,8 @@ import { configureDiscoveryBanner, DiscoveryBanner } from './ui/discovery-banner
 import {
   configureRendering, renderAll, renderMergedDetail, mountStatsBarOverflowObservers, attachHelpPopups,
 } from './ui/rendering.js';
-import { showToast, showNotice, clearNotice } from './ui/toasts.js';
+import { showToast, showNotice, clearNotice, mountToasts } from './ui/toasts.js';
+import { mountAnnouncer } from './ui/announce.js';
 import { startTabSync } from './app/tab-sync.js';
 import { Router } from './app/router.js';
 import {
@@ -54,7 +55,7 @@ import {
 // dispatches an `input` event, so the field's own handler reacts as if the
 // user erased the text by hand.
 function buildScoreRangeInputHTML(inputId, value, viewName) {
-  const input = `<input type="text" id="${inputId}" data-help="filter/score" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(value)}" oninput="${viewName}.onScoreRange(this.value)">`;
+  const input = `<input type="text" id="${inputId}" data-help="filter/score" aria-label="Scores" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(value)}" oninput="${viewName}.onScoreRange(this.value)">`;
   return `<label class="stat range-filter score-range-label" title="Filter by score (Alt-C)"><span class="stat-label">Scores</span><span class="clearable-input">${input}${buildScoreRangeButtonHTML(value)}</span></label>`;
 }
 
@@ -63,7 +64,7 @@ function buildLengthRangeInputHTML(inputId, value, viewName) {
   const title = off
     ? "Length is off here: each row is several entries at once, so there's no one length to filter on"
     : 'Filter by length (Alt-L)';
-  const input = `<input type="text" id="${inputId}" data-help="filter/length" autocapitalize="off" autocorrect="off" spellcheck="false"${off ? ' disabled' : ''} value="${esc(value)}" oninput="${viewName}.onLengthRange(this.value)">`;
+  const input = `<input type="text" id="${inputId}" data-help="filter/length" aria-label="Lengths" autocapitalize="off" autocorrect="off" spellcheck="false"${off ? ' disabled' : ''} value="${esc(value)}" oninput="${viewName}.onLengthRange(this.value)">`;
   return `<label class="stat range-filter length-range-label${off ? ' length-range-off' : ''}" title="${esc(title)}"><span class="stat-label">Lengths</span>${buildClearableInputHTML(input, !off && !!value)}</label>`;
 }
 
@@ -179,6 +180,8 @@ export function boot({ workerURL, siteRoot }) {
   mountScoreRangeControl();
   mountHistogramPointer();
   mountMenus();
+  mountToasts();
+  mountAnnouncer();
   mountDicePreroll(() => ToolStack.getStack());
 
   // Dialog/overlay singletons append to <body>. showConfirm must exist before

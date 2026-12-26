@@ -10,6 +10,7 @@ import { esc, nameFromPath, revalidatesOnGet } from '../core/util.js';
 import { validateWordlistChunk } from '../engine/norm.js';
 import { buildInitialsIconHTML, buildIconHTML, colorSeed } from './icons.js';
 import { buildUrlInputHTML, positionPopover } from './components.js';
+import { keepFocus, markInvalid } from './focus.js';
 import { buildRulesListHTML } from './rescore-editor.js';
 import { bindDropZone } from './dialogs/import-guide.js';
 
@@ -70,10 +71,8 @@ export class WordlistForm {
       </div>
       <div class="configure-section source-import-section" hidden>
         <div class="configure-section-label">Import</div>
-        <div class="import-zone cfg-drop-zone">
-          <span class="cfg-import-zone-label">Drop file here or click to browse</span>
-          <input type="file" class="cfg-file-input" accept=".txt,.dict">
-        </div>
+        <button type="button" class="import-zone cfg-drop-zone"><span class="cfg-import-zone-label">Drop file here or click to browse</span></button>
+        <input type="file" class="cfg-file-input" accept=".txt,.dict">
       </div>`;
 
     // A native popover so it paints in the top layer, outside the dialog's
@@ -124,7 +123,7 @@ export class WordlistForm {
     this.rulesOption = 'none';
     this.file = null;
     this.closePicker();
-    this.nameInput.classList.remove('invalid');
+    markInvalid(this.nameInput, false);
     this.nameInput.value = name;
     this.urlInput.value = url || '';
     this.iconPreview.innerHTML = buildIconHTML(icon, name, colorSeed(this.seedObj()));
@@ -154,7 +153,7 @@ export class WordlistForm {
   validate() {
     if (this.nameInput.value.trim()) return true;
     this.nameInput.focus();
-    this.nameInput.classList.add('invalid');
+    markInvalid(this.nameInput, true);
     return false;
   }
 
@@ -191,7 +190,7 @@ export class WordlistForm {
       if (!this.icon) this.refreshInitials();
       this.onChange();
     });
-    this.nameInput.addEventListener('focus', () => this.nameInput.classList.remove('invalid'));
+    this.nameInput.addEventListener('focus', () => markInvalid(this.nameInput, false));
     this.urlInput.addEventListener('input', () => {
       this.resetUrlCheck();
       const url = this.urlInput.value.trim();
@@ -300,7 +299,7 @@ export class WordlistForm {
       return `<button type="button" class="publisher-chip${this.publisher === p ? ' active' : ''}" data-publisher-id="${p.id}">${icon}${esc(p.name)}</button>`;
     });
     chips.push(`<button type="button" class="publisher-chip${!this.publisher ? ' active' : ''}" data-publisher-id="">Custom</button>`);
-    this.chipsEl.innerHTML = chips.join('');
+    keepFocus(this.chipsEl, () => { this.chipsEl.innerHTML = chips.join(''); });
   }
 
   selectPublisher(publisher) {

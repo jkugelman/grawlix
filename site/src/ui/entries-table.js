@@ -13,8 +13,8 @@
 // arrives via configureEntriesTable.
 
 import { ROW_HEIGHT, VS_BUFFER, MERGED_ID, MERGED_NAME } from '../core/constants.js';
-import { esc } from '../core/util.js';
-import { isMobile, hasShortcutMod } from '../core/platform.js';
+import { esc, pluralize } from '../core/util.js';
+import { isMobile, hasShortcutMod, hoverCapable } from '../core/platform.js';
 import { displayOf, projectRangesToDisplay, toNorm, buildUserWlEntry } from '../engine/norm.js';
 import { entriesAtNorms } from '../engine/edit-plan.js';
 import { parseRange, parseRanges } from '../engine/range.js';
@@ -35,6 +35,8 @@ import { mergedEntryCount, mergedWidthBound } from '../data/merge.js';
 import { rescoreEntry, getRescoredByNorm, groupEntries } from '../engine/rescore.js';
 import { buildScoreBadgeHTML, buildScoreCellHTML } from '../model/score-display.js';
 import { showToast } from './toasts.js';
+import { announce } from './announce.js';
+import { moveFocus, keepFocus } from './focus.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { buildWordlistNameIconHTML } from './scope-selector.js';
@@ -50,6 +52,7 @@ import {
 import { fetchWorkerRows, fetchWorkerGroupChains, fetchWorkerAllRows, lastCompletedRunId, fetchWorkerEditSeed, fetchWorkerEditSeeds, fetchWorkerFamily, fetchWorkerWinners, fetchWorkerProvenance, fetchWorkerEditPlan, fetchWorkerSpaceOut, whenWorkerCommitted, askOnceCommitted, sendViewport, findInResult, locateInResult } from './pipeline-worker.js';
 
 let _navigate              = () => {};
+let countTimer = null;
 
 // Counts each time the worker-shipped re-bind answer is consumed, so the rebind
 // A/B oracle can prove it isn't silently no-oping.
@@ -788,8 +791,6 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._dragAnchorIndex = -1;
     this._dragLastIndex = -1;
     this._suppressClick = false;
-    this._liveRegion = null;
-    this._liveTimer = null;
     // Don't "simplify" _render back to clear-and-rebuild: wiping the sizer each frame
     // swaps a row's node out between a click's mousedown and mouseup mid-stream, so the
     // click fires on the sizer and silently resolves to nothing.
@@ -1586,17 +1587,15 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _announceCount() {
-    if (!this._flat) return;
-    if (!this._liveRegion) {
-      this._liveRegion = document.createElement('div');
-      this._liveRegion.className = 'sr-only';
-      this._liveRegion.setAttribute('aria-live', 'polite');
-      this.host.appendChild(this._liveRegion);
-    }
-    clearTimeout(this._liveTimer);
-    this._liveTimer = setTimeout(() => {
+    clearTimeout(countTimer);
+    if (!this._resolved) return;
+    countTimer = setTimeout(() => {
+      const grouped = this.sortTier === 'group';
       const n = this._renderRowCount();
-      this._liveRegion.textContent = n === 0 ? 'No matches' : this._view.repeats == null ? `${n} ${n === 1 ? 'entry' : 'entries'}` : `${n} ${n === 1 ? 'result' : 'results'}`;
+      const results = this.sortTier === 'tuple' || this._view.repeats != null;
+      announce('results', !n ? 'No matches'
+        : (results ? pluralize(n, 'result', 'results') : pluralize(n, 'entry', 'entries'))
+          + (grouped ? ` in ${pluralize(this._view.total, 'group', 'groups')}` : ''));
     }, 500);
   }
 
@@ -2472,7 +2471,7 @@ export const EntryPanel = (() => {
   // it, so it strips the param in place instead.
   let ownsHistoryEntry = false;
   let scoreCombo = null;
-  let listboxOpener = null;
+  let opener = null;   // { el, ringed }, what to refocus on close
 
   function ensureElement() {
     if (el) return el;
@@ -2483,6 +2482,10 @@ export const EntryPanel = (() => {
 
     el = document.createElement('div');
     el.id = 'entry-panel';
+    el.tabIndex = -1;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'entry-panel-title');
     el.addEventListener('click', e => {
       if (e.target.closest('.dialog-close-btn')) { dismiss(); return; }
       if (e.target.closest('.entry-panel-note-link')) { editExisting(); return; }
@@ -2573,9 +2576,21 @@ export const EntryPanel = (() => {
     lastNoteHTML = null;
     _cachedPlan = null;
     document.removeEventListener('keydown', onKeydown, true);
-    const opener = listboxOpener;
-    listboxOpener = null;
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    setPageInert(false);
+    if (opener?.el.isConnected) moveFocus(opener.el, opener.ringed);
+    opener = null;
+  }
+
+  // Toasts, the scrim and dialogs sit outside header and main, so they stay usable.
+  function setPageInert(on) {
+    for (const part of document.querySelectorAll('body > header, body > main')) part.inert = on;
+  }
+
+  function rememberOpener() {
+    const from = document.activeElement;
+    // Refocusing a text field on a phone would bring its keyboard back up.
+    const reopensKeyboard = !hoverCapable().matches && from.matches('input, textarea');
+    opener = from === document.body || reopensKeyboard ? null : { el: from, ringed: from.matches(':focus-visible') };
   }
 
   function close() {
@@ -2722,6 +2737,7 @@ export const EntryPanel = (() => {
     GroupMorePopover.close();
     scroller?.closeFind?.({ refocus: false });
     const panel = ensureElement();
+    if (!isOpen()) rememberOpener();
     if (activeRow) activeRow.classList.remove('active');
     activeMode = mode;
     activeReadOnly = mode === 'edit' && !scopeIsEditable();
@@ -2759,7 +2775,7 @@ export const EntryPanel = (() => {
     // scoped view (or a route open) holds no winner, refined below from the worker.
     const seed = seedFromWinnerRow(wlEntry, getEditsWordlist() != null && wlEntry.wordlist === getEditsWordlist());
 
-    panel.innerHTML = renderHTML(wlEntry, seed);
+    keepFocus(panel, () => { panel.innerHTML = renderHTML(wlEntry, seed); });
     lastProvHTML = provWrapHTML();
     lastNoteHTML = renderNotesHTML();
     revealModal(animate);
@@ -2774,13 +2790,15 @@ export const EntryPanel = (() => {
     if (!activeReadOnly && needsWorkerSeed(wlEntry, route)) refineScopedSeed(wlEntry, focus, route);
 
     if (focus && !activeReadOnly) focusSeedField(focus);
+    const at = document.activeElement;
+    if (!panel.contains(at) || at.disabled) panel.focus({ preventScroll: true });
+    setPageInert(true);
 
     document.addEventListener('keydown', onKeydown, true);
   }
 
   function open(wlEntry, rowEl, scroller, focus = 'score', mode = 'edit', selectField = true) {
     const reopening = isOpen();
-    if (!reopening) listboxOpener = scroller && document.activeElement === scroller.sizer ? scroller.sizer : null;
     // A fresh open starts a fresh walk; walkTo() reseeds without coming through here.
     // The bump cancels an in-flight openSelectionWalk, whose reply would reopen over this.
     walkSelection = null;
@@ -3190,7 +3208,7 @@ export const EntryPanel = (() => {
           <span class="entry-panel-close-back" aria-hidden="true">←</span>
         </button>
         <div class="entry-panel-titlerow">
-          <div class="entry-panel-title">${esc(headerText(seed.entry))}</div>
+          <div id="entry-panel-title" class="entry-panel-title">${esc(headerText(seed.entry))}</div>
           ${renderNavHTML()}
         </div>
       </div>

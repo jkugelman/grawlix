@@ -59,11 +59,12 @@ header h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-hei
 .wls-menu .wordlist-card { border-bottom: none; border-radius: 5px; }
 .wls-menu .wordlist-card.selected { border-left: none; padding-left: 14px; }
 .wls-menu-section { padding: 6px 10px 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); user-select: none; }
-.wls-menu-section ~ .wls-menu-section { margin-top: 4px; }
+.wls-menu section + section .wls-menu-section { margin-top: 4px; }
 
 .wls-configure-footer { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; margin-top: 4px; padding: 9px 10px; font: inherit; color: var(--text); text-align: left; background: none; border: none; border-top: 1px solid var(--border2); border-radius: 0 0 5px 5px; cursor: pointer; }
 .wls-configure-footer:hover { background: var(--hover); color: var(--text); }
-.wls-configure-footer:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:is(.wls-configure-footer, .wls-menu .wordlist-card, .split-btn-menu button):focus-visible, .wordlist-card:has(> .card-info:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.card-info:focus { outline: none; }
 .wls-configure-footer svg { width: 16px; height: 16px; flex-shrink: 0; }
 
 .wls-actions, .wls-dl-slot { display: flex; align-items: center; gap: 8px; }
@@ -621,6 +622,7 @@ mark.find-hit:last-child,
 #entry-panel-backdrop { position: fixed; inset: 0; z-index: 599; background: var(--backdrop); opacity: 0; pointer-events: none; transition: opacity 0.28s ease; }
 #entry-panel-backdrop.open { opacity: 1; pointer-events: auto; }
 #entry-panel { position: fixed; z-index: 600; top: 0; right: 0; bottom: 0; width: var(--entry-panel-w); display: none; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -6px 0 24px rgba(0,0,0,0.32); color: var(--text); transform: translateX(100%); transition: transform 0.28s ease, display 0.28s allow-discrete; }
+#entry-panel:focus, .split-btn-menu:focus, .wls-menu:focus, .copy-popover:focus, .tool-index:focus { outline: none; }
 #entry-panel.open { display: flex; transform: translateX(0); }
 @starting-style { #entry-panel.open { transform: translateX(100%); } }
 /* The scrim is created and opened in one task, so without a starting value it has no
@@ -888,6 +890,7 @@ html.reorder-dragging { overscroll-behavior: none; }
 .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
 .toggle-slider { position: absolute; inset: 0; background: var(--faint); border-radius: 16px; transition: background 0.2s; }
 .toggle-slider::before { content: ''; position: absolute; height: 12px; width: 12px; left: 2px; bottom: 2px; background: white; border-radius: 50%; transition: transform 0.2s; }
+.toggle input:focus-visible + .toggle-slider { outline: 2px solid var(--accent); outline-offset: 2px; }
 .toggle input:checked + .toggle-slider { background: var(--accent); }
 .toggle input:checked + .toggle-slider::before { transform: translateX(12px); }
 
@@ -954,8 +957,9 @@ button.header-icon-btn:hover:not(:disabled) { background: var(--hdr-bg-dark); co
 .badge[data-severity="pending"] { background: var(--accent); }
 
 /* Import zone */
-.import-zone { border: 2px dashed var(--border); border-radius: 6px; padding: 24px 16px; text-align: center; color: var(--faint); cursor: pointer; transition: border-color 0.15s, color 0.15s; user-select: none; }
+.import-zone { display: block; width: 100%; background: none; font-size: inherit; line-height: inherit; border: 2px dashed var(--border); border-radius: 6px; padding: 24px 16px; text-align: center; color: var(--faint); cursor: pointer; transition: border-color 0.15s, color 0.15s; user-select: none; }
 .import-zone:hover, .import-zone.drag-over { border-color: var(--accent); color: var(--accent); }
+button.import-zone:hover:not(:disabled) { background: none; }
 .import-zone.compact { padding: 14px; font-size: 13px; }
 
 /* ─── Dialogs ───────────────────────────────────────────────────────────────── */
@@ -1292,18 +1296,19 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .rule-note-wrap { flex: 1; min-width: 0; display: flex; align-items: center; cursor: text; border-radius: 3px; padding: 2px 3px; gap: 3px; }
 .rule-note-wrap:hover { background: var(--bg); }
 .rule-note-text { flex: 0 1 auto; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: block; padding: 0; border: none; background: none; text-align: left; cursor: text; }
 .rule-note-text:empty::before { content: 'add note…'; font-style: italic; color: var(--faint); pointer-events: none; }
 @media (hover: hover) {
   .rule-note-text:empty::before { color: transparent; }
-  .rule-row:hover .rule-note-text:empty::before { color: var(--faint); }
+  :is(.rule-row:hover .rule-note-text, .rule-note-text:focus-visible):empty::before { color: var(--faint); }
 }
 .rule-note-pencil { font-size: 11px; color: var(--faint); }
-.rule-row:hover .rule-note-wrap.has-note .rule-note-pencil { opacity: 1; }
+.rule-row:hover .rule-note-wrap.has-note .rule-note-pencil, .rule-note-text:not(:empty):focus-visible + .rule-note-pencil { opacity: 1; }
 .rule-note-input { flex: 1; padding: 1px 4px; border: 1px solid var(--accent); border-radius: 3px; font-size: 12px; outline: none; min-width: 0; }
 .rule-del { border: none; background: none; cursor: pointer; font-size: 15px; padding: 0; line-height: 1; border-radius: 3px; font-family: inherit; color: var(--faint); }
 @media (hover: hover) {
   .rule-del { color: transparent; }
-  .rule-row:hover .rule-del { color: var(--faint); }
+  :is(.rule-row:hover .rule-del, .rule-del:focus-visible) { color: var(--faint); }
 }
 .rule-del:hover { color: #e53935 !important; background: var(--del-hover); }
 
@@ -1519,7 +1524,7 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .tool-row-param input.tool-row-num { font-family: var(--font-sans); padding: 5px 8px; width: 5em; }
 .tool-row-range-wrap { display: inline-flex; flex-direction: column; align-items: stretch; gap: 1px; }
 .tool-row-range-wrap input[type="range"] { width: 110px; margin: 0; padding: 0; height: 16px; accent-color: var(--accent); }
-.tool-row-range-wrap input[type="range"]:focus { outline: none; }
+.tool-row-range-wrap input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .tool-row-range-ticks { display: flex; justify-content: space-between; font-size: 10px; line-height: 1; color: var(--faint); padding: 0 2px; }
 .clearable-input { position: relative; display: inline-flex; align-items: center; }
 :where(.clearable-input) input { width: 100%; min-width: 0; padding: 5px 24px 5px 8px; }
@@ -1687,8 +1692,8 @@ html.dark-mode #discovery-banner { background: color-mix(in srgb, var(--accent) 
 .wordlist-name-icon .wordlist-icon { width: 1em; height: 1em; vertical-align: -0.1em; }
 
 /* Popup help */
-.popup-help { position: fixed; z-index: 9999; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 11px; color: var(--muted); line-height: 1.6; max-width: 380px; box-shadow: 0 4px 12px rgba(0,0,0,0.18); opacity: 0; transition: opacity 0.15s; }
-.popup-help:not(.open) { pointer-events: none; }
+.popup-help { position: fixed; z-index: 9999; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 11px; color: var(--muted); line-height: 1.6; max-width: 380px; box-shadow: 0 4px 12px rgba(0,0,0,0.18); opacity: 0; transition: opacity 0.15s, visibility 0.15s; }
+.popup-help:not(.open) { pointer-events: none; visibility: hidden; }
 .popup-help.open { opacity: 1; }
 .popup-help .help-grid { column-count: 2; column-gap: 22px; }
 .popup-help .help-grid.one-col { column-count: 1; }
@@ -1775,7 +1780,8 @@ button.assist-cheat-row:hover:not(:disabled) { background: var(--hover); color: 
 /* Toast undo link */
 
 .notice { order: 3; }
-.toast .toast-action { margin-left: 10px; color: #90caf9; text-decoration: underline; cursor: pointer; }
+.toast button.toast-action, .toast button.toast-action:hover { display: inline; margin-left: 10px; padding: 0; border: none; background: none; font-size: inherit; line-height: inherit; color: #90caf9; text-decoration: underline; }
+.toast .toast-action:focus-visible { outline: 2px solid #90caf9; outline-offset: 2px; border-radius: 2px; }
 
 /* ─── New-tools reveal ──────────────────────────────────────────────────────── */
 .nt-overlay {

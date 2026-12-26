@@ -39,7 +39,8 @@
 
 import { esc } from '../core/util.js';
 import { showToast } from './toasts.js';
-import { hoverCapable } from '../core/platform.js';
+import { announce } from './announce.js';
+import { keepFocus } from './focus.js';
 import {
   TOOLS, groupColumnCSS, makeToolRow, toolAssets, isGroupOnly, hasAllToggle,
 } from '../engine/tools.js';
@@ -52,7 +53,7 @@ import { ToolTip } from './tool-tip.js';
 import { buildEmojiIconHTML } from './icons.js';
 import { bumpPipelineVersion, setResultsStale } from '../data/state.js';
 import {
-  buildTextInputHTML, buildParamHTML, syncClearButton, setSegCtrlActive,
+  buildTextInputHTML, buildParamHTML, syncClearButton, setSegCtrlActive, syncRangeText,
   buildDragHandleHTML, makeReorderable, toggleChoiceMenu, positionPopover, onViewportMove,
 } from './components.js';
 
@@ -149,9 +150,9 @@ export function buildPairListHTML(params, values, toolKey, rowToken) {
   let rows = '';
   for (let i = 0; i < n; i++) {
     const stringHTML = buildTextInputHTML(stringP, strings[i] || '', toolKey,
-      ` data-row="${rowToken}" data-key="string" data-pair="${i}"`);
+      ` data-row="${rowToken}" data-key="string" data-pair="${i}" aria-label="Rebus letters ${i + 1}"`);
     const symbolHTML = buildTextInputHTML(symbolP, (values.symbol || [])[i] || '', toolKey,
-      ` data-row="${rowToken}" data-key="symbol" data-pair="${i}" data-symbol-suggest`);
+      ` data-row="${rowToken}" data-key="symbol" data-pair="${i}" data-symbol-suggest aria-label="Rebus symbol ${i + 1}"`);
     const remove = n > 1
       ? `<button type="button" class="rebus-pair-remove" data-row="${rowToken}" data-pair="${i}" title="Remove" aria-label="Remove replacement"><svg width="10" height="10"><use href="#icon-x"/></svg></button>`
       : '';
@@ -173,7 +174,7 @@ function buildTermSidesHTML(params, values, toolKey, wiringFn) {
     const side = values[sideP.key] === 'before' ? 'before' : 'after';
     const title = flipSideTitle(side, sideP.label);
     const input = buildTextInputHTML({ ...termP, placeholder: blankTermPlaceholder(termP, params, values) },
-      values[termP.key], toolKey, `${wiringFn(termP)} aria-label="Partner for the ${esc(sideP.label)} word"`);
+      values[termP.key], toolKey, wiringFn(termP));
     return `<div class="term-side" data-side="${side}">`
       + `<div class="term-side-sum"><span class="term-side-word">${esc(sideP.label)}<span class="term-side-noun"> word</span></span>`
       + `<span class="term-side-plus" aria-hidden="true">+</span>`
@@ -194,6 +195,14 @@ function syncTermPlaceholders(rowEl, row) {
     const termP = row.def.params.find(p => p.key === input.dataset.key);
     input.placeholder = blankTermPlaceholder(termP, row.def.params, row.params);
   }
+}
+
+const NAMED_PARAM_TYPES = [undefined, 'number', 'range'];
+function paramWiring(def, p, rowToken) {
+  const side = def.params.find(s => s.type === 'side' && s.of === p.key);
+  const label = side ? `Partner for the ${side.label} word` : `${def.name} ${(p.label || p.key).toLowerCase()}`;
+  const name = NAMED_PARAM_TYPES.includes(p.type) ? ` aria-label="${esc(label)}"` : '';
+  return ` data-row="${rowToken}" data-key="${p.key}"${name}`;
 }
 
 export function buildToolRowPartsHTML(params, values, toolKey, wiringFn, opts = {}) {
@@ -309,13 +318,13 @@ export function buildSearchBarHTML() {
   // a baked-in index would silently point at the wrong row once tools are
   // added above it, routing search input into another row's params.
   const parts = buildToolRowPartsHTML(TOOLS.search.params, row.params, 'search',
-    p => ` data-row="bar" data-key="${p.key}"${p.key === 'pattern' ? ' title="Search (Alt-S)"' : ''}`,
+    p => paramWiring(TOOLS.search, p, 'bar') + (p.key === 'pattern' ? ' title="Search (Alt-S)"' : ''),
     { findReplace: true, rowToken: 'bar', expanded: ToolStack.isRowExpanded('bar') });
   const label = buildToolLabelHTML(labelDefFor(row, TOOLS.search));
   const invert = buildInvertButtonHTML(invertOptsFor(row, 'bar'));
   const solo = ToolStack.getUserStack().length === 0 ? ' solo' : '';
   const inverted = row.inverted() ? ' inverted' : '';
-  return `<div class="search-bar${solo}${inverted}">
+  return `<div class="search-bar${solo}${inverted}" role="group" aria-label="${esc(row.name())}">
       ${buildDragHandleHTML({ hidden: true })}
       ${label}
       ${parts.caret}
@@ -349,7 +358,7 @@ function buildInvertButtonHTML(invert) {
   if (!canInvert) cls.push('disabled');
   return `<button type="button" class="${cls.join(' ')}" data-invert="${rowToken}"`
     + ` aria-pressed="${active}" aria-disabled="${!canInvert}"`
-    + ` title="${esc(title)}" aria-label="${esc(title)}">`
+    + ` title="${esc(title)}" aria-label="Exclude matches">`
     + `<svg width="14" height="14" aria-hidden="true"><use href="#icon-ban"/></svg></button>`;
 }
 
@@ -359,13 +368,13 @@ export function reverseTooltip({ active, name, reverseName }) {
 
 function buildReverseButtonHTML(reverse) {
   if (!reverse) return '';
-  const { rowToken, active } = reverse;
+  const { rowToken, active, reverseName } = reverse;
   const title = reverseTooltip(reverse);
   const cls = ['tool-row-reverse'];
   if (active) cls.push('active');
   return `<button type="button" class="${cls.join(' ')}" data-reverse="${rowToken}"`
     + ` aria-pressed="${active}"`
-    + ` title="${esc(title)}" aria-label="${esc(title)}">`
+    + ` title="${esc(title)}" aria-label="${esc(reverseName)}">`
     + `<svg width="14" height="14" aria-hidden="true"><use href="#icon-swap"/></svg></button>`;
 }
 
@@ -417,7 +426,7 @@ export const ToolStack = (() => {
     if (idx === stack.length - 1) return buildSearchBarHTML();
     const tool = row.def;
     const parts = buildToolRowPartsHTML(tool.params, row.params, row.tool,
-      p => ` data-row="${idx}" data-key="${p.key}"`,
+      p => paramWiring(tool, p, idx),
       { findReplace: !!tool.findReplace, rowToken: idx, expanded: isRowExpanded(idx) });
     let main = parts.main;
     if (hasAllToggle(tool)) main = decorateMainWithAllToggle(main, idx, row);
@@ -426,7 +435,7 @@ export const ToolStack = (() => {
     const invert = buildInvertButtonHTML(invertOptsFor(row, idx));
     const reverse = buildReverseButtonHTML(reverseOptsFor(row, idx));
     const inverted = row.inverted() ? ' inverted' : '';
-    return `<div class="tool-row${inverted}" data-tool="${esc(row.tool)}">
+    return `<div class="tool-row${inverted}" role="group" aria-label="${esc(row.name())}" data-tool="${esc(row.tool)}">
       ${buildDragHandleHTML()}
       ${buildToolLabelHTML(labelDefFor(row, tool))}
       ${parts.caret}
@@ -481,8 +490,8 @@ export const ToolStack = (() => {
     btn.classList.toggle('disabled', !!blocked);
     const title = allModeTooltip({ blocked, active });
     btn.title = title;
-    btn.setAttribute('aria-label', title);
     btn.setAttribute('aria-pressed', String(!!active));
+    btn.setAttribute('aria-disabled', String(!!blocked));
   }
 
   function buildAllToggleHTML(rowIdx, active, blocked) {
@@ -491,7 +500,7 @@ export const ToolStack = (() => {
     if (blocked) cls.push('disabled');
     const title = allModeTooltip({ blocked, active });
     return `<button type="button" class="${cls.join(' ')}" data-all-toggle="${rowIdx}"`
-      + ` title="${esc(title)}" aria-pressed="${active}" aria-label="${esc(title)}">`
+      + ` title="${esc(title)}" aria-pressed="${active}" aria-disabled="${blocked}" aria-label="Show all">`
       + `<span class="ast-glyph" aria-hidden="true">✱</span></button>`;
   }
 
@@ -556,15 +565,17 @@ export const ToolStack = (() => {
     removeInsertCursor();
     ToolTip.hide();
     const bar = e.querySelector('.search-bar');
-    e.querySelectorAll('.tool-row').forEach(r => r.remove());
     const userStack = getUserStack();
-    userStack.forEach((row, i) => {
-      const tmp = document.createElement('div');
-      tmp.innerHTML = buildRowHTML(i, row);
-      e.insertBefore(tmp.firstElementChild, bar);
-    });
+    keepFocus(e, () => {
+      e.querySelectorAll('.tool-row').forEach(r => r.remove());
+      userStack.forEach((row, i) => {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = buildRowHTML(i, row);
+        e.insertBefore(tmp.firstElementChild, bar);
+      });
+      _attachHelpPopups();
+    }, () => document.querySelector('.tool-bar-open'));
     bar?.classList.toggle('solo', userStack.length === 0);
-    _attachHelpPopups();
     refreshRowMarks();
   }
 
@@ -689,7 +700,6 @@ export const ToolStack = (() => {
     btn.title = title;
     btn.setAttribute('aria-pressed', String(on));
     btn.setAttribute('aria-disabled', String(!canInvert));
-    btn.setAttribute('aria-label', title);
   }
 
   function refreshOtherAllToggles(skipIdx) {
@@ -741,7 +751,6 @@ export const ToolStack = (() => {
       const errBtn = e.target.closest('.tool-row-error-btn[data-error-row]');
       if (errBtn) {
         e.stopPropagation();
-        if (hoverCapable().matches) return;
         const idx = parseInt(errBtn.dataset.errorRow, 10);
         const msg = stack[idx]?._error || '';
         _showRowError(errBtn, msg);
@@ -846,6 +855,7 @@ export const ToolStack = (() => {
           delete row.params.replace;
         }
         rowEl.querySelector(':scope > .tool-label .tool-row-name').textContent = row.name();
+        rowEl.setAttribute('aria-label', row.name());
         syncInvertState(rowEl, row);
         bumpPipelineVersion();
         _navigate();
@@ -881,6 +891,7 @@ export const ToolStack = (() => {
           showToast(allModeTooltip({ blocked: true }));
           return;
         }
+        syncRangeText(input);
         refreshOtherAllToggles(stack.indexOf(row));
       } else {
         row.params[key] = input.value;
@@ -941,14 +952,18 @@ export const ToolStack = (() => {
   }
   function getStack() { return stack; }
 
+  let announcedErrors = '';
   function refreshRowMarks() {
     const userRows = getUserStack();
+    const errors = userRows.filter(r => r._error).map(r => `${r.name()} error: ${r._error}`).join('. ');
+    if (errors !== announcedErrors) announce('error', announcedErrors = errors);
     rowEls().forEach((rowEl, idx) => {
       const row = userRows[idx];
       const btn = rowEl.querySelector('.tool-row-error-btn');
       if (btn) {
         const msg = row?._error;
         btn.hidden = !msg;
+        btn.setAttribute('aria-label', `Tool error: ${msg || ''}`);
         if (msg) btn.title = msg;
         else btn.removeAttribute('title');
       }

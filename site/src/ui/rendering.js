@@ -514,7 +514,7 @@ export function attachHelpPopups() {
     const content = PARAM_HELP[input.dataset.help];
     if (!content) continue;
     const placement = input.closest('.tool-row-replace') ? 'below' : 'above';
-    _helpPopups.push(new PopupHelp(input, content, { placement }));
+    _helpPopups.push(new PopupHelp(input, content, { placement, describe: input.type === 'range' }));
   }
   paintPatternFields();
 }

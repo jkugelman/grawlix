@@ -13,6 +13,8 @@ A *score* click in the merged or My Edits view opens the tier quick-pick ([`desi
 Its content — Entry/Score/Comment inputs, the cross-wordlist provenance panel, the live edit preview, and the staged-delete trash — is covered in the sections below.
 Enter commits and closes; Escape reverts and closes; Tab moves between fields without committing (nothing lands until Enter or Save).
 The panel is **modal**: a backdrop scrim (`#entry-panel-backdrop`, `z-index` just under the panel) dims the page and intercepts every click outside the panel, so the rest of the app is inert until it closes.
+It is a `role="dialog"` named by its title, and `header` and `main` carry the `inert` attribute while it's open, so Tab and screen readers stay in it; toasts sit outside both and stay usable.
+Focus starts on the field being edited, or on the panel itself for a view-first open, and closing gives it back to whatever had it.
 **Any** outside click closes it, saving first if there is anything to save (§ *Editing*) — a click on another entry closes rather than re-targets (there is no re-targeting; the page behind can't be reached while the panel is open) — as do the browser Back gesture/button and a panel re-mount, but **scroll and resize do not**.
 Opening the panel first dismisses the other floating surfaces (`ScorePicker`, `SortMenu`, the `+N more` popover), which share its `z-index` and would otherwise float above the scrim.
 The panel is `position: fixed` and positioned purely in CSS — a fixed-width column docked to the right edge on wide viewports, a full-screen overlay below ~1000px — so it never chases a cell or floats free of one; a scroll or a viewport crossing reflows it in place rather than closing it.
