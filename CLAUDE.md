@@ -284,6 +284,9 @@ See [`docs/style.md`](docs/style.md).
   Before adding a component or a CSS class, grep `site/src/ui/` and `site/css/` for the name you're about to give it — not for what it will look like — and read the whole module you're extending, not just the function.
   A related-but-different hit is not a negative result; keep looking.
   The shared vocabulary is catalogued in [`docs/components.md`](docs/components.md).
+- **Budget memory before you cache.**
+  Mobile browsers kill tabs that use too much.
+  Before keeping anything that grows with the wordlist (a module-level `Map`, a property on every entry, a tool's `prepare` result), read [`docs/design.md`](docs/design.md#adding-a-cache) § *Adding a cache*: pack it, count it against the shared budget or give it a small limit, and measure what it holds.
 - **No inline styles.**
   Prefer adding CSS to `site/css/` over `style="..."` attributes on elements.
 - **Dark mode and light mode have equal weight.**

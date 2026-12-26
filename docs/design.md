@@ -1587,6 +1587,32 @@ A keystroke re-runs the pipeline on the worker, which seeds the whole user stack
 Main does no per-keystroke filtering or sorting over hundreds of thousands of entries — the scroller renders the window the worker sends and fetches more as it scrolls.
 The two costs that would dominate a main-thread filter (normalizing each entry, re-sorting the survivors) are the worker's, and the worker pre-sorts the flat survivors so main never re-sorts.
 
+### Adding a cache
+
+Mobile browsers kill a tab that uses too much memory, and a full merged list runs to hundreds of thousands of entries, so 100 bytes an entry is tens of megabytes.
+Before keeping anything whose size grows with the wordlist or with what the user types:
+
+1. **Decide whether it's a cache.**
+   Data the app needs for as long as the list is loaded, such as the corpus itself, is permanent and belongs outside the cache system.
+   Anything that can be dropped and recomputed is a cache, and the rest of these rules apply.
+2. **Count it.**
+   A large cache goes in the worker's shared 64 MB pool, through `ctx.cache` for a tool, where it is evicted under pressure.
+   One outside the pool needs a small fixed limit, stated beside it, and must be cleared along with the data it was read from.
+   A module-level `Map` or a property stamped on every entry has neither.
+3. **Pack it.**
+   Per entry, use typed arrays, one long string with offsets, or indices into the corpus, not objects, arrays or a `Map` of strings.
+   Text whose characters are all below U+0100 takes one byte a character in place of two.
+   `engine/sound-index.js`, `engine/word-sounds.js` and `engine/packed-join.js` are examples.
+4. **Measure it.**
+   Compare the heap with and without it on a full merged list, and check that against the `bytes` it reports.
+   An underpriced entry pushes the pool past its budget, and one priced over the budget is refused and rebuilt on every query.
+5. **Check what its closures hold.**
+   Functions created in one scope share everything any of them captures, so a small callback kept in a cache can keep a builder's temporary tables alive.
+   Create a long-lived callback at module level, where it captures only its arguments.
+6. **Consider IndexedDB** for a large value that is slow to build and rarely read.
+   It can be saved, dropped from memory and read back.
+   Its key must cover everything it was built from: the list, the code version and any data files.
+
 ### Reactivity
 
 Structural state and the view layer are reactive (signals + effects); the perf-critical caches stay imperative.
