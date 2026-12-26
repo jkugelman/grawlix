@@ -1,5 +1,5 @@
 // My Edits seam — the panel edit/upsert path and the Add-entry/delete
-// surface, both of which route through `applyEditsChange` (app/actions.js;
+// surface, both of which route through `applyEditsChange` (app/my-edits.js;
 // see CLAUDE.md § Key concepts and docs/design.md § Entries table).
 //
 // These tests pin the contract that ALL user edits — whether the underlying
@@ -236,7 +236,7 @@ test('clicking a related entry commits a staged delete instead of dropping it', 
 // table between the trash click's mousedown and mouseup; a repaint that detaches
 // the trash node makes the browser fire no click, silently dropping the stage.
 // Force that repaint mid-click deterministically. See renderProvWrap in
-// ui/entries-table.js.
+// ui/entry-panel.js.
 test('staging a delete survives a provenance re-render firing mid-click', async ({ page }) => {
   await gotoApp(page);
 

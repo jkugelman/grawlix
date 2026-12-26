@@ -33,6 +33,7 @@ export function stripDiacritics(s) {
 }
 
 export function toNorm(s) {
+  if (/^[a-z0-9]*$/.test(s)) return s;
   return stripAccents(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 

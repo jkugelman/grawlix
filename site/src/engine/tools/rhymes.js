@@ -13,6 +13,7 @@ export default makeSoundMatchTool({
   ],
   modes: ['Whole', 'Strict', 'Loose'],
   lookup: rhymeSoundsOf,
+  needsAll: mode => mode === 'whole',
   keysOf: rhymingPartsOf,
   // The same last word is a repeat, not a rhyme: AGATHA / AUNT AGATHA.
   repeatOf: lastWordKey,

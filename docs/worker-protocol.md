@@ -8,6 +8,8 @@ This doc is *what the interface is*, present-tense.
 
 ## Overview
 
+The worker's entry is [`engine/worker.js`](../site/src/engine/worker.js), which dispatches each message to a handler in [`engine/worker/`](../site/src/engine/worker/).
+
 **The worker owns the merged and scoped corpus and every non-Edits source's entry records.**
 Main holds `state` (sources' metadata, scoring tier labels, search state), **My Edits' `rawEntries`** (its seed and optimistic-render source, edited every keystroke), and the per-config summaries the worker ships (`sourceCounts`, `sourceTotals`, `rescoreChanges`, `mergedCount`, the all-sources badge axis).
 Every other source is metadata-only on main: it is **not parsed at boot**, and a fetch or import parses it only **transiently** (to write IDB and seed rules) without retaining it.
@@ -74,7 +76,7 @@ Retaining a second copy of a result the worker already holds packed is what forc
 Weave retains below `retainLimit` and drops the set whole above it (a *partly* filled set would still look complete to the executor and be cached as a prefix tile answering later runs with silently missing tuples); Umiaq and Double date retain unconditionally.
 Two invariants this rests on: the streamed slot is claimed on the **first** batch even when the score range admits nothing — otherwise a run whose filter matches nothing finishes looking non-streamed and gets rebuilt from rows that no longer exist — and an elided executor state is **never** offered as a prefix tile, since it prices at zero bytes and would therefore always be admitted, leaving every later run that seeds from it returning nothing.
 
-**All three terminals adopt** when `streamed`: flat adopts `lastFlatResult.indices`, transform adopts `lastTransformResult.chains`, and the tuple/group terminal ([`postResult`, worker.js](../site/src/engine/worker.js) `laneKind !== 'single'`) adopts the retained grouped slot (the `groups` list for a set cluster, the `view` ordinal permutation for a packed record) — each incremental merge used a *total* comparator, so the streamed order equals a from-scratch sort.
+**All three terminals adopt** when `streamed`: flat adopts `lastFlatResult.indices`, transform adopts `lastTransformResult.chains`, and the tuple/group terminal ([`postResult`, `engine/worker/results.js`](../site/src/engine/worker/results.js) `laneKind !== 'single'`) adopts the retained grouped slot (the `groups` list for a set cluster, the `view` ordinal permutation for a packed record) — each incremental merge used a *total* comparator, so the streamed order equals a from-scratch sort.
 The histogram, stats, and summaries are adopted too (the emitter accumulates them onto the retained result each batch).
 The non-streamed path is the one legitimate compute-at-completion, via the shared `deriveSlot` → `deriveFlatResult`/`deriveGroupResult`/`deriveTransformResult` builders — so a re-derived result is structurally identical to a streamed one.
 A cross-run **cache hit** rides this exact same non-streamed derive path (`deriveSlot` over the retained join), which is why a served result equals a fresh finish and carries the terminal-only `capped`/exists/rebind fields.
@@ -802,7 +804,7 @@ The worker also **writes the My Edits IDB itself** (main holds no `rawEntries`-t
   Absent on a no-op ack.
 - `axis` / `counts` — the refreshed per-config summaries, the same as `selfReady`'s.
   Both are `null` when no corpus is built yet; the build in progress picks the write up, and its `selfReady` carries them.
-- **On receipt:** `actions.js`'s `applyConfigAck` adopts both as `selfReady` does (version-guarded), then `refreshDerivedDisplays()` to repaint the X-of-Y meta + scoring legend with the fresh shipped values — so a per-entry edit needs no resync to keep those summaries current.
+- **On receipt:** `app/my-edits.js`'s `applyConfigAck` adopts both as `selfReady` does (version-guarded), then `refreshDerivedDisplays()` to repaint the X-of-Y meta + scoring legend with the fresh shipped values — so a per-entry edit needs no resync to keep those summaries current.
   The edited row itself updates instantly via the optimistic `applyEditsChange` path; the ack lands a few ms later to settle the steady state.
 
 **Undo and delete need no command of their own.**

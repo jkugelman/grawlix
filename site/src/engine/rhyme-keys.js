@@ -8,10 +8,19 @@ import { bareOf, flapT, foldVowel, foldVowels, isReduced, isVowel, smoothR } fro
 
 // ─── Last-word rhyme ─────────────────────────────────────────────────────────
 
-const phonesOfProns = prons => prons.map(pron => ({ phones: pron.split(' ') }));
+// One way to say a word. Its phones and keys are worked out when first asked for: a
+// search wants one key of the many, and Loose and Strict rhyme only the last word's.
+class Said {
+  #phones; #unstressed; #keys = {};
+  constructor(pron, spelled) { this.pron = pron; this.spelled = spelled; }
+  get phones() { return this.#phones ??= this.pron.split(' '); }
+  get unstressed() { return this.#unstressed ??= isUnstressedInPhrase(this.spelled); }
+  key(name, make) { return this.#keys[name] ??= make(this); }
+}
+const waysSaid = (prons, spelled) => prons.map(pron => new Said(pron, spelled));
 
 // A rhyme may lean on a casual pronunciation: GO GET finds SIT.
-export const rhymeSoundsOf = orSpelled(wordLookup(phonesOfProns, { inflect: true, casual: true, cached: false }), phonesOfProns);
+export const rhymeSoundsOf = orSpelled(wordLookup(waysSaid, { inflect: true, casual: true }), waysSaid);
 
 export function lastWordKey({ items, starts }) {
   return items.slice(starts.lastIndexOf(true)).map(item => item?.letters ?? '').join('');
@@ -33,7 +42,8 @@ export function rhymingPart(phones, mode = 'loose') {
 
 export function rhymingPartsOf({ items }, mode = 'loose') {
   if (mode === 'whole') return [...wholeEntryReadings(items).keys()];
-  return [...new Set(items.at(-1)?.sounds.map(({ phones }) => rhymingPart(phones, mode)))];
+  const keys = (items.at(-1)?.sounds ?? []).map(said => said.key(mode, ({ phones }) => rhymingPart(phones, mode)));
+  return keys.length > 1 ? [...new Set(keys)] : keys;
 }
 
 // ─── Syllables & whole-entry rhyme ───────────────────────────────────────────
@@ -174,29 +184,22 @@ function consonantSkeletonOf(phones, mode) {
   return out;
 }
 
-// A word a phrase says unstressed has vowels for that too, `weak`.
-const skeletonsOfProns = (prons, spelled) => prons.map(pron => {
-  const phones = pron.split(' '), out = { phones, vowels: {}, consonants: {}, weak: isUnstressedInPhrase(spelled) ? {} : null };
-  for (const mode of ['strict', 'loose']) {
-    out.vowels[mode] = vowelSkeletonOf(phones, mode, false).join(' ');
-    out.consonants[mode] = consonantSkeletonOf(phones, mode).join(' ');
-    if (out.weak) out.weak[mode] = vowelSkeletonOf(phones, mode, true).join(' ');
-  }
-  return out;
-});
-export const skeletonsOf = orSpelled(wordLookup(skeletonsOfProns, { inflect: true }), skeletonsOfProns);
+const vowelsOf = (said, mode, inPhrase) => (inPhrase && said.unstressed
+  ? said.key(`weak vowels ${mode}`, ({ phones }) => vowelSkeletonOf(phones, mode, true).join(' '))
+  : said.key(`vowels ${mode}`, ({ phones }) => vowelSkeletonOf(phones, mode, false).join(' ')));
+const consonantsOf = (said, mode) => said.key(`consonants ${mode}`, ({ phones }) => consonantSkeletonOf(phones, mode).join(' '));
+export const skeletonsOf = orSpelled(wordLookup(waysSaid, { inflect: true }), waysSaid);
 
 // An empty skeleton is no key, or a typed OH would find every all-vowel entry
 // while All mode, whose bucketize drops an empty key, shows no such group.
 export function soundSkeletonsOf({ items }, kind, mode = 'loose') {
   if (items.includes(null)) return [];
-  const inPhrase = kind === 'vowels' && items.length > 1;
   let keys = [''];
   for (const { sounds } of items) {
     const next = new Set();
     for (const key of keys) {
       for (const sound of sounds) {
-        const f = (inPhrase && sound.weak || sound[kind])[mode];
+        const f = kind === 'vowels' ? vowelsOf(sound, mode, items.length > 1) : consonantsOf(sound, mode);
         if (next.size < MAX_WHOLE_KEYS) next.add(key && f ? key + ' ' + f : key + f);
       }
     }

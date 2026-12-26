@@ -107,7 +107,7 @@ Loose (the default) anchors on the last vowel with primary *or* secondary stress
 Stress is stripped from the suffix so a secondary anchor still meets a primary one.
 
 **A phrase rhymes on its last word, and sharing it is a repeat.**
-Loose and Strict look up only the last word.
+Loose and Strict read only the last word of an entry (`lastWordAloud`), since reading every word takes nearly twice as long on a full merged list.
 An entry whose last word is the target's last word is excluded, so a word never rhymes with itself or with a phrase ending in it (AGATHA and AUNT AGATHA).
 
 **Weak forms rhyme.**

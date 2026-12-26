@@ -4,7 +4,7 @@
 import { familyKey, respellText, isDictWord } from './morphology.js';
 import { spacingReader } from './space-out.js';
 import { hasCmuDict } from './cmu-dict.js';
-import { canon, prepReading, readAloud, readEntry, tableSplits, widerSplits } from './phone-reading.js';
+import { canon, prepReading, readAloud, readEntry, tableSplits, typedAloud, widerSplits } from './phone-reading.js';
 import { rhymeSoundsOf } from './rhyme-keys.js';
 import { sharedRun, mayShareRun } from './twins-run.js';
 import { makeSoundScorer, rhymeKeys, rhymeMatch } from './twins-sound.js';
@@ -110,7 +110,7 @@ export function prepServices(wordlist, spacing = spacingReader({ cache: { get: (
     // are what make an unspaced entry CMU lacks (FLOWERBED) readable at all.
     read: (display, typed = false) => readEntry(display, (typed ? widerSplits : tableSplits)(spacing)),
     sound(display, typed = false) { return hasCmuDict() ? prepReading(this.read(display, typed)) : null; },
-    rhymes: (display, typed = false) => (hasCmuDict() ? rhymeKeys(readAloud(display, spacing, rhymeSoundsOf, typed)) : null),
+    rhymes: (display, typed = false) => (hasCmuDict() ? rhymeKeys((typed ? typedAloud : readAloud)(display, spacing, rhymeSoundsOf)) : null),
     // One reader for every content word, typed or listed, so the word table
     // and the scorer never see two readings of one word.
     readWord(text) {

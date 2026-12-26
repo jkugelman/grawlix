@@ -30,7 +30,7 @@ const note = (word, score, entry) => {
 // The words a token needs, or none when it reads. A split whose only unreadable
 // parts are words the wordlists use asks for those words, not the whole token.
 function needed(letters, written) {
-  if (lookup(letters, written)) return [];
+  if (lookup(written, true)) return [];
   const guess = spacing.guess(letters);
   if (guess && guess.length > 1 && guess.every(p => isWordPart(p) && lookup(p))) return [];
   const unknown = guess && guess.length > 1 ? guess.filter(p => !lookup(p)) : [];
@@ -50,7 +50,7 @@ for (const [token, { kind, spaced }] of skip) {
   for (const t of tokensOf(spaced)) {
     if (t.digits || !t.letters) continue;
     const written = t.at.map(i => spaced[i]).join('');
-    if (!lookup(t.letters, written) && !skip.has(t.letters)) note(t.letters, -1, spaced || token);
+    if (!lookup(written, true) && !skip.has(t.letters)) note(t.letters, -1, spaced || token);
   }
 }
 const out = [...found].sort((a, b) => b[1].max - a[1].max);

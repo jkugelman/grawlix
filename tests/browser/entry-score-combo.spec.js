@@ -1,4 +1,4 @@
-// The entry panel's Score combo box (ScoreCombo in site/src/ui/entries-table.js):
+// The entry panel's Score combo box (ScoreCombo in site/src/ui/score-picker.js):
 // the tier list drops in when you click the chevron (or press an arrow key) — never
 // on a plain focus; pick a tier or type any score; nothing commits until Save/Enter.
 

@@ -65,8 +65,9 @@ const listed = key => cmuSupplement.get().get(key) ?? cmuBase.get().get(key);
 
 // The accented spelling first: PÂTÉ has an entry of its own, PATE being another word.
 // Without a closing quote second, for ROCK 'N' ROLL's 'N.
-export function pronsOf(word) {
-  const written = cmuSpelling(word);
+export const pronsOf = word => pronsOfSpelling(cmuSpelling(word));
+export function pronsOfSpelling(written) {
+  if (/^[A-Z]*$/.test(written)) return listed(written)?.split('|');
   const spelled = stripAccents(written);
   const accented = spelled !== written && (listed(written) ?? listed(written.replace(/^'+|'+$/g, '')));
   if (accented) return accented.split('|');
@@ -76,9 +77,10 @@ export function pronsOf(word) {
 
 // A word with a digit in it has no spelling to look up: CMU has no numerals, and dropping
 // the digits reads H2O as "ho" and BUCK22 as "buck".
-export const cmuSpelling = word => (/\p{N}/u.test(word) ? ''
+export const cmuSpelling = word => (/^[A-Za-z]+$/.test(word) ? word.toUpperCase()
+  : /\p{N}/u.test(word) ? ''
   : word.normalize('NFC').toUpperCase().replace(/’/g, "'").replace(/[^\p{L}']/gu, ''));
-export const lettersOf = spelled => stripAccents(spelled).replace(/[^A-Z]/g, '');
+export const lettersOf = spelled => /^[A-Z]*$/.test(spelled) ? spelled : stripAccents(spelled).replace(/[^A-Z]/g, '');
 export const cmuKey = word => lettersOf(cmuSpelling(word));
 
 // ─── Parsing ─────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 // Score quick-pick listbox. In the All Wordlists and My Edits scopes a score-cell
 // click opens a tier dropdown (one click to retier, routed into My Edits); in a
 // single-source scope it still opens the full EntryPanel. See the ScorePicker
-// component in site/src/ui/entries-table.js.
+// component in site/src/ui/score-picker.js.
 
 import { test, expect } from '@playwright/test';
 import { stubPublisherFetches, gotoApp, scopeTo } from './helpers.js';
