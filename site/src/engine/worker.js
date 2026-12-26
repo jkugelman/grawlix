@@ -9,14 +9,14 @@ import { GdsCache, RoleCache, ArtifactCache } from './gds-cache.js';
 import { sortGroups, sortChainRows, activeGroupRow, activeFlatColumn, groupRowComparator, chainRowComparator, chainSortTier, defaultSortFor, entrySortKey, foldAnchor, foldChainAnchor, chainFamily, chainAnchors, usesEntryAxis, compareValues, collationKey } from './sort.js';
 import { PackedRecordJoin, packRecordJoin, materializeRecordRow, recordView, recordComparator, recordPasses, PackedGroupJoin, tryPackGroupJoin, buildGroupFlyweights, materializeGroupRow } from './packed-join.js';
 import {
-  configureIO as configureSegmenterIO, setUnigramCorpus, configureSpaceOutBigrams,
+  setUnigramCorpus, configureSpaceOutBigrams,
   rankedSplits, SPACE_OUT_WINDOWS, loadUnigramCorpus, hasUnigramCorpus,
 } from './segmenter.js';
 import { bestSpaceOutSplit, buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from './space-out.js';
-import { configureIO as configurePhoneticsIO, loadCmuDict } from './phonetics.js';
+import { loadCmuDict } from './cmu-dict.js';
 import { translatePhoneQuery, queryWordReader } from './phone-query.js';
 import { DATA_ASSETS, getDataAsset } from './assets.js';
-import { configureRelationsIO } from './twins-wordnet.js';
+import { configureAssetIO } from './data-asset.js';
 import { parseWordlist, toNorm, displayOf, isUnspaced } from './norm.js';
 import { findOccurrences, findEntryOccurrences, buildFindMatcher, FIND_MATCH_CAP } from './find.js';
 import { matchesRange, parseViewFilter } from './range.js';
@@ -54,16 +54,14 @@ configureExecutorYield({
 });
 
 // The assets are only cached here, so a failure means a re-download, not lost data.
-const cacheIO = {
+// The shipped files' URLs are resolved here, not in data-asset.js: main.js bundles that
+// module too, at src/, where the same relative path lands outside the site. A lab page's
+// worker (lab/<name>/worker.js) sits at this module's depth, so the path holds there too.
+configureAssetIO({
   idbGet: key => idbGet(key).catch(() => null),
   idbPut: (key, value) => idbPut(key, value).catch(() => {}),
-};
-configureSegmenterIO(cacheIO);
-// Resolved here, not in phonetics.js: main.js bundles that module too, at src/,
-// where the same relative path lands outside the site. A lab page's worker
-// (lab/<name>/worker.js) sits at this module's depth, so the path holds there too.
-configurePhoneticsIO({ ...cacheIO, supplementUrl: new URL('../../data/cmu-supplement.dict', import.meta.url).href });
-configureRelationsIO({ ...cacheIO, url: new URL('../../data/twins-wordnet.txt', import.meta.url).href });
+  shippedUrl: file => new URL(`../../data/${file}`, import.meta.url).href,
+});
 
 async function handleCheckAssets() {
   for (const asset of DATA_ASSETS) {

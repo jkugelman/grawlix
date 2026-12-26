@@ -5,7 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CMU_DICT_URL, parseCmuDict, setCmuDict, soundsOf } from '../../site/src/engine/phonetics.js';
+import { CMU_DICT_URL, parseCmuDict, setCmuDict } from '../../site/src/engine/cmu-dict.js';
+import { configureAssetIO } from '../../site/src/engine/data-asset.js';
+import { soundsOf } from '../../site/src/engine/phonetics.js';
 import * as segmenter from '../../site/src/engine/segmenter.js';
 import { spacingReader } from '../../site/src/engine/space-out.js';
 import { soundsOrSpelled as lookup, tokensOf } from '../../site/src/engine/phone-reading.js';
@@ -52,7 +54,7 @@ export function wordlistRows(path = ALL_WORDLISTS) {
 }
 
 export async function loadSegmenter() {
-  segmenter.configureIO({ idbGet: async () => null, idbPut: async () => {} });
+  configureAssetIO({ idbGet: async () => null, idbPut: async () => {} });
   await segmenter.loadUnigramCorpus();
 }
 

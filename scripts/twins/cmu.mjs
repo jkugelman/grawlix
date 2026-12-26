@@ -2,7 +2,7 @@
 // the segmenter the readers split words with.
 import fs from 'node:fs';
 import os from 'node:os';
-import { setCmuDict, parseCmuDict } from '../../site/src/engine/phonetics.js';
+import { setCmuDict, parseCmuDict } from '../../site/src/engine/cmu-dict.js';
 import { initSegmenter } from './segment.mjs';
 
 export const CMU = process.env.CMUDICT ?? `${os.homedir()}/.cache/grawlix/cmudict.dict`;

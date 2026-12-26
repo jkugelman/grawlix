@@ -3,10 +3,10 @@
 // scripts/twins/ (see its README.md), which imports this module.
 import { familyKey, respellText, isDictWord } from './morphology.js';
 import { spacingReader } from './space-out.js';
-import { hasCmuDict } from './phonetics.js';
-import { spacedReading, tableSplits, typedReading, widerSplits } from './phone-reading.js';
+import { hasCmuDict } from './cmu-dict.js';
+import { canon, prepReading, readEntry, spacedReading, tableSplits, typedReading, widerSplits } from './phone-reading.js';
 import { sharedRun, mayShareRun } from './twins-run.js';
-import { makeSoundScorer, readEntry, prepReading, rhymeKeys, rhymeMatch, canon } from './twins-sound.js';
+import { makeSoundScorer, rhymeKeys, rhymeMatch } from './twins-sound.js';
 import { contentOf, shareKey } from './twins-swap.js';
 import { stripAccents, toNorm } from './norm.js';
 import { candidates, letterFilter } from './twins-filter.js';

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCmuDict, setCmuDict } from '../../../site/src/engine/phonetics.js';
+import { parseCmuDict, setCmuDict } from '../../../site/src/engine/cmu-dict.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { rowAtoms } from '../../../site/src/engine/executor.js';
 import { run, highlightTexts } from './harness.js';

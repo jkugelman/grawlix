@@ -1431,8 +1431,7 @@ The worker-side seams are wired at the top of `engine/worker.js` or on its `conf
 | `configureSyncDialogs` | `data/disk-sync.js` | `alert` (`showAlert`), `resolveConflict` (`showEditsConflict`) | no-op; a conflict resolves to `'device'` unasked |
 | `configureMirrorSerializer` | `data/disk-sync.js` | `fetchWorkerSerialize` | `null`: a mirror write serializes on main, and All Wordlists retries |
 | `configureEditsMerger` | `data/disk-sync.js` | `mergeDisk` (`fetchWorkerMergeDisk`) | `mergeDisk` resolves `null` |
-| `configureIO` (imported as `configureSegmenterIO`) | `engine/segmenter.js` | the worker's own `idbGet`/`idbPut` | `null`: loading the unigram corpus throws |
-| `configureIO` | `engine/phonetics.js` | the worker's own `idbGet`/`idbPut`, and the supplement's URL | `null`: loading CMU throws |
+| `configureAssetIO` | `engine/data-asset.js` | the worker's own `idbGet`/`idbPut`, and `shippedUrl`, which finds a file in `site/data/` | `null`: loading an asset throws |
 | `configureSpaceOutBigrams` | `engine/segmenter.js` | `SPACE_OUT_BIGRAMS` | `null`: unigram-only ranking |
 | `configureCommonWords` | `engine/morphology.js` | `COMMON_WORDS`, `LEMMA_BASES` | empty sets |
 | `configureSpellings` | `engine/morphology.js` | `SPELLINGS` | empty map |
@@ -1451,9 +1450,10 @@ Carving those together with circular imports is a deliberate choice over force-i
 
 The `engine/` layer being DOM-free is what lets the pipeline executor run in the worker: the worker `import`s `engine/` directly and runs the identical module text the main thread would, so a tool can't drift between threads.
 The concrete main↔worker interface — data ownership, the message protocol, and the cancellation policy — is specified in [`worker-protocol.md`](worker-protocol.md).
-The one function that straddles the DOM line is the unigram-corpus loader: it mixes pure decode with I/O, and `localStorage` isn't worker-safe.
-Rather than let the engine reach into `data/storage` (an engine→data upward edge), `engine/segmenter.js` takes its I/O **injected** — `configureIO({ idbGet, idbPut })`, which `engine/worker.js` imports as `configureSegmenterIO` and calls once at startup with `core/idb.js`'s functions, made to shrug off errors since the assets are only cached; the loader closes over the stashed deps and records the fetched size itself (`UNIGRAM_CORPUS_SIZE_KEY`).
-`engine/phonetics.js` takes the CMU dictionary's I/O the same way, plus the supplement's URL: the worker resolves it against its own `import.meta.url`, since it sits at `src/engine/worker.js` in both builds, while the main bundle inlines `phonetics.js` at `src/`, where the same relative path lands outside the site.
+`engine/data-asset.js` loads the four large data files: the unigram corpus, the CMU dictionary, its supplement, and the WordNet extract.
+Rather than let the engine reach into `data/storage` (an engine→data upward edge), it takes its I/O **injected**: `engine/worker.js` calls `configureAssetIO` once at startup with `core/idb.js`'s functions, made to shrug off errors since the assets are only cached.
+Each module declares its own asset, with how to make the cached record from a response and the value in use from a record.
+The worker also resolves the URLs of the files Grawlix ships, against its own `import.meta.url`, since it sits at `src/engine/worker.js` in both builds, while the main bundle inlines the engine at `src/`, where the same relative path lands outside the site.
 A tool's `prepare` then calls the segmenter's own loader (an engine-internal call), never `data/`.
 The corpus *mutators* — `setUnigramCorpus` / `invalidateUnigramCorpus` — are exported setters because ES modules forbid reassigning another module's `let` from outside.
 `invalidateUnigramCorpus` is the corpus's `invalidate` hook in the data-asset registry (`engine/assets.js`), which the worker calls to reap an asset its stack no longer needs or to drop one its remote-freshness check finds changed; `setUnigramCorpus` is the Test API's stub (the worker's `__testSetUnigramCorpus` message).
@@ -1476,7 +1476,7 @@ Existing users notice nothing.
 - **esbuild multi-entry for `engine/worker.js`.**
   The worker can't share the main bundle's scope, so `build.js` emits it as a second entry point, its outfile mirroring the source path so the `new URL('./engine/worker.js', import.meta.url)` that `main.js` hands to `boot()` resolves the same against `site/` and `dist/`.
 - **The corpus loader fetches its own data.**
-  The unigram-corpus seam landed as injected-I/O rather than ship-the-map: the worker opens the same per-origin IndexedDB store directly and decodes the corpus itself (the segmenter's `configureIO`, above), instead of the main thread building the frequency map and shipping it.
+  The unigram-corpus seam landed as injected-I/O rather than ship-the-map: the worker opens the same per-origin IndexedDB store directly and decodes the corpus itself (`configureAssetIO`, above), instead of the main thread building the frequency map and shipping it.
 - **Source maps ship.** esbuild emits them cheaply (`sourcemap: true`), so a production stack trace points back into source rather than minified bundle code.
 
 ### Lab pages

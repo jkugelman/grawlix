@@ -8,7 +8,7 @@
 //
 //   node scripts/cmu-supplement/drift.mjs [REF=HEAD] > drift.tsv
 
-import { parseCmuDict } from '../../site/src/engine/phonetics.js';
+import { parseCmuDict } from '../../site/src/engine/cmu-dict.js';
 import { itemsOf, tableSplits } from '../../site/src/engine/phone-reading.js';
 import {
   SUPPLEMENT, cmuText, examplesByToken, excluded, loadDicts, loadSegmenter, soundsOf, spacingOf,

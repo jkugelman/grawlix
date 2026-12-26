@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setCmuDict, soundSkeletonsOf } from '../../../site/src/engine/phonetics.js';
+import { setCmuDict } from '../../../site/src/engine/cmu-dict.js';
+import { soundSkeletonsOf } from '../../../site/src/engine/rhyme-keys.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { TOOLS } from '../../../site/src/engine/tools.js';
 import { visible, sameVisible, groups, groupSeeds } from './harness.js';

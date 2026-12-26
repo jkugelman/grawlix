@@ -3,8 +3,11 @@
 import { hasUnigramCorpus, rankedSplits, SPACE_OUT_WINDOWS } from './segmenter.js';
 import { buildNormToDisplay, isUnspaced, stripAccents, toNorm, WORD_BREAK_RE } from './norm.js';
 import { alignmentOf, lettersForPhones } from './phone-align.js';
-import { hasPronunciation, settleThe, soundsOf, spelledSoundsOf } from './phonetics.js';
-import { spaceOutSplits } from './space-out.js';
+import { loadCmuDict } from './cmu-dict.js';
+import { flapT, foldVowels, idOf, isReduced, smoothR } from './phones.js';
+import { picksOf, settleThe, soundsOf, spelledSoundsOf } from './phonetics.js';
+import { hasPronunciation } from './rhyme-keys.js';
+import { buildSpacingTable, loadSpacingCorpus, spaceOutSplits } from './space-out.js';
 import { wordKinds } from './rule-query.js';
 
 // ─── Reading an entry aloud ──────────────────────────────────────────────────
@@ -109,6 +112,18 @@ function unitsOf(token, splitsOf, lookup, display) {
   return null;
 }
 
+// What every sound tool loads before it reads: the dictionaries, and the spacing of
+// entries written run together.
+export async function phoneticSpacing(ctx) {
+  try {
+    await loadCmuDict();
+  } catch {
+    throw new Error('Couldn’t load the pronunciation dictionary — check your connection.');
+  }
+  await loadSpacingCorpus();
+  return buildSpacingTable(ctx);
+}
+
 // ─── Splitting a word CMU doesn't know ───────────────────────────────────────
 // Generators, so the ranked walk below only runs when the table's guess can't be
 // read, not for every word CMU doesn't know.
@@ -190,6 +205,51 @@ export function itemsOf(display, splitsOf, lookup) {
   }
   settleThe(items);
   return { items, starts };
+}
+
+// ─── Reading a pair to compare ───────────────────────────────────────────────
+
+const MAX_VARIANTS = 6;
+
+// An entry read as Phone search reads it, for Twins and Spoonerisms to line up against
+// another. Null when any word is unreadable; else { variants: [{ toks, words }], nWords,
+// split, spelled }: the ways its words' pronunciations combine, whether a token was
+// split, and whether a word was spelled out.
+export function readEntry(text, splits) {
+  const { items } = itemsOf(text, splits, soundsOrSpelled);
+  if (!items.length || items.includes(null)) return null;
+  return {
+    variants: picksOf(items.map(({ sounds }) => sounds), MAX_VARIANTS).map(said => {
+      const words = said.map(({ toks }) => toks);
+      return { toks: words.flat(), words };
+    }),
+    nWords: items.length,
+    split: items.length > tokensOf(text).length,
+    spelled: items.some(({ letters }) => !soundsOf(letters)),
+  };
+}
+
+// The phones (`p`, phones.js idOf) and stresses (`s`) of words, folded. `reduce` false
+// folds only what one accent never tells apart, the cot–caught merger and TIRE's R.
+export function canon(words, reduce = true) {
+  const phones = words.flatMap(word => {
+    if (!reduce) return foldVowels(smoothR(word), false);
+    return foldVowels(flapT(smoothR(word))).map(phone => (isReduced(phone) ? 'AH0' : phone));
+  });
+  const p = new Uint8Array(phones.length), s = new Uint8Array(phones.length);
+  phones.forEach((phone, i) => {
+    p[i] = idOf(phone);
+    s[i] = +phone[2] || 0;
+  });
+  return { p, s };
+}
+
+export function prepReading(read) {
+  if (!read) return null;
+  // Spoonerisms match on `full`, without reductions, flaps or vowels folded
+  // before R: else WADE IN matches DAY ONE, COTTAGE matches DOCKAGE and
+  // PEERING matches RIPPING, all of which John rated down.
+  return { vs: read.variants.map(v => ({ ...canon(v.words), full: canon(v.words, false).p, wl: v.words.map(w => w.length) })), spelled: !!read.spelled };
 }
 
 // ─── Marking letters ─────────────────────────────────────────────────────────

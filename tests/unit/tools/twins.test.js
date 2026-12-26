@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setCmuDict, parseCmuDict } from '../../../site/src/engine/phonetics.js';
+import { setCmuDict, parseCmuDict } from '../../../site/src/engine/cmu-dict.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { makeScorer, prep, prepServices } from '../../../site/src/engine/twins.js';
 import { makeWordTable, contentOf } from '../../../site/src/engine/twins-swap.js';
 import { sharedRun, letterModel } from '../../../site/src/engine/twins-run.js';
-import { rhymeKeys, readEntry, prepReading } from '../../../site/src/engine/twins-sound.js';
-import { tableSplits } from '../../../site/src/engine/phone-reading.js';
+import { rhymeKeys } from '../../../site/src/engine/twins-sound.js';
+import { prepReading, readEntry, tableSplits } from '../../../site/src/engine/phone-reading.js';
 import { candidates, letterFilter } from '../../../site/src/engine/twins-filter.js';
 import { parseRelations, makeRelations } from '../../../site/src/engine/twins-wordnet.js';
 import { TOOLS } from '../../../site/src/engine/tools.js';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCmuDict, setCmuDict } from '../../../site/src/engine/phonetics.js';
+import { parseCmuDict, setCmuDict } from '../../../site/src/engine/cmu-dict.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { displayOf } from '../../../site/src/engine/norm.js';
 import { rowAtoms } from '../../../site/src/engine/executor.js';

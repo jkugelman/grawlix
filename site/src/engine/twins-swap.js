@@ -1,7 +1,7 @@
 // Phonetic word swaps for Twins: two entries of two content words each whose
 // words match crosswise by sound, the first of one against the second of the
 // other (FRESH MEAT / MEET IN THE FLESH, BLUE CARBON / CORBIN BLEU).
-import { PHONES } from './twins-sound.js';
+import { isVowelId } from './phones.js';
 import { stripAccents } from './norm.js';
 
 // ─── Content words ───────────────────────────────────
@@ -35,11 +35,10 @@ export function contentOf(display) {
 
 // ─── Word table ──────────────────────────────────────
 
-const isVowel = (p) => /^[AEIOU]/.test(PHONES[p]);
 const keysOf = (str, p) => {
-  const skel = String.fromCharCode(...[...p].filter((x) => !isVowel(x)));
+  const skel = String.fromCharCode(...[...p].filter((x) => !isVowelId(x)));
   let last = p.length - 1;
-  while (last > 0 && !isVowel(p[last])) last--;
+  while (last > 0 && !isVowelId(p[last])) last--;
   return ['=' + str, 'K' + skel, 'P' + str.slice(0, 3), 'R' + str.slice(last)];
 };
 
@@ -58,7 +57,7 @@ export function makeWordTable(readWord) {
     bytes += 64 + 2 * text.length;
     if (!w) return w;
     w.keys = keysOf(w.str, w.p);
-    w.vowels = String.fromCharCode(...[...w.p].filter(isVowel));
+    w.vowels = String.fromCharCode(...[...w.p].filter(isVowelId));
     bytes += 2 * w.p.length + 4 * 48;
     for (const k of w.keys) {
       let l = byKey.get(k);

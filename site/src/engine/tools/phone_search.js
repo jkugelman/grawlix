@@ -1,57 +1,24 @@
 'use strict';
 
-import { hasCmuDict, coalescedWithY } from '../phonetics.js';
+import { hasCmuDict } from '../cmu-dict.js';
+import { saidTogether } from '../phonetics.js';
 import {
-  itemsOf as readItems, tableSplits, soundsOrSpelled, lengthOf, rangesForHit, toNormRanges,
+  itemsOf as readItems, tableSplits, soundsOrSpelled, phoneticSpacing, lengthOf, rangesForHit, toNormRanges,
 } from '../phone-reading.js';
 import { spacingReader, SPACING_PASS } from '../space-out.js';
-import { parsePhoneQuery, compileAlts, occurrencesIn, codeOf, codesOfName, sourceOf, HOLE, bucketsOfSet, wholeSource } from '../phone-dialect.js';
+import { parsePhoneQuery, compileAlts, occurrencesIn, codesOfName, sourceOf, HOLE, bucketsOfSet, wholeSource } from '../phone-dialect.js';
 import { soundIndexBuilder } from '../sound-index.js';
 import { translatePhoneQuery, queryWordReader, wordAtoms } from '../phone-query.js';
 import { toNorm, displayOf } from '../norm.js';
 import { SEARCH_KINDS } from '../search.js';
 import { candidates } from '../morphology.js';
-import { MATCH_PARAM, matchModeOf, isReplacing, phoneticSpacing } from './shared.js';
+import { MATCH_PARAM, matchModeOf, isReplacing } from './shared.js';
 
 // ─── Reading an entry aloud ──────────────────────────────────────────────────
 
 const itemsOf = (display, spacing) => readItems(display, tableSplits(spacing), soundsOrSpelled);
 
-const MAX_READINGS = 16;
-
-// CATCH YOU's "catchoo" reading belongs here, not in the query's sounds: it's how
-// the entry is said, and a query fold for it would show on every query's line.
-function readingsOf(items) {
-  let readings = [{ code: '', sounds: [] }];
-  for (const item of items) {
-    if (!item) {
-      readings = readings.map(r => ({ code: r.code + HOLE, sounds: [...r.sounds, null] }));
-      continue;
-    }
-    const next = [];
-    for (const r of readings) {
-      for (const sound of item.sounds) {
-        if (next.length < MAX_READINGS) next.push({ code: r.code + sound.code, sounds: [...r.sounds, sound] });
-        const joined = joinedWithY(r, sound, item.letters);
-        if (joined && next.length < MAX_READINGS) next.push(joined);
-      }
-    }
-    readings = next;
-  }
-  return readings;
-}
-
-const soundOf = toks => ({ toks, phones: toks.map(t => t.replace(/\d$/, '')), code: toks.map(codeOf).join('') });
-
-function joinedWithY(reading, sound, word) {
-  const before = reading.sounds[reading.sounds.length - 1];
-  const merged = before && sound.toks[0] === 'Y' && sound.toks.length > 1 && coalescedWithY(before.toks.at(-1), word);
-  if (!merged) return null;
-  const joinedBefore = soundOf([...before.toks.slice(0, -1), merged]);
-  const rest = soundOf(sound.toks.slice(1));
-  const sounds = [...reading.sounds.slice(0, -1), joinedBefore, rest];
-  return { code: reading.code.slice(0, -before.code.length) + joinedBefore.code + rest.code, sounds };
-}
+const readingsOf = items => saidTogether(items).map(sounds => ({ sounds, code: sounds.map(s => s?.code ?? HOLE).join('') }));
 
 function breaksOf({ items, starts }, reading) {
   const breaks = [0];

@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CMU_DICT_URL } from '../site/src/engine/phonetics.js';
+import { CMU_DICT_URL } from '../site/src/engine/cmu-dict.js';
 import { CASES as HIGHLIGHTS } from '../tests/unit/tools/phone_search.cases.js';
 import { CASES as SOUNDS } from '../tests/unit/tools/sound.cases.js';
 

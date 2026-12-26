@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { loadCorpus, prep, scorerServices, services } from './lib.mjs';
 import { initReader } from './cmu.mjs';
-import { prepReading } from '../../site/src/engine/twins-sound.js';
+import { prepReading } from '../../site/src/engine/phone-reading.js';
 import { makeWordTable } from '../../site/src/engine/twins-swap.js';
 import { toNorm } from '../../site/src/engine/norm.js';
 

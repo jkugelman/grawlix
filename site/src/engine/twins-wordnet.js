@@ -1,6 +1,7 @@
 // Meaning links for Twins, read from site/data/twins-wordnet.txt
 // (scripts/gen-twins-wordnet.js has the format): two words are related
 // when any lemma of one shares a key with any lemma of the other.
+import { dataAsset } from './data-asset.js';
 
 const SUFFIX = {
   n: [['s', ''], ['ses', 's'], ['xes', 'x'], ['zes', 'z'], ['ches', 'ch'], ['shes', 'sh'], ['men', 'man'], ['ies', 'y']],
@@ -56,31 +57,9 @@ export function makeRelations({ lemmas, exc }) {
 
 // ─── Asset ───────────────────────────────────────────
 
-export const WORDNET_IDB_KEY = 'twins_wordnet_text';
-export const WORDNET_SIZE_KEY = 'twins_wordnet_size';
-let io = null, relations = null, loading = null;
-
-export function configureRelationsIO({ idbGet, idbPut, url }) { io = { idbGet, idbPut, url }; }
-
-export const wordnetAsset = {
-  get url() { return io?.url; },
-  get: () => relations,
-  has: () => !!relations,
-  invalidate() { relations = null; loading = null; },
-  async load() {
-    if (relations) return;
-    if (!loading) loading = (async () => {
-      let text = await io.idbGet(WORDNET_IDB_KEY);
-      if (typeof text !== 'string') {
-        const resp = await fetch(io.url);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
-        text = await resp.text();
-        await io.idbPut(WORDNET_IDB_KEY, text);
-        const size = resp.headers.get('content-length');
-        if (size) await io.idbPut(WORDNET_SIZE_KEY, size);
-      }
-      relations = makeRelations(parseRelations(text));
-    })();
-    try { await loading; } finally { if (!relations) loading = null; }
-  },
-};
+export const wordnetAsset = dataAsset({
+  key: 'twinsWordnet', shipped: 'twins-wordnet.txt',
+  dataIdbKey: 'twins_wordnet_text', sizeIdbKey: 'twins_wordnet_size',
+  recordOf: resp => resp.text(),
+  valueOf: text => (typeof text === 'string' ? makeRelations(parseRelations(text)) : null),
+});

@@ -2,13 +2,12 @@
 
 import { isUnstressedInPhrase, soundsOf, spellingsOf } from './phonetics.js';
 import { displayOf } from './norm.js';
-import { canon, PHONES } from './twins-sound.js';
-import { itemsOf, soundsOrSpelled, tableSplits } from './phone-reading.js';
+import { isVowelId } from './phones.js';
+import { canon, itemsOf, phoneticSpacing, soundsOrSpelled, tableSplits } from './phone-reading.js';
 import { alignmentOf, lettersForPhones } from './phone-align.js';
 import { spoonKey } from './spoonerisms.js';
 import { WordSounds } from './word-sounds.js';
 import { spacingReader } from './space-out.js';
-import { phoneticSpacing } from './tools/shared.js';
 
 // ─── Words by sound ──────────────────────────────────
 
@@ -60,8 +59,7 @@ async function wordsBySound(ctx) {
 
 // ─── Swaps ───────────────────────────────────────────
 
-const isVowelPhone = PHONES.map((p) => /^[AEIOU]/.test(p));
-const openingOf = (p) => { let k = 0; while (k < p.length && !isVowelPhone[p[k]]) k++; return k; };
+const openingOf = (p) => { const k = p.findIndex(isVowelId); return k < 0 ? p.length : k; };
 
 export async function prepareSwaps(ctx) {
   const spacing = await phoneticSpacing(ctx);
