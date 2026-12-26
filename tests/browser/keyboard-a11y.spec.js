@@ -258,11 +258,13 @@ test.describe('Manage wordlists', () => {
 });
 
 test('the import drop zone is a button that opens the file picker', async ({ page }) => {
+  // Playwright doesn't wait for its file chooser hook to be in place, so listening
+  // right before the key press can miss the event.
+  const chooser = page.waitForEvent('filechooser');
   await openManagePanel(page);
   await page.locator('#manage-dialog').getByRole('button', { name: /Add wordlist/ }).click();
   const zone = page.locator('dialog[open] .cfg-drop-zone').last();
   await zone.focus();
-  const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   await chooser;
 });
