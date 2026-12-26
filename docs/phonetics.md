@@ -138,7 +138,7 @@ It isn't a separate mode, since syllable-by-syllable is the more general relatio
 ## Assonance and Consonance
 
 Assonance and Consonance ([`engine/tools/assonance.js`](../site/src/engine/tools/assonance.js), [`engine/tools/consonance.js`](../site/src/engine/tools/consonance.js)) keep entries whose vowel sounds, or consonant sounds, come in the same order as the typed entry's: OUTHOUSE finds BROWN COW and COW TOWN, WHISKEY finds A WISE GUY.
-They are the sound counterparts of Same vowels and Same consonants, built from one factory ([`engine/tools/sound_skeleton.js`](../site/src/engine/tools/sound_skeleton.js)), and like them they ignore word breaks, so a phrase can meet a word.
+They are the sound counterparts of Same vowels and Same consonants, built from the factory Rhymes uses too ([`engine/tools/sound_match.js`](../site/src/engine/tools/sound_match.js)), and like them they ignore word breaks, so a phrase can meet a word.
 An entry's key is its **sound skeleton**, the vowels or the consonants of its pronunciation in order, from `soundSkeletonsOf` ([`engine/rhyme-keys.js`](../site/src/engine/rhyme-keys.js), which holds the rhyme keys too).
 Entries are read as Rhymes reads them, unspaced ones through the spacing table and the typed entry at the wider window (§ *Rhymes*).
 
@@ -387,7 +387,7 @@ Trades come in these kinds:
 - the trade remakes the same words spelled anew (NEW YOU / YOU KNEW).
 
 A trade that moves an R onto or off a vowel, or a nasal beside AE, is out, since either recolors the vowel (ARDOR / RODDER).
-Twins' other rules hold too: no pair of two forms of one entry, or of the same words reordered (COULDA WOULDA SHOULDA), and spelled-out letters only where two words trade whole openings.
+Twins' other rules hold too: no pair of the same words reordered (COULDA WOULDA SHOULDA), and spelled-out letters only where two words trade whole openings.
 
 **Strict trades the openings of two separate words that keep their places** (LIGHT RAIN / RIGHT LANE, CAT FLAP / FLAT CAP).
 Each word of the result has as many sounds as the partner's word in its place, so a sound that crosses a space is out: TREE POSE / PETE ROSE (the T lands in PETE), NO FEE / PHONY, OFF KEY / COFFEE.

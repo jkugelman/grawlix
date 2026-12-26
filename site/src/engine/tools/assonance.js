@@ -1,10 +1,12 @@
 'use strict';
 
-import { makeSoundSkeletonTool } from './sound_skeleton.js';
+import { soundSkeletonsOf } from '../rhyme-keys.js';
+import { makeSoundMatchTool } from './sound_match.js';
 
-export default makeSoundSkeletonTool({
+export default makeSoundMatchTool({
   name: 'Assonance', icon: '👄', released: '2026-12-23',
   desc: 'Same vowel sounds in order',
+  details: 'Compares sounds, not spelling. Strict and Loose set how closely they have to match.',
   keywords: 'poem phonetic pronunciation',
   examples: [
     { in: 'outhouse', out: ['brown cow', 'cow town'] },
@@ -14,5 +16,7 @@ export default makeSoundSkeletonTool({
     { in: 'profit and loss statement', out: ['Amundsen-Scott Station'] },
     { in: 'saguaro cactus', out: ['supporting actress'] },
   ],
-  kind: 'vowels', column: 'Vowels',
+  modes: ['Strict', 'Loose'],
+  keysOf: (reading, mode) => soundSkeletonsOf(reading, 'vowels', mode),
+  columns: [{ label: 'Vowels', value: g => g.key.split(' ').length, firstSort: 'desc' }],
 });

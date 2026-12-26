@@ -11,7 +11,7 @@ import { soundIndexBuilder } from '../sound-index.js';
 import { translatePhoneQuery, queryWordReader, wordAtoms } from '../phone-query.js';
 import { toNorm, displayOf } from '../norm.js';
 import { SEARCH_KINDS } from '../search.js';
-import { candidates } from '../morphology.js';
+import { stemsOf } from '../morphology.js';
 import { MATCH_PARAM, matchModeOf, isReplacing } from './shared.js';
 
 // ─── Reading an entry aloud ──────────────────────────────────────────────────
@@ -76,7 +76,7 @@ function isSearchWord(items, reading, a, b, words) {
     off += lengthOf(reading, k);
   }
   return !!items[k] && b > off && b <= off + lengthOf(reading, k)
-    && candidates(items[k].letters).has(words[words.length - 1]);
+    && stemsOf(items[k].letters).has(words[words.length - 1]);
 }
 
 function modeAllows(read, reading, mode) {

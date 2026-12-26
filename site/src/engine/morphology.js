@@ -75,7 +75,8 @@ function undouble(s) {
   return /([bcdfghjklmnpqrstvwxz])\1$/.test(s) ? s.slice(0, -1) : s;
 }
 
-export function candidates(word) {
+// The word and what it might be an ending of.
+export function stemsOf(word) {
   const set = new Set([word]);
   const add = s => { if (s && s.length >= 2) set.add(s); };
   if (word.endsWith('ies') && word.length > 4) { add(word.slice(0, -3) + 'y'); add(word.slice(0, -2)); }
@@ -193,7 +194,7 @@ function reduceOnce(word, vocab, raw = word) {
   // silently splits the paradigm. An all-uncommon set falls back to longest, so
   // out-of-dictionary fill still anchors against the list's own vocabulary.
   let best = null, bestLower = false, bestCommon = false;
-  for (const cand of candidates(word)) {
+  for (const cand of stemsOf(word)) {
     if (cand === word || cand.length >= word.length || !vocab.has(cand)) continue;
     const candLower = !lower || !vocab.capitalized.has(cand);
     const common = commonWords.has(cand);
@@ -369,22 +370,10 @@ export function collectRowVocab(rows) {
 
 const isVowel = c => 'aeiou'.includes(c ?? '');
 
-// suffixReduce undoubles, so without this chipped finds chip but chip misses chipped.
+// stemsOf undoubles, so without this chipped finds chip but chip misses chipped.
 // Three letters minimum: two-letter stems double into strangers (it → sitting, ad → added).
 const DOUBLES_FINAL = /(?:^|[^aeiou])[aeiou][bcdfghjklmnpqrstvz]$/;
 const doubles = stem => stem.length >= 3 && DOUBLES_FINAL.test(stem);
-
-function suffixReduce(word) {
-  const out = [];
-  const add = s => { if (s && s.length >= 2) out.push(s); };
-  if (word.endsWith('ies') && word.length > 4) { add(word.slice(0, -3) + 'y'); add(word.slice(0, -2)); }
-  if (word.endsWith('ied') && word.length > 4) add(word.slice(0, -3) + 'y');
-  if (word.endsWith('es') && word.length > 3) { add(word.slice(0, -2)); add(word.slice(0, -1)); }
-  if (word.endsWith('s') && !word.endsWith('ss') && word.length > 2) add(word.slice(0, -1));
-  if (word.endsWith('ed') && word.length > 3) { add(word.slice(0, -2)); add(word.slice(0, -1)); add(undouble(word.slice(0, -2))); }
-  if (word.endsWith('ing') && word.length > 4) { add(word.slice(0, -3)); add(word.slice(0, -3) + 'e'); add(undouble(word.slice(0, -3))); }
-  return out;
-}
 
 function suffixExpand(stem, mayDouble) {
   const out = [stem + 's', stem + 'es', stem + 'ed', stem + 'ing'];
@@ -399,7 +388,7 @@ export function inflectForms(word) {
   const stems = new Set([word]);
   const irBase = IRREGULARS.get(word);
   if (irBase) stems.add(irBase);
-  for (const s of suffixReduce(word)) stems.add(s);
+  for (const s of stemsOf(word)) stems.add(s);
   // Only stems whose spelling is certain may double. Stripping -ed/-ing/-es can shed a
   // silent e, and doubling that clipped stem lands on a stranger (waged → wag → wagging,
   // lobes → lob → lobbing); a doubled -ed/-ing already reaches its base by undoubling.
