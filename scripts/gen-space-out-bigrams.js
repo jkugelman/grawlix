@@ -5,7 +5,7 @@ import { WORDLIST_PUBLISHERS } from '../site/src/core/constants.js';
 import { toNorm } from '../site/src/engine/norm.js';
 
 const OUT = new URL('../site/src/engine/space-out-bigrams-data.js', import.meta.url);
-const SOURCES = ['jkugelman', 'nediger'];   // the spaced default lists; STWL/Broda ship bare
+const SOURCES = ['jkugelman', 'nediger'];   // spaced default lists; Broda's has no spaces
 const MIN_COUNT = 5;   // a pair in fewer entries is coincidence, not signal — docs/segmenter.md § Choosing among readings
 
 const counts = new Map();
