@@ -920,6 +920,8 @@ Copy and the downloads list the entry once.
 
 **Batch actions ride one write-set and one undo.**
 A multi-row rescore or delete plans the N selected atoms, merges their write-sets into one, applies it optimistically once, ships a single `editEntry`, and shows one Undo toast ("Rescored 12 entries to 60").
+Hundreds of thousands of rows take seconds, so a batch or its undo that isn't done in 300 ms shows a message such as "Rescoring 200,000 entries…", and the Undo toast replaces it once the table shows the change.
+A second batch waits for the first (`runBatch`), since it starts from the scores the first one writes.
 The worker applies an arbitrary-size write-set in **O(affected norms)** (§ worker-protocol `editEntry`), so batch is one round-trip regardless of N — no protocol change.
 `mergeWriteSets` is plain concatenation, safe only because a pure rescore renames nothing (no keep-copy/downscore siblings, no `(norm, display)` collisions); its `primary` is null (no single focus for a batch — the worker ignores it and the refresh re-runs).
 Each target's seed is resolved through the same `fetchEditSeeds` the panel uses, so the batch and single-rescore paths can't drift.

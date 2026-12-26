@@ -81,7 +81,8 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   `buildEmojiIconHTML(emoji)` fits an emoji to a 16px box, the size of the SVG icons beside it; `buildToolLabelHTML` draws tool icons through it.
   Never store the generated markup.
 - **Score badges** — [`model/score-display.js`](../site/src/model/score-display.js): `buildScoreBadgeHTML(score)` and `buildScoreCellHTML(wlEntry, showRaw)` — the cell builder draws `raw → rescored` when `showRaw` is set (the entry panel's provenance), and a faint em dash (`.score-none`) in place of the badge for a coined entry, the table's one "no value" placeholder.
-- **Toasts** — [`ui/toasts.js`](../site/src/ui/toasts.js): `showToast`, `showActionToast`, `showUndoToast`.
+- **Toasts** — [`ui/toasts.js`](../site/src/ui/toasts.js): `showToast`, `showActionToast`, `showUndoToast`, `showProgressToast`.
+  `showProgressToast(msg)` says that slow work is under way: it appears after 300 ms and stays until you call the function it returns, so quick work never flashes it.
   Toasts are announced, stay up while hovered or focused, and give focus back when they go; Alt-U focuses the newest one's action, except from a text field on Apple platforms.
   `showNotice(id, msg, actionLabel, onAction)` looks the same but stays until `clearNotice(id)`, for a problem that lasts, such as edits that aren't being saved.
 - **Tool tips** — [`ui/tool-tip.js`](../site/src/ui/tool-tip.js): `ToolTip`, the hover card explaining a tool, on stack-row names and favorites, with Add or Remove and the Favorite star.

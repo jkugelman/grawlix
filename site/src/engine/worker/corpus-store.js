@@ -73,7 +73,8 @@ export function invalidateRescoredCacheFor(wl) {
 // In-place per-norm splice of an owned corpus: entries/norms both take the
 // same splice or they silently desync, and sourceCounts shifts from `before[k]`, the
 // winners norm k had before the change, to bucketFn's. bucketFn recomputes one
-// norm's resolved rows. (The pipeline seeds straight off
+// norm's resolved rows, without families: a row that keeps its spelling keeps its
+// family, and the rest are keyed here. (The pipeline seeds straight off
 // `entries`, so there is no separate chain array to keep in lockstep.)
 //
 // `replaced` is true when any norm's rows shifted position; `restyled` when a norm
@@ -81,9 +82,10 @@ export function invalidateRescoredCacheFor(wl) {
 // objects, so the caller keeps the prefix cache's tiles (their chains hold those
 // objects) only while both stay false.
 function spliceOwnedCorpus(cache, affectedNorms, before, bucketFn) {
-  const { entries, norms, sourceCounts } = cache;
+  const { entries, norms, sourceCounts, vocab } = cache;
   const countDelta = new Map();
-  let replaced = false, restyled = false;
+  const reshaped = [];
+  let restyled = false;
   for (const [k, norm] of affectedNorms.entries()) {
     const lo = mergedNormLowerBound(entries, norm);
     let hi = lo;
@@ -104,9 +106,14 @@ function spliceOwnedCorpus(cache, affectedNorms, before, bucketFn) {
         const old = entries[lo + k], r = rows[k];
         old.score = r.score; old.comment = r.comment;
         old.rawScore = r.rawScore;
-        old.wordlist = r.wordlist; old.family = r.family;
+        old.wordlist = r.wordlist;
       }
-    } else if (rows.length === hi - lo && restyleKeepsResult(cache, lo, rows)) {
+      continue;
+    }
+    // Keyed against the last full build's vocab; an edit's own new tokens are absent
+    // until the next rebuild, affecting only that entry's anchoring.
+    for (const row of rows) row.family = familyOf(row, vocab);
+    if (rows.length === hi - lo && restyleKeepsResult(cache, lo, rows)) {
       // Fresh objects, not respelled old ones: norm.js caches spelling-derived
       // values (_normMap, _fold, _breaks) on the row, which a respell would leave stale.
       restyled = true;
@@ -115,11 +122,12 @@ function spliceOwnedCorpus(cache, affectedNorms, before, bucketFn) {
         entries[lo + k] = rows[k];
       }
     } else {
-      replaced = true;
-      entries.splice(lo, hi - lo, ...rows);
+      reshaped.push({ norm, lo, hi, rows });
     }
     if (rows.length) norms.add(norm); else norms.delete(norm);
   }
+  const replaced = reshaped.length > 0;
+  if (replaced) replaceRows(entries, reshaped);
   for (const [wl, d] of countDelta) {
     if (!d) continue;
     const sc = sourceCounts.find(s => s.wordlist === wl);
@@ -127,6 +135,23 @@ function spliceOwnedCorpus(cache, affectedNorms, before, bucketFn) {
     else sourceCounts.push({ wordlist: wl, count: d });
   }
   return { replaced, restyled };
+}
+
+// One pass over the array: a splice for each norm moves everything after it, which took
+// most of a minute to delete 200,000 entries. Sorted by norm, not `lo`: new norms can
+// share a slot.
+function replaceRows(entries, reshaped) {
+  reshaped.sort((a, b) => (a.norm < b.norm ? -1 : 1));
+  const start = reshaped[0].lo;
+  const tail = entries.slice(start);
+  entries.length = start;
+  let from = 0;
+  for (const { lo, hi, rows } of reshaped) {
+    while (from < lo - start) entries.push(tail[from++]);
+    for (const row of rows) entries.push(row);
+    from = hi - start;
+  }
+  while (from < tail.length) entries.push(tail[from++]);
 }
 
 // Slot-for-slot, the displayed flat join (corpus positions) stays valid and main
@@ -143,13 +168,6 @@ function restyleKeepsResult(corpus, lo, rows) {
   if (r.highlighters.length !== active.length) return false;
   return rows.every((row, k) =>
     r.join.codes.includes(lo + k) === r.highlighters.every(h => h.def.run(row, h.prepared, null) !== null));
-}
-
-// Spliced rows key against the last full build's vocab; an edit's own new tokens
-// are absent until the next rebuild, affecting only that entry's anchoring.
-function withFamilies(bucket, vocab) {
-  for (const row of bucket.rows) row.family = familyOf(row, vocab);
-  return bucket;
 }
 
 // The affected norms are re-merged from ALL sources (computeMergedBucket over
@@ -170,7 +188,7 @@ export function applyOwnedEdit(source, affectedNorms, mutate) {
   invalidateRescoredCacheFor(source);
 
   const wasInMerge = norms.map(n => ownedMerged.norms.has(n));
-  const merged = spliceOwnedCorpus(ownedMerged, norms, mergedBefore, norm => withFamilies(mergedBucket(norm), ownedMerged.vocab));
+  const merged = spliceOwnedCorpus(ownedMerged, norms, mergedBefore, mergedBucket);
   patchArtifacts(norms.filter((n, i) => ownedMerged.norms.has(n) !== wasInMerge[i]));
   // replaced===true strands a retained join's indices/refs on the swapped-out rows;
   // replaced===false only mutated scores in place, so the entry stays valid and its
@@ -183,7 +201,7 @@ export function applyOwnedEdit(source, affectedNorms, mutate) {
   // source it's a distinct single-source build — diverge from that and the scoped
   // view drifts from a rebuild with no error.
   if (scoped) {
-    const spliced = spliceOwnedCorpus(ownedCorpus, norms, scopedBefore, norm => withFamilies(scopedBucket(norm), ownedCorpus.vocab));
+    const spliced = spliceOwnedCorpus(ownedCorpus, norms, scopedBefore, scopedBucket);
     if (spliced.replaced || spliced.restyled) purgeCacheForCorpus(ownedCorpus);
     replaced = spliced.replaced || replaced;
   }

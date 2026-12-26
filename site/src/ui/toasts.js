@@ -93,6 +93,17 @@ export function showUndoToast(msg, onUndo) {
   showActionToast(msg, 'Undo', onUndo);
 }
 
+const PROGRESS_DELAY = 300;
+// Says that slow work is under way. Stays until the returned function is called, and never
+// appears if that comes first, so quick work doesn't flash it.
+export function showProgressToast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast show';
+  el.innerHTML = msg;
+  const timer = setTimeout(() => _toastContainerEl.appendChild(el), PROGRESS_DELAY);
+  return () => { clearTimeout(timer); el.remove(); };
+}
+
 // ─── Notices ──────────────────────────────────────────────────────────────────
 // Like an action toast, but it stays until the problem clears: a toast that faded would
 // leave the user working on something that isn't being saved.

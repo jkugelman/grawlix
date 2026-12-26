@@ -11,7 +11,7 @@ import { getTrashScore } from '../data/serialize.js';
 import { invalidateRescoredCache } from '../data/rescoring.js';
 import { invalidateWordlistCaches } from '../data/invalidate.js';
 import { MirrorSync, EditsSync } from '../data/disk-sync.js';
-import { showToast, showUndoToast } from '../ui/toasts.js';
+import { showToast, showUndoToast, showProgressToast } from '../ui/toasts.js';
 import { EntryPanel } from '../ui/entry-panel.js';
 import { WordlistSelector, buildWordlistNameHTML } from '../ui/scope-selector.js';
 import { getEntriesScroller, refreshMergedScroller, reprojectMergedScroller, repaintAfterConfigChange } from '../ui/rendering.js';
@@ -75,26 +75,32 @@ function planForSave(mode, edits) {
 // Riding the ack (not pre-edit state) reprojects even a run that settled in the FIFO gap.
 function refreshAfterEdit(refreshFn, ackPromise) {
   if (!refreshFn) return;
-  ackPromise.then(ack => {
-    if (ack?.replaced === false) { reprojectMergedScroller(true); return; }
+  return ackPromise.then(ack => {
+    if (ack?.replaced === false) return reprojectMergedScroller(true);
     refreshFn();
   });
 }
 
-function commitEdits(edits, writes, { refresh, message, onUndo }) {
+// A batch's message waits until the table shows the change, seconds later for a big one.
+// `refresh` can return a promise for that, but not one for a re-run, which may be slow
+// and shows its own progress.
+async function commitEdits(edits, writes, { refresh, message, onUndo, batch = false }) {
   const apply = writeSet => {
     let inverse;
     applyEditsChange(edits, () => { inverse = applyEditsWriteSet(edits.rawEntries, writeSet); });
     const ack = sendEditEntry(writeSet).then(a => { applyConfigAck(a); return a; });
     scheduleEditsSync();
-    refresh(ack);
-    return inverse;
+    const shown = Promise.all([ack, refresh(ack)]);
+    return { inverse, shown };
   };
-  const { deletes, upserts } = apply(writes);
+  const { inverse: { deletes, upserts }, shown } = apply(writes);
   if (!message) return;
+  if (batch) await shown;
   showUndoToast(message, () => {
-    apply({ deletes, upserts, primary: writes.primary });
+    const clearProgress = batch ? showProgressToast('Undoing…') : null;
+    const undo = apply({ deletes, upserts, primary: writes.primary });
     onUndo?.();
+    undo.shown.finally(clearProgress);
   });
 }
 
@@ -169,7 +175,9 @@ async function batchRescore(targets, score, refreshFn) {
     if (!plans.length) { refreshFn?.(); return; }
 
     const first = esc(displayOf(plans[0].primary));
-    commitEdits(edits, mergeWriteSets(plans), {
+    // Not awaited here: the barrier must lift once the edit is sent, not once it shows.
+    return commitEdits(edits, mergeWriteSets(plans), {
+      batch: true,
       refresh: ack => refreshAfterEdit(refreshFn, ack),
       message: plans.length === 1
         ? `Rescored ${first} to ${score}`
@@ -191,8 +199,9 @@ async function batchDelete(targets, refreshFn, label = null) {
     .map(t => ({ norm: t.norm, display: t.display }));
   if (!deletes.length) { refreshFn?.(); return; }
 
-  commitEdits(edits, { deletes, upserts: [], primary: null }, {
-    refresh: () => refreshFn?.(),
+  return commitEdits(edits, { deletes, upserts: [], primary: null }, {
+    batch: true,
+    refresh: () => { refreshFn?.(); },
     message: `Deleted ${label ?? pluralize(deletes.length, 'entry', 'entries')} from ${buildWordlistNameHTML(edits)}`,
   });
 }
