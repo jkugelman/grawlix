@@ -33,24 +33,13 @@ export const DEFAULTS = {
   swapWin: 6,
   blockSwap: 0.9, // two blocks of 1-3 letters (not both single) trading places, up to blockGap apart
   blockGap: 3,
-  blockCross: 0.2, // added when a swapped block spans a word break in either entry
   blockHist: 4, // most letter-count difference a pair can have and still try block swaps
   doubles: 0.1, // per difference in doubled-letter count
-  copyBase: 0.3, // a gap run that repeats the run beside it (YO HO·HO) costs this…
-  copyPer: 0.2, // …plus this per letter, in place of its gap cost; Infinity disables
   chunkBase: 0.5, // inserting or deleting a run of chunkMin..chunkMax letters found in the other entry costs this…
   chunkPer: 0.15, // …plus this per letter; Infinity disables
   chunkMin: 2,
   chunkMax: 4,
-  moveBase: 0.9, // a deleted run reinserted elsewhere costs this…
-  movePer: 0.4, // …plus this per letter, in place of its two gaps
-  site: 0, // per edit site beyond the first
-  edgeGap: 0, // per letter of a gap touching either end
-  respace: 0, // per word break present in only one entry (negative = bonus)
-  respaceCap: 2,
   shared: 0.4, // per shared content word
-  sharedPer: 0, // per letter of shared content words
-  affixPer: 0, // per letter of a shared prefix and suffix (see affixMin)
   sharedDilute: 1, // 0..1: fraction of shared words' letters taken out of len
   sharedFloor: 4, // …but never below this many letters
   siteSq: 0.25, // per site, times (edits in the site - 1)^2
@@ -108,7 +97,7 @@ export const DEFAULTS = {
 // a cost would silently lose hits to it. Moving these knobs this way only
 // raises looseness, which the filter tolerates.
 const STRICTER = {
-  up: 'subVowel subSound1 subSound2 subLR subOther gapOpen extVowel extCons extSoft extHard swap blockSwap blockCross doubles copyBase copyPer chunkBase chunkPer moveBase movePer site edgeGap respace shared sharedPer affixPer sharedDilute affixDilute siteSq siteGap sound soundConsFloor soundMove soundSiteSq related affix abortSlack'.split(' '),
+  up: 'subVowel subSound1 subSound2 subLR subOther gapOpen extVowel extCons extSoft extHard swap blockSwap doubles chunkBase chunkPer shared sharedDilute affixDilute siteSq siteGap sound soundConsFloor soundMove soundSiteSq related affix abortSlack'.split(' '),
   down: ['sharedFloor', 'soundMoveRest'],
 };
 const prefilterHolds = (overrides) => Object.entries(overrides).every(([k, v]) =>
@@ -336,11 +325,10 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     const x = p.norm.length, y = q.norm.length;
     return Math.min(x, y);
   };
-  const gapCost = (s) => O + [...s].reduce((t, ch) => t + EXT[ch.charCodeAt(0)], 0);
 
   // Upper bound on how far features can lower a cost; the early abort
   // must not cut off a pair that features would bring under the cap.
-  const slack = Math.max(0, -K.respace * K.respaceCap) + K.abortSlack;
+  const slack = K.abortSlack;
 
   const sharedOf = (q, e) => [...new Set(q.content)].filter((w) => e.content.includes(w));
   function dilutedLen(q, e, L, sharedWords = sharedOf(q, e)) {
@@ -532,11 +520,6 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
 
   // Swaps keep letter counts; the count gate keeps this off most pairs, which
   // would otherwise each run dozens of alignments.
-  const spans = (breaks, i, n) => breaks.some((p) => p > i && p < i + n);
-  const wordInside = (e, s) => {
-    for (let k = e.c.indexOf(s); k >= 0; k = e.c.indexOf(s, k + 1)) if (!spans(e.breaks, k, s.length)) return true;
-    return false;
-  };
   function blockSwapRoute(q, e, h, maxLoose) {
     const a = q.c, b = e.c;
     if (Math.abs(a.length - b.length) > 2) return h;
@@ -553,18 +536,16 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
         if (j + lv > a.length) break;
         const v = a.slice(j, j + lv);
         if (u === v || (lu === 1 && lv === 1) || !b.includes(v)) continue;
-        const cross = K.blockCross && (spans(q.breaks, i, lu) || spans(q.breaks, j, lv) || !wordInside(e, u) || !wordInside(e, v)) ? K.blockCross : 0;
-        if (cross === Infinity) continue;
         const c = a.slice(0, i) + v + a.slice(i + lu, j) + u + a.slice(j + lv);
         if (tried.has(c)) continue;
         tried.add(c);
         const q2 = { ...q, c, codes: Uint8Array.from(c, (ch) => ch.charCodeAt(0)) };
-        const bar = (best ? Math.min(best.loose, maxLoose) : maxLoose) * Ld - K.blockSwap - cross;
+        const bar = (best ? Math.min(best.loose, maxLoose) : maxLoose) * Ld - K.blockSwap;
         if (bar <= 0 || align(q2.codes, e.codes, bar + slack) === Infinity) continue;
         const h2 = detail(q2, e);
-        const loose = (h2.cost + K.blockSwap + cross) / Ld;
+        const loose = (h2.cost + K.blockSwap) / Ld;
         if (loose <= maxLoose && (!best || loose < best.loose))
-          best = { ...h2, cost: h2.cost + K.blockSwap + cross, loose, blockSwap: [u, v], diff: `⇆${u}|${v} ${h2.diff}` };
+          best = { ...h2, cost: h2.cost + K.blockSwap, loose, blockSwap: [u, v], diff: `⇆${u}|${v} ${h2.diff}` };
       }
     }
     return best;
@@ -639,30 +620,8 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
       const t = op[0];
       const ch = t === '+' || t === 'C+' ? b[op[1]] : a[op[1]];
       const last = runs[runs.length - 1];
-      if (last && last.t === t && (t === '-' || t === '+' || t === 'C+' || t === 'C-')) { last.s += ch; last.end = op; }
-      else runs.push({ t, s: ch, other: t === '~' ? b[op[2]] : '', start: op, end: op });
-    }
-    let moveRefund = 0;
-    const ins = runs.filter((r) => r.t === '+');
-    for (const d of runs.filter((r) => r.t === '-')) {
-      const k = ins.findIndex((r) => r.s === d.s);
-      if (k < 0) continue;
-      const r = ins.splice(k, 1)[0];
-      const refund = 2 * gapCost(d.s) - (K.moveBase + K.movePer * d.s.length);
-      if (refund > 0) { moveRefund += refund; d.move = r.move = true; }
-    }
-    let copyRefund = 0;
-    if (K.copyBase !== Infinity) {
-      for (const r of runs) {
-        if ((r.t !== '-' && r.t !== '+') || r.move) continue;
-        const str = r.t === '+' ? b : a, p = r.start[1], L = r.s.length;
-        let tandem = false;
-        for (let t = 0; t <= L && !tandem; t++)
-          tandem = p - t >= 0 && str.slice(p - t, p - t + L) === str.slice(p - t + L, p - t + 2 * L) && p - t + 2 * L <= str.length;
-        if (!tandem) continue;
-        const refund = gapCost(r.s) - (K.copyBase + K.copyPer * L);
-        if (refund > 0) { copyRefund += refund; r.copy = true; }
-      }
+      if (last && last.t === t && (t === '-' || t === '+' || t === 'C+' || t === 'C-')) last.s += ch;
+      else runs.push({ t, s: ch, other: t === '~' ? b[op[2]] : '', start: op });
     }
     let swapRefund = 0;
     if (K.swap !== Infinity) {
@@ -679,45 +638,24 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
         }
       }
     }
-    let sites = 0, inSite = false, siteLen = 0, siteSq = 0;
+    let inSite = false, siteLen = 0, siteSq = 0;
     for (const r of runs) {
       const edit = r.t !== '=';
-      if (edit && !inSite) { sites++; siteLen = 0; }
+      if (edit && !inSite) siteLen = 0;
       if (edit) siteLen += r.t === '~' ? 1 : 1 + K.siteGap * (r.s.length - 1);
       else if (inSite) siteSq += (siteLen - 1) ** 2;
       inSite = edit;
     }
     if (inSite) siteSq += (siteLen - 1) ** 2;
-    let edge = 0;
-    const first = runs[0], last = runs[runs.length - 1];
-    if (first && (first.t === '-' || first.t === '+')) edge += first.s.length;
-    if (last && last !== first && (last.t === '-' || last.t === '+')) edge += last.s.length;
-    const map = new Int32Array(a.length + 1).fill(-1);
-    for (const op of ops) if (op.length === 3) map[op[1]] = op[2];
-    map[a.length] = b.length;
-    const eb = new Set(e.breaks), qbMapped = new Set();
-    let respace = 0;
-    for (const p of q.breaks) {
-      let j = -1;
-      for (let i = p; i <= a.length && j < 0; i++) j = map[i];
-      qbMapped.add(j);
-      if (!eb.has(j)) respace++;
-    }
-    for (const p of e.breaks) if (!qbMapped.has(p)) respace++;
     const sharedWords = sharedOf(q, e);
     const shared = sharedWords.length;
     L = dilutedLen(q, e, L, sharedWords);
 
     const rel = K.related ? relationOf(q, e) : null;
-    const cost = base - moveRefund - copyRefund - swapRefund
+    const cost = base - swapRefund
       + K.doubles * Math.abs(q.dbl - e.dbl)
-      + K.site * Math.max(0, sites - 1)
-      + K.edgeGap * edge
-      + K.respace * Math.min(respace, K.respaceCap)
       + K.shared * shared
       + K.siteSq * siteSq
-      + K.sharedPer * sharedWords.reduce((t, w) => t + collapse(w).length, 0)
-      + (K.affixPer && !realRespace(q, e) ? K.affixPer * sharedAffixLen(q.norm, e.norm, K.affixMin) : 0)
       + (K.affix && !realRespace(q, e) && affixed(q.variant, e.variant) ? K.affix : 0)
       + (rel ? K.related : 0);
     const capped = Math.max(0, cost);
@@ -749,12 +687,11 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
 
 function diffText(runs) {
   return runs.map((r) => {
-    const mv = r.move ? '↷' : r.copy ? '⧉' : '';
     if (r.t === '=') return r.s;
     if (r.t === '~') return `[${r.s}${r.swap ? '⇄' : '→'}${r.other}]`;
     if (r.t === 'C+') return `(+⧉${r.s})`;
     if (r.t === 'C-') return `(-⧉${r.s})`;
-    return r.t === '-' ? `(-${mv}${r.s})` : `(+${mv}${r.s})`;
+    return r.t === '-' ? `(-${r.s})` : `(+${r.s})`;
   }).join('');
 }
 

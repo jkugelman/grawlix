@@ -50,7 +50,6 @@ export const DEFAULTS = {
   place: 0.1, // per place step
   consFloor: 0, // added to every change of one consonant to another
   subOther: 1.0, // vowel vs consonant, and the cap
-  glideVowel: 0.5, // Y~IY/IH, W~UW/UH, R~ER
   gapOpen: 0.3,
   extVowel: 0.35, extSchwa: 0.2, extCons: 0.55, extWeak: 0.4, // weak: HH Y W
   rMerge: 0.3, // a vowel + R against ER (SURE / SHER-): one op at this cost; Infinity disables
@@ -102,7 +101,6 @@ export function makeSoundScorer(overrides = {}) {
   const SUB = new Float64Array(NP * NP);
   const isV = new Uint8Array(NP);
   PHONES.forEach((p, i) => { isV[i] = VOWELS.includes(p) ? 1 : 0; });
-  const glide = { Y: ['IY', 'IH'], W: ['UW', 'UH'], R: ['ER'] };
   for (let i = 0; i < NP; i++) for (let j = 0; j < NP; j++) {
     const a = PHONES[i], b = PHONES[j];
     let c;
@@ -111,10 +109,7 @@ export function makeSoundScorer(overrides = {}) {
     else if (!isV[i] && !isV[j]) {
       const [pa, ma, va] = C[a], [pb, mb, vb] = C[b];
       c = Math.min(K.subOther, K.consFloor + K.voice * (va !== vb ? 1 : 0) + K.place * Math.min(Math.abs(pa - pb), 4) + mannerDist(ma, mb));
-    } else {
-      const [cons, vow] = isV[i] ? [b, a] : [a, b];
-      c = glide[cons]?.includes(vow) ? K.glideVowel : K.subOther;
-    }
+    } else c = K.subOther;
     SUB[i * NP + j] = c;
   }
   const extOf = (p, s) => {

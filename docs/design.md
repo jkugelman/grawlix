@@ -504,7 +504,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
 
 - Sound-alike swaps (C/K/S, S/Z, I/Y, F/V…), vowel-for-vowel swaps and a collapsed doubled letter are cheap; opening a gap costs more than extending one, so inserting one chunk counts as about one edit.
   Inserted letters cost by kind (vowels least, H L N R S T next, F J K Q V W X Z most), so TOWEL OFF's added Fs cost more than EARHART's R and H.
-- A few rearrangements count as one operation each: a moved block (BULL MARK·ET / BULL·ET MARK), two letters trading places (TOVE LO / LOVE TO), a run of two to four letters the other entry contains (INDIGO / INDIEGOGO), and two short blocks trading places (SEMAPHORE / SOPHOMORE), the last tried only when letter counts nearly match, and 0.2 dearer when a block spans a word break.
+- A few rearrangements count as one operation each: two letters trading places (TOVE LO / LOVE TO), a run of two to four letters the other entry contains (INDIGO / INDIEGOGO), and two short blocks trading places (SEMAPHORE / SOPHOMORE), the last tried only when letter counts nearly match.
 - Long unbroken runs of edits cost extra, so one clean cut (MARIE ANTOINETTE / MARIONETTE) beats scattered changes.
 - Shared words and shared affixes of three or more letters come out of the length the cost is divided by, never below four letters, so a pair is judged on what differs: SAINTLIEST / SPINDLIEST is a short changed core, not a long near match.
 - A **sound route** scores the pair's CMU readings with a phone aligner ([`engine/twins-sound.js`](../site/src/engine/twins-sound.js)) and keeps the better of the two routes, the sound one with 0.06 added (HARRY CAREY / HARA-KIRI, DINOSAUR / DINAH SHORE).
