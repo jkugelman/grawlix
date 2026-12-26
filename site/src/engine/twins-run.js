@@ -72,7 +72,7 @@ export function sharedRun(q, e, { isWord, wordOf }) {
   return null;
 }
 
-// John rated these junk: the single word is just the phrase's words run
+// These were rated junk: the single word is just the phrase's words run
 // together (BYWAYS / BY WAY OF EXAMPLE, OOMPAHS / OOM-PAH-PAH BANDS).
 function glued(word, words, atStart) {
   const ws = atStart ? words : [...words].reverse();

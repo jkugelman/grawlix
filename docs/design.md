@@ -477,14 +477,14 @@ The sound-based tools and the CMU pronunciation core they share have their own d
 
 Twins ([`engine/tools/twins.js`](../site/src/engine/tools/twins.js)) finds entries whose letters or sounds are close to the typed entry's while their meanings are unrelated: BULL MARKET / BULLET MARK, THERE'S A WAY / THERESA MAY, BASS TRACKS / BRASS TACKS.
 Puzzmo calls these *apt pairs* and Crosscord *fraternal twins*.
-It keeps every pair up to looseness 0.40, with no setting: John's good pairs run out to about 0.30, and sorting by similarity already puts the distant ones last.
+It keeps every pair up to looseness 0.40, with no setting: pairs rated good by hand run out to about 0.30, and sorting by similarity already puts the distant ones last.
 Results carry a **Similarity** column, drawn as an eight-step meter rather than a number so it needs no explaining, and sort most alike first by default, the one tool whose column is also the default sort ([`pipeline.md`](pipeline.md) § *Sort axes per tier*): its hits read as noise in alphabetical order.
 The steps fall at looseness 0.07, 0.14, 0.20, 0.25, 0.30, 0.35 and 0.38, narrowing toward the cutoff.
 Over random queries 95% of hits score between 0.25 and the 0.40 cutoff, half of them above 0.36, so the lower steps spread across that end, while the top bars stay rare, as good twins are.
 The typed entry itself, when the list has it, leads the results with a full meter in a lighter purple, so a query shows at a glance whether the list holds it.
 It is matched as Search matches a literal pattern (§ *Search syntax*), by display or by letters, case aside: `catchair` claims both CAT CHAIR and CATCH AIR, while `cat chair` claims only its own spelling and leaves CATCH AIR a twin.
 The meter is a general column option (`meter: 8`, the step count; the value a level, or a word drawn as a full meter in that purple); exports carry the value.
-Recall comes first: a filter earns its place only when it catches almost nothing John would want, since a lost good pair costs more than a few extra inflections.
+Recall comes first: a filter earns its place only when it catches almost nothing worth seeing, since a lost good pair costs more than a few extra inflections.
 
 **🎲 browses without a query.**
 The button beside the entry field asks the worker for a random entry of the visible wordlist that passes the score and length filters, and fills the field with it; a roll with no lookalikes shows only the rolled entry, and the next click rolls again ([`worker-protocol.md`](worker-protocol.md) § *`fetchRandomEntry`*).
@@ -520,7 +520,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
   The unstressed syllables before the first stress may differ too, when both entries have the same number of them: CAREER FAIR / TAHRIR SQUARE rhyme from -REER FAIR and -RIR SQUARE on.
   Skipping openings of different lengths added about three hits per random query, mostly junk (POETES MAUDITS / RECIPE, LET IT BE).
   A two-syllable rhyme scores 0.24, 0.04 less per further syllable down to 0.12; a near rhyme, where one syllable's closing consonants gain or lose one (SPRUCE TREE / BLUE SEA), adds 0.08.
-  That puts rhymes among close spellings without topping the list: John rated two-thirds of exact rhymes good, against a twentieth of the letter and sound pairs near 0.32.
+  That puts rhymes among close spellings without topping the list: rated by hand, two-thirds of exact rhymes were good, against a twentieth of the letter and sound pairs near 0.32.
   Between two single words the rhyming readings need two stressed syllables: one-stress words (CRAZING / BLAMING) rhyme by the hundred, since every syllable's opening consonants are free, while two stresses lining up (STEAK FRIES / SNAKE EYES, READER RABBIT / CEDAR CABINET) is rare.
   When either entry is a phrase one stress will do, since a phrase landing on a word's syllables is the surprise (FAIREST / SWEAR IT, 7AM / THEY THEM).
 - The sound and rhyme routes read an entry as Phone search and Rhymes do: an unspaced entry CMU lacks is read through the spacing table's `guess` (FLOWERBED as FLOWER BED), and each word folds on its own, so an R opening the next word colors nothing (SAW RED).
@@ -532,8 +532,8 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
   The run is five letters or more, at least 40% of both the shorter entry and the single word, and crosses a written break with two letters or more on either side.
   It must be rare: a letter-trigram model trained on the merged corpus's norms has to find at least 3 bits of surprise per letter in it, which PSILO (4.4) and ATMOS (4.4) pass and a common opening like INTER (2.7) fails.
   The phrase's piece of the run must not be a word of three letters or more, or a prefix, in the single word: that is a compound (EGGNOG / EGG NOODLE, BRICKLAYERS / THICK LAYERS), and without the check compounds outnumber the finds more than twenty to one.
-  Nor may the single word be the phrase's words run together, give or take an inflection (BYWAYS / BY WAY OF EXAMPLE), which John rated junk.
-  The check also costs CHIMPANZEE / TAPPAN ZEE, since ZEE is a word; a looser one, rejecting only when both halves of the single word are words, finds seven times the pairs, and John rated none of 20 of its extra pairs good and 4 junk, against 5 good and 3 junk of 40 under the strict one.
+  Nor may the single word be the phrase's words run together, give or take an inflection (BYWAYS / BY WAY OF EXAMPLE), which were rated junk by hand.
+  The check also costs CHIMPANZEE / TAPPAN ZEE, since ZEE is a word; a looser one, rejecting only when both halves of the single word are words, finds seven times the pairs, and of 20 of its extra pairs rated by hand, none were good and 4 junk, against 5 good and 3 junk of 40 under the strict one.
   Such a pair scores 0.36, down to 0.26 as the run covers more of the shorter entry, so it lands mid-list like a rhyme.
 - A **rebreak**, the same letters with their written word breaks moved (CAT CHAIR / CATCH AIR, LOSE SATURN / LOSES A TURN, QUEEN SPAWN / QUEEN'S PAWN), scores 0.06, a full meter.
   The list holds 63 such pairs at 40 and up, nearly all good.
@@ -542,20 +542,20 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
 - A **reorder**, the same words in another order (TIME TRAVEL / TRAVEL TIME, IS IT SO / SO IT IS), scores 0.22, three bars, without aligning.
   Two words glued into one in the other order (HOUSE CAT / CATHOUSE, GONE BY / BYGONE) score 0.12, four bars, since the glued word mostly means something new; the letter route had scored them by luck, from 0.15 to 0.42.
   A reorder that keeps its meaning scores 0.30 whatever the letters say: coordination (FORK AND KNIFE, BACK TO FRONT) and a verb phrase beside its compound adjective (HITTING HARD / HARD-HITTING, MAKING MONEY / MONEYMAKING), the commonest boring kinds among the list's 1,082 written reorders and 934 glued ones.
-  These are rough: a query has a reorder or two at most, so they can sit high without crowding the list, and their order matters less than the routes that fill it; at two bars, below the three-bar pairs that fill a screen, John found HOUSE CAT / CATHOUSE out of sight.
+  These are rough: a query has a reorder or two at most, so they can sit high without crowding the list, and their order matters less than the routes that fill it; at two bars, below the three-bar pairs that fill a screen, HOUSE CAT / CATHOUSE was out of sight.
   Some change meaning and some barely do, and letters can't tell which, so all of them show; the list holds about 1,080 such groups, a row or two for the queries that have one.
   Aligning each entry with its words reordered, to catch near reorders, tripled query time and let in junk (POT SMOKING / COOKING PITS); the word-swap route below catches the ones that sound alike.
 - A **word-swap route** ([`engine/twins-swap.js`](../site/src/engine/twins-swap.js)) catches two entries whose two content words match crosswise by sound, the first of one against the second of the other: FRESH MEAT / MEET IN THE FLESH, BLUE CARBON / CORBIN BLEU, WILL FERRELL / PHARRELL WILLIAMS.
   A content word has three letters or more and isn't a function word (an article, preposition, particle, pronoun or auxiliary), and an entry needs exactly two, with function words anywhere around them (X OF THE Y); only written word breaks count, since the segmenter's splits of run-together entries made junk.
   Two words match when the phone aligner puts them within 0.30, or when one starts the other in both sound and spelling, 0.05 a phone (WILL / WILLIAMS; by sound alone STAY starts STAKE).
-  A pair scores 0.12 plus half the two word distances, plus 0.08 for each changed word pair whose vowels differ: with the words swapped back, John rated pairs whose vowels match (SPRING MIX / SIX-STRING) far above those whose don't (PATTY-CAKE / TAKE PITY), so assonant swaps rank near the top and the rest fall among the rhymes.
+  A pair scores 0.12 plus half the two word distances, plus 0.08 for each changed word pair whose vowels differ: with the words swapped back, hand ratings put pairs whose vowels match (SPRING MIX / SIX-STRING) far above those whose don't (PATTY-CAKE / TAKE PITY), so assonant swaps rank near the top and the rest fall among the rhymes.
   It isn't a swap when the words line up as well in their own order, or when both crosswise pairs are the same word, give or take an inflection, a respelling or an affix (BALL DROP / DROPPED THE BALL, FIBER-OPTIC / OPTICAL FIBRE).
   One word may stay the same (PRIME OF LIFE / LIFE OF CRIME, ONE-MAN BANDS / BAN KI-MOON).
   Allowing that only when both entries share the words around the two cost good pairs (RUM BABA / BABAS AU RHUM) and kept out five hits in 300 random queries, all understandable.
   `prepare` reads every entry's content words into a table beside the rhyme index (0.6 seconds, 14 MB on the full list), each word filed under four keys: its whole reading, its consonants, its first three phones and its rhyme from the last vowel on.
   A query finds its two words' sound-alikes through the keys once, then tests each row's content words, read from its display text alone; the scorer only matches words sharing a key, so it never scores a pair the tool can't surface.
   A word the table lacks, as from an edit, is read and filed the first time a query meets it.
-  John rated 80 pairs from a scan of the whole list (`scripts/twins/swapscan.mjs`): both words changed came out 24 good and 6 junk of 50, and the route rejects most of the junk while keeping nearly all the good.
+  Of 80 pairs rated by hand, from a scan of the whole list (`scripts/twins/swapscan.mjs`), both words changed came out 24 good and 6 junk of 50, and the route rejects most of the junk while keeping nearly all the good.
   The route is rare in practice, 0.1 hits a random query, and adds a few percent to query time.
 - A **spoonerism route** catches two entries that read the same once two consonant runs of one trade places: PIE TIN / TIE PIN, LIGHT RAIN / RIGHT LANE, GETTING LOW / LETTING GO, BLOW YOUR NOSE / KNOW YOUR BLOWS.
   Its trades live in [`engine/spoonerisms.js`](../site/src/engine/spoonerisms.js), shared with the Spoonerisms tool ([`phonetics.md`](phonetics.md) § *Spoonerisms*), with the tiers passed in as Twins' `spoon*` knobs.
@@ -567,11 +567,11 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
   - inner, 0.10: an opening trades with a cluster inside a word (BUTTERFLY / FLUTTERBY, BLEECKER / KEEBLER, CHECKUP / KETCHUP);
   - partial, 0.12: a trade takes a run's front or back part, never its middle (BRUSHLAND / SHRUBLAND, the ST or the R of STR);
   - loose, 0.20: a word opening with a vowel takes a sound across a break (OFF KEY / COFFEE), or the trade remakes the same words spelled anew (NEW YOU / YOU KNEW).
-    John rated the exact tier 24 good, 2 OK and 1 junk; inner 25, 9 and 1; partial 27, 6 and 2; loose 9, 0 and 1.
+    Hand ratings gave the exact tier 24 good, 2 OK and 1 junk; inner 25, 9 and 1; partial 27, 6 and 2; loose 9, 0 and 1.
     Shared words and related meanings, which keep other routes' pairs out, are allowed: the traded runs make new words, and the old ones are often related (GET LOW / LET GO).
     Trades compare vowels as written, without the sound route's reduced vowels, T–D flap or vowels folded before R: with them, WADE IN matched DAY ONE, COTTAGE matched DOCKAGE and PEERING matched RIPPING, all rated down.
     Nor may an R leave or reach a vowel, or a nasal leave or reach AE, since either recolors the vowel (KEERY / RICKEY, ARDOR / RODDER, NAPPER / PANNER were rated junk); that also costs MAHRE / RAMI.
-    When both entries end in -ING or -ED, the trade sits in the stems and the pair scores 0.10 more: John rated none of those good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated about as well as the rest.
+    When both entries end in -ING or -ED, the trade sits in the stems and the pair scores 0.10 more: none of those were rated good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated about as well as the rest.
     Spelled-out letters never count (D.C. / CD), and the same words spelled the same (COULDA WOULDA SHOULDA) stay reorders.
     The route only scores pairs that rhyme or pass the letter filter at the tool's cutoff, both of which the tool passes on to scoring, so it surfaces every pair the route scores; it misses a few that do neither (LIKE SO / CYCLO), which the Spoonerisms tool finds.
     The list holds about 2,300 such pairs, and the route adds about a tenth to query time.
@@ -582,7 +582,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
   A letter reversal scores 0.04 better than an anagram of its length, from six letters (DRACULA / ALUCARD, LIVE ON / NO EVIL).
   The list holds about 37,000 anagram pairs, a fifth of them seven letters long; the route only ever raises a pair, and about half the long ones already showed through moved letters.
   Near anagrams, a letter off, are left out: some 215,000 pairs of eight letters or more, mostly coincidence, and a trap, since one reads as an exact anagram until a letter is found missing.
-  Sound reversals (FLESHPOT / TOP-SHELF) are left out too: reversed sounds put R and the other liquids on the wrong side of their vowels, and John couldn't hear the pairs without being told.
+  Sound reversals (FLESHPOT / TOP-SHELF) are left out too: reversed sounds put R and the other liquids on the wrong side of their vowels, and I couldn't hear the pairs without being told.
   The route turns on the same letters, which the letter filter always passes at the tool's cutoff, so the tool surfaces every pair it scores.
 - **Related meanings cost 1**: a word of one entry sharing a lemma, synset or derivation link with a word of the other in Open English WordNet ([`engine/twins-wordnet.js`](../site/src/engine/twins-wordnet.js)), skipping shared words and words of three letters or fewer.
   Hypernym and sister links stay out because they tie unrelated words (TIME~FITS).
@@ -620,7 +620,7 @@ The index holds plain data and nothing that reads it, and a query's scorer holds
 Kept rows' scores live in a slot per query, filed under its merged corpus so a replaced corpus is freed with them, since the column, the highlights and the result caches all ask about kept rows without the same `prepared` ([`pipeline.md`](pipeline.md) § *Pipeline execution*).
 
 **Tuning happens offline.**
-[`scripts/twins/`](../scripts/twins/) runs the same modules against the live wordlists: it ranks each of John's example pairs from both ends, counts results on random queries, and measures how well looseness separates his rated good pairs from junk.
+[`scripts/twins/`](../scripts/twins/) runs the same modules against the live wordlists: it ranks each hand-picked example pair from both ends, counts results on random queries, and measures how well looseness separates pairs rated good by hand from junk.
 Its README records what each change did, and [`EXAMPLES.md`](../scripts/twins/EXAMPLES.md) holds the example pairs.
 
 ### Rebus
@@ -1125,7 +1125,7 @@ It is one scrollable dialog that gathers everything help-shaped:
   Its two PNGs under `site/img/` are the only screenshots in the app.
   Ingrid is covered because it reloads a changed file on its own, which is what makes the round trip feel live; Crossfire and Crossword Compiler read the same files behind a manual refresh and get a closing sentence, not their own walkthrough.
   Stripping accents and punctuation is advised **in Ingrid** rather than via Grawlix's Output format, so the files on disk stay rich — and because the two-way My Edits file is written as-is regardless ([`wordlists.md`](wordlists.md) § *Output format*), leaving no other place to do it.
-- An **Acknowledgements** question (folded into the first section) crediting the third-party wordlist authors (rendered from the publisher catalog, minus John's own list) and Wordlisted, whose search catalog charted much of the tool catalog.
+- An **Acknowledgements** question (folded into the first section) crediting the third-party wordlist authors (rendered from the publisher catalog, minus my own list) and Wordlisted, whose search catalog charted much of the tool catalog.
   The fuller, maintainer-facing license inventory (third-party deps, wordlist terms, verbatim MIT texts for the bundled icons) lives in [`THIRD-PARTY-NOTICES`](../THIRD-PARTY-NOTICES) at the repo root, kept there deliberately and not shipped with the deployed site.
 
 Help is **deep-linkable at the `#/help` hash**, and every individual answer at `#/help/<slug>`: the `?` button sets the bare hash, a boot/hashchange sync (in `actions`) opens or closes the dialog to match, a slug expands that one `<details>` and scrolls it into view, and closing strips the hash (`history.replaceState`).

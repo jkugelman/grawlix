@@ -16,7 +16,7 @@ import { makeTrades, sharedSuffix } from './spoonerisms.js';
 
 const chunkCode = (str, i, L) => { let c = 0; for (let k = 0; k < L; k++) c = c * 128 + str[i + k]; return c; };
 
-// Each value was set against John's rated pairs and examples with
+// Each value was set against hand-rated pairs and examples with
 // scripts/twins/harness.mjs; its README's Findings record what each
 // change moved and what was tried and dropped. Rerun eval before changing one.
 export const DEFAULTS = {
@@ -64,7 +64,7 @@ export const DEFAULTS = {
   wordSwap: 0.12, // two entries' two content words matching crosswise by sound (FRESH MEAT / MEET IN THE FLESH); Infinity disables. needs a swapTable
   wordSwapPer: 0.5, // more per unit of the two word distances
   wordSwapWord: 0.3, // most either crosswise word pair may differ by sound
-  wordSwapVowels: 0.08, // per changed word pair whose vowels differ: John rated swaps without assonance mostly OK or junk (PATTY-CAKE / TAKE PITY)
+  wordSwapVowels: 0.08, // per changed word pair whose vowels differ: swaps without assonance were mostly rated OK or junk (PATTY-CAKE / TAKE PITY)
   wordSwapPrefix: 0.05, // per extra phone when one word starts the other in sound and spelling (WILL / WILLIAMS)
   spoon: 0.06, // two words trading their opening consonant sounds (PIE TIN / TIE PIN, BLOW YOUR NOSE / KNOW YOUR BLOWS); Infinity disables. entries need .sound and .rhymes
   spoonInner: 0.1, // a word's opening traded with a cluster inside a word (BUTTERFLY / FLUTTERBY)

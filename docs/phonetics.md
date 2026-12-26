@@ -376,17 +376,17 @@ A **Match** slider picks **Strict**, **Loose** or **DIY** (the default, below).
 Strict is what most people mean by a spoonerism; Loose is wordplay in the same spirit, so the slider's help popup and the notes on the card's examples explain it.
 
 **The trades are Twins'.**
-[`engine/spoonerisms.js`](../site/src/engine/spoonerisms.js) holds the rules behind Twins' spoonerism route, and both tools import it; [`design.md`](design.md) § *Twins* records John's ratings of each rule.
+[`engine/spoonerisms.js`](../site/src/engine/spoonerisms.js) holds the rules behind Twins' spoonerism route, and both tools import it; [`design.md`](design.md) § *Twins* records the hand ratings of each rule.
 A run is the consonants before a vowel, a word's opening or a cluster inside it, and one of the two traded runs must open a word.
 The traded readings compare by phones alone, so word breaks may move, and vowels as written, without the reductions Rhymes and the sound route make.
 A word opening with a vowel has an empty onset, which may trade with a whole one.
 In ACING / SAYING it trades with the S (AY-SING, SAY-ING), and in OFF KEY / COFFEE with the K that opens KEY.
 An empty onset trading with part of a cluster is a sound shift, since the sound just moves (COLD SORES / OLD SCORES, I'M STUCK / TIME SUCK, ACTING / CATTING).
-Shifts made up 11 of the 12 pairs John rated junk, so Spoonerisms leaves them out; Twins still scores them.
+Shifts made up 11 of the 12 pairs rated junk by hand, so Spoonerisms leaves them out; Twins still scores them.
 Only sounds that open a syllable trade.
 A cluster inside a word is split as Rhymes splits it, and the consonants that end the syllable before it stay put: PES-TERED keeps its S, so it doesn't pair with SCEPTRED, nor BRUSH-LAND with SHRUBLAND.
 A lone consonant between vowels always opens the second syllable here, even after a stressed short vowel, where Rhymes would keep it back: DEMO / MEADOW is a good trade.
-The rule drops 91 of 1,738 pairs at 40 and up, some of them tempting (SPOTLIGHT / STOP LIGHT); John agreed with all ten he was shown being dropped.
+The rule drops 91 of 1,738 pairs at 40 and up, some of them tempting (SPOTLIGHT / STOP LIGHT); ten checked by hand were all right to drop.
 Trades come in these kinds:
 - two words trade whole openings (TREE POSE / PETE ROSE, NO FEE / PHONY);
 - an opening trades with a cluster inside a word (BUTTERFLY / FLUTTERBY, DEMO / MEADOW);

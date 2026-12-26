@@ -1,7 +1,7 @@
 // Builds site/lab/storm-surge/data/thesaurus.txt from three thesauri:
 //   Moby Thesaurus II (public domain), via the `moby` npm package's words.txt
 //   Open English WordNet 2025 (CC BY 4.0), via scripts/wordnet.js
-//   Roget's Thesaurus (public domain), John's copy in jkugelman/crossword
+//   Roget's Thesaurus (public domain), my copy in jkugelman/crossword
 // and rates each synonym pair with counter-fitted word vectors (Mrkšić et al. 2016),
 // which put near-synonyms close together. Only the ratings ship, not the vectors.
 //

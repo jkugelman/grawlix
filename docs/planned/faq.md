@@ -40,7 +40,7 @@ Markers: **[★ advertise]** = shows off a feature / nook. **[deep]** = needs a 
 
 13. **Which should I sync — My Edits or All Wordlists?** — *the two-way vs. one-way-out distinction; point your software at All Wordlists for the unified list, sync My Edits if you want your software to edit it back.* **[deep]**
 14. **Walkthrough: wiring Grawlix into Crossfire.** — *same shape as the shipped Ingrid walkthrough (`#/help/ingrid`), Crossfire's wordlist-loading flow.
-    Needs John's screenshots and the manual-refresh caveat.* **[deep]**
+    Needs screenshots and the manual-refresh caveat.* **[deep]**
 15. **Walkthrough: wiring Grawlix into Crossword Compiler.** — *same shape.* **[deep]**
 16. **Walkthrough: wiring Grawlix into Crosserville.** — *same shape; note the no-special-characters output-format gotcha for Crosserville.* **[deep]**
 17. **Can Grawlix and my construction software edit the same file at once?** — *My Edits is two-way and merges 3-way; edits to different entries merge silently, true collisions prompt.

@@ -50,7 +50,7 @@ function screenshot({ file, alt, caption, width, height }) {
 
 function wordlistCreditsHTML() {
   return [...WORDLIST_PUBLISHERS]
-    // John's own list — Grawlix's author, not a third party.
+    // My own list, not a third party's.
     .filter(p => p.id !== 'jkugelman')
     .sort((a, b) => a.popularity - b.popularity)
     .map(p => {

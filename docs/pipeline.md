@@ -187,7 +187,7 @@ This is what lets a flat transform upstream of the group survive: Head off → S
 Clusters of fewer than two members are dropped by the bucketizer, not the executor — a downstream tool may legitimately thin a cluster to one survivor, so the executor never imposes the rule.
 For that floor, members count as different only when they are different *words*: a bucket whose members are all one word is no cluster and drops.
 The spellings of one entry are one word (`going ape` / `goingape` / `GOINGAPE!`), and so are the inflections of one family (`exposure meter` / `exposure meters`, `took a hint` / `take a hint`), by the family key the Entry sort uses (§ *Sort axes per tier*).
-Inflections often share a tool's key: without the rule, over a third of Letter bank's groups on John's list, and a third of those in Same vowels, are one word.
+Inflections often share a tool's key: without the rule, over a third of Letter bank's groups on the JK list, and a third of those in Same vowels, are one word.
 `isOneWord` links members that share a norm, a respelled norm or a family, since a run-together spelling can miss its spaced form's family.
 Spellings of one word share a family too (§ *Sort axes per tier*), so FIBER / FIBRE makes no group, and neither does CHECK / CHEQUE.
 Only the keep/drop gate folds words together: a surviving cluster still shows every spelling and inflection as its own chain, and its `Count` counts them all.

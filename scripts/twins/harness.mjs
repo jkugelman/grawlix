@@ -175,9 +175,9 @@ function printSummary(S, label = '') {
   console.log(`noise (mean hits per random query) at ${CUTS.join('/')}: ${S.noise.map((x) => x.toFixed(0)).join('/')}`);
   console.log(`examples under cutoff:  ${S.recall.map((x) => pct(x, 1)).join(' ')}`);
   console.log(`labeled junk under it:  ${S.junk.map((x) => pct(x, 1)).join(' ')}`);
-  console.log(`John's good under it:   ${S.jGood.map((x) => pct(x, 1)).join(' ')}`);
-  console.log(`John's junk under it:   ${S.jJunk.map((x) => pct(x, 1)).join(' ')}`);
-  if (S.aucJ !== null) console.log(`John-only good-vs-junk AUC ${S.aucJ.toFixed(3)}`);
+  console.log(`My good under it:       ${S.jGood.map((x) => pct(x, 1)).join(' ')}`);
+  console.log(`My junk under it:       ${S.jJunk.map((x) => pct(x, 1)).join(' ')}`);
+  if (S.aucJ !== null) console.log(`My good-vs-junk AUC ${S.aucJ.toFixed(3)}`);
   if (S.auc !== null) console.log(`good-vs-junk AUC ${S.auc.toFixed(3)} (${S.nPos} good incl. examples, ${S.nNeg} junk)`);
 }
 
@@ -185,7 +185,7 @@ function oneLine(S) {
   const a = S.all;
   const cats = ['respace', 'chunk', 'letter', 'frame', 'move', 'sound', 'rhyme', 'run', 'shift', 'swap', 'spoon'].map((k) => S.byCat[k] ? pct(S.byCat[k].h5, S.byCat[k].n) : '  -').join(' ');
   const ranks = S.quick ? 'ranks skipped (--quick)' : `@1 ${pct(a.h1, a.n)} @5 ${pct(a.h5, a.n)} @20 ${pct(a.h20, a.n)} MRR ${(a.rr / a.n).toFixed(3)} | @5 by cat ${cats}`;
-  return `${ranks} | rec/junk@.3 ${pct(S.recall[3], 1)}/${pct(S.junk[3], 1)} | noise@.3 ${S.noise[3].toFixed(0)}${S.auc !== null ? ` | AUC ${S.auc.toFixed(3)}` : ''}${S.aucJ !== null ? ` | John AUC +ex ${S.aucJ.toFixed(3)} rated ${S.aucR?.toFixed(3)} | rated-good/junk@.25 ${pct(S.jRatedUnder[2], 1)}/${pct(S.jJunk[2], 1)}` : ''}`;
+  return `${ranks} | rec/junk@.3 ${pct(S.recall[3], 1)}/${pct(S.junk[3], 1)} | noise@.3 ${S.noise[3].toFixed(0)}${S.auc !== null ? ` | AUC ${S.auc.toFixed(3)}` : ''}${S.aucJ !== null ? ` | my AUC +ex ${S.aucJ.toFixed(3)} rated ${S.aucR?.toFixed(3)} | rated-good/junk@.25 ${pct(S.jRatedUnder[2], 1)}/${pct(S.jJunk[2], 1)}` : ''}`;
 }
 
 // ─── Main ────────────────────────────────────────────

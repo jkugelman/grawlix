@@ -1,6 +1,6 @@
 # Twins examples
 
-John's collected pairs and the groups they fall into; [`cases.tsv`](cases.tsv) holds them in the harness's form.
+The pairs I've collected and the groups they fall into; [`cases.tsv`](cases.tsv) holds them in the harness's form.
 
 ## Patterns
 
@@ -35,9 +35,9 @@ Rough groups; many pairs sit in two.
 
 ## Pairs
 
-Collected by John.
+Collected by me.
 Similarity varies and the kinds of similarity vary; not all of these need to fall out of the tool.
-Notes in parentheses are his.
+Notes in parentheses are mine.
 
 ```
 BULL MARKET / BULLET MARK
@@ -235,7 +235,7 @@ LIMA BEAN / TIME MACHINE (multirhyme)
 ARTHRITIC / ART CRITIC
 ```
 
-Found by Claude's search for rare shared runs and approved by John:
+Found by Claude's search for rare shared runs and approved by me:
 
 ```
 ULCERATE / UL CERTIFIED
@@ -251,7 +251,7 @@ NYSTAGMUS / NY STATE
 CHIMPANZEE / TAPPAN ZEE
 ```
 
-Sound shifts from John and Adam's puzzle sheet, rated by both (the stronger first):
+Sound shifts from Adam's and my puzzle sheet, rated by both of us (the stronger first):
 
 ```
 TREE SURGEON / RESURGENT

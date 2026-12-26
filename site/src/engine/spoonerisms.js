@@ -8,8 +8,8 @@ import { splitCluster } from './rhyme-keys.js';
 
 export const spoonKey = (p) => String.fromCharCode(...p);
 
-// A shared -ING or -ED leaves the play to the stems: John rated none of
-// those good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated
+// A shared -ING or -ED leaves the play to the stems: none of those were
+// rated good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated
 // about as well as the rest.
 const BORING_SUFFIX = /...(ings?|ed)$/;
 export function sharedSuffix(a, b) {
