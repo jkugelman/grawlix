@@ -525,9 +525,17 @@ Tiles self-populate through ordinary incremental building and mid-run for a cold
 
 The load-bearing decision is to store the **executor `state`** (pre-terminal: `{ groups, grouped, laneKind, capped }`), *not* the finished display join.
 A finished join is post-`unify`/`collapse`/`cacheGroupStats` — a different shape per tier — so seeding a suffix from it would demand reconstructing the executor state and *proving* that reconstruction byte-identical to a cold run, the plan's flagged risk.
-Storing the raw state instead makes the equivalence **structural**: the seed is literally the object a cold run produces at that boundary, so running the suffix and finishing reproduces the cold result by construction, with no adapter to get wrong (the seed is cloned before the suffix mutates it — copy-on-replace, since a downstream stage replaces `g.chains` rather than editing it in place).
+Storing the raw state instead makes the equivalence **structural**: the seed is the state a cold run produces at that boundary, packed and unpacked without interpreting it, so running the suffix and finishing reproduces the cold result by construction (the seed is cloned before the suffix mutates it — copy-on-replace, since a downstream stage replaces `g.chains` rather than editing it in place).
 Both caches are **`RoleCache`** views over one shared **`GdsCache`** pool (byte budget, GreedyDual-Size eviction, the corpus-object identity test and `replaced`-hook purge above): each role owns its recompute-time floor and per-entry ceiling, but they **share one budget and one eviction order** — a finished result can evict a prefix tile — rather than each hoarding a private allowance; the prefix cache prices `elapsed` as the **marginal** cost of a tile from the prior cut (greedy 1D tiling — cut once accumulated stage time clears the floor, coalescing a run of cheap stages, refusing a cheap trailing one), so a cheap follow-on stage mints no tile and GDS ages a redundant tail out before the prefix it would seed from.
 Seeding past a streaming producer runs **buffered** (the producer is already in the seed, so there is no per-batch emitter) — correct and fast, forgoing partials for the cheap refined suffix.
+
+**Cached rows are packed.**
+A marked row is up to a dozen small objects, 100 bytes and up to 800, so a tile of a few hundred thousand held several times the 64 MB budget.
+The caches store rows as `PackedRows` ([`engine/packed-rows.js`](../site/src/engine/packed-rows.js)): an atom is its entry's corpus index and the number of its style, one of a table of distinct highlight-and-glyph pairs, 8 bytes in all.
+Groups, markings, `matched`, `needs` and tool columns come back too, along with the object identity later stages rely on: a row two groups share is one object, and so is a `needs` list many rows share.
+A seed or a hit unpacks to fresh row objects, 20 to 60 ms for the largest tiles.
+Because an index means nothing once rows move, packing leans on the corpus-identity test and the `replaced` purge above.
+An entry in no wordlist can't be an index, so the object itself is kept, and a transform that coins most of its outputs packs less well.
 
 **Abandoning a slow streaming run and returning to it resumes where the eye left off.**
 The finished cache serves a run that *completed*; a third sibling — the **partial-run cache**, a third `RoleCache` view over the same shared `GdsCache` pool — serves one that didn't.
