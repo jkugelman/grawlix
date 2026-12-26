@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { cmuBase, parseCmuDict, setCmuDict } from '../../site/src/engine/cmu-dict.js';
 import { soundsOf, stressedSoundsOf } from '../../site/src/engine/phonetics.js';
 import * as keys from '../../site/src/engine/rhyme-keys.js';
-import { itemsOf, readAloud } from '../../site/src/engine/phone-reading.js';
+import { itemsOf, lastWordAloud, readAloud } from '../../site/src/engine/phone-reading.js';
 
 const { syllabify, rhymeSoundsOf } = keys;
 const rhymingPart = (pron, mode) => keys.rhymingPart(pron.split(' '), mode);
@@ -351,6 +351,16 @@ test('an unknown word in a split hides only itself', () => {
   assert.deepEqual(rhymingPartsOf('zyzzain', 'whole', { guess: () => ['zyzza', 'in'] }), []);
   assert.deepEqual(rhymingPartsOf('inzyzza', 'loose', { guess: () => ['in', 'zyzza'] }), []);
   assert.deepEqual(rhymingPartsOf('inbox', 'loose', { guess: () => ['in', 'box'] }), ['AA K S']);
+});
+
+test('reading only the last word rhymes as reading the whole entry does', () => {
+  setCmuDict({ IN: ['IH1 N'], BOX: ['B AA1 K S'], CREW: ['K R UW1'], THE: ['DH AH0', 'DH IY0'], WELL: ['W EH1 L'], "WE'LL": ['W IY1 L'], A: ['AH0', 'EY1'] });
+  const spacing = { guess: letters => ({ inthebox: ['in', 'the', 'box'], boxzyzz: ['box', 'zyzz'], zyzzbox: ['zyzz', 'box'], wellbox: ['well', 'box'], boxwell: ['box', 'well'], inrbox: ['in', 'r', 'box'] })[letters] ?? null };
+  for (const text of ['in the box', 'inthebox', 'the inthebox', 'boxzyzz', 'zyzzbox', 'wellbox', 'boxwell', 'inrbox', 'J.Crew', 'the J.Crew', 'x.inthebox', 'box &', 'box -', 'in the', 'box!?', 'U.S.A.', 'zyzz', '']) {
+    const whole = readAloud(text, spacing, rhymeSoundsOf), last = lastWordAloud(text, spacing, rhymeSoundsOf);
+    for (const mode of ['loose', 'strict']) assert.deepEqual(keys.rhymingPartsOf(last, mode), keys.rhymingPartsOf(whole, mode), text);
+    assert.equal(keys.lastWordKey(last), keys.lastWordKey(whole), text);
+  }
 });
 
 test('what was read from a dictionary is freed when the dictionary is dropped', async () => {

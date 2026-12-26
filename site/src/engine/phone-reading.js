@@ -12,13 +12,19 @@ import { wordKinds } from './rule-query.js';
 // ─── Reading an entry aloud ──────────────────────────────────────────────────
 // `lookup` answers null, never [], for an unknown word: an empty list passes as a
 // word read with no sounds at all, and the segmenter is never asked to split it.
-// A whole token's lookup gets its letters with their apostrophes (`said`: WE'LL isn't
-// WELL), then without them, case and accents intact in both, then whether it's an
-// initial: a lone letter beside a period, always said as its name (U.S.A.'s A, not "uh").
+// It gets a word's letters with their apostrophes (WE'LL isn't WELL), case and accents
+// intact, then whether they're a whole token, which may be an initialism, then whether
+// it's an initial: a lone letter beside a period, always said as its name (U.S.A.'s A,
+// not "uh").
 
 // Apostrophes join, or DON'T reads as DON plus a letter-name T. A digit makes the
 // token unreadable, as in phonetics.js cmuSpelling, and "&" is a token of its own, AND.
+const ASCENDING = Array.from({ length: 64 }, (_, i) => i);
 export function tokensOf(display) {
+  // Most of a wordlist, so it skips the walk.
+  if (display.length <= ASCENDING.length && /^[a-z]+$/.test(display)) {
+    return [{ letters: display, said: display, at: ASCENDING.slice(0, display.length), digits: false, wordStart: false, initial: false }];
+  }
   const tokens = [];
   let cur = null, broke = false, quotes = '';
   const open = () => {
@@ -41,7 +47,7 @@ export function tokensOf(display) {
       broke = false;
       continue;
     }
-    const folded = stripAccents(ch).toLowerCase();
+    const folded = (ch > '\x7f' ? stripAccents(ch) : ch).toLowerCase();
     let letter = false;
     for (const c of folded) {
       if (c >= 'a' && c <= 'z') {
@@ -85,17 +91,24 @@ const spellingsOf = (part, i, parts) => {
   return i < parts.length - 1 && EITHER[part] ? [EITHER[part], part] : [part];
 };
 
-function unitsOfParts(token, parts, lookup) {
+function soundsOfAny(spellings, lookup) {
+  if (spellings.length === 1) return lookup(spellings[0]);
+  const sounds = spellings.flatMap(word => lookup(word) ?? []);
+  return sounds.length ? sounds : null;
+}
+
+function unitsOfParts(token, parts, lookup, from) {
   const units = [];
   let off = 0;
   // The segmenter spells some words out (I, I'M, IT'S): unfolded, "I" counts as a lone
   // letter and an apostrophe shifts every later highlight.
   const norms = parts.map(toNorm), letters = saysLetters(norms);
-  for (const [i, spelled] of parts.entries()) {
-    const part = norms[i];
-    const spellings = spellingsOf(spelled, i, parts);
-    const sounds = letters || !isLoneLetter(part) ? spellings.flatMap(word => lookup(word) ?? []) : [];
-    units.push(sounds.length ? { letters: part, spellings, at: token.at.slice(off, off + part.length), sounds } : null);
+  for (const [i, part] of norms.entries()) {
+    if (i >= from) {
+      const spellings = spellingsOf(parts[i], i, parts);
+      const sounds = letters || !isLoneLetter(part) ? soundsOfAny(spellings, lookup) : null;
+      units.push(sounds ? { letters: part, spellings, at: token.at.slice(off, off + part.length), sounds } : null);
+    }
     off += part.length;
   }
   return units;
@@ -103,13 +116,13 @@ function unitsOfParts(token, parts, lookup) {
 
 // The first split read in full, or else the first read in part: an unknown word doesn't
 // hide the ones around it, run together (SELFMADEMILLIONAIRES) or spaced.
-function unitsOf(token, splitsOf, lookup, display) {
+function unitsOf(token, splitsOf, lookup, lastWord) {
   if (token.digits || !token.letters) return null;
-  const sounds = lookup(token.said, token.at.map(i => display[i]).join(''), token.initial);
+  const sounds = lookup(token.said, true, token.initial);
   if (sounds) return [{ letters: token.letters, spellings: [token.said], at: token.at, sounds }];
   let partial = null;
   for (const parts of splitsOf(token.letters)) {
-    const units = unitsOfParts(token, parts, lookup);
+    const units = unitsOfParts(token, parts, lookup, lastWord ? parts.length - 1 : 0);
     if (!units.includes(null)) return units;
     if (units.some(Boolean)) partial ??= units;
   }
@@ -167,10 +180,12 @@ export function orSpelled(lookup, build) {
     }
     return cache.get(key);
   };
-  return (said, written, initial = false) => {
+  return (said, whole = false, initial = false) => {
     if (initial) return spell(toNorm(said), false);
     const sounds = lookup(said);
-    if (sounds || !written || !wordKinds(written).includes('initialism')) return sounds;
+    if (sounds || !whole || said === said.toLowerCase()) return sounds;
+    const written = said.replaceAll("'", '');
+    if (!wordKinds(written).includes('initialism')) return null;
     const letters = toNorm(said);
     const plural = written.endsWith('s') && written !== written.toUpperCase();
     return letters.length - plural <= MAX_SPELLED ? spell(letters, plural) : null;
@@ -184,22 +199,27 @@ export const soundsOrSpelled = orSpelled(soundsOf, soundsOfProns);
 // One item per word read: { letters, spellings, at, sounds }, or null for a word that can't be.
 // An item boundary isn't always a word break: tokens split at every punctuation mark
 // so U.S.A. reads as three letters, but Whole word must agree with Search that U.S.A.
-// is one word. starts[k] marks a WORD_BREAK_RE gap or a split inside a token.
-export function itemsOf(display, splitsOf, lookup) {
+// is one word. starts[k] marks a WORD_BREAK_RE gap or a split inside a token. `lastWord`
+// reads nothing before the last of those: enough for a rhyme, in half the time.
+export function itemsOf(display, splitsOf, lookup, lastWord = false) {
   const items = [], starts = [];
-  for (const token of tokensOf(display)) {
-    const units = unitsOf(token, splitsOf, lookup, display) ?? [null];
-    units.forEach((unit, i) => {
-      items.push(unit);
-      starts.push(i > 0 || token.wordStart);
-    });
+  let tokens = tokensOf(display);
+  if (lastWord) tokens = tokens.slice(Math.max(0, tokens.findLastIndex(token => token.wordStart)));
+  for (const token of tokens) {
+    const units = unitsOf(token, splitsOf, lookup, lastWord) ?? [null];
+    for (let i = 0; i < units.length; i++) {
+      items.push(units[i]);
+      starts.push(i > 0 || token.wordStart || (!!units[i] && units[i].at[0] !== token.at[0]));
+    }
   }
   settleThe(items);
   return { items, starts };
 }
 
-// An entry of the list, or what the user typed, which gets the wider search for a spacing.
-export const readAloud = (display, spacing, lookup, typed = false) => itemsOf(display, (typed ? widerSplits : tableSplits)(spacing), lookup);
+export const readAloud = (display, spacing, lookup) => itemsOf(display, tableSplits(spacing), lookup);
+export const lastWordAloud = (display, spacing, lookup) => itemsOf(display, tableSplits(spacing), lookup, true);
+// What the user typed gets the wider search for a spacing.
+export const typedAloud = (text, spacing, lookup) => itemsOf(text, widerSplits(spacing), lookup);
 
 // ─── Reading a pair to compare ───────────────────────────────────────────────
 

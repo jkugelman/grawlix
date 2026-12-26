@@ -2,29 +2,32 @@
 
 import { stemsOf } from './morphology.js';
 import { stripAccents } from './norm.js';
-import { cmuKey, cmuSpelling, hasCmuDict, lettersOf, pronsOf, wordCache } from './cmu-dict.js';
+import { cmuKey, cmuSpelling, hasCmuDict, lettersOf, pronsOf, pronsOfSpelling, wordCache } from './cmu-dict.js';
 import { bareOf, codeOf, foldVowels, isVowel, LETTER_NAMES } from './phones.js';
 
 // ─── Sounds of a word ────────────────────────────────────────────────────────
 
-const SOUND_CACHE_MAX = 200_000;
+const WORD_CACHE_MAX = 20_000;
 
 // How a word is said, as `build` makes of its pronunciations; null for a word CMU lacks.
-// `inflect` reads one from its stem, and `casual` keeps the weak forms (WEAK_FORMS). An
-// uncached lookup is for a reader that goes through the whole wordlist once.
-export function wordLookup(build, { inflect = false, casual = false, cached = true } = {}) {
-  const cache = cached ? wordCache() : null;
+// `inflect` reads one from its stem, and `casual` keeps the weak forms (WEAK_FORMS).
+//
+// Unknown words aren't cached: every run-together entry is one, enough of them to push
+// the known words out.
+export function wordLookup(build, { inflect = false, casual = false } = {}) {
+  const cache = wordCache();
   return word => {
     if (!hasCmuDict()) return null;
-    if (cache?.size > SOUND_CACHE_MAX) cache.clear();
+    if (cache.size > WORD_CACHE_MAX) cache.clear();
     const spelled = cmuSpelling(word);
-    let found = cache?.get(spelled);
-    if (found !== undefined) return found;
+    const had = cache.get(spelled);
+    if (had) return had;
     const key = lettersOf(spelled);
-    const prons = key ? pronsOf(spelled) : null;
+    const prons = key ? pronsOfSpelling(spelled) : null;
     const said = prons ? (casual ? prons : citationProns(key, prons)) : key && inflect ? inflectedProns(key) : null;
-    found = said ? build(said, spelled) : null;
-    cache?.set(spelled, found);
+    if (!said) return null;
+    const found = build(said, spelled);
+    cache.set(spelled, found);
     return found;
   };
 }
@@ -67,16 +70,11 @@ function endingAfter(word, last) {
 
 // The longest stem first: DIMED is DIME plus D, not DIM plus D.
 function inflectedProns(key) {
+  if (!/(?:S|ED|ING)$/.test(key)) return null;
   const word = key.toLowerCase();
-  const stems = [...stemsOf(word)].filter(stem => stem !== word).sort((a, b) => b.length - a.length);
-  for (const stem of stems) {
-    const prons = pronsOf(stem);
-    if (!prons) continue;
-    return citationProns(cmuKey(stem), prons).map(pron => {
-      return `${pron} ${endingAfter(word, lastPhoneOf(pron))}`;
-    });
-  }
-  return null;
+  const [stem] = [...stemsOf(word)].filter(stem => stem !== word && pronsOf(stem)).sort((a, b) => b.length - a.length);
+  if (!stem) return null;
+  return citationProns(cmuKey(stem), pronsOf(stem)).map(pron => `${pron} ${endingAfter(word, lastPhoneOf(pron))}`);
 }
 
 // CMU's weak forms of common words, stress stripped. Each is a sound or two found
