@@ -1435,7 +1435,7 @@ The worker-side seams are wired at the top of `engine/worker.js` or on its `conf
 | `configureUmiaq` | `engine/tools/umiaq.js` | `maxResults` from `configTools` | the mobile cap |
 | `configureWeave` | `engine/tools/weave.js` | `maxResults` from `configTools` | the mobile cap |
 
-The `configure*ForTest` exports in `ui/pipeline-worker.js` are test hooks, not seams.
+The `configure*ForTest` functions of `test-api.js` are test hooks, not seams.
 
 **Intra-`ui/` circular imports are permitted.**
 The strict rule is *cross-layer* acyclicity (ui ↛ app, data ↛ ui, engine stays pure), not intra-`ui` acyclicity.

@@ -133,3 +133,15 @@ test('two crashes far apart do not give up on the worker', async ({ page }) => {
   const got = await workerNorms(page, [{ tool: 'search', params: { pattern: 'CHAIR' } }]);
   expect(got).toEqual({ aborted: false, errored: false, norms: ['chair'] });
 });
+
+test('a crash settles a waiting request at once', async ({ page }) => {
+  await gotoApp(page);
+  const reply = await page.evaluate(() => {
+    const T = window.__grawlixTest;
+    // The worker drops a window that names no run it holds, so only the crash can answer.
+    const waiting = T.fetchWorkerRows(0, 10, -999, 1e8);
+    T.forceWorkerCrashForTest();
+    return waiting;
+  });
+  expect(reply).toBeNull();
+});

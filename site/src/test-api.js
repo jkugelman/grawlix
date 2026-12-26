@@ -40,12 +40,9 @@ import { openUpdateSummaryDialog } from './ui/dialogs/update-summary.js';
 import { ToolStack, pipelineIdle } from './ui/tool-stack.js';
 import { setDiceQuietMsForTest, dicePrerollViewForTest } from './ui/dice-preroll.js';
 import {
-  pingWorker, runOnWorker, installWorkerFixtureToolsForTest, releaseWorkerFixtureHoldForTest, workerAssetStateForTest,
-  pipelineWorkerState, crashWorkerForTest, forceWorkerCrashForTest, failNextWorkerBuildForTest, stallNextWorkerBuildForTest, releaseWorkerBuildForTest,
-  setWorkerYieldIntervalForTest, stopRunAfterTotalForTest, holdRunAtTotalForTest, releaseRunForTest, setWorkerUnigramCorpusForTest, captureWorkerPartialsForTest, captureWorkerGroupPartialsForTest, captureWorkerChainPartialsForTest,
-  configureResultCacheForTest, resultCacheStateForTest, configurePrefixCacheForTest, prefixCacheStateForTest, configurePartialCacheForTest, partialCacheStateForTest, configureArtifactCacheForTest, artifactCacheStateForTest, colsCacheStateForTest, retainedResultInfoForTest,
-  syncWorkerConfig, resyncWorkerConfig, dumpWorkerCorpus, queryWorkerEntry, fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllGroups, fetchWorkerAllRows, fetchWorkerAllTransformRows, lastCompletedRunId,
-  sendEditEntry, holdPrerollForTest, releasePrerollForTest,
+  runOnWorker, postToWorkerForTest, askWorkerForTest, captureWorkerMessagesForTest, pipelineWorkerState, forceWorkerCrashForTest,
+  syncWorkerConfig, resyncWorkerConfig, fetchWorkerRows, fetchWorkerGroups, fetchWorkerGroupChains, fetchWorkerAllGroups, fetchWorkerAllRows, fetchWorkerAllTransformRows, lastCompletedRunId,
+  sendEditEntry,
   fetchWorkerProvenance, fetchWorkerEditPlan, syncConfigsSent, allRowsFetchesSent, allGroupsFetchesSent, serializeFetchesSent,
   lastFetchAppliedMode$, diffFetchesSent, fetchWorkerDiffRows,
 } from './ui/pipeline-worker.js';
@@ -78,6 +75,10 @@ function editsRawSeed(norm, display) {
   const e = edits?.rawEntries.find(r =>
     r.norm === norm && (display === undefined || displayOf(r) === display));
   return e ? { norm: e.norm, display: e.display ?? null, score: e.score, comment: e.comment || '' } : null;
+}
+
+async function dumpWorkerCorpus(scope, { fresh = false, timeout = 10000 } = {}) {
+  return await askWorkerForTest('dumpCorpus', { scope, fresh }, timeout) ?? { entries: [], error: 'timeout' };
 }
 
 async function persistEdits(edits) {
@@ -174,7 +175,7 @@ const __grawlixTest = {
   // below 960px); exposing it here lets merge-correctness tests assert regardless
   // of viewport without driving the entry panel. Async — the worker owns the corpus.
   async getMergedEntry(entry, display) {
-    const e = await queryWorkerEntry(activeScopeLabel(), toNorm(entry), display);
+    const e = (await askWorkerForTest('queryEntry', { scope: activeScopeLabel(), norm: toNorm(entry), display }, 5000))?.entry;
     if (!e) return null;
     const [norm, disp, score, , comment, sourceId] = e;
     const wl = state.sources.find(s => s.dbKey === sourceId);
@@ -266,40 +267,52 @@ const __grawlixTest = {
     return refreshMergedScroller();
   },
 
-  pingWorker,
+  pingWorker: async () => await askWorkerForTest('ping') ? 'pong' : false,
   installFixtureTools() {
     installFixtureTools();
-    installWorkerFixtureToolsForTest();
+    postToWorkerForTest('__testInstallFixtureTools');
   },
-  releaseFixtureHold: releaseWorkerFixtureHoldForTest,
+  releaseFixtureHold: () => postToWorkerForTest('__testReleaseFixtureHold'),
   pipelineWorkerState,
-  crashWorkerForTest,
+  crashWorkerForTest: () => postToWorkerForTest('__testCrash'),
   forceWorkerCrashForTest,
-  failNextWorkerBuildForTest,
-  stallNextWorkerBuildForTest,
-  releaseWorkerBuildForTest,
-  setWorkerYieldIntervalForTest,
-  stopRunAfterTotalForTest,
-  holdRunAtTotalForTest,
-  releaseRunForTest,
+  failNextWorkerBuildForTest: () => postToWorkerForTest('__testFailNextBuild'),
+  // Pairs with the `__grawlixStallBuild` init-script flag: releases the held boot build
+  // so the suite can assert the un-ready panel first, then the same panel once the
+  // corpus lands.
+  stallNextWorkerBuildForTest: () => postToWorkerForTest('__testStallNextBuild'),
+  releaseWorkerBuildForTest: () => postToWorkerForTest('__testReleaseBuild'),
+  // A small corpus finishes before the worker's ~30ms yield, so it never streams
+  // `partial`s; shrinking the interval makes it cross many yield boundaries.
+  setWorkerYieldIntervalForTest: intervalMs => postToWorkerForTest('__testYieldInterval', { intervalMs }),
+  stopRunAfterTotalForTest: total => postToWorkerForTest('__testStopRunAfterTotal', { total }),
+  holdRunAtTotalForTest: total => postToWorkerForTest('__testHoldRunAtTotal', { total }),
+  releaseRunForTest: () => postToWorkerForTest('__testReleaseRun'),
   setDiceQuietMs: setDiceQuietMsForTest,
   dicePrerollView: dicePrerollViewForTest,
-  holdPreroll: holdPrerollForTest,
-  releasePreroll: releasePrerollForTest,
-  setWorkerUnigramCorpus: setWorkerUnigramCorpusForTest,
-  configureResultCacheForTest: (opts = {}) => configureResultCacheForTest(opts),
-  resultCacheState: () => resultCacheStateForTest(),
-  configurePrefixCacheForTest: (opts = {}) => configurePrefixCacheForTest(opts),
-  prefixCacheState: () => prefixCacheStateForTest(),
-  configurePartialCacheForTest: (opts = {}) => configurePartialCacheForTest(opts),
-  partialCacheState: () => partialCacheStateForTest(),
-  configureArtifactCacheForTest: (opts = {}) => configureArtifactCacheForTest(opts),
-  artifactCacheState: () => artifactCacheStateForTest(),
-  colsCacheState: () => colsCacheStateForTest(),
-  retainedResultInfo: () => retainedResultInfoForTest(),
-  captureWorkerPartialsForTest,
-  captureWorkerGroupPartialsForTest,
-  captureWorkerChainPartialsForTest,
+  holdPreroll: () => postToWorkerForTest('__testHoldPreroll'),
+  releasePreroll: () => postToWorkerForTest('__testReleasePreroll'),
+  setWorkerUnigramCorpus: freqs => postToWorkerForTest('__testSetUnigramCorpus', { freqs }),
+  // The real 5s recompute floor makes the worker's caches inert under sub-second test
+  // queries; these drop it so a fast run is cacheable.
+  configureResultCacheForTest: opts => postToWorkerForTest('__testResultCacheConfig', opts),
+  resultCacheState: () => askWorkerForTest('__testResultCacheState'),
+  configurePrefixCacheForTest: opts => postToWorkerForTest('__testPrefixCacheConfig', opts),
+  prefixCacheState: () => askWorkerForTest('__testPrefixCacheState'),
+  configurePartialCacheForTest: opts => postToWorkerForTest('__testPartialCacheConfig', opts),
+  partialCacheState: () => askWorkerForTest('__testPartialCacheState'),
+  configureArtifactCacheForTest: opts => postToWorkerForTest('__testArtifactCacheConfig', opts),
+  artifactCacheState: () => askWorkerForTest('__testArtifactCacheState'),
+  colsCacheState: () => askWorkerForTest('__testColsCacheState'),
+  retainedResultInfo: () => askWorkerForTest('__testRetainedResultInfo'),
+  captureWorkerPartialsForTest: () => captureWorkerMessagesForTest('partial',
+    ({ runId, version, total, stats = null, firstRows = null }) => ({ runId, version, total, stats, firstRows })),
+  captureWorkerGroupPartialsForTest: () => captureWorkerMessagesForTest('partialGroups',
+    ({ runId, version, total, chainCount, laneKind, firstGroups = [] }) =>
+      ({ runId, version, total, chainCount, laneKind, groupKeys: firstGroups.map(g => g.key) })),
+  captureWorkerChainPartialsForTest: () => captureWorkerMessagesForTest('partialChains',
+    ({ runId, version, total, laneKind, firstChains = [] }) =>
+      ({ runId, version, total, laneKind, entries: firstChains.map(c => c.atoms.map(a => a.s?.display ?? a.display ?? a.norm)) })),
   fetchWorkerAllRows: runId => fetchWorkerAllRows(runId ?? lastCompletedRunId()),
   fetchWorkerAllTransformRows,
   // Drive the streaming render with synthetic snapshot batches. No worker backs the
@@ -326,7 +339,7 @@ const __grawlixTest = {
     });
   },
   syncWorkerConfig: (sources = state.sources) => syncWorkerConfig(sources),
-  dumpWorkerCorpus: (scope, opts) => dumpWorkerCorpus(scope, opts),
+  dumpWorkerCorpus,
   fetchWorkerRows: (start, end, runId, timeout) =>
     fetchWorkerRows(runId ?? lastCompletedRunId(), start, end, timeout),
   fetchWorkerGroupChains: (groupKey, start, end, runId, timeout) =>
@@ -436,7 +449,7 @@ const __grawlixTest = {
   // `renderMergedDetail`), so tests exercise the executor with the
   // same plumbing the user does. Pass an array of `{tool, params, grouped?, invert?, reverse?}`.
   // Returns the render promise — tests `await` it before reading the DOM.
-  workerAssetState: () => workerAssetStateForTest(),
+  workerAssetState: () => askWorkerForTest('__testAssetState'),
 
   async setStack(stack) {
     ToolStack.setStack(stack.filter(r => TOOLS[r.tool]).map(r => makeToolRow(r.tool, r.params || {}, !!r.grouped, !!r.invert, !!r.reverse)));

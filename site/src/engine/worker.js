@@ -2782,7 +2782,7 @@ function ensureOwnedCorpus() {
   if (ownedBuilt && (!ownedMerged || !ownedCorpus)) rebuildOwnedFromBuilt(ownedScope);
 }
 
-function handleEditEntry({ editId, writes }) {
+function handleEditEntry({ requestId, editId, writes }) {
   // An in-flight syncConfig build read My Edits before this edit, so it must not commit.
   latestSyncToken++;
   unsavedWrites.push({ editId, writes });
@@ -2791,11 +2791,11 @@ function handleEditEntry({ editId, writes }) {
     ensureOwnedCorpus();
     const affected = [...new Set([...(writes.deletes || []), ...(writes.upserts || [])].map(w => w.norm))];
     const ack = applyOwnedEdit(edits, affected, () => applyEditsWriteSet(edits.rawEntries, writes));
-    postMessage({ type: 'editAck', editId, ...ack });
+    postMessage({ type: 'editAck', requestId, editId, ...ack });
   } else {
-    // Reply even with no corpus to splice, else the bridge waits out its timeout. The
+    // Reply even with no corpus to splice, else the request waits out its timeout. The
     // write is still saved, and the build in progress picks it up.
-    postMessage({ type: 'editAck', editId, axis: ownedAllSourcesAxis, counts: null });
+    postMessage({ type: 'editAck', requestId, editId, axis: ownedAllSourcesAxis, counts: null });
   }
   handleSaveEdits();
 }
@@ -3369,16 +3369,16 @@ async function handleQueryEntry({ requestId, scope, norm, display }) {
   }
 }
 
-async function dumpCorpus(scope, fresh) {
+async function dumpCorpus({ requestId, scope, fresh }) {
   try {
     const corpus = await (fresh ? buildSelfCorpus(scope) : corpusForScope(scope));
     const entries = corpus.entries.map(e =>
       [e.norm, e.display, e.score, e.rawScore, e.comment, e.wordlist.dbKey]);
     const counts = corpus.sourceCounts.filter(s => s.count > 0)
       .map(s => [s.wordlist.dbKey, s.count]).sort((a, b) => a[0].localeCompare(b[0]));
-    postMessage({ type: 'corpusDump', scope, entries, counts });
+    postMessage({ type: 'corpusDump', requestId, entries, counts });
   } catch (e) {
-    postMessage({ type: 'corpusDump', scope, entries: [], error: e?.message || String(e) });
+    postMessage({ type: 'corpusDump', requestId, entries: [], error: e?.message || String(e) });
   }
 }
 
@@ -3410,7 +3410,7 @@ function serializeEntriesForScope(scope) {
 onmessage = ({ data }) => {
   switch (data?.type) {
     case 'ping':
-      postMessage({ type: 'pong' });
+      postMessage({ type: 'pong', requestId: data.requestId });
       break;
 
     case 'run':
@@ -3662,7 +3662,7 @@ onmessage = ({ data }) => {
     }
 
     case 'dumpCorpus':
-      dumpCorpus(data.scope, data.fresh);
+      dumpCorpus(data);
       break;
 
     case 'queryEntry':
@@ -3726,7 +3726,7 @@ onmessage = ({ data }) => {
     // Test-only: a page-side hasCmuDict() reads main's realm (never loaded), not the
     // worker's, so the eviction suite must ask the worker for the true loaded state.
     case '__testAssetState':
-      postMessage({ type: '__testAssetState', state: Object.fromEntries(DATA_ASSETS.map(a => [a.key, a.has()])) });
+      postMessage({ type: '__testAssetState', requestId: data.requestId, ...Object.fromEntries(DATA_ASSETS.map(a => [a.key, a.has()])) });
       break;
 
     // Test-only: seed the worker realm's unigram corpus so the space-out hint runs
@@ -3755,15 +3755,15 @@ onmessage = ({ data }) => {
       break;
 
     case '__testResultCacheState':
-      postMessage({ type: '__testResultCacheState', size: finishedCache.size, bytes: finishedCache.bytes, hits: cacheHits, misses: cacheMisses, keys: finishedCache.keys() });
+      postMessage({ type: '__testResultCacheState', requestId: data.requestId, size: finishedCache.size, bytes: finishedCache.bytes, hits: cacheHits, misses: cacheMisses, keys: finishedCache.keys() });
       break;
 
     case '__testPrefixCacheState':
-      postMessage({ type: '__testPrefixCacheState', size: prefixCache.size, bytes: prefixCache.bytes, hits: prefixHits, misses: prefixMisses, keys: prefixCache.keys(), seedFrom: lastPipelineSeedFrom() });
+      postMessage({ type: '__testPrefixCacheState', requestId: data.requestId, size: prefixCache.size, bytes: prefixCache.bytes, hits: prefixHits, misses: prefixMisses, keys: prefixCache.keys(), seedFrom: lastPipelineSeedFrom() });
       break;
 
     case '__testPartialCacheState':
-      postMessage({ type: '__testPartialCacheState', size: partialCache.size, bytes: partialCache.bytes, hits: partialHits, stashes: partialStashes, resumedFrom: lastPartialResumeLen, keys: partialCache.keys() });
+      postMessage({ type: '__testPartialCacheState', requestId: data.requestId, size: partialCache.size, bytes: partialCache.bytes, hits: partialHits, stashes: partialStashes, resumedFrom: lastPartialResumeLen, keys: partialCache.keys() });
       break;
 
     case '__testArtifactCacheConfig':
@@ -3772,11 +3772,11 @@ onmessage = ({ data }) => {
       break;
 
     case '__testColsCacheState':
-      postMessage({ type: '__testColsCacheState', ...colsStats, pendingWrites: colsWrites.size, enabled: !!PARSE_BUILD_ID });
+      postMessage({ type: '__testColsCacheState', requestId: data.requestId, ...colsStats, pendingWrites: colsWrites.size, enabled: !!PARSE_BUILD_ID });
       break;
 
     case '__testArtifactCacheState':
-      postMessage({ type: '__testArtifactCacheState', size: artifactCache.size, bytes: artifactCache.bytes, hits: artifactHits, misses: artifactMisses, keys: artifactCache.keys() });
+      postMessage({ type: '__testArtifactCacheState', requestId: data.requestId, size: artifactCache.size, bytes: artifactCache.bytes, hits: artifactHits, misses: artifactMisses, keys: artifactCache.keys() });
       break;
 
     // Test-only: the retained grouped/record result's representation + packed byte
@@ -3786,6 +3786,7 @@ onmessage = ({ data }) => {
       const packedAtoms = g && g.packed && (g.laneKind === 'record' ? g.join.laneIdx.length : g.join.memberIdx.length);
       postMessage({
         type: '__testRetainedResultInfo',
+        requestId: data.requestId,
         packed: !!(g && g.packed),
         laneKind: g ? g.laneKind : null,
         count: g ? (g.packed ? g.join.count : g.join.length) : 0,
