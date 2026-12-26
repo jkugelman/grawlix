@@ -14,7 +14,7 @@ import { analyzeRegex, analyzeReplacement, REGEX_CHEAT, REGEX_CHEAT_LINK } from 
 import { analyzeSearch, SEARCH_CHEAT } from '../engine/assist-search.js';
 import { analyzePhone, PHONE_CHEAT } from '../engine/assist-phone.js';
 import { fetchWorkerPhoneQuery } from './pipeline-worker.js';
-import { fitPopover, onViewportMove, visibleRect } from './components.js';
+import { buildClassRunsHTML, fitPopover, onViewportMove, visibleRect } from './components.js';
 import { ToolStack } from './tool-stack.js';
 import { showToast } from './toasts.js';
 
@@ -99,14 +99,7 @@ function mirrorHTML(text, A, caret) {
     if (t?.target) add(t.target[0], t.target[1], 'assist-target');
   }
   if (errorVisible(A.error, text, caret)) add(A.error.s, Math.max(A.error.e, A.error.s + 1), 'q-err');
-  let html = '', run = '', cur = '';
-  const flush = () => { if (run) html += cur ? `<span class="${cur.trim()}">${esc(run)}</span>` : esc(run); run = ''; };
-  for (let k = 0; k < n; k++) {
-    if (cls[k] !== cur) { flush(); cur = cls[k]; }
-    run += text[k];
-  }
-  flush();
-  return html;
+  return buildClassRunsHTML(text, cls);
 }
 
 function paintMirror(input, A, caret) {

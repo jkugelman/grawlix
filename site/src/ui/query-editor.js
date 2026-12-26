@@ -8,7 +8,7 @@
 import { esc } from '../core/util.js';
 import { analyzeQuery, formatQuery } from '../engine/rule-query.js';
 import { visibleErrors, describeAt } from '../engine/rule-suggest.js';
-import { positionPopover, onViewportMove } from './components.js';
+import { buildClassRunsHTML, positionPopover, onViewportMove } from './components.js';
 
 // ─── Suggestion list ──────────────────────────────────────────────────────────
 
@@ -350,16 +350,6 @@ export function queryHTML(s, errors = []) {
     else if (t.kind === 'word') mark(t.start, t.end, 'q-word');
     else mark(t.start, t.end, 'q-punct');
   }
-  const err = new Array(s.length).fill(false);
-  for (const e of errors) for (let k = e.start; k < Math.min(e.end, s.length); k++) err[k] = true;
-  let html = '';
-  for (let k = 0; k < s.length;) {
-    let j = k;
-    while (j < s.length && cls[j] === cls[k] && err[j] === err[k]) j++;
-    const c = (cls[k] + (err[k] ? ' q-err' : '')).trim();
-    const text = esc(s.slice(k, j));
-    html += c ? `<span class="${c}">${text}</span>` : text;
-    k = j;
-  }
-  return html;
+  for (const e of errors) for (let k = e.start; k < Math.min(e.end, s.length); k++) cls[k] += ' q-err';
+  return buildClassRunsHTML(s, cls);
 }

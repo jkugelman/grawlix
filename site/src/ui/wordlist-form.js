@@ -9,7 +9,7 @@ import { EMOJI_LIST, WORDLIST_PUBLISHERS } from '../core/constants.js';
 import { esc, nameFromPath, revalidatesOnGet } from '../core/util.js';
 import { validateWordlistChunk } from '../engine/norm.js';
 import { buildInitialsIconHTML, buildIconHTML, colorSeed } from './icons.js';
-import { buildUrlInputHTML } from './components.js';
+import { buildUrlInputHTML, positionPopover } from './components.js';
 import { buildRulesListHTML } from './rescore-editor.js';
 import { bindDropZone } from './dialogs/import-guide.js';
 
@@ -245,14 +245,12 @@ export class WordlistForm {
   openPicker() {
     if (this.pickerOpen) return;
     this.popup.querySelector('[data-auto]').innerHTML = buildInitialsIconHTML(this.name, colorSeed(this.seedObj()));
-    const tr = this.pickerTrigger.getBoundingClientRect();
-    this.popup.style.top  = (tr.bottom + 4) + 'px';
-    this.popup.style.left = tr.left + 'px';
     this.popup.showPopover();
     this.pickerOpen = true;
     document.addEventListener('mousedown', this.onOutsideDown);
     if (this.icon?.type === 'img') { this.imgUrlInput.value = this.icon.url; this.showPickerMode('url'); }
     else                           { this.imgUrlInput.value = '';            this.showPickerMode('emoji'); }
+    positionPopover(this.popup, this.pickerTrigger, { placement: 'below', offset: 4 });
   }
 
   closePicker() {
