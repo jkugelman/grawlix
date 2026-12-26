@@ -22,7 +22,9 @@ import { SyncDialog, configureSyncDialog } from './ui/dialogs/sync.js';
 import { AddWordlistDialog, configureAddWordlist } from './ui/dialogs/add-wordlist.js';
 import { ImportGuideDialog, configureImportGuide } from './ui/dialogs/import-guide.js';
 import { AppView, buildScoreRangeButtonHTML, mountScoreRangeControl, configureAppView, lengthFilterDisabled } from './ui/app-view.js';
-import { configureEntriesTable, GroupMorePopover, ErrorPopover } from './ui/entries-table.js';
+import { configureEntriesTable } from './ui/entries-table.js';
+import { GroupMorePopover } from './ui/group-more-popover.js';
+import { ErrorPopover } from './ui/error-popover.js';
 import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
 import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
@@ -46,8 +48,18 @@ import { mountAnnouncer } from './ui/announce.js';
 import { startTabSync } from './app/tab-sync.js';
 import { Router } from './app/router.js';
 import {
-  WordlistActions, init, regenerateFillOutputs, adoptStoredEdits, bakeMenuOpts, bakeRescoring, applyWordlistText, fetchWordlist, checkForUpdates, ingestFile, getAutoUpdate, addNewWordlist, deleteWordlist, deleteFromEdits, saveEdit, attachExternalEditHandlers, refreshDerivedDisplays, downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel, buildShareControlHTML, buildWordlistText, openCopyPopover, exportWordlist, exportCSV, exportJSON,
+  WordlistActions, regenerateFillOutputs, bakeMenuOpts, bakeRescoring, addNewWordlist,
+  deleteWordlist,
 } from './app/actions.js';
+import { init } from './app/init.js';
+import {
+  adoptStoredEdits, deleteFromEdits, saveEdit, attachExternalEditHandlers, refreshDerivedDisplays,
+} from './app/my-edits.js';
+import { applyWordlistText, fetchWordlist, checkForUpdates, ingestFile, getAutoUpdate } from './app/fetch-import.js';
+import { downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel } from './app/downloads.js';
+import {
+  buildShareControlHTML, buildWordlistText, openCopyPopover, exportWordlist, exportCSV, exportJSON,
+} from './app/export.js';
 
 // ─── Components ──────────────────────────────────────────────────────────────
 

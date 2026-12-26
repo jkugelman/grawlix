@@ -52,13 +52,21 @@ import { computeStatsRaw } from './engine/stats.js';
 import {
   getEntriesScroller, setScope, renderSources, renderMergedDetail, refreshMergedScroller,
 } from './ui/rendering.js';
-import { streamToScroller, windowedFlatDebug, workerSummariesDebug, workerGroupsDebug, workerGroupListDebug, existsInScopeDebug, entryPanelSeedDebug, entryPanelProvenanceDebug, entryPanelFamilyDebug, rebindAnswersConsumedDebug, resetRebindAnswersConsumedForTest, groupWindowUnderfillDebug, resetGroupWindowUnderfillForTest } from './ui/entries-table.js';
-import { applyScoringChange, propagateDefaults as _propagateDefaults } from './model/scoring.js';
 import {
-  addNewWordlist, applyWordlistText, bakeRescoring, saveEdit, saveEntry, deleteFromEdits, storeWordlistText, scheduleEditsSync,
-  buildCopyLinkMarkdown, buildCopyResults, buildWordlistText, buildCSVText, buildExportJSONObject, exportFilename, _ready, loadIdle,
-  setFetchRevealDelayForTest,
-} from './app/actions.js';
+  streamToScroller, windowedFlatDebug, workerSummariesDebug, workerGroupsDebug,
+  workerGroupListDebug, existsInScopeDebug, rebindAnswersConsumedDebug,
+  resetRebindAnswersConsumedForTest, groupWindowUnderfillDebug, resetGroupWindowUnderfillForTest,
+} from './ui/entries-table.js';
+import { entryPanelSeedDebug, entryPanelProvenanceDebug, entryPanelFamilyDebug } from './ui/entry-panel.js';
+import { applyScoringChange, propagateDefaults as _propagateDefaults } from './model/scoring.js';
+import { addNewWordlist, bakeRescoring } from './app/actions.js';
+import { applyWordlistText, storeWordlistText, loadIdle, setFetchRevealDelayForTest } from './app/fetch-import.js';
+import { saveEdit, saveEntry, deleteFromEdits, scheduleEditsSync } from './app/my-edits.js';
+import {
+  buildCopyLinkMarkdown, buildCopyResults, buildWordlistText, buildCSVText, buildExportJSONObject,
+  exportFilename,
+} from './app/export.js';
+import { _ready } from './app/init.js';
 import { serializeEntries } from './engine/serialize.js';
 import { isMultiLaneTier } from './engine/sort.js';
 

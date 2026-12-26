@@ -1,7 +1,7 @@
 // Entry-panel walk: Prev/Next (buttons, Alt+↑/↓) step through a set without
 // closing, auto-committing the current member as you move. A multi-select
 // bounds the walk to those members; a lone open walks the table in order.
-// See site/src/ui/entries-table.js EntryPanel.
+// See site/src/ui/entry-panel.js EntryPanel.
 
 import { test, expect } from '@playwright/test';
 import { stubPublisherFetches, gotoApp } from './helpers.js';

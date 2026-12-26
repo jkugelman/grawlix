@@ -9,7 +9,8 @@ import { defaultScoreRange } from '../data/serialize.js';
 import { ToolStack } from './tool-stack.js';
 import { markInvalid } from './focus.js';
 import { repositionAllHistogramRects } from './histogram-view.js';
-import { reconcileSort, chainSortTier, defaultSortFor } from './entries-table.js';
+import { reconcileSort } from './entries-header.js';
+import { chainSortTier, defaultSortFor } from '../engine/sort.js';
 import { getEntriesScroller } from './rendering.js';
 
 export const scopeKey = scope => scope === MERGED_ID ? MERGED_ID : scope.dbKey;

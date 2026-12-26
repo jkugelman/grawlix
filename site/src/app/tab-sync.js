@@ -14,7 +14,8 @@ import { invalidateWordlistCaches } from '../data/invalidate.js';
 import { dropSyncTarget } from '../data/disk-sync.js';
 import { renderAll, renderSources, setScope } from '../ui/rendering.js';
 import { pullEdits, workerConfigOutdated } from '../ui/pipeline-worker.js';
-import { wordlistFromMeta, refreshDerivedDisplays } from './actions.js';
+import { wordlistFromMeta } from './init.js';
+import { refreshDerivedDisplays } from './my-edits.js';
 
 const SHARED_KEYS = ['meta', 'scoring', 'scoringDirty', 'mergedSettings', 'schemaVersion'];
 const STORED_FIELDS = [

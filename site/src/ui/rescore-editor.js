@@ -18,7 +18,7 @@ import { showConfirm } from './dialogs/confirm.js';
 import { buildEditHintHTML, buildTrashIconHTML, buildDragHandleHTML, makeReorderable, buildMoreMenuHTML } from './components.js';
 import { keepFocus } from './focus.js';
 import { attachHelpPopups } from './rendering.js';
-import { buildScoreOptions } from './entries-table.js';
+import { buildScoreOptions } from './score-picker.js';
 import { fetchRuleCounts } from './pipeline-worker.js';
 import { SuggestField, QueryField, queryHTML, hideSuggestions, refreshSuggestionFooter } from './query-editor.js';
 

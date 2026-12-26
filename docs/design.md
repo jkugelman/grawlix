@@ -162,7 +162,7 @@ The global shortcuts, where Ctrl/Cmd means Cmd on Apple platforms and Ctrl elsew
 - **Alt-0 … Alt-9** — retier a score in All Wordlists or My Edits: the open tier picker's entry, else the selected rows; Alt-0 is the lowest tier.
   In the entry panel it fills the Score field without saving (§ *The score cell is a tier quick-pick*).
 
-The Alt shortcuts and Ctrl/Cmd+K live in one document `keydown` handler, `onShortcut` (`app/actions.js`).
+The Alt shortcuts and Ctrl/Cmd+K live in one document `keydown` handler, `onShortcut` (`app/events.js`).
 While a dialog or the entry panel is open, the ones that act on the page behind it do nothing; Alt-M and Alt-U still work, and Alt-digits still work in the entry panel.
 They match `e.code`, not `e.key`, because macOS Option turns `e.key` into a symbol (Option-S is `ß`).
 The entries table's own keys (arrows, Shift/Ctrl selection, Space, Enter, Esc, Delete) are in § *Keyboard navigation & multi-select*.
@@ -947,7 +947,7 @@ It is **find, not filter** — non-destructive, leaving the sort and any tool fi
 On the editable **flat tier** it drives the cursor and single-selection: the current match becomes the selected row, so closing find (Esc) lands **edit-ready** — Enter opens the entry panel on it, Alt+digit retiers it — and because Alt+digit already acts on the selection, retiering works straight from the open bar too, making a type→`Alt`+digit→`Enter` sweep down every match.
 Non-flat tiers aren't selectable, so there find stays navigate-only.
 
-The full result lives only in the worker, so find is a worker scan (`find` / `findResult`, § worker-protocol) rather than a DOM walk: `engine/find.js` holds the pure occurrence finder and the 999-match cap; `worker.js` scans the retained result of whichever tier the run produced and returns ordered match coordinates (capped, with a `capped` flag so the counter reads "N/999+").
+The full result lives only in the worker, so find is a worker scan (`find` / `findResult`, § worker-protocol) rather than a DOM walk: `engine/find.js` holds the pure occurrence finder and the 999-match cap; `worker/find-rows.js` scans the retained result of whichever tier the run produced and returns ordered match coordinates (capped, with a `capped` flag so the counter reads "N/999+").
 It matches **the text each tier displays** — entry + comment in the chain tiers (flat, transform), **entry only** in group/tuple, whose rows have no comment cell.
 An entry matches the way the Search bar does (§ *Search syntax*), through `buildSearchPattern` in literal mode: case-insensitive, against both the display and the letters-only norm, so `motherteresa` finds `Mother Teresa` and `theirs` finds `the IRS`, but `*`, `?`, and the other wildcards match themselves.
 A comment is a plain case-insensitive substring scan (`findOccurrences`).
@@ -994,7 +994,7 @@ Surface complexity costs more than the minor friction of users post-processing.
 
 ### Copy to clipboard
 
-**Share** opens a small anchored popover (`openCopyPopover`, in `app/actions.js`) with three targets.
+**Share** opens a small anchored popover (`openCopyPopover`, in `app/export.js`) with three targets.
 The two link targets each pair a read-only field with a **Copy** button; the **Results** target is a split button — **Copy** for the plain results list, plus a menu of the three file downloads (§ *Entries-table export*):
 
 - **Markdown link** — `[Tool description](URL)`, a markdown link to the URL that reproduces the view.
@@ -1328,7 +1328,7 @@ These are local-only:
 
 ## Code structure
 
-The app is authored as ES modules under [`site/src/`](../site/src/) — one entry, `main.js`, and a graph of about 170 small modules below it.
+The app is authored as ES modules under [`site/src/`](../site/src/) — one entry, `main.js`, and a graph of about 200 small modules below it.
 Lab pages (§ *Lab pages*) add an entry of their own each.
 `site/index.html` is just a shell: a synchronous `<head>` FOUC script (sets the dark/light class before first paint — it must stay a plain non-module inline script, since module scripts are deferred and would reintroduce the flash), `<link>`s to `css/`, and a single `<script type="module" src="src/main.js">`.
 
@@ -1343,6 +1343,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 - **`core/`** — leaf utilities with no app dependencies: constants, platform detection, the hand-rolled signals primitive, small string helpers.
 - **`engine/`** — the pure, DOM-free, worker-ready core: normalization, ranges, search/regex compilation, the phrase segmenter, the tool catalog (each of the ~23 tools in its own `engine/tools/<slug>.js`, see below), the pipeline executor, and the pure stats/histogram cores.
   Nothing here touches `document`, `window`, `localStorage`, or `navigator`.
+  `engine/worker.js` is the pipeline worker's entry; its parts live in `engine/worker/`.
 - **`data/`** — `state` plus *everything derived from it*: storage (IDB + localStorage), schema migrations, rescoring, merge, the state-reading stats/histogram wrappers, disk sync, persistence, publishers.
   The governing rule is that `data/` is state-and-derivations; `model/` is the thin band above it.
 - **`model/`** — the thin domain band: tier-label logic (`scoring.js`) and the state-coupled score-display helpers (`score-display.js`).
@@ -1350,7 +1351,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 - **`ui/`** — components, dialogs, scrollers, and rendering.
   Owns all DOM.
   The reusable pieces are catalogued in [`components.md`](components.md).
-- **`app/`** — orchestration: the URL router and the action dispatcher (fetch/import/update, My Edits add/delete, merge & download, export, rename).
+- **`app/`** — orchestration: the URL router, startup (`init.js`), the keyboard and header events (`events.js`), the wordlist action dispatcher (`actions.js`), and the actions themselves (`fetch-import.js`, `my-edits.js`, `downloads.js`, `export.js`).
 
 Three modules sit outside the layer stack.
 `boot.js` imports everything and exports the ordered `boot()` (below).
@@ -1364,7 +1365,7 @@ The dev artifact and the shipped artifact are deliberately different, and that s
 There is no build step, no watch process, no bundler in the local loop: edit a file, refresh.
 **Deploy bundles.**
 `npm run build` runs esbuild from `main.js`, following every `import` into one tree-shaken, minified file; the HTML shell is copied as is, and esbuild touches `dist/` only.
-The reason to bundle is cold-load performance — the unbundled graph waterfalls through about 170 small HTTP requests, while the bundle is one cacheable request.
+The reason to bundle is cold-load performance — the unbundled graph waterfalls through about 200 small HTTP requests, while the bundle is one cacheable request.
 The reason to bundle *only at deploy* is that dev doesn't pay the cold-load cost and benefits from editing the exact files the browser runs.
 Bundling is behavior-preserving (concatenation, renaming, dead-code removal — never a semantic change), and the seam is continuously verified: [`playwright.config.js`](../playwright.config.js) parameterizes the served directory via `GRAWLIX_SITE_DIR`, and **CI runs the full suite against the bundled `dist/`** (`GRAWLIX_SITE_DIR=dist`) — the divergence is tested, not trusted.
 
@@ -1443,8 +1444,8 @@ The worker-side seams are wired at the top of `engine/worker.js` or on its `conf
 
 The `configure*ForTest` functions of `test-api.js` are test hooks, not seams.
 
-**Intra-`ui/` circular imports are permitted.**
-The strict rule is *cross-layer* acyclicity (ui ↛ app, data ↛ ui, engine stays pure), not intra-`ui` acyclicity.
+**Circular imports within `ui/` and within `engine/worker/` are permitted.**
+The strict rule is *cross-layer* acyclicity (ui ↛ app, data ↛ ui, engine stays pure), not acyclicity inside a layer.
 The ui core — scope-selector, rescore-editor, rendering, tool-stack, app-view, entries-table — is genuinely mutually recursive, and because imports are define-only they resolve as live bindings even in a cycle.
 Carving those together with circular imports is a deliberate choice over force-inverting every cycle into a callback seam; the cheap one-directional seams (e.g. the severity builders living in the leaf `ui/sync-indicators.js`, with `renderSyncIndicators` up in `ui/scope-selector.js`) are used where they're natural, and circular imports where they aren't.
 

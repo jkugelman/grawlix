@@ -2,7 +2,7 @@
 
 // ─── Entry-edit planner ───────────────────────────────────────────────────────
 //
-// Shared by the save (app/actions.js) and the live preview (ui/entries-table.js).
+// Shared by the save (app/my-edits.js) and the live preview (ui/entry-panel.js).
 // The worker applies this write-set verbatim and never re-plans, so main's merge
 // view alone decides an edit — re-deriving worker-side would silently diverge.
 
