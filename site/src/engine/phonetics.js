@@ -22,6 +22,11 @@ export function configureIO({ idbGet, idbPut, supplementUrl }) {
 
 export const cmuSupplementUrl = () => _supplementUrl;
 
+// Whatever is remembered about words read from the dictionaries goes when they do:
+// left behind, it holds tens of megabytes nothing will read again.
+const wordCaches = [];
+const clearWordCaches = () => wordCaches.forEach(cache => cache.clear());
+
 // A word's pronunciations are stored as one string, phones space-joined and
 // variants |-joined ('R EH1 D|R IY1 D'), not as arrays: structured-clone
 // de-interns arrays across the IDB round-trip, and an array per word costs CMU
@@ -35,10 +40,12 @@ function pronouncingDict(url, dataKey, sizeKey) {
     set(map) {
       dict = map;
       loading = null;
+      clearWordCaches();
     },
     invalidate() {
       dict = null;
       loading = null;
+      clearWordCaches();
     },
     async load() {
       if (dict) return;
@@ -411,16 +418,11 @@ export function soundSkeletonsOf(text, kind, mode = 'loose') {
 const SOUND_CACHE_MAX = 200_000;
 
 function wordLookup(build, { inflect = false } = {}) {
-  let cache = new Map();
-  let cacheBase = null;
-  let cacheSupplement = null;
+  const cache = new Map();
+  wordCaches.push(cache);
   return word => {
     if (!hasCmuDict()) return null;
-    if (cacheBase !== cmuBase.get() || cacheSupplement !== cmuSupplement.get() || cache.size > SOUND_CACHE_MAX) {
-      cache = new Map();
-      cacheBase = cmuBase.get();
-      cacheSupplement = cmuSupplement.get();
-    }
+    if (cache.size > SOUND_CACHE_MAX) cache.clear();
     const spelled = cmuSpelling(word);
     let found = cache.get(spelled);
     if (found !== undefined) return found;
@@ -536,14 +538,15 @@ const LETTER_NAMES = {
   s: 'EH1 S', t: 'T IY1', u: 'Y UW1', v: 'V IY1', w: 'D AH1 B AH0 L Y UW0', x: 'EH1 K S', y: 'W AY1', z: 'Z IY1',
 };
 
-let spelledCache = new Map();
+const spelledCache = new Map();
+wordCaches.push(spelledCache);
 
 // `plural` because the letters are already lowercase: MVPs and MVPS look alike here.
 export function spelledSoundsOf(letters, plural = false) {
   const key = plural ? letters + '+' : letters;
   let found = spelledCache.get(key);
   if (found !== undefined) return found;
-  if (spelledCache.size > SOUND_CACHE_MAX) spelledCache = new Map();
+  if (spelledCache.size > SOUND_CACHE_MAX) spelledCache.clear();
   const named = [...(plural ? letters.slice(0, -1) : letters)].map(ch => LETTER_NAMES[ch]);
   let pron = named.join(' ');
   if (plural) pron += ' ' + endingAfter('s', pron.slice(pron.lastIndexOf(' ') + 1).replace(/\d/, ''));
