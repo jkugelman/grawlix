@@ -1286,6 +1286,28 @@ The main client therefore **must settle that `runId`'s pending promise itself** 
 
 The worker yields **coarsely** (~30 ms) — it has no UI to keep at 60 fps, so it yields only often enough to honor cancellation, which also keeps yield overhead low.
 
+### Saved artifacts
+
+Three prepare artifacts take seconds to build and little space to store: the spacing table ([`segmenter.md`](segmenter.md) § *The spacing table*), Spoonerisms' pair index and Stress shift's index.
+A `cache.put` that passes a `record` saves the artifact to IDB under `artifact_<key>`, and once saved it stays in memory only while the stack reads it.
+
+- **Write.**
+  Idle, one artifact per tick, from the merged scope only; `record()` packs the live artifact at that moment, so an edit since the build is in it.
+  A corpus rebuild drops the queued saves, which would otherwise keep the old corpus in memory.
+- **Freshness.**
+  The record carries a build id, a hash of the code that builds that artifact (`scripts/build.js`, as for the column cache), and a stamp, a hash of the data it was built from.
+  The indexes are used only when the stamp matches the entries and dictionaries in hand.
+  The spacing table is also used when it doesn't: the record lists the vocab it was built for, and `unpackSpacingTable` tells the table which norms came or went since, as an edit does.
+- **Read.**
+  The indexes load in their tool's prepare (`savedIndex`).
+  The spacing table loads at the top of `runOne`, before the finished-cache probe, whenever the stack needs the unigram corpus: a served result never prepares, and re-reads its rows' words through whatever table is in memory.
+- **Release.**
+  A second after the last run, the pool lets go of each saved artifact the latest stack doesn't read.
+- **Stamp record.**
+  `artifact_stamp_<key>` repeats the stamp on its own, so the warm-up can tell that the saved table is current without reading it.
+
+Unbundled `site/` has no build ids and saves nothing.
+
 ### Idle warm-up
 
 An idle worker builds the active scope's spacing table ([`segmenter.md`](segmenter.md) § *The spacing table*), so the first whole-word Search, Rhymes, or Initialisms run finds it complete.
@@ -1296,6 +1318,7 @@ An idle worker builds the active scope's spacing table ([`segmenter.md`](segment
 - **Gate.**
   It runs only when the unigram corpus is already in IDB, so a visitor who never used a word-reading tool never downloads it.
   It runs at most once per corpus object and `ownedConfigVersion`, so a table the pool evicted waits for a run instead of churning against eviction.
+  In the merged scope it stops at a current saved copy (§ *Saved artifacts*), before loading the unigram corpus; an outdated copy is loaded, finished and saved again.
 - **Abort.**
   `runDetachedBuild` drives `buildSpacingTable` through the executor's yielder and `ctx`, with no stack and no progress, under a signal that trips on a `run` or `repatch` (`running`/`pending`), a scope change, a rebuild, or an edit (`ownedConfigVersion`).
   It is not a run and sets no `running`, so fetches and edits apply inline under it (invariant 4 below): the abort at its next yield stops it reading the mutated corpus, and `put`'s `genAtStart` guard refuses the table it was holding.

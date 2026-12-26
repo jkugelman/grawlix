@@ -4,15 +4,17 @@ import { MERGED_ID } from '../core/constants.js';
 import { idbGet, idbPut, idbDel, idbHasKey, idbUpdate } from '../core/idb.js';
 import { TOOLS, makeToolRow, toolAssets, configureUmiaq, configureWeave } from './tools.js';
 import { installFixtureTools, releaseFixtureHold } from './fixture-tools.js';
-import { executePipeline, hasMarkings, distinctEntryRows, needsPredicate, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
+import { executePipeline, hasMarkings, distinctEntryRows, needsPredicate, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, artifactsOf, cacheGroupStats, currentAtomCount } from './executor.js';
 import { GdsCache, RoleCache, ArtifactCache } from './gds-cache.js';
 import { sortGroups, sortChainRows, activeGroupRow, activeFlatColumn, groupRowComparator, chainRowComparator, chainSortTier, defaultSortFor, entrySortKey, foldAnchor, foldChainAnchor, chainFamily, chainAnchors, usesEntryAxis, compareValues, collationKey } from './sort.js';
+import { PackedRows } from './packed-rows.js';
+import { hashText } from '../core/hash.js';
 import { PackedRecordJoin, packRecordJoin, materializeRecordRow, recordView, recordComparator, recordPasses, PackedGroupJoin, tryPackGroupJoin, buildGroupFlyweights, materializeGroupRow } from './packed-join.js';
 import {
   setUnigramCorpus, configureSpaceOutBigrams,
   rankedSplits, SPACE_OUT_WINDOWS, loadUnigramCorpus, hasUnigramCorpus,
 } from './segmenter.js';
-import { bestSpaceOutSplit, buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from './space-out.js';
+import { bestSpaceOutSplit, buildSpacingTable, cacheSpacingTable, loadSpacingCorpus, spacingReader, unpackSpacingTable, vocabStamp, SPACING_PASS, SPACING_TABLE_KEY } from './space-out.js';
 import { loadCmuDict } from './cmu-dict.js';
 import { translatePhoneQuery, queryWordReader } from './phone-query.js';
 import { DATA_ASSETS, getDataAsset } from './assets.js';
@@ -57,9 +59,12 @@ configureExecutorYield({
 // The shipped files' URLs are resolved here, not in data-asset.js: main.js bundles that
 // module too, at src/, where the same relative path lands outside the site. A lab page's
 // worker (lab/<name>/worker.js) sits at this module's depth, so the path holds there too.
-configureAssetIO({
+const cacheIO = {
   idbGet: key => idbGet(key).catch(() => null),
   idbPut: (key, value) => idbPut(key, value).catch(() => {}),
+};
+configureAssetIO({
+  ...cacheIO,
   shippedUrl: file => new URL(`../../data/${file}`, import.meta.url).href,
 });
 
@@ -249,6 +254,7 @@ function scheduleWarm() {
   warmTimer = setTimeout(() => {
     warmTimer = null;
     if (running || pending || warmActive || prerolling) return;
+    releaseSavedArtifacts();
     warmActive = true;
     warmSpacingTable().finally(() => { warmActive = false; releaseWarmUnigrams(); schedulePreroll(); });
   }, WARM_IDLE_MS);
@@ -258,6 +264,7 @@ function scheduleWarm() {
 function warmNeeded() {
   if (!ownedCorpusFresh || !ownedCorpus || !ownedMerged) return false;
   if (warmTried.get(ownedCorpus) === ownedConfigVersion) return false;
+  if (ownedScope === MERGED_ID && spacingSavedFor.has(ownedMerged)) return false;
   return !SPACING_PASS.built(makePrepareCache(ownedScope));
 }
 
@@ -269,12 +276,14 @@ async function warmSpacingTable() {
   if (!warmNeeded()) return;
   const unigrams = getDataAsset('unigrams');
   try {
+    if (ownedScope === MERGED_ID && await spacingTableIsSaved()) return;
     // A visitor who never used a word-reading tool would otherwise download the corpus for nothing.
     if (!(await idbHasKey(unigrams.dataIdbKey))) { markWarmTried(); return; }
     if (!unigrams.has()) {
       unigramsWarmOnly = true;
       await loadSpacingCorpus();
     }
+    await restoreSpacingTable(ownedScope);
   } catch { markWarmTried(); return; }
   // Read only now: held across the awaits, a corpus a rebuild released would stay pinned.
   if (running || pending || !warmNeeded()) { scheduleWarm(); return; }
@@ -532,6 +541,12 @@ async function runOne({ runId, stack: serialized, sort, scope, existsQuery, scor
   // The UI always supplies a sort; a direct runOnWorker caller may not. Unlike the
   // flat emitter, the transform/tuple emitters crash on a null comparator (`.sort(null)`).
   if (!sort?.length) sort = [defaultSortFor(stack)];
+
+  shownArtifacts = artifactsOf(stack);
+  if (neededAssets(serialized).has('unigrams')) {
+    shownArtifacts.add(SPACING_TABLE_KEY);
+    await restoreSpacingTable(scope);
+  }
 
   // Cross-run cache probe. The whole serve is synchronous (no yield), so no run can
   // supersede between probe and post — hence no abort re-check inside serveCacheHit.
@@ -1402,7 +1417,6 @@ const RESULT_CACHE_MIN_MS = 1000;                     // below this, regeneratin
 const RESULT_CACHE_MAX_BYTES = 64 * 1024 * 1024;      // shared pool byte budget; also the per-entry ceiling
 const BYTES_PER_FLAT_INDEX = 8;                     // a flat join row is one index into the shared corpus
 const BYTES_PER_ROW_NEEDS = 40;                      // a slot and a short array of lists the tool's own table holds
-const BYTES_PER_JOIN_ATOM = 80;                     // an atom wrapper + amortized chain/group overhead; the wlEntry it points at is shared with the corpus, uncounted
 
 // Per-entry ceiling = the pool budget, so any single entry that could fit is admitted — a
 // minute-long Umiaq join is worth keeping, not jetsam to refuse for its size. The budget stays
@@ -1429,28 +1443,23 @@ function resultCacheKey(serialized, scope) {
   return scope + '\n' + JSON.stringify(serialized);
 }
 
-// Prices the whole retained join (a transform's frozen seen-set, a grouped result's
-// every chain), NOT the shipped window — the ceiling caps peak RAM, which is the join.
-function estimateJoinBytes(tier, join) {
-  if (tier === 'flat') return join.length * (BYTES_PER_FLAT_INDEX + (join.needs ? BYTES_PER_ROW_NEEDS : 0));
-  if (join instanceof PackedRecordJoin || join instanceof PackedGroupJoin) return join.byteLength;
-  let atoms = 0;
-  if (tier === 'group') {
-    for (const g of join) for (const c of g.chains) atoms += rowAtoms(c).length;
-  } else {
-    for (const row of join) atoms += rowAtoms(row).length;
-  }
-  return atoms * BYTES_PER_JOIN_ATOM;
+function packJoin(tier, join, corpus) {
+  if (!Array.isArray(join)) return join;
+  return new PackedRows(tier === 'transform' ? [{ key: undefined, chains: join }] : join, corpus);
 }
 
-// Prices a snapshot executor state (prefix cache): a bare-entry chain costs one
-// reference slot, a decorated chain its atoms — mirroring estimateJoinBytes' weights.
-function estimateStateBytes(state) {
-  let bytes = 0;
-  for (const g of state.groups) {
-    for (const c of g.chains) bytes += c.atoms ? c.atoms.length * BYTES_PER_JOIN_ATOM : BYTES_PER_FLAT_INDEX;
-  }
-  return bytes;
+function unpackJoin(tier, join, corpus) {
+  if (!(join instanceof PackedRows)) return join;
+  const groups = join.unpack(corpus);
+  if (tier === 'transform') return groups[0].chains;
+  for (const g of groups) cacheGroupStats(g);
+  return groups;
+}
+
+// Prices the whole retained join (every survivor, every chain), NOT the shipped window:
+// the ceiling caps peak RAM, which is the join.
+function joinBytes(join) {
+  return join.byteLength ?? join.length * (BYTES_PER_FLAT_INDEX + (join.needs ? BYTES_PER_ROW_NEEDS : 0));
 }
 
 // The scope-freshness gate is necessary but NOT sufficient — an in-scope rebuild passes
@@ -1476,9 +1485,11 @@ function admitResultToCache(key, tier, r, out, scope, elapsed) {
   const corpus = scope === MERGED_ID ? ownedMerged : ownedCorpus;
   if (!corpus) return;
   const held = heldBy(r);
-  finishedCache.admit(key, {
-    held, join: r.join, tier, laneKind: out.laneKind, capped: !!out.capped, scope, corpus,
-  }, elapsed, () => estimateJoinBytes(tier, r.join) + heldBytes(held));
+  const entry = { held, join: null, tier, laneKind: out.laneKind, capped: !!out.capped, scope, corpus };
+  finishedCache.admit(key, entry, elapsed, () => {
+    entry.join = packJoin(tier, r.join, corpus);
+    return joinBytes(entry.join) + heldBytes(held);
+  });
 }
 
 // A hit takes the non-streamed-terminal path: rehydrate the slot from the retained join,
@@ -1488,7 +1499,7 @@ function admitResultToCache(key, tier, r, out, scope, elapsed) {
 function serveCacheHit(runId, entry, stack, sort, scoreRange, lengthRange, existsQuery, rebindQuery) {
   cacheHits++;
   const viewSpec = { sort, scoreRange, lengthRange };
-  const r = deriveSlot(runId, entry.tier, entry.join, viewSpec, entry.scope, stack, entry.laneKind);
+  const r = deriveSlot(runId, entry.tier, unpackJoin(entry.tier, entry.join, entry.corpus), viewSpec, entry.scope, stack, entry.laneKind);
   shipResult(runId, r, entry.capped, existsQuery, rebindQuery);
   finishedCache.touch(entry);   // GDS re-base on access
 }
@@ -1512,7 +1523,7 @@ function makePrefixResume(serialized, scope) {
     const key = resultCacheKey(serialized.slice(0, len), scope);
     const e = prefixCache.peek(key);
     if (!e) continue;
-    if (cacheEntryValid(e)) { prefixCache.touch(e); seedState = e.state; seedFrom = len; break; }
+    if (cacheEntryValid(e)) { prefixCache.touch(e); seedState = { ...e.state, groups: e.state.groups.unpack(e.corpus) }; seedFrom = len; break; }
     prefixCache.delete(key);
   }
   if (userStackLen >= 1) { if (seedState) prefixHits++; else prefixMisses++; }
@@ -1522,8 +1533,12 @@ function makePrefixResume(serialized, scope) {
       if (!ownedCorpusFresh || ownedScope !== scope || ownedConfigVersion !== genAtStart) return;
       const corpus = scope === MERGED_ID ? ownedMerged : ownedCorpus;
       if (!corpus) return;
-      prefixCache.admit(resultCacheKey(serialized.slice(0, prefixLen), scope),
-        { state, scope, corpus }, elapsed, () => estimateStateBytes(state));
+      const entry = { state: null, scope, corpus };
+      prefixCache.admit(resultCacheKey(serialized.slice(0, prefixLen), scope), entry, elapsed, () => {
+        const groups = new PackedRows(state.groups, corpus);
+        entry.state = { ...state, groups };
+        return groups.byteLength;
+      });
     },
   };
 }
@@ -1557,16 +1572,102 @@ function makePrepareCache(scope) {
     },
     // `elapsed` prices an artifact built across runs: a resumed build had no miss to
     // time from, and a 0ms price would fall under the floor and be refused silently.
-    put(toolKey, value, bytes, { patch = null, elapsed = null } = {}) {
+    put(toolKey, value, bytes, { patch = null, elapsed = null, record = null, saved = false } = {}) {
       if (!ownedCorpusFresh || ownedScope !== scope || ownedConfigVersion !== genAtStart) return;
       const corpus = scope === MERGED_ID ? ownedMerged : ownedCorpus;
       if (!corpus) return;
       // Timed from the miss, not the run: an artifact built behind a slow upstream
       // stage would otherwise price in that stage's time and outrank everything.
       elapsed ??= performance.now() - (missedAt.get(toolKey) ?? performance.now());
-      artifactCache.admit(keyOf(toolKey), { value, scope, corpus, patch }, elapsed, () => bytes);
+      artifactCache.admit(keyOf(toolKey), { value, scope, corpus, patch, saved }, elapsed, () => bytes);
+      if (record && scope === MERGED_ID && elapsed >= artifactCache.minMs) queueArtifactSave(toolKey, { value, corpus, record, bytes, elapsed });
     },
+    load: toolKey => loadArtifact(toolKey),
   };
+}
+
+// ─── Saved artifacts ── see docs/worker-protocol.md § Saved artifacts ─────────
+
+// Injected by scripts/build.js, each a hash of the code that builds the artifact.
+// Unbundled dev has none, so nothing is saved there: a code edit would otherwise go unseen.
+const ARTIFACT_BUILD_IDS = typeof __GRAWLIX_ARTIFACT_BUILD_IDS__ !== 'undefined' ? __GRAWLIX_ARTIFACT_BUILD_IDS__ : null;
+const ARTIFACT_PREFIX = 'artifact_', STAMP_PREFIX = 'artifact_stamp_';
+const artifactSaves = new Map();   // toolKey → the artifact awaiting an idle write
+const artifactStats = { loads: 0, saves: 0, released: 0 };
+let savingArtifacts = !!ARTIFACT_BUILD_IDS;
+let artifactSaveTimer = null;
+let shownArtifacts = new Set();    // the keys the latest run's stack reads
+// The merged corpora whose spacing table is on disk. An edit keeps the corpus object, and
+// the saved table is brought up to date as it loads, so it needs no fresh save.
+const spacingSavedFor = new WeakSet();
+
+async function readSaved(prefix, toolKey) {
+  if (!savingArtifacts) return null;
+  const saved = await cacheIO.idbGet(prefix + toolKey);
+  return saved?.buildId === ARTIFACT_BUILD_IDS[toolKey] ? saved : null;
+}
+
+async function loadArtifact(toolKey) {
+  const queued = artifactSaves.get(toolKey);
+  if (queued) return { ...queued.record(), bytes: queued.bytes, elapsed: queued.elapsed };
+  const saved = await readSaved(ARTIFACT_PREFIX, toolKey);
+  if (saved) artifactStats.loads++;
+  return saved;
+}
+
+function queueArtifactSave(toolKey, save) {
+  if (!savingArtifacts || !ARTIFACT_BUILD_IDS[toolKey]) return;
+  artifactSaves.set(toolKey, save);
+  scheduleArtifactSave();
+}
+
+function scheduleArtifactSave() {
+  if (artifactSaveTimer || !artifactSaves.size) return;
+  artifactSaveTimer = setTimeout(async () => {
+    artifactSaveTimer = null;
+    if (running || pending || warmActive || prerolling) { scheduleArtifactSave(); return; }
+    const [toolKey, save] = artifactSaves.entries().next().value;
+    artifactSaves.delete(toolKey);
+    // A record is packed against the live corpus, so one a rebuild replaced can't be.
+    if (save.corpus === ownedMerged) await writeArtifact(toolKey, save).catch(() => {});   // the copy is optional
+    scheduleArtifactSave();
+    scheduleWarm();
+  }, WARM_IDLE_MS);
+}
+
+async function writeArtifact(toolKey, { value, corpus, record, bytes, elapsed }) {
+  const buildId = ARTIFACT_BUILD_IDS[toolKey], { stamp, data } = record();
+  await idbPut(ARTIFACT_PREFIX + toolKey, { buildId, stamp, data, bytes, elapsed });
+  await idbPut(STAMP_PREFIX + toolKey, { buildId, stamp });
+  for (const [, e] of artifactCache.pooled()) if (e.value === value) e.saved = true;
+  if (toolKey === SPACING_TABLE_KEY) spacingSavedFor.add(corpus);
+  artifactStats.saves++;
+}
+
+// A saved artifact is quick to read back, so it stays in memory only while the stack reads it.
+function releaseSavedArtifacts() {
+  for (const [key, e] of [...artifactCache.pooled()]) {
+    if (!e.saved || shownArtifacts.has(key.slice(key.indexOf('\0') + 1))) continue;
+    artifactCache.release(key);
+    artifactStats.released++;
+  }
+}
+
+// Before the run, not in a tool's prepare: a served result never prepares, and re-reads
+// its rows' words through whatever table is in memory.
+async function restoreSpacingTable(scope) {
+  if (makePrepareCache(scope).peek(SPACING_TABLE_KEY)) return;
+  const saved = await loadArtifact(SPACING_TABLE_KEY);
+  if (!saved || !ownedCorpusFresh || ownedScope !== scope || !ownedMerged) return;
+  cacheSpacingTable(makePrepareCache(scope), unpackSpacingTable(saved.data, ownedMerged, saved.elapsed), ownedMerged);
+}
+
+async function spacingTableIsSaved() {
+  const corpus = ownedMerged;
+  const saved = await readSaved(STAMP_PREFIX, SPACING_TABLE_KEY);
+  if (!saved || corpus !== ownedMerged || saved.stamp !== vocabStamp(corpus)) return false;
+  spacingSavedFor.add(corpus);
+  return true;
 }
 
 // What a highlight re-derived at render time may consult: the vocab, and a peek at
@@ -1592,26 +1693,27 @@ function armPartialResume(runId, cacheKey, tier, viewSpec, scope, stack, streamS
   if (!cacheEntryValid(pe)) { partialCache.delete(cacheKey); return null; }
   partialCache.delete(cacheKey);
   partialHits++;
-  const joinLen = pe.join instanceof PackedRecordJoin ? pe.join.count : pe.join.length;
+  const join = unpackJoin(tier, pe.join, pe.corpus);
+  const joinLen = join instanceof PackedRecordJoin ? join.count : join.length;
   lastPartialResumeLen = joinLen;
   streamState.streamed = true;
   streamState.resuming = true;   // cleared at crossover; still set at completion ⇒ never caught up (see runOne)
   if (tier === 'flat') {
-    lastFlatResult = deriveFlatResult(runId, pe.join, viewSpec, scope, stack);
+    lastFlatResult = deriveFlatResult(runId, join, viewSpec, scope, stack);
     lastGroupedResult = lastTransformResult = null;
     postSnapshot('partial', lastFlatResult);
-    return { join: pe.join, len: pe.join.length };
+    return { join, len: join.length };
   }
   if (tier === 'tuple') {
-    lastGroupedResult = deriveGroupResult(runId, pe.join, viewSpec, scope, stack, pe.laneKind);
+    lastGroupedResult = deriveGroupResult(runId, join, viewSpec, scope, stack, pe.laneKind);
     lastFlatResult = lastTransformResult = null;
     postSnapshot('partial', lastGroupedResult);
-    return { join: pe.join, len: joinLen };
+    return { join, len: joinLen };
   }
-  lastTransformResult = deriveTransformResult(runId, pe.join, viewSpec, scope, stack);
+  lastTransformResult = deriveTransformResult(runId, join, viewSpec, scope, stack);
   lastFlatResult = lastGroupedResult = null;
   postSnapshot('partial', lastTransformResult);
-  return { len: pe.join.length, keys: transformSurvivorKeys(pe.join) };
+  return { len: join.length, keys: transformSurvivorKeys(join) };
 }
 
 function transformSurvivorKeys(rows) {
@@ -1637,15 +1739,16 @@ function stashPartialOnAbort(runId, serialized, scope, t0, genAtStart) {
   if (!ownedCorpusFresh || ownedScope !== scope) return;
   const corpus = scope === MERGED_ID ? ownedMerged : ownedCorpus;
   if (!corpus) return;
-  // Freeze transform's live `seen` Map to a survivor array — the key-set + byte estimate below
-  // iterate rows, not Map pairs, so storing the Map would silently break resume.
+  // Freeze transform's live `seen` Map to a survivor array — packJoin takes only an array,
+  // and storing the Map would silently break resume.
   const tier = r === lastGroupedResult ? 'tuple' : tierOf(r);
   const join = tier === 'transform' ? transformJoinRows(r.join) : r.join;
-  const byteTier = tier === 'tuple' ? 'group' : tier;   // estimateJoinBytes: 'flat' | 'group' | else (transform)
   const held = heldBy(r);
-  const admitted = partialCache.admit(resultCacheKey(serialized, scope),
-    { held, join, tier, laneKind: r.laneKind ?? 'single', scope, corpus },
-    performance.now() - t0, () => estimateJoinBytes(byteTier, join) + heldBytes(held));
+  const entry = { held, join: null, tier, laneKind: r.laneKind ?? 'single', scope, corpus };
+  const admitted = partialCache.admit(resultCacheKey(serialized, scope), entry, performance.now() - t0, () => {
+    entry.join = packJoin(tier, join, corpus);
+    return joinBytes(entry.join) + heldBytes(held);
+  });
   if (admitted) partialStashes++;
 }
 
@@ -1657,6 +1760,7 @@ function purgeDiscardedCacheEntries() {
   const gone = e => e.corpus !== ownedMerged && e.corpus !== ownedCorpus;
   pipelineCache.purge(gone);
   artifactCache.purge(gone);
+  for (const [toolKey, save] of artifactSaves) if (gone(save)) artifactSaves.delete(toolKey);
 }
 
 // An in-place splice that swapped row objects (replaced===true) leaves the corpus OBJECT
@@ -3038,22 +3142,6 @@ let colsWriteTimer = null;
 // A note doesn't change a score, so it doesn't invalidate.
 const rulesSig = rules => JSON.stringify((rules ?? []).map(r => [r.query, r.output]));
 
-// Plain JS, not crypto.subtle: browsers only provide that over HTTPS or on
-// localhost, and a phone reaches the dev server by LAN address over HTTP.
-// Two 32-bit lanes (cyrb53's mixing, kept to 64 bits) plus the length.
-function hashText(text) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  const hex = h => (h >>> 0).toString(16).padStart(8, '0');
-  return `${text.length.toString(16)}-${hex(h2)}${hex(h1)}`;
-}
-
 async function loadColumns(wl, text, prev, stale = () => false) {
   if (stale()) return false;
   const textHash = hashText(text);
@@ -3166,6 +3254,7 @@ function clearOwnedCorpus() {
 // half-gone corpus. ownedBuilt is spared — edit/merge handlers read it in the gap.
 function releasePriorCorpus() {
   ownedMerged = null;
+  artifactSaves.clear();
   clearOwnedCorpus();
   lastFlatResult = lastGroupedResult = lastTransformResult = null;
   clearResultCache();   // a syncConfig rebuilds every scope from IDB — every retained result AND prefix tile is stale
@@ -3600,6 +3689,7 @@ onmessage = ({ data }) => {
     case '__testArtifactCacheConfig':
       artifactCache.configure({ minMs: data.minMs, maxBytes: data.maxBytes, maxEntryBytes: data.maxEntryBytes });
       artifactHits = artifactMisses = 0;
+      savingArtifacts = !!ARTIFACT_BUILD_IDS && !!data.save;
       break;
 
     case '__testColsCacheState':
@@ -3607,7 +3697,7 @@ onmessage = ({ data }) => {
       break;
 
     case '__testArtifactCacheState':
-      postMessage({ type: '__testArtifactCacheState', requestId: data.requestId, size: artifactCache.size, bytes: artifactCache.bytes, hits: artifactHits, misses: artifactMisses, keys: artifactCache.keys() });
+      postMessage({ type: '__testArtifactCacheState', requestId: data.requestId, size: artifactCache.size, bytes: artifactCache.bytes, hits: artifactHits, misses: artifactMisses, keys: artifactCache.keys(), ...artifactStats, pendingSaves: artifactSaves.size, canSave: !!ARTIFACT_BUILD_IDS });
       break;
 
     // Test-only: the retained grouped/record result's representation + packed byte
@@ -3622,7 +3712,7 @@ onmessage = ({ data }) => {
         laneKind: g ? g.laneKind : null,
         count: g ? (g.packed ? g.join.count : g.join.length) : 0,
         atoms: packedAtoms || 0,
-        bytes: g ? estimateJoinBytes('group', g.join) : 0,
+        bytes: g?.join.byteLength ?? 0,
       });
       break;
     }

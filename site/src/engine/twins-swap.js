@@ -3,6 +3,7 @@
 // other (FRESH MEAT / MEET IN THE FLESH, BLUE CARBON / CORBIN BLEU).
 import { isVowelId } from './phones.js';
 import { stripAccents } from './norm.js';
+import { ByteKeys, grown } from './byte-keys.js';
 
 // ─── Content words ───────────────────────────────────
 
@@ -35,52 +36,102 @@ export function contentOf(display) {
 
 // ─── Word table ──────────────────────────────────────
 
-const keysOf = (str, p) => {
-  const skel = String.fromCharCode(...[...p].filter((x) => !isVowelId(x)));
-  let last = p.length - 1;
-  while (last > 0 && !isVowelId(p[last])) last--;
-  return ['=' + str, 'K' + skel, 'P' + str.slice(0, 3), 'R' + str.slice(last)];
-};
+const PREFIX = 3;
 
-// The tool finds candidates through these keys, so the scorer only scores
-// word pairs sharing one (shareKey): otherwise a pair could score that no
-// query ever surfaces.
-export function makeWordTable(readWord) {
-  const words = new Map(), byKey = new Map();
-  let bytes = 0;
-  const add = (text) => {
-    let w = words.get(text);
-    if (w !== undefined) return w;
-    const ph = readWord(text);
-    w = ph && ph.p.length >= 2 ? { text, p: ph.p, s: ph.s, str: String.fromCharCode(...ph.p) } : null;
-    words.set(text, w);
-    bytes += 64 + 2 * text.length;
-    if (!w) return w;
-    w.keys = keysOf(w.str, w.p);
-    w.vowels = String.fromCharCode(...[...w.p].filter(isVowelId));
-    bytes += 2 * w.p.length + 4 * 48;
-    for (const k of w.keys) {
-      let l = byKey.get(k);
-      if (!l) byKey.set(k, (l = []));
-      l.push(w);
-    }
-    return w;
+function rhymeStart(p) {
+  let k = p.length - 1;
+  while (k > 0 && !isVowelId(p[k])) k--;
+  return k;
+}
+
+function sameFrom(a, i, b, j) {
+  if (a.length - i !== b.length - j) return false;
+  for (; i < a.length; i++, j++) if (a[i] !== b[j]) return false;
+  return true;
+}
+
+function sameConsonants(a, b) {
+  for (let i = 0, j = 0; ; i++, j++) {
+    while (i < a.length && isVowelId(a[i])) i++;
+    while (j < b.length && isVowelId(b[j])) j++;
+    if (i === a.length || j === b.length) return i === a.length && j === b.length;
+    if (a[i] !== b[j]) return false;
+  }
+}
+
+// Whether two words' phones share an opening, an ending from the last vowel, or
+// all their consonants. Only such pairs are candidates, and the scorer scores no
+// others: otherwise a pair could score that no query ever surfaces.
+const soundsShareKey = (a, b) =>
+  (a.length >= PREFIX && b.length >= PREFIX && a[0] === b[0] && a[1] === b[1] && a[2] === b[2])
+  || sameFrom(a, rhymeStart(a), b, rhymeStart(b)) || sameConsonants(a, b);
+export const shareKey = (a, b) => soundsShareKey(a.p, b.p);
+
+const asWord = (text, p, s) => ({
+  text, p, s, str: String.fromCharCode(...p), vowels: String.fromCharCode(...p.filter(isVowelId)),
+});
+
+// Every content word with its phones and stresses, packed: as objects, a full
+// list's fifty thousand words held 61 MB.
+export class WordStore {
+  #texts = new ByteKeys();
+  #phones = new Uint8Array(1 << 12);
+  #stresses = new Uint8Array(1 << 12);
+  #ends = new Uint32Array(1 << 10);
+
+  // contentOf leaves only ASCII.
+  static key(text) {
+    const key = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) key[i] = text.charCodeAt(i);
+    return key;
+  }
+
+  find(text) { return this.#texts.find(WordStore.key(text)); }
+
+  add(text, reading) {
+    const id = this.#texts.add(WordStore.key(text)), from = this.#from(id), end = from + (reading?.p.length ?? 0);
+    this.#ends = grown(this.#ends, id + 1);
+    this.#ends[id] = end;
+    this.#phones = grown(this.#phones, end);
+    this.#stresses = grown(this.#stresses, end);
+    if (reading) { this.#phones.set(reading.p, from); this.#stresses.set(reading.s, from); }
+    return id;
+  }
+
+  #from(id) { return id ? this.#ends[id - 1] : 0; }
+  phones(id) { return this.#phones.subarray(this.#from(id), this.#ends[id]); }
+
+  word(id) {
+    const from = this.#from(id), end = this.#ends[id];
+    if (from === end) return null;
+    return asWord(String.fromCharCode(...this.#texts.at(id)), this.#phones.slice(from, end), this.#stresses.slice(from, end));
+  }
+
+  get size() { return this.#texts.size; }
+  get bytes() { return this.#texts.bytes + this.#phones.byteLength + this.#stresses.byteLength + this.#ends.byteLength; }
+}
+
+export function makeWordTable(readWord, store = new WordStore()) {
+  const file = (text) => {
+    const id = store.find(text);
+    if (id >= 0) return id;
+    const r = readWord(text);
+    return store.add(text, r && r.p.length >= 2 ? r : null);
   };
   return {
-    add,
-    has: (text) => words.has(text),
-    get bytes() { return bytes; },
+    file,
+    add: (text) => store.word(file(text)),
+    has: (text) => store.find(text) >= 0,
     alike(w, dist, max) {
-      const out = new Map();
+      const out = new Set();
       if (!w) return out;
-      for (const k of w.keys) for (const x of byKey.get(k) ?? []) {
-        if (out.has(x.text)) continue;
-        const d = dist(w, x);
-        if (d <= max) out.set(x.text, d);
+      for (let id = 0; id < store.size; id++) {
+        const p = store.phones(id);
+        if (!p.length || !soundsShareKey(w.p, p)) continue;
+        const x = store.word(id);
+        if (dist(w, x) <= max) out.add(x.text);
       }
       return out;
     },
   };
 }
-
-export const shareKey = (a, b) => a.keys.some((k) => b.keys.includes(k));

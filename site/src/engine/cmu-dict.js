@@ -1,6 +1,7 @@
 'use strict';
 
 import { dataAsset } from './data-asset.js';
+import { textHasher } from '../core/hash.js';
 import { stripAccents } from './norm.js';
 
 export const CMU_DICT_URL = 'https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict';
@@ -35,6 +36,12 @@ export const cmuSupplement = pronouncingDict({
   key: 'cmuSupplement', shipped: 'cmu-supplement.dict',
   dataIdbKey: 'cmu_supplement_decoded', sizeIdbKey: 'cmu_supplement_size',
 });
+
+export function pronunciationsHash() {
+  const hash = textHasher();
+  for (const dict of [cmuBase, cmuSupplement]) for (const [word, prons] of dict.get() ?? []) { hash.add(word); hash.add(prons); }
+  return hash.digest();
+}
 
 export function hasCmuDict() { return cmuBase.has() && cmuSupplement.has(); }
 

@@ -7,6 +7,7 @@ import { prep, prepServices, boring } from '../twins.js';
 import { canon, phoneticSpacing, readEntry, tableSplits } from '../phone-reading.js';
 import { makeTrades } from '../spoonerisms.js';
 import { WORDS_PASS, prepareSwaps, replaySwaps, swapsOf, phrasesOf } from '../spoonerize.js';
+import { savedIndex } from './shared.js';
 import { buildHelpHTML } from '../../core/util.js';
 
 // ─── Pairs ───────────────────────────────────────────
@@ -69,9 +70,9 @@ async function sharedBags(ctx, reader) {
   return shared;
 }
 
-async function pairIndex(ctx, reader) {
-  const cached = ctx.cache.get(INDEX_KEY);
-  if (cached) return cached;
+const pairIndex = (ctx, reader) => savedIndex(ctx, INDEX_KEY, [READ_PASS, PAIR_PASS], () => buildPairIndex(ctx, reader));
+
+async function buildPairIndex(ctx, reader) {
   const read = new Map();
   const entryOf = (wlEntry) => {
     if (!read.has(wlEntry)) read.set(wlEntry, reader.entry({ norm: wlEntry.norm, display: displayOf(wlEntry) }));
@@ -103,8 +104,7 @@ async function pairIndex(ctx, reader) {
     return keysByNorm;
   };
   const index = { loose: byNorm(pairs.loose), strict: byNorm(pairs.strict) };
-  ctx.cache.put(INDEX_KEY, index, bytes);
-  return index;
+  return { index, bytes };
 }
 
 // ─── Tool ────────────────────────────────────────────

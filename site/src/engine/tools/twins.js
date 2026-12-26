@@ -3,10 +3,10 @@
 import { loadCmuDict, hasCmuDict } from '../cmu-dict.js';
 import { hasUnigramCorpus } from '../segmenter.js';
 import { buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from '../space-out.js';
-import { displayOf } from '../norm.js';
+import { displayOf, toNorm } from '../norm.js';
 import { buildSearchPattern } from '../search.js';
 import { makeScorer, prep, prepServices } from '../twins.js';
-import { makeWordTable } from '../twins-swap.js';
+import { makeWordTable, contentOf, WordStore } from '../twins-swap.js';
 import { letterModel, letterCounts, mayShareRun } from '../twins-run.js';
 import { rhymeMatch } from '../twins-sound.js';
 import { letterFilter } from '../twins-filter.js';
@@ -108,6 +108,10 @@ function rhymeStore({ a, b, id, starts, chars }) {
 
 // ─── Corpus index ────────────────────────────────────
 
+const readsWith = (svc) => (text) => svc.readWord(text);
+
+// The index is plain data: it holds no reader, which would keep the spacing
+// table alive after the pool dropped it.
 async function corpusIndex(ctx, svc) {
   const cached = ctx.cache.get(INDEX_KEY);
   if (cached) return cached;
@@ -115,13 +119,13 @@ async function corpusIndex(ctx, svc) {
   await ctx.forEach([...ctx.vocab.norms], counts.add, MODEL_PASS);
   const model = counts.model();
   if (!hasCmuDict()) return { model, rhymes: null, words: null };
-  const builder = rhymeStoreBuilder(), seen = new Set(), words = makeWordTable(w => svc.readWord(w));
+  const builder = rhymeStoreBuilder(), seen = new Set(), words = new WordStore(), table = makeWordTable(readsWith(svc), words);
   await ctx.forEach(ctx.wordlist.entries, wlEntry => {
     const display = displayOf(wlEntry);
     if (seen.has(display)) return;
     seen.add(display);
     builder.add(display, svc.rhymes(display) ?? '');
-    svc.swap(display, words);
+    contentOf(display)?.forEach(table.file);
   }, INDEX_PASS);
   const rhymes = builder.finish();
   const index = { model, rhymes, words };
@@ -129,25 +133,28 @@ async function corpusIndex(ctx, svc) {
   return index;
 }
 
-function slotFor(text, ctx, spacing, index, fresh = false) {
-  const wordlist = ctx.vocab;
-  let slots = slotsByCorpus.get(wordlist);
-  if (!slots) slotsByCorpus.set(wordlist, slots = new Map());
+// ─── Hits ────────────────────────────────────────────
+
+function slotFor(text, ctx, ready = false) {
+  let slots = slotsByCorpus.get(ctx.vocab);
+  if (!slots) slotsByCorpus.set(ctx.vocab, slots = new Map());
   let slot = slots.get(text);
-  if (slot && fresh && !slot.ready) slot = null;
+  if (!slot || (ready && !slot.ready)) slot = { ready, hits: new WeakMap() };
   slots.delete(text);
-  if (!slot) slot = makeSlot(text, ctx, spacing, index);
   slots.set(text, slot);
   while (slots.size > SLOTS) slots.delete(slots.keys().next().value);
   return slot;
 }
 
-function makeSlot(text, ctx, spacing, index) {
+// Scores rows against one query. It holds the index, so it lives with one
+// `prepared` and never in a slot: slots outlast the pool's copy of the index,
+// and each would keep its own.
+function rowScorer(text, vocab, spacing, index) {
   let model = index?.model;
-  const runBits = (run, atStart) => (model ??= letterModel(ctx.vocab.norms))(run, atStart);
-  const rhymes = index?.rhymes ?? null, words = index?.words ?? null;
+  const runBits = (run, atStart) => (model ??= letterModel(vocab.norms))(run, atStart);
+  const svc = prepServices(vocab, spacing);
+  const rhymes = index?.rhymes ?? null, words = index?.words ? makeWordTable(readsWith(svc), index.words) : null;
   const scorer = makeScorer({}, { relationOf: related, runBits, swapTable: words });
-  const svc = prepServices(ctx.vocab, spacing);
   const q = prep({ display: text }, svc);
   q.sound = svc.sound(text, true);
   q.rhymes = svc.rhymes(text, true);
@@ -163,31 +170,29 @@ function makeSlot(text, ctx, spacing, index) {
     }
     return keys;
   };
-  const hits = new WeakMap();
-  return {
-    ready,
-    norm: q.norm,
-    hitFor(wlEntry) {
-      // Only hits are kept: the column and highlights ask about kept rows
-      // alone, and a miss per row would hold an entry for the whole corpus.
-      let hit = hits.get(wlEntry);
-      if (hit) return hit;
-      hit = null;
-      const display = displayOf(wlEntry);
-      if (typed?.test(wlEntry)) hit = SELF;
-      else if (!passes || passes(wlEntry.norm) || mayShareRun(q.norm, wlEntry.norm)
-        || (q.rhymes && rhymeMatch(q.rhymes, rhymesOf(display), scorer.K.rhymeFromStress)) || swaps?.(display)) {
-        const e = prep({ norm: wlEntry.norm, display }, svc);
-        e.sound = svc.sound(display);
-        e.rhymes = rhymesOf(display);
-        e.swap = svc.swap(display, words);
-        const h = scorer.score(q, e, CUTOFF);
-        if (h && h.loose <= CUTOFF) hit = { loose: h.loose };
-      }
-      if (hit) hits.set(wlEntry, hit);
-      return hit;
-    },
+  return (wlEntry) => {
+    const display = displayOf(wlEntry);
+    if (typed?.test(wlEntry)) return SELF;
+    if (passes && !passes(wlEntry.norm) && !mayShareRun(q.norm, wlEntry.norm)
+      && !(q.rhymes && rhymeMatch(q.rhymes, rhymesOf(display), scorer.K.rhymeFromStress)) && !swaps?.(display)) return null;
+    const e = prep({ norm: wlEntry.norm, display }, svc);
+    e.sound = svc.sound(display);
+    e.rhymes = rhymesOf(display);
+    e.swap = svc.swap(display, words);
+    const h = scorer.score(q, e, CUTOFF);
+    return h && h.loose <= CUTOFF ? { loose: h.loose } : null;
   };
+}
+
+// Only hits are kept: the column and highlights ask about kept rows alone,
+// and a miss per row would hold an entry for the whole corpus.
+function hitFor(wlEntry, prepared) {
+  const { hits } = prepared.slot;
+  let hit = hits.get(wlEntry);
+  if (hit) return hit;
+  hit = prepared.score(wlEntry);
+  if (hit) hits.set(wlEntry, hit);
+  return hit;
 }
 
 const SELF = { loose: -1, self: true };
@@ -226,23 +231,31 @@ export default {
     await loadCmuDict().catch(() => {});
     await wordnetAsset.load().catch(() => {});
     await loadSpacingCorpus();
-    const spacing = await buildSpacingTable(ctx);
+    const text = params.entry.trim(), spacing = await buildSpacingTable(ctx);
     const index = await corpusIndex(ctx, prepServices(ctx.vocab, spacing));
-    return { slot: slotFor(params.entry.trim(), ctx, spacing, index, true) };
+    return {
+      norm: toNorm(text), slot: slotFor(text, ctx, assetsReady() && !!index.rhymes),
+      score: rowScorer(text, ctx.vocab, spacing, index),
+    };
   },
   // A stream compiles its column before prepare loads the assets, so the
-  // column follows the slot prepare leaves rather than keep the bare one.
+  // column follows the slot prepare leaves rather than keep the bare one, and
+  // looks for the index again if it had none. Holding the index found here
+  // keeps it findable while this result is on screen.
   replay(params, ctx) {
     const text = (params.entry || '').trim();
-    let slot = slotFor(text, ctx, spacingReader(ctx), ctx.cache.get(INDEX_KEY));
-    return { get slot() { return (slot = slotsByCorpus.get(ctx.vocab)?.get(text) ?? slot); } };
+    let slot = slotFor(text, ctx), index = ctx.cache.get(INDEX_KEY), score = null;
+    return {
+      get slot() { return (slot = slotsByCorpus.get(ctx.vocab)?.get(text) ?? slot); },
+      score: (wlEntry) => (score ??= rowScorer(text, ctx.vocab, spacingReader(ctx), index ??= ctx.cache.get(INDEX_KEY)))(wlEntry),
+    };
   },
-  run: (wlEntry, { slot }) => (slot.hitFor(wlEntry) ? [] : false),
-  lead: ({ slot }) => slot.norm,
+  run: (wlEntry, prepared) => (hitFor(wlEntry, prepared) ? [] : false),
+  lead: ({ norm }) => norm,
   column: {
     key: 'similarity', label: 'Similarity', defaultSort: 'desc', meter: 8,
-    value: (wlEntry, { slot }) => { const hit = slot.hitFor(wlEntry); return hit?.self ? 'the typed entry' : similarityLevel(hit?.loose); },
-    order: (wlEntry, { slot }) => -(slot.hitFor(wlEntry)?.loose ?? 9),
+    value: (wlEntry, prepared) => { const hit = hitFor(wlEntry, prepared); return hit?.self ? 'the typed entry' : similarityLevel(hit?.loose); },
+    order: (wlEntry, prepared) => -(hitFor(wlEntry, prepared)?.loose ?? 9),
     width: () => 9,
   },
 };
