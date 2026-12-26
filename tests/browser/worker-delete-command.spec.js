@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp } from './helpers.js';
+import { stubPublisherFetches, gotoApp, scopeTo } from './helpers.js';
 
 // P6b/P6c oracle: the worker's in-place `deleteEntry` command removes one My
 // Edits entry by (norm, display) and runs the SAME owned-corpus splice an edit
@@ -247,4 +247,38 @@ test('delete while scoped to My Edits splices the scoped corpus too', async ({ p
   expect(workerScoped).not.toEqual(preScoped);   // scoped corpus actually changed
   expect(workerMerged).toEqual(mainMerged);
   expect(workerMerged).not.toEqual(preMerged);
+});
+
+test('a batch delete and its undo leave the corpus a rebuild would', async ({ page }) => {
+  await gotoApp(page);
+  await seed(page);
+  await page.evaluate(() => window.__grawlixTest.reimport('My Edits',
+    ['aardvark;50', 'aardwolf;50', 'BIRD;95', 'crab;50', 'GULL;95;seabird', 'OVER;99;edits-over',
+      'the IRS;88', 'The Irs;77', 'zebra;50', 'zebu;50'].join('\n')));
+  await scopeTo(page, 'My Edits');
+  const expectRebuilt = async () => {
+    for (const scope of [MERGED, await page.evaluate(() => window.__grawlixTest.getWordlist('My Edits').dbKey)]) {
+      const live = await dumpWorker(page, scope);
+      // Polled: the rebuild reads the stored text, which the worker saves after the splice.
+      await expect.poll(() => page.evaluate(s => window.__grawlixTest.dumpWorkerCorpus(s, { fresh: true }), scope))
+        .toMatchObject({ entries: live.entries, counts: live.counts });
+    }
+  };
+  const before = await dumpWorker(page, MERGED);
+
+  await page.locator('.entry-row[data-entry="crab"] .atom-len').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  const selected = () => page.evaluate(() => window.__grawlixTest.scrollerSelection().length);
+  await expect.poll(selected).toBe(10);
+  await page.locator('.entry-row[data-entry="crab"] .atom-len').click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('Delete');
+  const undo = page.locator('.toast', { hasText: 'Deleted 9 entries' }).locator('.toast-action');
+  await expect(undo).toBeVisible();
+  await expect.poll(async () => (await dumpWorker(page, MERGED)).entries.length).toBeLessThan(before.entries.length);
+  await expectRebuilt();
+
+  await undo.click();
+  await expect.poll(async () => (await dumpWorker(page, MERGED)).entries.length).toBe(before.entries.length);
+  await expectRebuilt();
+  expect((await dumpWorker(page, MERGED)).entries.map(e => e[0])).toEqual(before.entries.map(e => e[0]));
 });

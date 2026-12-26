@@ -758,7 +758,7 @@ export async function fetchWorkerEditPlans({ mode, edits, trashScore }) {
 
 // ─── My Edits edit/add command bridge ── see docs/worker-protocol.md ─────────
 let editEntryId = 0;
-export function sendEditEntry(writes, timeout = 5000) {
+export function sendEditEntry(writes, timeout = null) {
   const editId = ++editEntryId;
   unsavedEdits.set(editId, { writes, acked: false });
   if (workerUnavailable) return saveWithoutWorker().then(() => null);

@@ -245,6 +245,62 @@ test('Delete removes the selection in the My Edits scope, with undo', async ({ p
     .toEqual(['one', 'three', 'two']);
 });
 
+// Holds the worker's next planEdits until window.releasePlans(), so a batch is as slow
+// as the test needs.
+async function holdPlans(page) {
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage;
+    const held = [];
+    Worker.prototype.postMessage = function (message, ...rest) {
+      if (message.type === 'planEdits') held.push(() => post.call(this, message, ...rest));
+      else post.call(this, message, ...rest);
+    };
+    window.releasePlans = () => {
+      Worker.prototype.postMessage = post;
+      held.forEach(send => send());
+    };
+  });
+}
+
+test('a slow batch rescore says it is working until the result replaces it', async ({ page }) => {
+  await setup(page);
+  await holdPlans(page);
+  await row(page, 'alpha').locator('.atom-len').click();
+  await row(page, 'bravo').locator('.atom-entry').click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('Alt+Digit2');
+
+  await expect(toast(page)).toHaveText('Rescoring 2 entries…');
+  await page.evaluate(() => window.releasePlans());
+  await expect(toast(page)).toHaveCount(1);
+  await expect(toast(page)).toContainText('Rescored alpha and 1 other to 90');
+});
+
+test('the working message goes away when a batch rescore fails', async ({ page }) => {
+  await setup(page);
+  await holdPlans(page);
+  await row(page, 'alpha').locator('.atom-len').click();
+  await page.keyboard.press('Alt+Digit2');
+  await expect(toast(page)).toHaveText('Rescoring 1 entry…');
+
+  await page.evaluate(() => {
+    window.__grawlixTest.forceWorkerCrashForTest();
+    window.__grawlixTest.forceWorkerCrashForTest();
+  });
+  await expect(toast(page)).toHaveCount(1);
+  await expect(toast(page)).toContainText('Couldn’t save those edits');
+});
+
+test('a second batch rescore waits for the first, so the last score wins', async ({ page }) => {
+  await setup(page);
+  await row(page, 'alpha').locator('.atom-len').click();
+  await row(page, 'bravo').locator('.atom-entry').click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('Alt+Digit2');   // 90
+  await page.keyboard.press('Alt+Digit1');   // back to 50, the score they started at
+
+  await expect(toast(page).filter({ hasText: 'to 50' })).toBeVisible();
+  expect((await myEdits(page)).map(e => e.score)).toEqual([50, 50]);
+});
+
 test('a dismissed toast leaves the DOM even when no transition runs', async ({ page }) => {
   await setup(page, { scope: 'All Wordlists' });
   await page.evaluate(async () => {

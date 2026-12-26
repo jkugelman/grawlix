@@ -23,7 +23,7 @@ import { activeGroupColumns, activeGroupAnchorLabel, isMultiLaneTier } from '../
 import { state, getEditsWordlist } from '../data/state.js';
 import { mergedEntryCount, mergedWidthBound } from '../data/merge.js';
 import { buildScoreCellHTML } from '../model/score-display.js';
-import { showToast } from './toasts.js';
+import { showToast, showProgressToast } from './toasts.js';
 import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
@@ -45,6 +45,16 @@ import {
 } from './entry-row.js';
 
 export let _navigate              = () => {};
+
+// One batch at a time: each starts from the scores the one before it wrote.
+let batchTurn = Promise.resolve();
+function runBatch(message, work) {
+  const clearProgress = showProgressToast(message);
+  batchTurn = batchTurn.then(work)
+    .catch(err => console.error('batch edit failed', err))
+    .finally(clearProgress);
+}
+
 let countTimer = null;
 
 // Counts each time the worker-shipped re-bind answer is consumed, so the rebind
@@ -574,9 +584,12 @@ export class EntriesScroller extends BaseVirtualScroller {
   // The worker resolves every target — even a visible, cached one — rather than
   // reading the cached row: a second seed path would silently drift from the single-
   // rescore one, writing subtly wrong scores/comments only for batches.
-  async _batchRescoreSelection(score) {
+  _batchRescoreSelection(score) {
     const ids = this._selectedEntries();
-    if (!ids.length) return;
+    if (ids.length) runBatch(`Rescoring ${pluralize(ids.length, 'entry', 'entries')}…`, () => this._batchRescore(ids, score));
+  }
+
+  async _batchRescore(ids, score) {
     const edits = getEditsWordlist();
     const winners = await askOnceCommitted(() => fetchWorkerEditSeeds(ids));
     if (!winners) { showToast('Couldn’t save those edits. Reload and try again.'); return; }
@@ -591,7 +604,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       if (seed.score === score) return;
       targets.push({ clicked: editBaselineFor(seed, mine.get(seed.norm)), raw: seed.entry, comment: seed.comment });
     });
-    if (targets.length) this._onBatchRescore?.(targets, score);
+    if (targets.length) await this._onBatchRescore?.(targets, score);
   }
 
   _deleteAllowed() {
@@ -604,7 +617,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (!targets.length) return;
     this._selection.clear();
     this._render();
-    this._onBatchDelete?.(targets);
+    runBatch(`Deleting ${pluralize(targets.length, 'entry', 'entries')}…`, () => this._onBatchDelete?.(targets));
   }
 
   // Focus the entry field as a caret (no selection, so typing appends).
