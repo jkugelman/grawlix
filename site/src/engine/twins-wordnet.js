@@ -22,10 +22,7 @@ export function parseRelations(text) {
 }
 
 export function makeRelations({ lemmas, exc }) {
-  const lemmaCache = new Map(), relCache = new Map();
   function lemmasOf(w) {
-    const hit = lemmaCache.get(w);
-    if (hit) return hit;
     const u = w.toLowerCase().replace(/ /g, '_'), out = [];
     const take = (b) => { const l = lemmas.get(b); if (l && !out.includes(l)) out.push(l); };
     take(u);
@@ -38,25 +35,12 @@ export function makeRelations({ lemmas, exc }) {
         if (lemmas.get(b)?.pos.includes(p)) take(b);
       }
     }
-    if (lemmaCache.size > 500000) lemmaCache.clear();
-    lemmaCache.set(w, out);
     return out;
   }
-  function related(a, b) {
-    const key = a + '|' + b;
-    const hit = relCache.get(key);
-    if (hit !== undefined) return hit;
-    const la = lemmasOf(a), lb = lemmasOf(b);
-    let r = false;
-    for (const x of la) for (const y of lb) {
-      if (x === y) { r = true; break; }
-      for (const k of x.keys) if (y.keys.includes(k)) { r = true; break; }
-      if (r) break;
-    }
-    if (relCache.size > 1000000) relCache.clear();
-    relCache.set(key, r);
-    return r;
-  }
+  const related = (a, b) => {
+    const lb = lemmasOf(b);
+    return lb.length > 0 && lemmasOf(a).some((x) => lb.some((y) => x === y || x.keys.some((k) => y.keys.includes(k))));
+  };
   const tokens = (e) => e.spaced.toLowerCase().replace(/[^a-z0-9 \-]/g, '').split(/[\s-]+/).filter((w) => w && !STOP.has(w));
 
   // A link between two prepped entries, over their whole phrases and every
