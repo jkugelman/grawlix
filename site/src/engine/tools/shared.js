@@ -1,9 +1,12 @@
 'use strict';
 
 import { buildHelpHTML } from '../../core/util.js';
-import { buildSpacingTable, spacingReader, loadSpacingCorpus, SPACING_PASS } from '../space-out.js';
+import { textHasher } from '../../core/hash.js';
+import { displayOf } from '../norm.js';
+import { hasUnigramCorpus } from '../segmenter.js';
+import { buildSpacingTable, spacingReader, loadSpacingCorpus, vocabStamp, SPACING_PASS } from '../space-out.js';
 import { SEARCH_KINDS } from '../search.js';
-import { loadCmuDict } from '../phonetics.js';
+import { loadCmuDict, pronunciationsHash } from '../phonetics.js';
 import { SEARCH_CHEAT } from '../assist-search.js';
 
 // ─── Cross-tool helpers ──────────────────────────────────────────────────────
@@ -51,6 +54,28 @@ export async function phoneticSpacing(ctx) {
   }
   await loadSpacingCorpus();
   return buildSpacingTable(ctx);
+}
+
+// An index built from every entry's pronunciation, saved under a stamp of all that goes
+// into it but the code, which the worker's build id covers.
+export async function savedIndex(ctx, key, passes, build) {
+  const cached = ctx.cache.get(key);
+  if (cached) return cached;
+  const hash = textHasher();
+  for (const wlEntry of ctx.wordlist.entries) { hash.add(wlEntry.norm); hash.add(displayOf(wlEntry)); }
+  hash.add(vocabStamp(ctx.vocab));
+  hash.add(pronunciationsHash());
+  const stamp = hash.digest();
+  const saved = await ctx.cache.load(key);
+  if (saved?.stamp === stamp) {
+    ctx.cache.put(key, saved.data, saved.bytes, { elapsed: saved.elapsed, saved: true });
+    for (const pass of passes) await ctx.forEach([], () => {}, pass);   // or its slice of the ring never fills
+    return saved.data;
+  }
+  const { index, bytes } = await build();
+  // Without the unigrams the unspaced entries went unread, and the stamp can't tell.
+  ctx.cache.put(key, index, bytes, { record: hasUnigramCorpus() ? () => ({ stamp, data: index }) : null });
+  return index;
 }
 
 export const matchModeSpacingLazy = (params, ctx) => (matchModeReadsWords(params) ? spacingReader(ctx) : null);

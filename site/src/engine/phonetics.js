@@ -2,6 +2,7 @@
 
 import { codeOf } from './phone-dialect.js';
 import { splitWords, stripAccents } from './norm.js';
+import { textHasher } from '../core/hash.js';
 import { candidates } from './morphology.js';
 
 export const CMU_DICT_URL = 'https://raw.githubusercontent.com/cmusphinx/cmudict/master/cmudict.dict';
@@ -96,6 +97,12 @@ function pronsOf(word) {
   if (accented) return accented.split('|');
   if (!spelled.includes("'")) return listed(spelled)?.split('|');
   return (listed(spelled) ?? listed(spelled.replace(/'$/, '')) ?? listed(lettersOf(spelled)))?.split('|');
+}
+
+export function pronunciationsHash() {
+  const hash = textHasher();
+  for (const dict of [cmuBase, cmuSupplement]) for (const [word, prons] of dict.get() ?? []) { hash.add(word); hash.add(prons); }
+  return hash.digest();
 }
 
 export function hasCmuDict() { return cmuBase.has() && cmuSupplement.has(); }

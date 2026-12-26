@@ -1613,6 +1613,7 @@ Before keeping anything whose size grows with the wordlist or with what the user
    Create a long-lived callback at module level, where it captures only its arguments.
 6. **Consider IndexedDB** for a large value that is slow to build and rarely read.
    It can be saved, dropped from memory and read back.
+   A tool's artifact does this by passing `ctx.cache.put` a `record` ([`worker-protocol.md`](worker-protocol.md) § *Saved artifacts*).
    Its key must cover everything it was built from: the list, the code version and any data files.
 
 ### Reactivity
