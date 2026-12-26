@@ -39,7 +39,7 @@ export function loadCorpus(minScore = 40, file = LIST) {
   const all = [...byNorm.values()];
   // Segmentation and family keys read the whole list, as the tool reads the
   // merged corpus; only the scored entries are floored.
-  wordlist = { norms: new Set(byNorm.keys()), vocab: collectRowVocab(all) };
+  wordlist = { entries: [...all].sort((a, b) => (a.norm < b.norm ? -1 : 1)), norms: new Set(byNorm.keys()), vocab: collectRowVocab(all) };
   scorerServices.runBits = letterModel(wordlist.norms);
   const segmented = initSegmenter();
   svc = prepServices(wordlist);

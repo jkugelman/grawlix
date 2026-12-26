@@ -11,7 +11,8 @@ import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CMU_DICT_URL, parseCmuDict, setCmuDict, soundsOf } from '../site/src/engine/phonetics.js';
+import { CMU_DICT_URL, parseCmuDict, setCmuDict } from '../site/src/engine/cmu-dict.js';
+import { soundsOf } from '../site/src/engine/phonetics.js';
 import * as current from '../site/src/engine/phone-align.js';
 
 const args = process.argv.slice(2);
@@ -31,11 +32,12 @@ if (!existsSync(cmuPath)) {
 }
 setCmuDict(parseCmuDict(readFileSync(cmuPath, 'utf8')));
 
-// Loads standalone only while phone-align.js has no relative imports; give it one
-// and this copy stops resolving.
+// The aligner's own imports come from the working tree.
 const dir = mkdtempSync(join(tmpdir(), 'phone-align-'));
-const refPath = join(dir, 'phone-align.js');
-writeFileSync(refPath, execFileSync('git', ['show', `${ref}:site/src/engine/phone-align.js`], { encoding: 'utf8' }));
+const refPath = join(dir, 'phone-align.mjs');
+const engine = new URL('../site/src/engine/', import.meta.url);
+writeFileSync(refPath, execFileSync('git', ['show', `${ref}:site/src/engine/phone-align.js`], { encoding: 'utf8' })
+  .replace(/from '\.\/([^']+)'/g, (_, file) => `from '${new URL(file, engine).href}'`));
 const before = await import(pathToFileURL(refPath).href);
 
 const show = (word, phones, steps) => steps.map(s =>

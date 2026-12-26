@@ -1,12 +1,12 @@
 'use strict';
 
+import { isVowel, LETTER_NAMES } from './phones.js';
+
 // ─── Letter–sound alignment ──────────────────────────────────────────────────
 //
 // Pairs each sound of a pronunciation with the letters that spell it, so a match
 // found among the sounds can be marked on the letters: a cheapest-path search over
 // (letters used, sounds used), stepping by known spellings.
-
-const VOWEL_PHONES = ['AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'EH', 'ER', 'EY', 'IH', 'IY', 'OW', 'OY', 'UH', 'UW'];
 
 const SPELLINGS = {
   B: 'b bb bu',
@@ -66,12 +66,6 @@ const SPELLINGS = {
   UW: 'oo u ou ew ue ui o oe ough wo',
 };
 
-const LETTER_NAMES = {
-  a: 'EY', b: 'B IY', c: 'S IY', d: 'D IY', e: 'IY', f: 'EH F', g: 'JH IY', h: 'EY CH',
-  i: 'AY', j: 'JH EY', k: 'K EY', l: 'EH L', m: 'EH M', n: 'EH N', o: 'OW', p: 'P IY',
-  q: 'K Y UW', r: 'AA R', s: 'EH S', t: 'T IY', u: 'Y UW', v: 'V IY', w: 'D AH B AH L Y UW',
-  x: 'EH K S', y: 'W AY', z: 'Z IY',
-};
 // Dearer than a vowel guess plus a plain spelling, or SERGEANT reads its r as AR.
 const LETTER_NAME_COST = 3.5;
 
@@ -114,7 +108,7 @@ function table() {
     if (letters.length !== 1 || isVowelLetter(letters)) continue;
     for (const e of list) add(letters + letters, e.phones, e.cost);
   }
-  for (const [letter, name] of Object.entries(LETTER_NAMES)) add(letter, name.split(' '), LETTER_NAME_COST);
+  for (const [letter, name] of Object.entries(LETTER_NAMES)) add(letter, name.replace(/\d/g, '').split(' '), LETTER_NAME_COST);
   return spellingTable;
 }
 
@@ -155,7 +149,7 @@ export function alignWord(word, phones) {
         if (!list) continue;
         for (const e of list) if (phonesMatch(j, e.phones)) relax(i, j, i + len, j + e.phones.length, e.cost);
       }
-      if (j < m && VOWEL_PHONES.includes(phones[j])) {
+      if (j < m && isVowel(phones[j])) {
         const run = vowelRun(word, i);
         for (let len = 1; len <= run; len++) relax(i, j, i + len, j + 1, VOWEL_GUESS_COST);
       }

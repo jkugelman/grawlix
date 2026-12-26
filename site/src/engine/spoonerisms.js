@@ -1,13 +1,12 @@
-// Spoonerism trades over twins-sound.js readings: every way two consonant
+// Spoonerism trades over an entry's readings (phone-reading.js prepReading): every way two consonant
 // runs of an entry can trade places, each with a tier. Shared by Twins'
 // spoonerism route and the Spoonerisms tool (docs/phonetics.md § Spoonerisms);
 // docs/design.md § Twins and scripts/twins/README.md § Findings record the
 // rules' ratings.
-import { PHONES } from './twins-sound.js';
-import { splitCluster } from './phonetics.js';
+import { idOf, isVowelId, PHONES } from './phones.js';
+import { splitCluster } from './rhyme-keys.js';
 
 export const spoonKey = (p) => String.fromCharCode(...p);
-const isVowelPhone = (p) => /^[AEIOU]/.test(PHONES[p]);
 
 // A shared -ING or -ED leaves the play to the stems: John rated none of
 // those good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated
@@ -20,8 +19,8 @@ export function sharedSuffix(a, b) {
 
 // An R leaving or reaching a vowel recolors it, as does a nasal beside AE:
 // KEERY / RICKEY, ARDOR / RODDER and NAPPER / PANNER were rated junk.
-const [R_, AE_] = ['R', 'AE'].map((x) => PHONES.indexOf(x)), NASAL = new Set(['M', 'N', 'NG'].map((x) => PHONES.indexOf(x)));
-const colors = (piece, prev) => piece.length > 0 && prev != null && ((piece[0] === R_ && isVowelPhone(prev)) || (NASAL.has(piece[0]) && prev === AE_));
+const [R_, AE_] = ['R', 'AE'].map(idOf), NASAL = new Set(['M', 'N', 'NG'].map(idOf));
+const colors = (piece, prev) => piece.length > 0 && prev != null && ((piece[0] === R_ && isVowelId(prev)) || (NASAL.has(piece[0]) && prev === AE_));
 
 // Where the syllable after a cluster inside a word begins: PES-tered, AUC-tion.
 // A lone consonant always opens the next one, though splitCluster would leave
@@ -42,7 +41,7 @@ function eachTrade(v, tiers, visit) {
     const end = starts[k] + v.wl[k];
     for (let x = starts[k]; x < end;) {
       let y = x;
-      while (y < end && !isVowelPhone(p[y])) y++;
+      while (y < end && !isVowelId(p[y])) y++;
       if (y < end && (y > x || x === starts[k])) runs.push({ s: x, e: y, initial: x === starts[k] });
       x = y + 1;
     }

@@ -5,7 +5,9 @@
 //   node scripts/twins/swapscan.mjs 0.3 out.tsv     0.3: the most each crosswise word pair may differ
 import fs from 'node:fs';
 import { loadAll } from './readings.mjs';
-import { canon, makeSoundScorer, PHONES } from '../../site/src/engine/twins-sound.js';
+import { PHONES } from '../../site/src/engine/phones.js';
+import { canon } from '../../site/src/engine/phone-reading.js';
+import { makeSoundScorer } from '../../site/src/engine/twins-sound.js';
 
 const MAX = +(process.argv[2] ?? 0.3), OUT = process.argv[3];
 const { entries } = loadAll(40);

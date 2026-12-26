@@ -1,9 +1,9 @@
 'use strict';
 
-import { hasCmuDict, rhymingPartsOf, lastWordKey } from '../phonetics.js';
+import { hasCmuDict } from '../cmu-dict.js';
+import { rhymingPartsOf, lastWordKey } from '../rhyme-keys.js';
 import { SPACING_PASS } from '../space-out.js';
-import { spacedReading, typedReading } from '../phone-reading.js';
-import { phoneticSpacing } from './shared.js';
+import { phoneticSpacing, spacedReading, typedReading } from '../phone-reading.js';
 
 export default {
   name: 'Rhymes', icon: '🎵', category: 'phonetics', released: '2026-06-16',

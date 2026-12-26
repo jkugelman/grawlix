@@ -1,17 +1,17 @@
 'use strict';
 
-import { stressedSoundsOf, syllabify } from '../phonetics.js';
+import { bareOf, isVowel } from '../phones.js';
+import { stressedSoundsOf } from '../phonetics.js';
+import { syllabify } from '../rhyme-keys.js';
 import { alignmentOf, lettersForPhones, canSpell } from '../phone-align.js';
-import { itemsOf, tableSplits } from '../phone-reading.js';
+import { itemsOf, phoneticSpacing, tableSplits } from '../phone-reading.js';
 import { spacingReader, SPACING_PASS } from '../space-out.js';
 import { toNorm, displayOf } from '../norm.js';
-import { phoneticSpacing, savedIndex } from './shared.js';
+import { savedIndex } from './shared.js';
 
 // ─── Readings ────────────────────────────────────────────────────────────────
 
-const isVowel = ph => 'AEIOU'.includes(ph[0]);
 const stressOf = ph => ph[ph.length - 1];
-const bare = ph => ph.replace(/\d$/, '');
 
 export function readingsOf(display, spacing) {
   const { items } = itemsOf(display, tableSplits(spacing), stressedSoundsOf);
@@ -38,7 +38,7 @@ export function readingsOf(display, spacing) {
 
 // Narrower than Rhymes' schwa class: admitting EH0, OW0, and the rest marries EBAY
 // to OBEY and DINO to DUNNO.
-const REDUCED = new Set(['AH0', 'IH0']);
+const SCHWAS = new Set(['AH0', 'IH0']);
 
 // The same consonants, and vowels that agree everywhere but one syllable, where a
 // reduced vowel stands opposite a stressed one: that syllable's index, -1 when there
@@ -49,8 +49,8 @@ function swapOf(a, b) {
   let swap = -1;
   for (let i = 0; i < a.vowels.length; i++) {
     const v = a.vowels[i], w = b.vowels[i];
-    if (bare(v) === bare(w)) continue;
-    const rv = REDUCED.has(v), rw = REDUCED.has(w);
+    if (bareOf(v) === bareOf(w)) continue;
+    const rv = SCHWAS.has(v), rw = SCHWAS.has(w);
     if (rv && rw) continue;
     if (!(rv && stressOf(w) !== '0') && !(rw && stressOf(v) !== '0')) return null;
     if (swap >= 0) return null;
@@ -79,8 +79,8 @@ function soundsAlike(a, b, sameEntry = false) {
   const i = swapOf(a, b);
   if (i === null) return false;
   if (i < 0) return true;
-  const [weak, strong] = REDUCED.has(a.vowels[i]) ? [a, b] : [b, a];
-  const vowel = bare(strong.vowels[i]);
+  const [weak, strong] = SCHWAS.has(a.vowels[i]) ? [a, b] : [b, a];
+  const vowel = bareOf(strong.vowels[i]);
   if ((sameEntry ? GLIDING : LONG).has(vowel)) return false;
   // A one-letter word, the article A above all, is spelled like half the vowels.
   return !weak.solo[i] && weak.letters[i][0] === strong.letters[i][0]
@@ -97,7 +97,7 @@ function vowelLetters(reading) {
   const letters = [], solo = [];
   reading.items.forEach((item, k) => {
     const phones = item.sounds[reading.pick[k]].phones;
-    const steps = alignmentOf(item.letters, phones.map(bare));
+    const steps = alignmentOf(item.letters, phones.map(bareOf));
     phones.forEach((ph, j) => {
       if (!isVowel(ph)) return;
       const [s, e] = lettersForPhones(steps, j, j + 1, item.letters.length);
@@ -122,11 +122,11 @@ function stressRanges(reading) {
   reading.items.forEach((item, k) => {
     const phones = item.sounds[reading.pick[k]].phones;
     let at = 0;
-    for (const { onset, coda } of syllabify(phones.join(' '))) {
+    for (const { onset, coda } of syllabify(phones)) {
       const from = at;
       at += onset.length + 1 + coda.length;
       if (reading.primary.includes(syllable++)) {
-        const steps = alignmentOf(item.letters, phones.map(bare));
+        const steps = alignmentOf(item.letters, phones.map(bareOf));
         const [s, e] = lettersForPhones(steps, from, at, item.letters.length);
         ranges.push({ start: item.at[s], end: item.at[e - 1] + 1, kind: 'search:0' });
       }

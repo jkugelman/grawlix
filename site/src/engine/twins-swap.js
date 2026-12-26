@@ -1,7 +1,7 @@
 // Phonetic word swaps for Twins: two entries of two content words each whose
 // words match crosswise by sound, the first of one against the second of the
 // other (FRESH MEAT / MEET IN THE FLESH, BLUE CARBON / CORBIN BLEU).
-import { PHONES } from './twins-sound.js';
+import { isVowelId } from './phones.js';
 import { stripAccents } from './norm.js';
 import { ByteKeys, grown } from './byte-keys.js';
 
@@ -36,13 +36,11 @@ export function contentOf(display) {
 
 // ─── Word table ──────────────────────────────────────
 
-const IS_VOWEL = Uint8Array.from(PHONES, (p) => +/^[AEIOU]/.test(p));
-const isVowel = (p) => IS_VOWEL[p] === 1;
 const PREFIX = 3;
 
 function rhymeStart(p) {
   let k = p.length - 1;
-  while (k > 0 && !isVowel(p[k])) k--;
+  while (k > 0 && !isVowelId(p[k])) k--;
   return k;
 }
 
@@ -54,8 +52,8 @@ function sameFrom(a, i, b, j) {
 
 function sameConsonants(a, b) {
   for (let i = 0, j = 0; ; i++, j++) {
-    while (i < a.length && isVowel(a[i])) i++;
-    while (j < b.length && isVowel(b[j])) j++;
+    while (i < a.length && isVowelId(a[i])) i++;
+    while (j < b.length && isVowelId(b[j])) j++;
     if (i === a.length || j === b.length) return i === a.length && j === b.length;
     if (a[i] !== b[j]) return false;
   }
@@ -70,7 +68,7 @@ const soundsShareKey = (a, b) =>
 export const shareKey = (a, b) => soundsShareKey(a.p, b.p);
 
 const asWord = (text, p, s) => ({
-  text, p, s, str: String.fromCharCode(...p), vowels: String.fromCharCode(...p.filter(isVowel)),
+  text, p, s, str: String.fromCharCode(...p), vowels: String.fromCharCode(...p.filter(isVowelId)),
 });
 
 // Every content word with its phones and stresses, packed: as objects, a full

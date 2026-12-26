@@ -2,10 +2,9 @@ import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
-import {
-  rhymingPart, parseCmuDict, rhymingPartsOf, lastWordKey, setCmuDict, hasPronunciation, syllabify,
-  soundsOf, stressedSoundsOf, cmuBase,
-} from '../../site/src/engine/phonetics.js';
+import { cmuBase, parseCmuDict, setCmuDict } from '../../site/src/engine/cmu-dict.js';
+import { soundsOf, stressedSoundsOf } from '../../site/src/engine/phonetics.js';
+import { hasPronunciation, lastWordKey, rhymingPart, rhymingPartsOf, syllabify } from '../../site/src/engine/rhyme-keys.js';
 import { itemsOf, spacedReading } from '../../site/src/engine/phone-reading.js';
 
 test('rhymingPart returns from the last stressed vowel to the end, stress stripped and weak vowels reduced', () => {
@@ -59,11 +58,11 @@ test('rhymingPartsOf collects every pronunciation’s part and bridges the last 
 
 test('syllabify splits one word by Maximal Onset', () => {
   assert.deepEqual(
-    syllabify('M AE1 N D AH0 L IH2 N').map(s => [s.onset.join(' '), s.nucleus, s.coda.join(' ')]),
+    syllabify('M AE1 N D AH0 L IH2 N'.split(' ')).map(s => [s.onset.join(' '), s.nucleus, s.coda.join(' ')]),
     [['M', 'AE1', 'N'], ['D', 'AH0', ''], ['L', 'IH2', 'N']]);
   // D R is a legal onset, so Andrew is AN-drew and only the N closes the first syllable
-  assert.deepEqual(syllabify('AE1 N D R UW2').map(s => s.coda.join(' ')), ['N', '']);
-  assert.deepEqual(syllabify('SH SH'), []);
+  assert.deepEqual(syllabify('AE1 N D R UW2'.split(' ')).map(s => s.coda.join(' ')), ['N', '']);
+  assert.deepEqual(syllabify(['SH', 'SH']), []);
 });
 
 test('whole mode keys every syllable and never syllabifies across a word boundary', () => {

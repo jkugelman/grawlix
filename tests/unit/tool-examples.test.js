@@ -6,17 +6,18 @@ import { parseExample, renderExample } from '../../site/src/engine/tool-examples
 import { displayOf, toNorm, projectRangesToDisplay } from '../../site/src/engine/norm.js';
 import { renderHighlightedText } from '../../site/src/engine/search.js';
 import { rowAtoms } from '../../site/src/engine/executor.js';
-import { setCmuDict, parseCmuDict } from '../../site/src/engine/phonetics.js';
+import { setCmuDict, parseCmuDict } from '../../site/src/engine/cmu-dict.js';
 import { setUnigramCorpus, invalidateUnigramCorpus } from '../../site/src/engine/segmenter.js';
-import { configureRelationsIO, wordnetAsset, WORDNET_IDB_KEY } from '../../site/src/engine/twins-wordnet.js';
+import { configureAssetIO } from '../../site/src/engine/data-asset.js';
+import { wordnetAsset } from '../../site/src/engine/twins-wordnet.js';
 import { run } from './tools/harness.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 setCmuDict(parseCmuDict(read('./fixtures/example-words.dict')));
-configureRelationsIO({
-  idbGet: async key => (key === WORDNET_IDB_KEY ? read('../../site/data/twins-wordnet.txt') : null),
-  idbPut: async () => {}, url: '',
+configureAssetIO({
+  idbGet: async key => (key === wordnetAsset.dataIdbKey ? read('../../site/data/twins-wordnet.txt') : null),
+  idbPut: async () => {},
 });
 await wordnetAsset.load();
 

@@ -1,9 +1,9 @@
 'use strict';
 
-import { hasCmuDict, soundSkeletonsOf } from '../phonetics.js';
+import { hasCmuDict } from '../cmu-dict.js';
+import { soundSkeletonsOf } from '../rhyme-keys.js';
 import { SPACING_PASS } from '../space-out.js';
-import { spacedReading, typedReading } from '../phone-reading.js';
-import { phoneticSpacing } from './shared.js';
+import { phoneticSpacing, spacedReading, typedReading } from '../phone-reading.js';
 
 export function makeSoundSkeletonTool({ name, icon, released, desc, keywords, examples, kind, column }) {
   const keysOf = (text, mode) => soundSkeletonsOf(text, kind, mode);

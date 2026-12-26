@@ -6,9 +6,10 @@ The tools are listed in [`tools.md`](tools.md), and the Phone search box's helpe
 
 ## Pronunciations
 
-The sound-based tools run on the **CMU Pronouncing Dictionary** ([`engine/phonetics.js`](../site/src/engine/phonetics.js)): ~135k pronunciations of ~122k words, each a flat ARPABET phone string carrying a stress digit on every vowel (`1` primary, `2` secondary, `0` unstressed) and no syllable boundaries.
+The sound-based tools run on the **CMU Pronouncing Dictionary** ([`engine/cmu-dict.js`](../site/src/engine/cmu-dict.js)): ~135k pronunciations of ~122k words, each a flat ARPABET phone string carrying a stress digit on every vowel (`1` primary, `2` secondary, `0` unstressed) and no syllable boundaries.
 It is a worker-owned data asset beside the segmenter's corpus (`cmudict` in [`engine/assets.js`](../site/src/engine/assets.js)): fetched from the upstream `cmusphinx/cmudict` repo on first use, parsed, and cached decoded in IndexedDB.
 Upstream still takes the occasional fix, so it auto-updates (`autoUpdate`, [`worker-protocol.md`](worker-protocol.md) § *`check-assets`*).
+The sounds themselves, and the folds that undo CMU's arbitrary spellings, live once in [`engine/phones.js`](../site/src/engine/phones.js), which every sound tool folds through; [`engine/phonetics.js`](../site/src/engine/phonetics.js) reads single words, and [`engine/phone-reading.js`](../site/src/engine/phone-reading.js) whole entries.
 Lookups key on a word's letters, accents folded (`CAFÉ` is `CAFE`).
 An accented word that shares its letters with another word has a supplement entry under its accented spelling, looked up first: `PÂTÉ` and `PATE`, `ROSÉ` and `ROSE`.
 Written without its accents, it reads as the plain word, and also as the accented one unless no English speaker would say it that way: `ROSE` can be `ROSÉ`, but `CREDIT` is never `CRÉDIT`.
@@ -138,7 +139,7 @@ It isn't a separate mode, since syllable-by-syllable is the more general relatio
 
 Assonance and Consonance ([`engine/tools/assonance.js`](../site/src/engine/tools/assonance.js), [`engine/tools/consonance.js`](../site/src/engine/tools/consonance.js)) keep entries whose vowel sounds, or consonant sounds, come in the same order as the typed entry's: OUTHOUSE finds BROWN COW and COW TOWN, WHISKEY finds A WISE GUY.
 They are the sound counterparts of Same vowels and Same consonants, built from one factory ([`engine/tools/sound_skeleton.js`](../site/src/engine/tools/sound_skeleton.js)), and like them they ignore word breaks, so a phrase can meet a word.
-An entry's key is its **sound skeleton**, the vowels or the consonants of its pronunciation in order, from `soundSkeletonsOf` ([`engine/phonetics.js`](../site/src/engine/phonetics.js)).
+An entry's key is its **sound skeleton**, the vowels or the consonants of its pronunciation in order, from `soundSkeletonsOf` ([`engine/rhyme-keys.js`](../site/src/engine/rhyme-keys.js), which holds the rhyme keys too).
 Entries are read as Rhymes reads them, unspaced ones through the spacing table and the typed entry at the wider window (§ *Rhymes*).
 
 **Every word must be readable.**

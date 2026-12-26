@@ -7,37 +7,19 @@
 // anything is compiled, so the dialect is the only thing ever searched.
 // See docs/phonetics.md § Phone search.
 
-import { FINAL, PENDING } from './assist.js';
+import { FINAL, PENDING, code } from './assist.js';
+import { CODES, CONSONANTS, isVowel, REDUCED, VOWELS } from './phones.js';
 
-export const CONSONANTS = ['B', 'CH', 'D', 'DH', 'F', 'G', 'HH', 'JH', 'K', 'L', 'M', 'N', 'NG', 'P', 'R', 'S', 'SH', 'T', 'TH', 'V', 'W', 'Y', 'Z', 'ZH'];
-export const VOWELS = ['AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'EH', 'ER', 'EY', 'IH', 'IY', 'OW', 'OY', 'UH', 'UW'];
-// AX, ARPABET's schwa: the unstressed vowels that reduce toward it. OW0 stays a full
-// "oh" (CMU writes a reduced O as AH), or BELLOW would find BELLA.
-export const REDUCED = ['AA', 'AE', 'AH', 'AO', 'EH', 'IH', 'UH'];
-
-// ─── Codes ───────────────────────────────────────────────────────────────────
-// Exactly one code unit per phone and stress, so a regex character class is a set
-// of sounds and a match can never land partway through a phone.
-
-// Under 0x100, so engines store a string of codes at one byte a sound.
-const CODES = new Map();
-{
-  let next = 0x80;
-  for (const c of CONSONANTS) CODES.set(c, String.fromCharCode(next++));
-  for (const v of VOWELS) for (const s of '012') CODES.set(v + s, String.fromCharCode(next++));
-}
+// ─── Sets of sounds ──────────────────────────────────────────────────────────
 
 // An unreadable word: no sound matches it, so no run of sounds crosses it.
 export const HOLE = '\u0001';
-
-const isVowelName = name => VOWELS.includes(name.slice(0, 2));
-
-export const codeOf = tok => CODES.get(tok) ?? CODES.get(tok + '1');
 
 const vowelCodes = (stresses = '012') => VOWELS.flatMap(v => [...stresses].map(s => CODES.get(v + s)));
 const ALL = new Set(CODES.values());
 const ANY_VOWEL = new Set(vowelCodes());
 const ANY_CONSONANT = new Set(CONSONANTS.map(c => CODES.get(c)));
+// ARPABET's schwa: whichever vowel CMU weakened.
 const AX = new Set(REDUCED.map(v => CODES.get(v + '0')));
 
 export function codesOfName(name) {
@@ -53,7 +35,7 @@ export function codesOfName(name) {
 // produce ([D T], any vowel class) sits inside one bucket.
 const BUCKET = new Uint8Array(256);
 for (const [name, code] of CODES) {
-  BUCKET[code.charCodeAt(0)] = CODES.get(isVowelName(name) ? 'IY1' : name === 'D' ? 'T' : name).charCodeAt(0);
+  BUCKET[code.charCodeAt(0)] = CODES.get(isVowel(name) ? 'IY1' : name === 'D' ? 'T' : name).charCodeAt(0);
 }
 export const bucketsOfSet = codes => [...new Set([...codes].map(c => BUCKET[c.charCodeAt(0)]))];
 
@@ -102,8 +84,6 @@ function splitSounds(chunk, at) {
   }
   return { names };
 }
-
-const code = s => `<code>${s.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]))}</code>`;
 
 export function parsePhoneQuery(text, { replacement = false } = {}) {
   const tokens = [];

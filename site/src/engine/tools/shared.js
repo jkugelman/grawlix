@@ -6,7 +6,7 @@ import { displayOf } from '../norm.js';
 import { hasUnigramCorpus } from '../segmenter.js';
 import { buildSpacingTable, spacingReader, loadSpacingCorpus, vocabStamp, SPACING_PASS } from '../space-out.js';
 import { SEARCH_KINDS } from '../search.js';
-import { loadCmuDict, pronunciationsHash } from '../phonetics.js';
+import { pronunciationsHash } from '../cmu-dict.js';
 import { SEARCH_CHEAT } from '../assist-search.js';
 
 // ─── Cross-tool helpers ──────────────────────────────────────────────────────
@@ -42,16 +42,6 @@ export const matchModePasses = params => (matchModeReadsWords(params) ? [SPACING
 // hundreds of thousands, and reading each on the spot costs seconds per keystroke.
 export async function matchModeSpacing(params, ctx) {
   if (!matchModeReadsWords(params)) return null;
-  await loadSpacingCorpus();
-  return buildSpacingTable(ctx);
-}
-
-export async function phoneticSpacing(ctx) {
-  try {
-    await loadCmuDict();
-  } catch {
-    throw new Error('Couldn’t load the pronunciation dictionary — check your connection.');
-  }
   await loadSpacingCorpus();
   return buildSpacingTable(ctx);
 }

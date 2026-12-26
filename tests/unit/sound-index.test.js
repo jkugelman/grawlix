@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { soundIndexBuilder } from '../../site/src/engine/sound-index.js';
-import { bucketsOfSet, codeOf } from '../../site/src/engine/phone-dialect.js';
+import { bucketsOfSet } from '../../site/src/engine/phone-dialect.js';
+import { codeOf } from '../../site/src/engine/phones.js';
 
 const code = pron => pron.split(' ').map(codeOf).join('');
 const buckets = (...sets) => sets.map(names => bucketsOfSet(new Set(names.split(' ').map(codeOf))));

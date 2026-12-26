@@ -7,7 +7,7 @@
 import { appendFileSync } from 'node:fs';
 import { WORDLIST_PUBLISHERS } from '../site/src/core/constants.js';
 import { revalidatesOnGet } from '../site/src/core/util.js';
-import { CMU_DICT_URL } from '../site/src/engine/phonetics.js';
+import { CMU_DICT_URL } from '../site/src/engine/cmu-dict.js';
 import { UNIGRAM_CORPUS_URL } from '../site/src/engine/segmenter.js';
 import { DATAMUSE, WIKI_SUMMARY, WIKTIONARY_DEF } from '../site/src/engine/lookup.js';
 import { WIKTIONARY_API, WIKIPEDIA_API } from '../site/src/engine/canonical.js';

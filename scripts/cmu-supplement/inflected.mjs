@@ -4,7 +4,7 @@
 //
 //   node scripts/cmu-supplement/inflected.mjs > inflected.tsv
 
-import { parseCmuDict } from '../../site/src/engine/phonetics.js';
+import { parseCmuDict } from '../../site/src/engine/cmu-dict.js';
 import {
   cmuText, examplesByToken, excluded, loadDicts, soundsOf, supplementKeys, wordlistRows, wordlistTokens,
 } from './lib.mjs';

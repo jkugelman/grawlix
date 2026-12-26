@@ -1,14 +1,13 @@
 'use strict';
 
-import { hasCmuDict } from '../phonetics.js';
+import { hasCmuDict } from '../cmu-dict.js';
 import { SPACING_PASS } from '../space-out.js';
 import { displayOf } from '../norm.js';
 import { prep, prepServices, boring } from '../twins.js';
-import { readEntry, canon } from '../twins-sound.js';
-import { tableSplits } from '../phone-reading.js';
+import { canon, phoneticSpacing, readEntry, tableSplits } from '../phone-reading.js';
 import { makeTrades } from '../spoonerisms.js';
 import { WORDS_PASS, prepareSwaps, replaySwaps, swapsOf, phrasesOf } from '../spoonerize.js';
-import { phoneticSpacing, savedIndex } from './shared.js';
+import { savedIndex } from './shared.js';
 import { buildHelpHTML } from '../../core/util.js';
 
 // ─── Pairs ───────────────────────────────────────────
