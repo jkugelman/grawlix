@@ -3,7 +3,7 @@
 // index.html is generated from site/index.html, and the data its generator
 // scripts/lab/<name>.js writes lands in site/lab/<name>/data/. Neither is checked in.
 //
-// `node scripts/lab.js` writes the shells into site/ for the dev server; with
+// `node scripts/lab.js` writes the shells into site/ for /preview; with
 // --data it also runs each generator whose data is missing or out of date.
 
 import { execFileSync } from 'node:child_process';

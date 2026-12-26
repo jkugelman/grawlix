@@ -179,7 +179,7 @@ The rules signature is each rule's query and output; a note changes no score, so
 
 Why the text is hashed (a 64-bit hash plus the length, about 30 ms for all five lists): the key is correct by construction.
 A writer-maintained generation would have to be bumped by every write path, and a missed one silently serves another text's columns.
-The hash is plain JS because `crypto.subtle` exists only over HTTPS or on localhost, and a phone reaches the dev server by LAN address over HTTP.
+The hash is plain JS because `crypto.subtle` exists only over HTTPS or on localhost, and a phone reaches a preview by LAN address over HTTP.
 A fetch applied in place (`applyFetched`) swaps a source's columns outside `loadColumns`, so it re-keys them with the new text's hash.
 
 Why the build id covers only the parse code: `scripts/build.js` hashes `engine/sources.js` and everything it imports into `__GRAWLIX_PARSE_BUILD_ID__`, so only a parser change discards users' records; hashing the whole site would miss on every deploy.

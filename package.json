@@ -7,7 +7,7 @@
   "description": "Browser-based wordlist manager for crossword constructors. See site/index.html.",
   "scripts": {
     "build": "node scripts/build.js",
-    "dev": ".claude/skills/dev-server/dev-server.sh",
+    "preview": "node .claude/skills/preview/preview.js",
     "lab": "node scripts/lab.js",
     "lab:data": "node scripts/lab.js --data",
     "test": "npm run test:unit && npm run build && GRAWLIX_SITE_DIR=dist scripts/with-test-lock.sh playwright test --project=chromium",

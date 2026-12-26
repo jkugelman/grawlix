@@ -1495,13 +1495,13 @@ Each lab is a directory `site/lab/<name>/`:
 
 The lab's `index.html` is generated from `site/index.html` by [`scripts/lab.js`](../scripts/lab.js), never checked in: every relative URL climbs `../../`, the script tag points at the lab's `main.js`, the manifest is dropped so the page can't install as an app of its own, and a `noindex` tag keeps it out of search.
 `npm run build` bundles each lab's two entries and writes its shell into `dist/`.
-In `site/`, `npm run lab` writes the shells (gitignored); the dev server and `npm run test:browser` run it on start.
-`npm run lab:data` runs each lab's data generator whose data is missing or stale, judged by a stamp in `data/` that hashes the generator and the local modules it imports; the dev server runs it on start, so a fresh checkout or a changed generator regenerates without being asked.
+In `site/`, `npm run lab` writes the shells (gitignored); `/preview` and `npm run test:browser` run it on start.
+`npm run lab:data` runs each lab's data generator whose data is missing or stale, judged by a stamp in `data/` that hashes the generator and the local modules it imports; `/preview` runs it on start, so a fresh checkout or a changed generator regenerates without being asked.
 CI runs it before the build on top of a cache of the data keyed on the generators, and a generator that fails (an upstream source is down) only leaves its lab without data: the deploy goes ahead.
 
 Nothing under `src/` imports from `site/lab/`, so the main page's bundle carries no lab code.
 A lab is unlisted, not private: its source is in the public repo, and anyone with the link can load it.
-Nothing lists the labs: `/lab/` has no page, GitHub Pages serves no directory listings, and the dev server turns them off to match.
+Nothing lists the labs: `/lab/` has no page, GitHub Pages serves no directory listings, and `/preview` has none either.
 
 A lab shares the main page's origin, so its wordlists, My Edits, settings and cached assets are the same ones, and moving between the two is seamless.
 URL state lives in the query string and the router keeps `location.pathname`, so a lab's links stay on the lab.

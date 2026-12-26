@@ -2,7 +2,7 @@
 
 // ─── Text hashing ────────────────────────────────────────────────────────────
 // Plain JS, not crypto.subtle: browsers only provide that over HTTPS or on
-// localhost, and a phone reaches the dev server by LAN address over HTTP.
+// localhost, and a phone reaches a preview by LAN address over HTTP.
 // Two 32-bit lanes (cyrb53's mixing, kept to 64 bits) plus the length.
 
 function mixer() {
