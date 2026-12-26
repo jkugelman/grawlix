@@ -28,6 +28,17 @@ Read those instead of re-running, and prefer targeted runs (`npm run test:browse
 **Browser runs serialize repo-wide** through [`scripts/with-test-lock.sh`](scripts/with-test-lock.sh), so only one worktree runs the suite at a time: `another worktree is running tests, waiting for the lock...` is expected and can last minutes, not a hang — don't kill it and don't route around it.
 A bare `npx playwright test` bypasses the lock; the `npm run test:browser -- …` form takes it.
 
+**In a cloud session** (`CLAUDE_CODE_REMOTE=true`), the machine is small and starts without the right browsers.
+- `npm ci` and `npm run test:unit` work as they are.
+- Browser tests need the browsers this Playwright version expects, and WebKit's system libraries: `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD= npx playwright install --with-deps` (under a minute).
+  The Chromium that comes with the machine is the wrong version.
+- Run the specs for what you changed, in all three engines if it's engine-shaped, then merge to `next` and let CI run the full matrix.
+  CI takes about 6 minutes; chromium alone takes about 8 on a cloud machine.
+  Check that CI's run passed before calling the work done.
+- Wordlists to test with are public, at the URLs in `site/src/core/constants.js` (codeberg.org is blocked, but Nediger's GitHub repo has a copy).
+  The exception is XWord Info's, a paid list: never commit it or share it publicly.
+  If it isn't in the session, anything measured on the user's full merged wordlist has to run on their Mac.
+
 **For tricky bugs, ask for dev-tools output.**
 If you're having difficulty reasoning through a complicated bug or feature, write a console snippet and ask the user to paste the result.
 

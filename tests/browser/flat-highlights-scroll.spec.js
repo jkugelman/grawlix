@@ -32,6 +32,16 @@ function rowMarks(page) {
   return page.evaluate(() => window.__grawlixTest.getVisibleRowMarks());
 }
 
+// A row's text can arrive after the run settles, so a one-shot read can catch
+// blank rows.
+async function settledRowMarks(page) {
+  await expect.poll(async () => {
+    const rows = await rowMarks(page);
+    return rows.length > 0 && rows.every(r => r.text);
+  }).toBe(true);
+  return rowMarks(page);
+}
+
 function assertMarksMatchText(rows) {
   expect(rows.length).toBeGreaterThan(0);
   for (const { text, marks } of rows) {
@@ -44,7 +54,7 @@ test('flat-tier search highlights are correct on the initial window', async ({ p
   await gotoApp(page);
   await addBroadFixture(page);
   await setSearch(page, 'qx');
-  assertMarksMatchText(await rowMarks(page));
+  assertMarksMatchText(await settledRowMarks(page));
 });
 
 test('flat-tier search highlights stay correct after scrolling deep into a broad result', async ({ page }) => {
@@ -52,7 +62,7 @@ test('flat-tier search highlights stay correct after scrolling deep into a broad
   await addBroadFixture(page);
   await setSearch(page, 'qx');
 
-  const top = await rowMarks(page);
+  const top = await settledRowMarks(page);
   assertMarksMatchText(top);
 
   await page.evaluate(() => window.scrollTo(0, 7000));
