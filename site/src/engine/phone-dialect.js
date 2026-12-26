@@ -19,9 +19,10 @@ export const REDUCED = ['AA', 'AE', 'AH', 'AO', 'EH', 'IH', 'UH'];
 // Exactly one code unit per phone and stress, so a regex character class is a set
 // of sounds and a match can never land partway through a phone.
 
+// Under 0x100, so engines store a string of codes at one byte a sound.
 const CODES = new Map();
 {
-  let next = 0x100;
+  let next = 0x80;
   for (const c of CONSONANTS) CODES.set(c, String.fromCharCode(next++));
   for (const v of VOWELS) for (const s of '012') CODES.set(v + s, String.fromCharCode(next++));
 }
@@ -50,12 +51,19 @@ export function codesOfName(name) {
 
 // Coarse buckets for Phone replace's lookup: every set a word's translation can
 // produce ([D T], any vowel class) sits inside one bucket.
-const BUCKET = new Map();
+const BUCKET = new Uint8Array(256);
 for (const [name, code] of CODES) {
-  BUCKET.set(code, isVowelName(name) ? 'V' : name === 'D' ? 'T' : name);
+  BUCKET[code.charCodeAt(0)] = CODES.get(isVowelName(name) ? 'IY1' : name === 'D' ? 'T' : name).charCodeAt(0);
 }
-export const bucketKey = code => [...code].map(c => BUCKET.get(c) ?? c).join('|');
-export const bucketsOfSet = codes => [...new Set([...codes].map(c => BUCKET.get(c)))];
+export const bucketsOfSet = codes => [...new Set([...codes].map(c => BUCKET[c.charCodeAt(0)]))];
+
+export const NO_BUCKETS = 0x811c9dc5;
+export const addBucket = (hash, bucket) => Math.imul(hash ^ bucket, 0x01000193) >>> 0;
+export function bucketHash(code) {
+  let hash = NO_BUCKETS;
+  for (let i = 0; i < code.length; i++) hash = addBucket(hash, BUCKET[code.charCodeAt(i)]);
+  return hash;
+}
 
 // ─── Parsing ─────────────────────────────────────────────────────────────────
 

@@ -5,7 +5,8 @@ import {
   itemsOf as readItems, tableSplits, soundsOrSpelled, lengthOf, rangesForHit, toNormRanges,
 } from '../phone-reading.js';
 import { spacingReader, SPACING_PASS } from '../space-out.js';
-import { parsePhoneQuery, compileAlts, occurrencesIn, codeOf, codesOfName, sourceOf, HOLE, bucketKey, bucketsOfSet, wholeSource } from '../phone-dialect.js';
+import { parsePhoneQuery, compileAlts, occurrencesIn, codeOf, codesOfName, sourceOf, HOLE, bucketsOfSet, wholeSource } from '../phone-dialect.js';
+import { soundIndexBuilder } from '../sound-index.js';
 import { translatePhoneQuery, queryWordReader, wordAtoms } from '../phone-query.js';
 import { toNorm, displayOf } from '../norm.js';
 import { SEARCH_KINDS } from '../search.js';
@@ -208,45 +209,31 @@ function replacementsOf(text, spacing) {
 
 const INDEX_KEY = 'phone-search/index';
 const INDEX_PASS = { key: INDEX_KEY, weight: 12 };
-const BYTES_PER_INDEX_SLOT = 96;
 
-// Whole-entry readings keyed coarsely (bucketKey). A spliced pattern looks up every
+// Whole-entry readings keyed coarsely (bucketsOfSet). A spliced pattern looks up every
 // key its sets' buckets combine into, or past MAX_KEYS scans the readings of its
 // length. Candidates are always checked against the pattern.
 async function soundIndex(ctx, spacing) {
   const cached = ctx.cache.get(INDEX_KEY);
   if (cached) return cached;
-  const byKey = new Map(), byLength = new Map();
-  let bytes = 0;
+  const { add, finish } = soundIndexBuilder();
   await ctx.forEach(ctx.wordlist.entries, wlEntry => {
     const display = displayOf(wlEntry);
     const { items } = itemsOf(display, spacing);
     if (!items.length || items.includes(null)) return;
-    const seen = new Set();
-    for (const { code } of readingsOf(items)) {
-      if (seen.has(code)) continue;
-      seen.add(code);
-      const slot = { display, code };
-      const key = bucketKey(code);
-      const list = byKey.get(key);
-      if (list) list.push(slot); else byKey.set(key, [slot]);
-      const sameLength = byLength.get(code.length);
-      if (sameLength) sameLength.push(slot); else byLength.set(code.length, [slot]);
-      bytes += BYTES_PER_INDEX_SLOT + 2 * code.length;
-    }
+    add(display, new Set(readingsOf(items).map(({ code }) => code)));
   }, INDEX_PASS);
-  const index = { byKey, byLength };
-  ctx.cache.put(INDEX_KEY, index, bytes);
+  const index = finish();
+  ctx.cache.put(INDEX_KEY, index, index.bytes);
   return index;
 }
 
 const MAX_KEYS = 1024;
 
-function candidatesFor(index, sets) {
+function eachCandidate(index, sets, visit) {
   const choices = sets.map(bucketsOfSet);
-  if (choices.reduce((n, c) => n * c.length, 1) > MAX_KEYS) return index.byLength.get(sets.length) ?? [];
-  const keys = choices.reduce((prefixes, c) => prefixes.flatMap(p => c.map(b => (p ? p + '|' + b : b))), ['']);
-  return keys.flatMap(key => index.byKey.get(key) ?? []);
+  if (choices.reduce((n, c) => n * c.length, 1) > MAX_KEYS) index.forLength(sets.length, visit);
+  else index.forBuckets(choices, visit);
 }
 
 function outputMarks(display, code, spans, spacing) {
@@ -273,12 +260,13 @@ function runReplace(display, prepared) {
       const { parts, sets, spans } = spliceSets(heard, picks, rep);
       if (!sets.length) continue;
       const pattern = new RegExp(wholeSource(parts));
-      for (const { display: target, code } of candidatesFor(index, sets)) {
+      eachCandidate(index, sets, (target, code) => {
+        if (!pattern.test(code)) return;
         const norm = toNorm(target);
-        if (norm === self || outs.has(norm) || !pattern.test(code)) continue;
+        if (norm === self || outs.has(norm)) return;
         inputHighlights ??= mergeRanges(picks.flatMap(m => rangesForHit(items, reading, m.start, m.end)));
         outs.set(norm, { entry: target, inputHighlights, outputHighlights: rep.sets.length ? outputMarks(target, code, spans, spacing) : [] });
-      }
+      });
     }
   }
   return [...outs.values()];
