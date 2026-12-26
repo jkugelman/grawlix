@@ -1,5 +1,5 @@
 // Column cache — see docs/worker-protocol.md § Column cache; the code is
-// engine/worker.js loadColumns. A warm boot must serve the same rows from the
+// engine/worker/column-cache.js loadColumns. A warm boot must serve the same rows from the
 // cols_ record a fresh parse would, and a changed text or rule set must never be
 // served from a record or the previous build's columns.
 //
