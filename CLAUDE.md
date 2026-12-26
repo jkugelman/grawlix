@@ -36,8 +36,8 @@ A bare `npx playwright test` bypasses the lock; the `npm run test:browser -- …
   CI takes about 6 minutes; chromium alone takes about 8 on a cloud machine.
   Check that CI's run passed before calling the work done.
 - Wordlists to test with are public, at the URLs in `site/src/core/constants.js` (codeberg.org is blocked, but Nediger's GitHub repo has a copy).
-  The exception is XWord Info's, a paid list that exists only on the user's Mac: never commit, upload, or share it.
-  Measurements that need the user's full merged wordlist have to run there too.
+  The exception is XWord Info's, a paid list: never commit it or share it publicly.
+  If it isn't in the session, anything measured on the user's full merged wordlist has to run on their Mac.
 
 **For tricky bugs, ask for dev-tools output.**
 If you're having difficulty reasoning through a complicated bug or feature, write a console snippet and ask the user to paste the result.
