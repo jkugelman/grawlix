@@ -109,6 +109,41 @@ test.describe('toasts', () => {
     await expect.poll(() => page.evaluate(() => window.__grawlixTest.getWordlist('My Edits').entries.length)).toBe(1);
     expect(await page.evaluate(el => document.activeElement === el, before)).toBe(true);
   });
+
+  for (const mac of [true, false]) {
+    test(`Alt-U leaves typing alone ${mac ? 'on a Mac' : 'elsewhere'}`, async ({ page }) => {
+      await page.addInitScript(platform => {
+        Object.defineProperty(navigator, 'userAgentData', { value: undefined });
+        Object.defineProperty(navigator, 'platform', { value: platform });
+      }, mac ? 'MacIntel' : 'Win32');
+      await page.reload();
+      await page.evaluate(() => window.__grawlixTest.pipelineIdle());
+      expect(await page.evaluate(() => window.__grawlixTest.isMac())).toBe(mac);
+
+      const search = page.locator('.search-bar input[data-key="pattern"]');
+      const undo = page.locator('#toast-container').getByRole('button', { name: 'Undo' });
+      const pageTakesKey = () => page.evaluate(() => !document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { code: 'KeyU', key: 'Dead', altKey: true, bubbles: true, cancelable: true })));
+
+      await search.focus();
+      expect(await pageTakesKey()).toBe(false);
+      await expect(search).toBeFocused();
+
+      await addList(page);
+      await page.evaluate(() => window.__grawlixTest.saveMyEdit('gull', 'gull', 70, ''));
+      await scopeTo(page, 'My Edits');
+      await page.locator('#vs-host .entry-row').first().locator('.atom-len').click();
+      await page.keyboard.press('Delete');
+      await expect(undo).toBeVisible();
+      await search.focus();
+      expect(await pageTakesKey()).toBe(!mac);
+      await expect(mac ? search : undo).toBeFocused();
+
+      await page.locator('#btn-help').focus();
+      expect(await pageTakesKey()).toBe(true);
+      await expect(undo).toBeFocused();
+    });
+  }
 });
 
 test.describe('the tool stack', () => {

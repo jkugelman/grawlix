@@ -2,10 +2,10 @@
 
 // ─── Toasts ───────────────────────────────────────────────────────────────────
 
-import { hoverCapable } from '../core/platform.js';
+import { hoverCapable, isMac } from '../core/platform.js';
 import { notifyStack } from './notify-stack.js';
 import { afterTransition } from './components.js';
-import { moveFocus } from './focus.js';
+import { isTextField, moveFocus } from './focus.js';
 
 let _toastContainerEl = null;
 // Called from boot, ahead of any toast: a live region added along with its text goes unread.
@@ -18,11 +18,14 @@ export function mountToasts() {
 }
 
 let _focusReturn = null;
+// On a Mac, Option-U in a text field starts an umlaut.
 export function focusToastAction() {
   const btn = [...notifyStack().querySelectorAll('.toast.show .toast-action')].at(-1);
-  if (!btn || btn === document.activeElement) return;
+  if (!btn || (isMac() && isTextField(document.activeElement))) return false;
+  if (btn === document.activeElement) return true;
   if (!btn.closest('.toast').contains(document.activeElement)) _focusReturn = document.activeElement;
   btn.focus({ focusVisible: true });
+  return true;
 }
 
 function returnFocusFrom(el) {

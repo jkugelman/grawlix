@@ -73,6 +73,7 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   The full contract, including promise-returning dialogs, is in [`CLAUDE.md`](../CLAUDE.md) § *Component architecture*.
 - **Keyboard focus** — [`ui/focus.js`](../site/src/ui/focus.js): `keepFocus(root, render, fallback)` wraps any render that replaces controls, and puts focus back on the same control, else its neighbor, else `fallback()`.
   `moveFocus(el)` moves focus and shows a ring only if the control it came from showed one, so mouse users never see one.
+  `isTextField(el)` says whether an element takes typing.
   `listTarget(key, items, current)` is the arrows, Home and End for a list, and `markInvalid(input, invalid)` sets `.invalid` and `aria-invalid` together.
 - **Screen reader announcements** — [`ui/announce.js`](../site/src/ui/announce.js): `announce(kind, text)`, where `kind` is `results` or `error`.
   Never add a live region along with its text: it goes unread.
@@ -81,7 +82,7 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   Never store the generated markup.
 - **Score badges** — [`model/score-display.js`](../site/src/model/score-display.js): `buildScoreBadgeHTML(score)` and `buildScoreCellHTML(wlEntry, showRaw)` — the cell builder draws `raw → rescored` when `showRaw` is set (the entry panel's provenance), and a faint em dash (`.score-none`) in place of the badge for a coined entry, the table's one "no value" placeholder.
 - **Toasts** — [`ui/toasts.js`](../site/src/ui/toasts.js): `showToast`, `showActionToast`, `showUndoToast`.
-  Toasts are announced, stay up while hovered or focused, and give focus back when they go; Alt-U focuses the newest one's action.
+  Toasts are announced, stay up while hovered or focused, and give focus back when they go; Alt-U focuses the newest one's action, except from a text field on Apple platforms.
   `showNotice(id, msg, actionLabel, onAction)` looks the same but stays until `clearNotice(id)`, for a problem that lasts, such as edits that aren't being saved.
 - **Tool tips** — [`ui/tool-tip.js`](../site/src/ui/tool-tip.js): `ToolTip`, the hover card explaining a tool, on stack-row names and favorites, with Add or Remove and the Favorite star.
   `buildToolInfoHTML(slug, { action, descId })` ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) fills both it and the index's card: description, examples, and buttons, styled by `.tool-info`.

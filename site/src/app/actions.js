@@ -1095,7 +1095,7 @@ function onShortcut(e) {
   let handled = true;
   if (digit) handled = !dialogOpen && handleScoreDigitShortcut(parseInt(digit[1], 10));
   else if (e.code === 'KeyM') cycleDarkMode();
-  else if (e.code === 'KeyU') focusToastAction();
+  else if (e.code === 'KeyU') handled = focusToastAction();
   else if (PAGE_SHORTCUTS[e.code]) runOnPage(PAGE_SHORTCUTS[e.code]);
   else handled = false;
   if (handled) e.preventDefault();
