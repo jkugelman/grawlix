@@ -208,7 +208,7 @@ function makeWorkingSetView(rows) {
   };
 }
 
-const NO_PREPARE_CACHE = { get: () => null, peek: () => null, take: () => null, put() {} };
+const NO_PREPARE_CACHE = { get: () => null, peek: () => null, take: () => null, put() {}, load: async () => null };
 
 function makeCtx(wordlist, vocab, signal, y, grouped = false, reversed = false) {
   return {
@@ -299,7 +299,7 @@ function cloneState(state) {
 export async function executePipeline(wordlist, stack, signal,
                                       { emit = null, resume = null, onProgress = null, vocab = wordlist, prepareCache = null } = {}) {
   const y = makeYielder(signal, onProgress);
-  y.cache = prepareCache ?? NO_PREPARE_CACHE;
+  y.cache = { ...NO_PREPARE_CACHE, ...prepareCache };
   for (const stackRow of stack) stackRow._error = null;
 
   const userStackLen = stack.length - 1;   // stack[userStackLen] is the trailing search row
@@ -410,19 +410,24 @@ function bucketPasses(row) {
 }
 const isCached = pass => cache => cache.peek(pass.artifact ?? pass.key) != null;
 
+function declaredPasses(row) {
+  const declared = (row.kind() === 'group' ? row.def.group : row.def).passes;
+  return (typeof declared === 'function' ? declared(normalizeParams(row.params, row.def.params)) : declared) ?? [];
+}
+
+export const artifactsOf = stack => new Set(stack.filter(row => !row.isInert())
+  .flatMap(row => declaredPasses(row).map(pass => pass.artifact ?? pass.key)));
+
 // A resumed prefix's rows and an already-built artifact never sweep, and planning
 // them would leave a slice of the ring that never fills.
 export function plannedPasses(stack, from, cache) {
   const passes = [];
   for (const row of [...stack.slice(from, -1), stack.at(-1)]) {
     if (row.isInert()) continue;
-    const group = row.kind() === 'group';
-    const declared = (group ? row.def.group : row.def).passes;
-    const resolved = typeof declared === 'function' ? declared(normalizeParams(row.params, row.def.params)) : declared;
-    for (const pass of resolved ?? []) {
+    for (const pass of declaredPasses(row)) {
       if (!(pass.built ?? isCached(pass))(cache)) passes.push(pass);
     }
-    if (group) passes.push(...Object.values(bucketPasses(row)));
+    if (row.kind() === 'group') passes.push(...Object.values(bucketPasses(row)));
   }
   return passes;
 }

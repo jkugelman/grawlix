@@ -191,7 +191,7 @@ Labeling is optional too — merged scores with no tier label still display, jus
 
 - **localStorage** (prefix `grawlix_`): wordlist metadata and settings.
   `persistMeta()` saves all wordlist metadata.
-- **IndexedDB**: raw wordlist text per wordlist (keyed `data_<dbKey>`) plus per-list disk-sync targets (keyed `sync_main_<dbKey | __merged__>`: a `FileSystemFileHandle`; `sync_worker_<editsKey>`: My Edits' baseline), plus the worker's derived per-source column cache (`cols_<dbKey>`; see [`worker-protocol.md`](docs/worker-protocol.md) § *Column cache*).
+- **IndexedDB**: raw wordlist text per wordlist (keyed `data_<dbKey>`) plus per-list disk-sync targets (keyed `sync_main_<dbKey | __merged__>`: a `FileSystemFileHandle`; `sync_worker_<editsKey>`: My Edits' baseline), plus the worker's derived per-source column cache (`cols_<dbKey>`; see [`worker-protocol.md`](docs/worker-protocol.md) § *Column cache*) and its slow-to-build tables (`artifact_<key>`; [`worker-protocol.md`](docs/worker-protocol.md) § *Saved artifacts*).
   Wordlists can be hundreds of thousands of entries, too large for localStorage.
   Main and the worker both go through `core/idb.js`, whose calls reject on failure: never turn a failed read into "no data", or the next save wipes the list.
   `storeWordlistText(wordlist, text)` (`app/actions.js`) saves one wordlist's text, before anything in memory changes.

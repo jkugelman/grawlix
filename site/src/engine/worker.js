@@ -4,16 +4,17 @@ import { MERGED_ID } from '../core/constants.js';
 import { idbGet, idbPut, idbDel, idbHasKey, idbUpdate } from '../core/idb.js';
 import { TOOLS, makeToolRow, toolAssets, configureUmiaq, configureWeave } from './tools.js';
 import { installFixtureTools, releaseFixtureHold } from './fixture-tools.js';
-import { executePipeline, hasMarkings, distinctEntryRows, needsPredicate, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, cacheGroupStats, currentAtomCount } from './executor.js';
+import { executePipeline, hasMarkings, distinctEntryRows, needsPredicate, runDetachedBuild, configureExecutorYield, lastPipelineSeedFrom, lastPipelineTailMs, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, chainPredicate, rowLastEntry, rowAtoms, collapseRepeatAtoms, chainKey, mirrorKey, streamPlan, artifactsOf, cacheGroupStats, currentAtomCount } from './executor.js';
 import { GdsCache, RoleCache, ArtifactCache } from './gds-cache.js';
 import { sortGroups, sortChainRows, activeGroupRow, activeFlatColumn, groupRowComparator, chainRowComparator, chainSortTier, defaultSortFor, entrySortKey, foldAnchor, foldChainAnchor, chainFamily, chainAnchors, usesEntryAxis, compareValues, collationKey } from './sort.js';
 import { PackedRows } from './packed-rows.js';
+import { hashText } from '../core/hash.js';
 import { PackedRecordJoin, packRecordJoin, materializeRecordRow, recordView, recordComparator, recordPasses, PackedGroupJoin, tryPackGroupJoin, buildGroupFlyweights, materializeGroupRow } from './packed-join.js';
 import {
   configureIO as configureSegmenterIO, setUnigramCorpus, configureSpaceOutBigrams,
   rankedSplits, SPACE_OUT_WINDOWS, loadUnigramCorpus, hasUnigramCorpus,
 } from './segmenter.js';
-import { bestSpaceOutSplit, buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from './space-out.js';
+import { bestSpaceOutSplit, buildSpacingTable, cacheSpacingTable, loadSpacingCorpus, spacingReader, unpackSpacingTable, vocabStamp, SPACING_PASS, SPACING_TABLE_KEY } from './space-out.js';
 import { configureIO as configurePhoneticsIO, loadCmuDict } from './phonetics.js';
 import { translatePhoneQuery, queryWordReader } from './phone-query.js';
 import { DATA_ASSETS, getDataAsset } from './assets.js';
@@ -252,6 +253,7 @@ function scheduleWarm() {
   warmTimer = setTimeout(() => {
     warmTimer = null;
     if (running || pending || warmActive || prerolling) return;
+    releaseSavedArtifacts();
     warmActive = true;
     warmSpacingTable().finally(() => { warmActive = false; releaseWarmUnigrams(); schedulePreroll(); });
   }, WARM_IDLE_MS);
@@ -261,6 +263,7 @@ function scheduleWarm() {
 function warmNeeded() {
   if (!ownedCorpusFresh || !ownedCorpus || !ownedMerged) return false;
   if (warmTried.get(ownedCorpus) === ownedConfigVersion) return false;
+  if (ownedScope === MERGED_ID && spacingSavedFor.has(ownedMerged)) return false;
   return !SPACING_PASS.built(makePrepareCache(ownedScope));
 }
 
@@ -272,12 +275,14 @@ async function warmSpacingTable() {
   if (!warmNeeded()) return;
   const unigrams = getDataAsset('unigrams');
   try {
+    if (ownedScope === MERGED_ID && await spacingTableIsSaved()) return;
     // A visitor who never used a word-reading tool would otherwise download the corpus for nothing.
     if (!(await idbHasKey(unigrams.dataIdbKey))) { markWarmTried(); return; }
     if (!unigrams.has()) {
       unigramsWarmOnly = true;
       await loadSpacingCorpus();
     }
+    await restoreSpacingTable(ownedScope);
   } catch { markWarmTried(); return; }
   // Read only now: held across the awaits, a corpus a rebuild released would stay pinned.
   if (running || pending || !warmNeeded()) { scheduleWarm(); return; }
@@ -535,6 +540,12 @@ async function runOne({ runId, stack: serialized, sort, scope, existsQuery, scor
   // The UI always supplies a sort; a direct runOnWorker caller may not. Unlike the
   // flat emitter, the transform/tuple emitters crash on a null comparator (`.sort(null)`).
   if (!sort?.length) sort = [defaultSortFor(stack)];
+
+  shownArtifacts = artifactsOf(stack);
+  if (neededAssets(serialized).has('unigrams')) {
+    shownArtifacts.add(SPACING_TABLE_KEY);
+    await restoreSpacingTable(scope);
+  }
 
   // Cross-run cache probe. The whole serve is synchronous (no yield), so no run can
   // supersede between probe and post — hence no abort re-check inside serveCacheHit.
@@ -1560,16 +1571,102 @@ function makePrepareCache(scope) {
     },
     // `elapsed` prices an artifact built across runs: a resumed build had no miss to
     // time from, and a 0ms price would fall under the floor and be refused silently.
-    put(toolKey, value, bytes, { patch = null, elapsed = null } = {}) {
+    put(toolKey, value, bytes, { patch = null, elapsed = null, record = null, saved = false } = {}) {
       if (!ownedCorpusFresh || ownedScope !== scope || ownedConfigVersion !== genAtStart) return;
       const corpus = scope === MERGED_ID ? ownedMerged : ownedCorpus;
       if (!corpus) return;
       // Timed from the miss, not the run: an artifact built behind a slow upstream
       // stage would otherwise price in that stage's time and outrank everything.
       elapsed ??= performance.now() - (missedAt.get(toolKey) ?? performance.now());
-      artifactCache.admit(keyOf(toolKey), { value, scope, corpus, patch }, elapsed, () => bytes);
+      artifactCache.admit(keyOf(toolKey), { value, scope, corpus, patch, saved }, elapsed, () => bytes);
+      if (record && scope === MERGED_ID && elapsed >= artifactCache.minMs) queueArtifactSave(toolKey, { value, corpus, record, bytes, elapsed });
     },
+    load: toolKey => loadArtifact(toolKey),
   };
+}
+
+// ─── Saved artifacts ── see docs/worker-protocol.md § Saved artifacts ─────────
+
+// Injected by scripts/build.js, each a hash of the code that builds the artifact.
+// Unbundled dev has none, so nothing is saved there: a code edit would otherwise go unseen.
+const ARTIFACT_BUILD_IDS = typeof __GRAWLIX_ARTIFACT_BUILD_IDS__ !== 'undefined' ? __GRAWLIX_ARTIFACT_BUILD_IDS__ : null;
+const ARTIFACT_PREFIX = 'artifact_', STAMP_PREFIX = 'artifact_stamp_';
+const artifactSaves = new Map();   // toolKey → the artifact awaiting an idle write
+const artifactStats = { loads: 0, saves: 0, released: 0 };
+let savingArtifacts = !!ARTIFACT_BUILD_IDS;
+let artifactSaveTimer = null;
+let shownArtifacts = new Set();    // the keys the latest run's stack reads
+// The merged corpora whose spacing table is on disk. An edit keeps the corpus object, and
+// the saved table is brought up to date as it loads, so it needs no fresh save.
+const spacingSavedFor = new WeakSet();
+
+async function readSaved(prefix, toolKey) {
+  if (!savingArtifacts) return null;
+  const saved = await cacheIO.idbGet(prefix + toolKey);
+  return saved?.buildId === ARTIFACT_BUILD_IDS[toolKey] ? saved : null;
+}
+
+async function loadArtifact(toolKey) {
+  const queued = artifactSaves.get(toolKey);
+  if (queued) return { ...queued.record(), bytes: queued.bytes, elapsed: queued.elapsed };
+  const saved = await readSaved(ARTIFACT_PREFIX, toolKey);
+  if (saved) artifactStats.loads++;
+  return saved;
+}
+
+function queueArtifactSave(toolKey, save) {
+  if (!savingArtifacts || !ARTIFACT_BUILD_IDS[toolKey]) return;
+  artifactSaves.set(toolKey, save);
+  scheduleArtifactSave();
+}
+
+function scheduleArtifactSave() {
+  if (artifactSaveTimer || !artifactSaves.size) return;
+  artifactSaveTimer = setTimeout(async () => {
+    artifactSaveTimer = null;
+    if (running || pending || warmActive || prerolling) { scheduleArtifactSave(); return; }
+    const [toolKey, save] = artifactSaves.entries().next().value;
+    artifactSaves.delete(toolKey);
+    // A record is packed against the live corpus, so one a rebuild replaced can't be.
+    if (save.corpus === ownedMerged) await writeArtifact(toolKey, save).catch(() => {});   // the copy is optional
+    scheduleArtifactSave();
+    scheduleWarm();
+  }, WARM_IDLE_MS);
+}
+
+async function writeArtifact(toolKey, { value, corpus, record, bytes, elapsed }) {
+  const buildId = ARTIFACT_BUILD_IDS[toolKey], { stamp, data } = record();
+  await idbPut(ARTIFACT_PREFIX + toolKey, { buildId, stamp, data, bytes, elapsed });
+  await idbPut(STAMP_PREFIX + toolKey, { buildId, stamp });
+  for (const [, e] of artifactCache.pooled()) if (e.value === value) e.saved = true;
+  if (toolKey === SPACING_TABLE_KEY) spacingSavedFor.add(corpus);
+  artifactStats.saves++;
+}
+
+// A saved artifact is quick to read back, so it stays in memory only while the stack reads it.
+function releaseSavedArtifacts() {
+  for (const [key, e] of [...artifactCache.pooled()]) {
+    if (!e.saved || shownArtifacts.has(key.slice(key.indexOf('\0') + 1))) continue;
+    artifactCache.release(key);
+    artifactStats.released++;
+  }
+}
+
+// Before the run, not in a tool's prepare: a served result never prepares, and re-reads
+// its rows' words through whatever table is in memory.
+async function restoreSpacingTable(scope) {
+  if (makePrepareCache(scope).peek(SPACING_TABLE_KEY)) return;
+  const saved = await loadArtifact(SPACING_TABLE_KEY);
+  if (!saved || !ownedCorpusFresh || ownedScope !== scope || !ownedMerged) return;
+  cacheSpacingTable(makePrepareCache(scope), unpackSpacingTable(saved.data, ownedMerged, saved.elapsed), ownedMerged);
+}
+
+async function spacingTableIsSaved() {
+  const corpus = ownedMerged;
+  const saved = await readSaved(STAMP_PREFIX, SPACING_TABLE_KEY);
+  if (!saved || corpus !== ownedMerged || saved.stamp !== vocabStamp(corpus)) return false;
+  spacingSavedFor.add(corpus);
+  return true;
 }
 
 // What a highlight re-derived at render time may consult: the vocab, and a peek at
@@ -1662,6 +1759,7 @@ function purgeDiscardedCacheEntries() {
   const gone = e => e.corpus !== ownedMerged && e.corpus !== ownedCorpus;
   pipelineCache.purge(gone);
   artifactCache.purge(gone);
+  for (const [toolKey, save] of artifactSaves) if (gone(save)) artifactSaves.delete(toolKey);
 }
 
 // An in-place splice that swapped row objects (replaced===true) leaves the corpus OBJECT
@@ -3043,22 +3141,6 @@ let colsWriteTimer = null;
 // A note doesn't change a score, so it doesn't invalidate.
 const rulesSig = rules => JSON.stringify((rules ?? []).map(r => [r.query, r.output]));
 
-// Plain JS, not crypto.subtle: browsers only provide that over HTTPS or on
-// localhost, and a phone reaches the dev server by LAN address over HTTP.
-// Two 32-bit lanes (cyrb53's mixing, kept to 64 bits) plus the length.
-function hashText(text) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  const hex = h => (h >>> 0).toString(16).padStart(8, '0');
-  return `${text.length.toString(16)}-${hex(h2)}${hex(h1)}`;
-}
-
 async function loadColumns(wl, text, prev, stale = () => false) {
   if (stale()) return false;
   const textHash = hashText(text);
@@ -3171,6 +3253,7 @@ function clearOwnedCorpus() {
 // half-gone corpus. ownedBuilt is spared — edit/merge handlers read it in the gap.
 function releasePriorCorpus() {
   ownedMerged = null;
+  artifactSaves.clear();
   clearOwnedCorpus();
   lastFlatResult = lastGroupedResult = lastTransformResult = null;
   clearResultCache();   // a syncConfig rebuilds every scope from IDB — every retained result AND prefix tile is stale
@@ -3605,6 +3688,7 @@ onmessage = ({ data }) => {
     case '__testArtifactCacheConfig':
       artifactCache.configure({ minMs: data.minMs, maxBytes: data.maxBytes, maxEntryBytes: data.maxEntryBytes });
       artifactHits = artifactMisses = 0;
+      savingArtifacts = !!ARTIFACT_BUILD_IDS && !!data.save;
       break;
 
     case '__testColsCacheState':
@@ -3612,7 +3696,7 @@ onmessage = ({ data }) => {
       break;
 
     case '__testArtifactCacheState':
-      postMessage({ type: '__testArtifactCacheState', requestId: data.requestId, size: artifactCache.size, bytes: artifactCache.bytes, hits: artifactHits, misses: artifactMisses, keys: artifactCache.keys() });
+      postMessage({ type: '__testArtifactCacheState', requestId: data.requestId, size: artifactCache.size, bytes: artifactCache.bytes, hits: artifactHits, misses: artifactMisses, keys: artifactCache.keys(), ...artifactStats, pendingSaves: artifactSaves.size, canSave: !!ARTIFACT_BUILD_IDS });
       break;
 
     // Test-only: the retained grouped/record result's representation + packed byte

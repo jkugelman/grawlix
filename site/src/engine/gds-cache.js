@@ -112,7 +112,8 @@ export class RoleCache {
 
   clear() { this.pool.purgeKeys(k => this.#mine(k)); }
 
-  *entries() { for (const [k, e] of this.pool.map) if (this.#mine(k)) yield e; }
+  *entries() { for (const [, e] of this.pooled()) yield e; }
+  *pooled() { for (const [k, e] of this.pool.map) if (this.#mine(k)) yield [k.slice(this.prefix.length), e]; }
 
   // Role-scoped introspection (test-only): filter the shared pool by role tag.
   keys() { return this.pool.keys().filter(k => this.#mine(k)); }
@@ -142,6 +143,8 @@ export class ArtifactCache extends RoleCache {
 
   peek(key) { return super.peek(key) ?? this.#revive(key); }
   delete(key) { super.delete(key); this.#alive.delete(key); }
+  // Lets go of the pool's hold alone, so whatever still uses the artifact keeps finding it.
+  release(key) { super.delete(key); }
 
   purge(pred) {
     for (const [key, { rest }] of this.#alive) if (pred(rest)) this.delete(key);

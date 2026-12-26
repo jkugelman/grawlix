@@ -5,7 +5,7 @@ import { alignmentOf, lettersForPhones, canSpell } from '../phone-align.js';
 import { itemsOf, tableSplits } from '../phone-reading.js';
 import { spacingReader, SPACING_PASS } from '../space-out.js';
 import { toNorm, displayOf } from '../norm.js';
-import { phoneticSpacing } from './shared.js';
+import { phoneticSpacing, savedIndex } from './shared.js';
 
 // ─── Readings ────────────────────────────────────────────────────────────────
 
@@ -179,12 +179,12 @@ const keyOf = clique => clique.map(r => r.id).sort().join('|');
 const idsOf = key => new Set(key.split('|'));
 const pronOf = id => id.slice(0, id.indexOf('#'));
 
+const shiftIndex = (ctx, spacing) => savedIndex(ctx, INDEX_KEY, [INDEX_PASS, ALIGN_PASS], () => buildShiftIndex(ctx, spacing));
+
 // Aligning letters costs too much for every reading in the wordlist, so readings are
 // first bucketed by pronunciation, and only a bucket where some pair could shift is
 // re-read with its letters.
-async function shiftIndex(ctx, spacing) {
-  const cached = ctx.cache.get(INDEX_KEY);
-  if (cached) return cached;
+async function buildShiftIndex(ctx, spacing) {
   const byPron = new Map();
   await ctx.forEach(ctx.wordlist.entries, wlEntry => {
     const display = displayOf(wlEntry);
@@ -228,8 +228,7 @@ async function shiftIndex(ctx, spacing) {
       }
     }
   }, ALIGN_PASS);
-  ctx.cache.put(INDEX_KEY, keysByDisplay, bytes);
-  return keysByDisplay;
+  return { index: keysByDisplay, bytes };
 }
 
 function readingsIn(display, key, spacing) {

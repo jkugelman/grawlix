@@ -227,6 +227,9 @@ The Initialisms filter, Hidden anagram, Optional letters, and Double date only r
 It does so only for a visitor whose IDB already caches the corpus, and unloads a corpus it loaded once no row needs it.
 Any run interrupts it and finishes the partial table it leaves, as a newer keystroke would; [`worker-protocol.md`](worker-protocol.md) § *Idle warm-up* has the scheduling.
 
+**The table is saved between visits.**
+A bundled build writes the finished table to IndexedDB and keeps it in memory only while a tool in the stack reads words; [`worker-protocol.md`](worker-protocol.md) § *Saved artifacts* has the details.
+
 **The table survives edits, patched rather than purged.**
 A reading depends on the wordlist only through word existence: a part of three or more letters is admitted only when the vocab carries it.
 So the table registers a `patch` with the cache, exempting it from the purge a row-swapping edit otherwise triggers, and on each edit hears which norms entered or left the merge.
