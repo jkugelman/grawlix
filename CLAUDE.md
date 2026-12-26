@@ -10,12 +10,9 @@ It ships with curated default rules for the popular wordlists so most users get 
 Code lives in ES modules under `site/src/` (`site/index.html` is just the shell; CSS is in `site/css/`).
 See the *Architecture* section below and [`docs/design.md`](docs/design.md) § *Code structure* for the layout.
 
-`TODO.md` at the repo root is the user's personal scratchpad — never edit it.
-Reading it is fine but do not touch it.
-
 **Don't smoke-test by running `python -m http.server`.**
 Serving the module graph locally only verifies that the filesystem can read it, which is theatre.
-For real verification, syntax-check changed JS modules with `node --check <file>` (the pre-approved `check-syntax.js` is a classic-script parser and can't read ESM), read the diff carefully, and say "I can't visually verify" when that's the truth — visual inspection requires the user's browser.
+For real verification, syntax-check changed JS modules with `node --check <file>`, read the diff carefully, and say "I can't visually verify" when that's the truth — visual inspection requires the user's browser.
 Two test tiers: the Playwright browser suite ([`tests/browser/`](tests/browser/), `npm run test:browser`) covers user-visible behavior; a `node:test` unit tier ([`tests/unit/`](tests/unit/), `npm run test:unit`) covers pure logic by importing the engine/data modules directly.
 `npm test` is the everyday gate: unit tier, then **chromium only** against the bundled `dist` (~1 min).
 `npm run test:all` adds firefox and webkit (~4 min); run it before a push that touches storage, the File System Access API, workers, or rendering geometry.
@@ -115,7 +112,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 - `data/` — `state` and everything derived from it: storage, migrations, rescoring, merge, derived stats/histogram wrappers, disk-sync, persist, publishers.
 - `model/` — thin band: tier-label logic + state-coupled score-display.
 - `ui/` — components, dialogs, scrollers, rendering.
-- `app/` — router + action dispatcher.
+- `app/` — router, startup, event wiring, action dispatcher and the actions.
 
 `main.js` is the thin entry that calls `boot()` from `boot.js`; `test-api.js` is the only every-layer importer (imported last).
 `site/index.html` is just the shell (FOUC script + `<link>`s + `<script type="module" src="src/main.js">`); CSS lives in `site/css/`.
@@ -123,7 +120,7 @@ core  <  engine  <  data  <  model  <  ui  <  app
 **Importing a module only *defines*** — no DOM, no `effect()`, no `window` touch, no cross-layer reach at import time.
 All side effects run from one ordered `boot()` in `boot.js`, whose mount/inject order is a load-bearing contract.
 Cross-layer calls that would point upward (ui→app, or into a not-yet-available dep) are inverted via `configureX({...})` injection seams wired at boot; disk-sync repaints route through a `syncStatus$` signal rather than calling ui directly.
-Intra-`ui` circular imports are permitted (the strict rule is cross-layer acyclicity).
+Circular imports within `ui/` and within `engine/worker/` are permitted (the strict rule is cross-layer acyclicity).
 The whys for all of this live in [`docs/design.md`](docs/design.md) § *Code structure*.
 
 **Dev serves the raw module graph; deploy bundles it.**
@@ -206,7 +203,7 @@ Labeling is optional too — merged scores with no tier label still display, jus
 - **IndexedDB**: raw wordlist text per wordlist (keyed `data_<dbKey>`) plus per-list disk-sync targets (keyed `sync_main_<dbKey | __merged__>`: a `FileSystemFileHandle`; `sync_worker_<editsKey>`: My Edits' baseline), plus the worker's derived per-source column cache (`cols_<dbKey>`; see [`worker-protocol.md`](docs/worker-protocol.md) § *Column cache*) and its slow-to-build tables (`artifact_<key>`; [`worker-protocol.md`](docs/worker-protocol.md) § *Saved artifacts*).
   Wordlists can be hundreds of thousands of entries, too large for localStorage.
   Main and the worker both go through `core/idb.js`, whose calls reject on failure: never turn a failed read into "no data", or the next save wipes the list.
-  `storeWordlistText(wordlist, text)` (`app/actions.js`) saves one wordlist's text, before anything in memory changes.
+  `storeWordlistText(wordlist, text)` (`app/fetch-import.js`) saves one wordlist's text, before anything in memory changes.
 
 **Several tabs can be open at once.**
 The worker merges each My Edits save into what is stored, and `app/tab-sync.js` adopts the settings other tabs save.
@@ -296,6 +293,13 @@ See [`docs/style.md`](docs/style.md).
   Before adding a component or a CSS class, grep `site/src/ui/` and `site/css/` for the name you're about to give it — not for what it will look like — and read the whole module you're extending, not just the function.
   A related-but-different hit is not a negative result; keep looking.
   The shared vocabulary is catalogued in [`docs/components.md`](docs/components.md).
+- **Prefer a broad rule to special cases.**
+  Take the simple rule even when it covers a little less.
+  A fact about one word belongs in the data, such as the [pronunciation supplement](docs/cmu-supplement.md), not in a condition in the code.
+  Twins is the exception: its many tuning numbers are deliberate, fitted to rated pairs ([`docs/design.md`](docs/design.md) § *Twins*).
+- **Don't optimize for less churn.**
+  Choose the approach that gives the best code, even when it touches more lines.
+  Existing patterns can be questioned, so raise the better design even when it's the larger change.
 - **Budget memory before you cache.**
   Mobile browsers kill tabs that use too much.
   Before keeping anything that grows with the wordlist (a module-level `Map`, a property on every entry, a tool's `prepare` result), read [`docs/design.md`](docs/design.md#adding-a-cache) § *Adding a cache*: pack it, count it against the shared budget or give it a small limit, and measure what it holds.

@@ -28,6 +28,10 @@ export function keepFocus(root, render, fallback = () => null) {
   return result;
 }
 
+export function isTextField(el) {
+  return !!el?.matches('input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="file"]), textarea, [contenteditable]');
+}
+
 export function markInvalid(input, invalid) {
   input.classList.toggle('invalid', invalid);
   input.setAttribute('aria-invalid', String(invalid));

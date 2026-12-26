@@ -248,6 +248,7 @@ Every wlEntry carries `{ norm, display, score, comment }`:
 
 Plain wordlists in the wild collapse entries to a letter-only form (`[A-Z]+` or `[a-z]+`) with no spaces, punctuation, or accents.
 Rich wordlists preserve those distinctions, so `mate` and `maté` become distinct entries, `theirs` and `the IRS` carry independent scores and comments, and the Initialisms tool can read `Helen of Troy` as initials `HOT`.
+Of the default lists, John Kugelman's, Will Nediger's and Spread the Word(list)'s are rich, and Peter Broda's is plain.
 
 The naming holds across the codebase: `norm` and `display` over `canonical / raw` or `letters / written` — short in code, semantically clear, no misleading "raw" for plain sources whose raw form *is* the canonical.
 Tool output APIs still use the `entry` slot — that's the *string* a transform emits (typically letter-form), and the executor decides whether it lands as a `norms` lookup or as a synthetic `{ norm: toNorm(text), display: text === norm ? null : text }`.

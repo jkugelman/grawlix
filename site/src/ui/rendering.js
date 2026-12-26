@@ -22,11 +22,11 @@ import { scoreColor } from '../model/score-display.js';
 import { PopupHelp } from './components.js';
 import { paintPatternFields } from './pattern-assist.js';
 import { AppView, scopeKey, activeScoreRange, activeLengthRange, lengthFilterDisabled } from './app-view.js';
-import {
-  EntriesScroller, EntryPanel, GroupMorePopover,
-  reconcileSort, chainSortTier,
-  buildEntriesTablePanelHTML, buildEntryHeadersHTML, onSortHeaderActivate,
-} from './entries-table.js';
+import { EntriesScroller, buildEntriesTablePanelHTML } from './entries-table.js';
+import { EntryPanel } from './entry-panel.js';
+import { GroupMorePopover } from './group-more-popover.js';
+import { reconcileSort, buildEntryHeadersHTML, onSortHeaderActivate } from './entries-header.js';
+import { chainSortTier } from '../engine/sort.js';
 import { ToolStack, runPipeline } from './tool-stack.js';
 import { ToolIndex } from './tool-index.js';
 import { ToolTip } from './tool-tip.js';

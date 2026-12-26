@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { columnSortAxes, nextSortForColumn, extendSortList } from '../../site/src/ui/entries-header.js';
 import {
-  compareValues, compareItems, columnSortAxes, nextSortForColumn, extendSortList,
-  rowMinScore, rowMaxScore, rowMinLength, rowMaxLength,
-} from '../../site/src/ui/entries-table.js';
-import { firstSortDir } from '../../site/src/engine/sort.js';
+  firstSortDir, compareValues, compareItems, rowMinScore, rowMaxScore, rowMinLength, rowMaxLength,
+} from '../../site/src/engine/sort.js';
 
 test('compareValues: numbers compare numerically (ascending), not lexically', () => {
   assert.ok(compareValues(2, 10) < 0);   // lexical would put "10" before "2"

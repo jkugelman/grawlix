@@ -485,6 +485,8 @@ Only a run on `main` deploys; the deploy job is skipped everywhere else, includi
 CI first builds the bundled production artifact (`npm run build` → `dist/`, where esbuild bundles the module graph and minifies) and runs the suite against *that*, not the `site/` source — so a bundling- or minification-induced break fails the build before it can deploy.
 The deploy job ships the exact `dist/` artifact the tests ran against.
 Failed runs upload traces and screenshots as artifacts; download from the run page to inspect.
+To find a commit's runs, pass `gh` the full SHA: `gh run list --commit "$(git rev-parse <sha>)"`.
+One push can start several workflows, so pick the run by its `workflowName`.
 
 To reproduce the bundled build locally: `npm run test:dist` (it runs `npm run build`, then the full browser matrix against `dist/`).
 `npm test` and `npm run test:all` both build first too, so everything they run sees the bundle — not the raw `site/`.
