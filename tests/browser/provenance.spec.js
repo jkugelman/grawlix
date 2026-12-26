@@ -19,11 +19,8 @@ async function openPanelOnEntry(page, entryText) {
   const row = page.locator('#vs-host .entry-row', {
     has: page.locator('.atom-entry', { hasText: new RegExp(`^${entryText}$`) }),
   }).first();
-  const answers = () => page.evaluate(() => window.__grawlixTest.entryPanelProvenanceDebug().provRepliesApplied);
-  const before = await answers();
   await row.locator('.atom-entry').click();
   await expect(page.locator('#entry-panel')).toBeVisible();
-  await expect.poll(answers).toBeGreaterThan(before);
 }
 
 // The provenance table as ordered [entry, score, comment, source] tuples,
@@ -41,19 +38,23 @@ async function readProvenance(page) {
         comment: tr.querySelector('.entry-panel-prov-comment').textContent,
         source:  src.textContent.trim(),
         disabled: tr.classList.contains('entry-panel-prov-row--disabled'),
+        muted: tr.classList.contains('entry-panel-prov-row--muted'),
       };
     })
   );
 }
 
-// The Related-entries display strings, in DOM order. Polls: the worker answers async.
-async function readRelated(page) {
+// The panel opens first and paints both blocks later, once the worker has answered for
+// each, so poll the rendered rows. A reply having arrived doesn't mean it's on screen.
+async function expectProvenance(page, project, expected) {
+  await expect.poll(async () => (await readProvenance(page)).map(project)).toEqual(expected);
+}
+
+// Order-independent: the worker's localeCompare may order differently per engine.
+async function expectRelated(page, expected) {
   await expect.poll(() => page.evaluate(() =>
-    document.querySelectorAll('#entry-panel .entry-family-item').length
-  )).toBeGreaterThan(0);
-  return page.evaluate(() =>
     [...document.querySelectorAll('#entry-panel .entry-family-item .entry-family-entry')]
-      .map(s => s.textContent));
+      .map(s => s.textContent).sort())).toEqual([...expected].sort());
 }
 
 test('a bare click is a wildcard: provenance lists every spelling of the norm', async ({ page }) => {
@@ -74,15 +75,12 @@ test('a bare click is a wildcard: provenance lists every spelling of the norm', 
   await scopeTo(page, 'W2');
   await openPanelOnEntry(page, 'seeingashow');
 
-  expect((await readProvenance(page)).map(r => ({ entry: r.entry, source: r.source })))
-    .toEqual([
-      { entry: 'seeing a show', source: 'W1' },
-      { entry: 'seeing as how', source: 'W1' },
-      { entry: 'seeingashow',   source: 'W2' },
-    ]);
-  // Order-independent: the worker's localeCompare may order differently per engine.
-  expect((await readRelated(page)).sort())
-    .toEqual(['seeing a show', 'seeing as how']);
+  await expectProvenance(page, r => ({ entry: r.entry, source: r.source }), [
+    { entry: 'seeing a show', source: 'W1' },
+    { entry: 'seeing as how', source: 'W1' },
+    { entry: 'seeingashow',   source: 'W2' },
+  ]);
+  await expectRelated(page, ['seeing a show', 'seeing as how']);
 });
 
 test('clicking a specific spelling shows it plus a cross-source bare; siblings go to Related', async ({ page }) => {
@@ -98,8 +96,8 @@ test('clicking a specific spelling shows it plus a cross-source bare; siblings g
 
   // 'the IRS' plus Plain's bare 'theirs' (a bare unifies with any spelling); the
   // 'Theirs' sibling moves to Related entries.
-  expect((await readProvenance(page)).map(r => r.entry)).toEqual(['the IRS', 'theirs']);
-  expect(await readRelated(page)).toEqual(['the IRS', 'Theirs']);
+  await expectProvenance(page, r => r.entry, ['the IRS', 'theirs']);
+  await expectRelated(page, ['the IRS', 'Theirs']);
 });
 
 test('each concrete spelling scopes provenance to itself, but Related lists the whole norm', async ({ page }) => {
@@ -114,13 +112,13 @@ test('each concrete spelling scopes provenance to itself, but Related lists the 
   await scopeTo(page, 'Rich');
 
   await openPanelOnEntry(page, 'the IRS');
-  expect((await readProvenance(page)).map(r => r.entry)).toEqual(['the IRS']);
-  expect((await readRelated(page)).sort()).toEqual(['Theirs', 'the IRS', 'theirs']);
+  await expectProvenance(page, r => r.entry, ['the IRS']);
+  await expectRelated(page, ['Theirs', 'the IRS', 'theirs']);
 
   await page.keyboard.press('Escape');
   await openPanelOnEntry(page, 'theirs');
-  expect((await readProvenance(page)).map(r => r.entry)).toEqual(['theirs']);
-  expect((await readRelated(page)).sort()).toEqual(['Theirs', 'the IRS', 'theirs']);
+  await expectProvenance(page, r => r.entry, ['theirs']);
+  await expectRelated(page, ['Theirs', 'the IRS', 'theirs']);
 });
 
 test('a disabled wordlist still contributes a (dimmed) provenance row', async ({ page }) => {
@@ -137,10 +135,9 @@ test('a disabled wordlist still contributes a (dimmed) provenance row', async ({
   // From All Wordlists, OCEAN comes only from On (Off is excluded from the merge), but the
   // panel still lists Off as a contributor — dimmed.
   await openPanelOnEntry(page, 'ocean');
-  const rows = await readProvenance(page);
-  expect(rows).toEqual([
-    expect.objectContaining({ source: 'On',  disabled: false }),
-    expect.objectContaining({ source: 'Off', disabled: true }),
+  await expectProvenance(page, r => ({ source: r.source, disabled: r.disabled }), [
+    { source: 'On',  disabled: false },
+    { source: 'Off', disabled: true },
   ]);
 });
 
@@ -157,8 +154,7 @@ test('scoped to one source, the panel still lists other wordlists', async ({ pag
   // Scoped to Beta the table shows only Beta's data, yet the panel spans both.
   await scopeTo(page, 'Beta');
   await openPanelOnEntry(page, 'ocean');
-  const rows = await readProvenance(page);
-  expect(rows.map(r => r.source)).toEqual(['Alpha', 'Beta']);
+  await expectProvenance(page, r => r.source, ['Alpha', 'Beta']);
 });
 
 test('a read-only foreign scope dims every row but the scoped one', async ({ page }) => {
@@ -174,13 +170,7 @@ test('a read-only foreign scope dims every row but the scoped one', async ({ pag
   // Scoped to Beta, every other row is muted so Beta's own row reads as the focus.
   await scopeTo(page, 'Beta');
   await openPanelOnEntry(page, 'ocean');
-  const marks = await page.evaluate(() =>
-    [...document.querySelectorAll('.entry-panel-prov tbody tr')].map(tr => {
-      const src = tr.querySelector('.entry-panel-prov-source').cloneNode(true);
-      src.querySelector('.wordlist-name-icon')?.remove();
-      return { source: src.textContent.trim(), muted: tr.classList.contains('entry-panel-prov-row--muted') };
-    }));
-  expect(marks).toEqual([
+  await expectProvenance(page, r => ({ source: r.source, muted: r.muted }), [
     { source: 'Alpha', muted: true },
     { source: 'Beta',  muted: false },
   ]);
@@ -200,8 +190,7 @@ test('the table columns are Entry · Score · Comment · Source in that order, r
 
   await openPanelOnEntry(page, 'ocean');
 
-  const rows = await readProvenance(page);
-  expect(rows).toEqual([
+  await expectProvenance(page, ({ muted, ...row }) => row, [
     { entry: 'ocean', score: '90', comment: 'big',   source: 'Hi', disabled: false },
     { entry: 'ocean', score: '60', comment: 'small', source: 'Lo', disabled: false },
   ]);
@@ -232,12 +221,12 @@ test('staging and saving an edit leaves the columns where they were', async ({ p
   // table rects from different frames of the transform, skewing them by pixels.
   const layout = () => page.evaluate(() => {
     const table = document.querySelector('.entry-panel-prov');
-    return {
+    return table && {
       rows: table.querySelectorAll('tbody tr').length,
       cols: [...table.querySelectorAll('th')].map(th => th.offsetLeft),
     };
   });
-  await expect.poll(async () => (await layout()).rows).toBe(2);
+  await expect.poll(async () => (await layout())?.rows).toBe(2);
   const { cols } = await layout();
 
   await page.locator('#entry-panel-score').fill('77');
@@ -245,7 +234,7 @@ test('staging and saving an edit leaves the columns where they were', async ({ p
   await page.locator('.entry-panel-save').click();
   await openPanelOnEntry(page, 'went unnoticed');
   await expect(page.locator('.entry-panel-prov-trash')).toHaveCount(1);
-  expect(await layout()).toEqual({ rows: 3, cols });
+  await expect.poll(layout).toEqual({ rows: 3, cols });
 });
 
 test('an edit made through the panel still lands in My Edits', async ({ page }) => {
