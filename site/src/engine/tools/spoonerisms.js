@@ -143,6 +143,7 @@ export default {
   passes: [SPACING_PASS, WORDS_PASS],
   prepare: (params, ctx) => prepareSwaps(ctx),
   replay: (params, ctx) => replaySwaps(ctx),
+  held: ({ words }) => words,
   run: swapsOf,
   phrases: phrasesOf,
   group: {
