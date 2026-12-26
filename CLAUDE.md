@@ -10,9 +10,6 @@ It ships with curated default rules for the popular wordlists so most users get 
 Code lives in ES modules under `site/src/` (`site/index.html` is just the shell; CSS is in `site/css/`).
 See the *Architecture* section below and [`docs/design.md`](docs/design.md) § *Code structure* for the layout.
 
-`TODO.md` at the repo root is the user's personal scratchpad — never edit it.
-Reading it is fine but do not touch it.
-
 **Don't smoke-test by running `python -m http.server`.**
 Serving the module graph locally only verifies that the filesystem can read it, which is theatre.
 For real verification, syntax-check changed JS modules with `node --check <file>` (the pre-approved `check-syntax.js` is a classic-script parser and can't read ESM), read the diff carefully, and say "I can't visually verify" when that's the truth — visual inspection requires the user's browser.
@@ -296,6 +293,13 @@ See [`docs/style.md`](docs/style.md).
   Before adding a component or a CSS class, grep `site/src/ui/` and `site/css/` for the name you're about to give it — not for what it will look like — and read the whole module you're extending, not just the function.
   A related-but-different hit is not a negative result; keep looking.
   The shared vocabulary is catalogued in [`docs/components.md`](docs/components.md).
+- **Prefer a broad rule to special cases.**
+  Take the simple rule even when it covers a little less.
+  A fact about one word belongs in the data, such as the [pronunciation supplement](docs/cmu-supplement.md), not in a condition in the code.
+  Twins is the exception: its many tuning numbers are deliberate, fitted to rated pairs ([`docs/design.md`](docs/design.md) § *Twins*).
+- **Don't optimize for less churn.**
+  Choose the approach that gives the best code, even when it touches more lines.
+  Existing patterns can be questioned, so raise the better design even when it's the larger change.
 - **Budget memory before you cache.**
   Mobile browsers kill tabs that use too much.
   Before keeping anything that grows with the wordlist (a module-level `Map`, a property on every entry, a tool's `prepare` result), read [`docs/design.md`](docs/design.md#adding-a-cache) § *Adding a cache*: pack it, count it against the shared budget or give it a small limit, and measure what it holds.
