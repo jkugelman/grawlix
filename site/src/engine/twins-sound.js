@@ -202,7 +202,7 @@ export function makeSoundScorer(overrides = {}) {
       const al = align(best[0], best[1], Infinity, true), { ops } = al;
       if (K.moveBase !== Infinity) moveRefund(al, best[0], best[1]);
       out.path = ops;
-      out.diff = diffText(ops, best[0], best[1]);
+      out.readings = best;
     }
     return out;
   }
@@ -227,7 +227,7 @@ const READING_SEP = '\uffff';
 export const rhymeKeys = (spaced) => [...wholeEntryReadings(spaced)]
   .map(([k, { stressed, lead }]) => String.fromCharCode(stressed, lead, ...k.split(' | ').map(syllableId))).join(READING_SEP);
 
-// Syllable keys carry no onsets (phonetics.js syllableKeys), which is what
+// Syllable keys carry no onsets (rhyme-keys.js syllableKeys), which is what
 // leaves onsets free here.
 // `stress` is the stressed-syllable count of the more stressed of the two
 // readings that rhyme, never of another reading: ETA's spelled-out E-T-A has
@@ -262,17 +262,4 @@ function codaOneOff(x, y) {
   const [s, l] = a.length < b.length ? [a, b] : [b, a];
   for (let i = 1; i < l.length; i++) if ([...l.slice(0, i), ...l.slice(i + 1)].join(' ') === s.join(' ')) return true;
   return false;
-}
-
-function diffText(ops, x, y) {
-  const nm = (v, i) => PHONES[v.p[i]];
-  const out = [];
-  for (const o of ops) {
-    if (o.t === '=') out.push(nm(x, o.i));
-    else if (o.t === '~') out.push(o.move ? `[${nm(x, o.i)}⇄${nm(y, o.j)}]` : `[${nm(x, o.i)}→${nm(y, o.j)}]`);
-    else if (o.t === '≈') out.push(o.i2 !== undefined ? `[${nm(x, o.i)} ${nm(x, o.i2)}→${nm(y, o.j)}]` : `[${nm(x, o.i)}→${nm(y, o.j)} ${nm(y, o.j2)}]`);
-    else if (o.t === '-') out.push(`(-${o.move ? '↷' : ''}${nm(x, o.i)})`);
-    else out.push(`(+${o.move ? '↷' : ''}${nm(y, o.j)})`);
-  }
-  return out.join(' ');
 }

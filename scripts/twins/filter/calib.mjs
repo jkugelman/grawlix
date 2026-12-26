@@ -23,7 +23,7 @@ const texts = Object.keys(truth);
 for (const text of texts) {
   const q = C.asEntry(text), ls = letterSig(q), ps = phoneSigs(q), calib = hash(text) % 2 === 0;
   for (const [norm, loose, route] of truth[text].hits) {
-    if (route === 'R' || route === 'U' || route === 'W') continue; // query() adds these past the filter
+    if (route === 'R' || route === 'U' || route === 'W') continue; // the gate lets these past the filter
     const i = idx.get(norm);
     if (i !== undefined) hits.push({ text, norm, loose, route, calib, f: feat(ls, ps, i) });
   }

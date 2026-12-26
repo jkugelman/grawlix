@@ -9,7 +9,7 @@ const truth = JSON.parse(fs.readFileSync(process.argv[2]));
 const C = loadAll(40);
 const texts = Object.keys(truth).filter((_, k) => k % 24 === 0);
 for (const abortSlack of [3, 2, 1.5, 1, 0.5]) {
-  const s = makeScorer({ abortSlack, prefilter: false });
+  const s = makeScorer({ abortSlack }, { exact: true });
   let ms = 0, lost30 = 0, lost45 = 0, n30 = 0, n45 = 0;
   const eg = [];
   for (const text of texts) {

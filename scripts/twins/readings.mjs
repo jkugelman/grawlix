@@ -16,14 +16,13 @@ export function loadAll(minScore = 40) {
   let cache = Object.create(null);
   if (fs.existsSync(CACHE)) Object.assign(cache, JSON.parse(fs.readFileSync(CACHE, "utf8")));
   let dirty = false;
-  const reads = new Map();
   const svc = services();
   const readOf = (text, norm) => {
     const hit = cache[norm];
-    if (hit !== undefined) return hit && { variants: hit.v.map((s) => { const words = s.split(' | ').map((w) => w.split(' ')); return { toks: words.flat(), words }; }), nWords: hit.n, split: !!hit.sp, spelled: !!hit.sl };
+    if (hit !== undefined) return hit && { variants: hit.v.map((s) => ({ words: s.split(' | ').map((w) => w.split(' ')) })), spelled: !!hit.sl };
     dirty = true;
     const r = svc.read(text);
-    cache[norm] = r ? { v: r.variants.map((v) => v.words.map((w) => w.join(' ')).join(' | ')), n: r.nWords, sp: +r.split, sl: +r.spelled } : 0;
+    cache[norm] = r ? { v: r.variants.map((v) => v.words.map((w) => w.join(' ')).join(' | ')), sl: +r.spelled } : 0;
     return r;
   };
   const t0 = Date.now();

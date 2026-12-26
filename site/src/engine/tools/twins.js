@@ -5,14 +5,12 @@ import { hasUnigramCorpus } from '../segmenter.js';
 import { buildSpacingTable, loadSpacingCorpus, spacingReader, SPACING_PASS } from '../space-out.js';
 import { displayOf, toNorm } from '../norm.js';
 import { buildSearchPattern } from '../search.js';
-import { makeScorer, prep, prepServices } from '../twins.js';
+import { DEFAULTS, makeScorer, prep, prepServices } from '../twins.js';
 import { makeWordTable, contentOf, WordStore } from '../twins-swap.js';
-import { letterModel, letterCounts, mayShareRun } from '../twins-run.js';
-import { rhymeMatch } from '../twins-sound.js';
-import { letterFilter } from '../twins-filter.js';
+import { letterModel, letterCounts } from '../twins-run.js';
 import { wordnetAsset } from '../twins-wordnet.js';
 
-const CUTOFF = 0.4;
+const CUTOFF = DEFAULTS.toolCutoff;
 const related = (q, e) => wordnetAsset.get()?.(q, e) ?? null;
 
 // One query's hits, keyed by row object: the flat column and the highlight
@@ -159,7 +157,6 @@ function rowScorer(text, vocab, spacing, index) {
   q.sound = svc.sound(text, true);
   q.rhymes = svc.rhymes(text, true);
   q.swap = svc.swap(text, words);
-  const passes = letterFilter(q, CUTOFF), swaps = scorer.swapFinder(q);
   const typed = buildSearchPattern(text, 'full', { literal: true });
   const ready = assetsReady() && !!rhymes;
   const rhymesOf = (display) => {
@@ -170,11 +167,11 @@ function rowScorer(text, vocab, spacing, index) {
     }
     return keys;
   };
+  const mayScore = scorer.gate(q, CUTOFF, rhymesOf);
   return (wlEntry) => {
     const display = displayOf(wlEntry);
     if (typed?.test(wlEntry)) return SELF;
-    if (passes && !passes(wlEntry.norm) && !mayShareRun(q.norm, wlEntry.norm)
-      && !(q.rhymes && rhymeMatch(q.rhymes, rhymesOf(display), scorer.K.rhymeFromStress)) && !swaps?.(display)) return null;
+    if (!mayScore(wlEntry.norm, display)) return null;
     const e = prep({ norm: wlEntry.norm, display }, svc);
     e.sound = svc.sound(display);
     e.rhymes = rhymesOf(display);

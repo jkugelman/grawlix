@@ -8,10 +8,9 @@ import { SPELLINGS } from '../../site/src/engine/spellings-data.js';
 import { prep as prepWith, prepServices, makeScorer as scorerWith } from '../../site/src/engine/twins.js';
 import { toNorm } from '../../site/src/engine/norm.js';
 import { letterModel } from '../../site/src/engine/twins-run.js';
+import { describe, query } from './query.mjs';
 import { initSegmenter } from './segment.mjs';
 import { parseRelations, makeRelations } from '../../site/src/engine/twins-wordnet.js';
-
-export { DEFAULTS, collapse, sharedAffixLen, affixed } from '../../site/src/engine/twins.js';
 
 configureCommonWords(COMMON_WORDS, LEMMA_BASES);
 configureSpellings(SPELLINGS);
@@ -20,7 +19,17 @@ configureSpellings(SPELLINGS);
 export const scorerServices = {
   relationOf: makeRelations(parseRelations(fs.readFileSync(new URL('../../site/data/twins-wordnet.txt', import.meta.url), 'utf8'))),
 };
-export const makeScorer = (overrides) => scorerWith(overrides, scorerServices);
+// Every hit carries `diff`, its edits spelled out. `exact` scores every entry, unfiltered.
+export function makeScorer(overrides = {}, { exact = false } = {}) {
+  const scorer = scorerWith(overrides, scorerServices);
+  const told = (h) => h && { ...h, diff: describe(h) };
+  return {
+    ...scorer,
+    score: (...args) => told(scorer.score(...args)),
+    detail: (...args) => told(scorer.detail(...args)),
+    query: (q, opts) => query(scorer, q, { exact, overrides, ...opts }).map(told),
+  };
+}
 
 export const LIST = `${os.homedir()}/wordlist/all-wordlists.txt`;
 

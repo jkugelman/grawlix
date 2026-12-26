@@ -606,8 +606,7 @@ It is a worker data asset like CMU, freed when no row needs it.
 Each row's `run` first screens the entry's letters (letter-count difference and missing letter pairs, against thresholds fit to keep every known hit, plus a margin), then preps and scores the survivors, about two-fifths of the list.
 A row the screen rejects is still checked for a shared run when it opens or closes with the query's first or last five letters, and for a rhyme, since most rhymes fail the screen.
 The screen reads letters only.
-Also keeping entries whose phones alone are close (`prefilterPhones`, off) adds a few hits between 0.29 and 0.40 at the tool's cutoff (KOREAN AIR / CRENEL, JACUZZI / JOKERS), mostly junk, for about 400 MB of readings, 3 seconds to read every entry, and queries half again as slow.
-Letters alone lose sound-alikes only at the harness's tighter cutoffs, a pair's own looseness.
+Also keeping entries whose phones alone are close was tried: it added a few hits between 0.29 and 0.40 at the tool's cutoff (KOREAN AIR / CRENEL, JACUZZI / JOKERS), mostly junk, for about 400 MB of readings, 3 seconds to read every entry, and queries half again as slow.
 `prepare` reads every entry's rhyme keys into an index by display text, builds the word-swap table, and trains the shared-run letter model, one artifact in `ctx.cache` ([`pipeline.md`](pipeline.md) § *Pipeline execution*): about 5.6 seconds and 27 MB on a 740k-entry list, shown as its own progress pass.
 The rhyme keys take 23 MB of that, packed into typed arrays: each distinct syllable is stored once, a reading is a string of syllable numbers, entries with the same keys share one copy, and a display is found by binary search on a pair of 32-bit hashes of its text.
 A Map of strings would price them at 45 MB, and the index with the 18 MB spacing table would overflow the cache pool, evicting the spacing table on every query.
