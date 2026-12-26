@@ -264,6 +264,7 @@ test('spoonerisms trade clusters inside words and parts of clusters, a tier lowe
     BUTTERFLY: 'B AH1 T ER0 F L AY2', FLUTTERBY: 'F L AH1 T ER0 B AY2',
     BRUSHLAND: 'B R AH1 SH L AE2 N D', SHRUBLAND: 'SH R AH1 B L AE2 N D',
     COTTAGE: 'K AA1 T IH0 JH', DOCKAGE: 'D AA1 K IH0 JH', KEERY: 'K IH1 R IY0', RICKEY: 'R IH1 K IY0',
+    LEAPING: 'L IY1 P IH0 NG', PEALING: 'P IY1 L IH0 NG', LEAPY: 'L IY1 P IY0', PEALY: 'P IY1 L IY0',
   });
   const prepS = (display) => {
     const e = prep({ display }, svc);
@@ -276,6 +277,7 @@ test('spoonerisms trade clusters inside words and parts of clusters, a tier lowe
   assert.equal(score('brushland', 'shrubland', { blockSwap: Infinity })?.diff, '⇄ partial spoonerism', 'a block swap of letters scores it better still');
   assert.notEqual(score('cottage', 'dockage')?.spoon, true, 'a flapped T is no D');
   assert.notEqual(score('keery', 'rickey')?.spoon, true, 'an R leaving a vowel recolors it');
+  assert.ok(score('leaping', 'pealing').loose > score('leapy', 'pealy').loose, 'a shared -ING costs more');
 });
 
 test('the tool keeps a spoonerism whose words it shares', async () => {

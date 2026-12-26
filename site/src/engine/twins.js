@@ -10,7 +10,7 @@ import { makeSoundScorer, readEntry, prepReading, rhymeKeys, rhymeMatch, canon }
 import { contentOf, shareKey } from './twins-swap.js';
 import { stripAccents, toNorm } from './norm.js';
 import { candidates, letterFilter } from './twins-filter.js';
-import { makeTrades } from './spoonerisms.js';
+import { makeTrades, sharedSuffix } from './spoonerisms.js';
 
 const codeOf = (str, i, L) => { let c = 0; for (let k = 0; k < L; k++) c = c * 128 + str[i + k]; return c; };
 
@@ -67,6 +67,7 @@ export const DEFAULTS = {
   spoon: 0.06, // two words trading their opening consonant sounds (PIE TIN / TIE PIN, BLOW YOUR NOSE / KNOW YOUR BLOWS); Infinity disables. entries need .sound and .rhymes
   spoonInner: 0.1, // a word's opening traded with a cluster inside a word (BUTTERFLY / FLUTTERBY)
   spoonPartial: 0.12, // a trade taking a run's front or back part, not all of it (the ST of STR)
+  spoonSuffix: 0.1, // added when both entries end in -ING or -ED, the trade sitting in the stems
   toolCutoff: 0.4, // the tool's cutoff: the spoonerism and anagram routes score only pairs the tool's letter filter passes there (or that rhyme), as the tool does
   spoonLoose: 0.2, // a trade whose sound slides across a word break or remakes the same words (OFF KEY / COFFEE, NEW YOU / YOU KNEW)
   anagram: 0.38, // the same letters rearranged, at anagramMin letters, less anagramPer a letter more down to anagramFloor: long ones top the list, mid-length ones sit mid-list; Infinity disables
@@ -498,10 +499,11 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     // into PETE ROSE, not back), so the other side is tried too when the two
     // hold the same sounds; one side alone silently misses spoonerisms.
     const [x, y] = TRADES.has(e) && !TRADES.has(q) ? [e, q] : [q, e];
-    const loose = TRADES.pair(x, y);
+    let loose = TRADES.pair(x, y);
     if (loose === Infinity || !spoonGate(x, y)) return h;
     if (loose > K.spoon && (q.sound.spelled || e.sound.spelled)) return h;
     const kind = loose === K.spoon ? '' : loose === K.spoonLoose ? 'loose ' : loose === K.spoonPartial ? 'partial ' : 'inner ';
+    if (sharedSuffix(q.norm, e.norm)) loose += K.spoonSuffix;
     if (loose > maxLoose || (h && h.loose <= loose)) return h;
     return { e, cost: loose * lenOf(q, e), loose, spoon: true, letters: h?.loose ?? null, diff: `⇄ ${kind}spoonerism` };
   }

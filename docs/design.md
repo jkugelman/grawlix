@@ -567,6 +567,7 @@ Internally the scorer measures **looseness**, the opposite of similarity: a cost
     Shared words and related meanings, which keep other routes' pairs out, are allowed: the traded runs make new words, and the old ones are often related (GET LOW / LET GO).
     Trades compare vowels as written, without the sound route's reduced vowels, T–D flap or vowels folded before R: with them, WADE IN matched DAY ONE, COTTAGE matched DOCKAGE and PEERING matched RIPPING, all rated down.
     Nor may an R leave or reach a vowel, or a nasal leave or reach AE, since either recolors the vowel (KEERY / RICKEY, ARDOR / RODDER, NAPPER / PANNER were rated junk); that also costs MAHRE / RAMI.
+    When both entries end in -ING or -ED, the trade sits in the stems and the pair scores 0.10 more: John rated none of those good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated about as well as the rest.
     Spelled-out letters never count (D.C. / CD), and the same words spelled the same (COULDA WOULDA SHOULDA) stay reorders.
     The route only scores pairs that rhyme or pass the letter filter at the tool's cutoff, both of which the tool passes on to scoring, so it surfaces every pair the route scores; it misses a few that do neither (LIKE SO / CYCLO), which the Spoonerisms tool finds.
     The list holds about 2,300 such pairs, and the route adds about a tenth to query time.

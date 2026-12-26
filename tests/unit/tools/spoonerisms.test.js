@@ -4,7 +4,7 @@ import { setCmuDict } from '../../../site/src/engine/phonetics.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { readEntry, prepReading } from '../../../site/src/engine/twins-sound.js';
 import { tableSplits } from '../../../site/src/engine/phone-reading.js';
-import { tradesOf, makeTrades, sameSounds, spoonKey } from '../../../site/src/engine/spoonerisms.js';
+import { tradesOf, makeTrades, sameSounds, sharedSuffix, spoonKey } from '../../../site/src/engine/spoonerisms.js';
 import { groups } from './harness.js';
 
 const DICT = {
@@ -49,6 +49,8 @@ test('each tier, and the trades that recolor a vowel are out', () => {
   assert.equal(pair('off key', 'coffee'), TIERS.loose);
   assert.equal(pair('new you', 'you knew'), TIERS.loose);
   assert.equal(pair('keery', 'rickey'), Infinity, 'an R leaving a vowel recolors it');
+  assert.equal(sharedSuffix('leaping', 'pealing'), 'ing');
+  assert.equal(sharedSuffix('leaping', 'pealed'), null);
 });
 
 const LIST = ['tree pose', 'Pete Rose', 'kill me', 'milky', 'Mach one', 'Walkman', 'no fee', 'phony',

@@ -9,6 +9,15 @@ import { splitCluster } from './phonetics.js';
 export const spoonKey = (p) => String.fromCharCode(...p);
 const isVowelPhone = (p) => /^[AEIOU]/.test(PHONES[p]);
 
+// A shared -ING or -ED leaves the play to the stems: John rated none of
+// those good (LEAPING / PEALING), while pairs sharing -ER, -S or -Y rated
+// about as well as the rest.
+const BORING_SUFFIX = /...(ings?|ed)$/;
+export function sharedSuffix(a, b) {
+  const s = a.match(BORING_SUFFIX)?.[1];
+  return s && s === b.match(BORING_SUFFIX)?.[1] ? s : null;
+}
+
 // An R leaving or reaching a vowel recolors it, as does a nasal beside AE:
 // KEERY / RICKEY, ARDOR / RODDER and NAPPER / PANNER were rated junk.
 const [R_, AE_] = ['R', 'AE'].map((x) => PHONES.indexOf(x)), NASAL = new Set(['M', 'N', 'NG'].map((x) => PHONES.indexOf(x)));
