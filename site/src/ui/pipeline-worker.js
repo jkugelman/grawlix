@@ -575,10 +575,17 @@ function configPayload(sources) {
 let lastConfigSent = null;
 export function workerConfigOutdated() { return JSON.stringify(configPayload(state.sources)) !== lastConfigSent; }
 
+// `counts` is null while a build is pending: its own selfReady brings both.
+export function adoptConfigSummary({ axis, counts, rescoreChanges }) {
+  if (counts) {
+    setShippedAllSourcesAxis(axis, counts.version);
+    setShippedConfigCounts(counts);
+  }
+  setShippedRescoreChanges(rescoreChanges);   // absent on editAck, which keeps the last
+}
+
 function handleSelfReady(data) {
-  setShippedAllSourcesAxis(data.axis, data.version);
-  setShippedConfigCounts(data.sourceCounts ?? null, data.sourceTotals ?? null, data.mergedCount ?? null, data.mergedWidthBound ?? null, data.version);
-  setShippedRescoreChanges(data.rescoreChanges);
+  adoptConfigSummary(data);
   applySelfReadyFreshness(data);
   if (data.failed && data.configId === configRequestId) _hooks.onBuildFailed();
   const resolve = _configWaiters.get(data.configId);

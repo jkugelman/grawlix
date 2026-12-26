@@ -800,9 +800,9 @@ The worker also **writes the My Edits IDB itself** (main holds no `rawEntries`-t
   A `false` ack is **set-preserving**, so `refreshAfterEdit` **reprojects** the displayed result instead of re-running: the corpus was spliced in place, so the retained join stays valid and a reproject re-derives the view (new scores, re-sort if score-sorted, re-filter) on **any tier, mid-stream or settled**, with no re-join.
   A `true` ack (structural) shifts the join, so it re-runs.
   Absent on a no-op ack.
-- `axis` — the refreshed all-sources histogram layout (`{ mode, slots, min, max }`), same shape/role as `selfReady`'s `axis`.
-- `counts` — `{ sourceCounts: [{ sourceId, count }], sourceTotals: [{ sourceId, total }], mergedCount, mergedWidthBound, version }` — the refreshed per-config summaries (`sourceTotals` is the per-source total, distinct from the merge-winner `sourceCounts`; `mergedWidthBound` keeps the column-width floor current when an edit changes the merge; see `selfReady`).
-- **On receipt:** `actions.js`'s `applyConfigAck` consumes it: `setShippedAllSourcesAxis(axis, counts?.version)` + `setShippedConfigCounts(sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version)` (version-guarded, mirroring `selfReady`'s consumption), then `refreshDerivedDisplays()` to repaint the X-of-Y meta + scoring legend with the fresh shipped values — so a per-entry edit needs no resync to keep those summaries current.
+- `axis` / `counts` — the refreshed per-config summaries, the same as `selfReady`'s.
+  Both are `null` when no corpus is built yet; the build in progress picks the write up, and its `selfReady` carries them.
+- **On receipt:** `actions.js`'s `applyConfigAck` adopts both as `selfReady` does (version-guarded), then `refreshDerivedDisplays()` to repaint the X-of-Y meta + scoring legend with the fresh shipped values — so a per-entry edit needs no resync to keep those summaries current.
   The edited row itself updates instantly via the optimistic `applyEditsChange` path; the ack lands a few ms later to settle the steady state.
 
 **Undo and delete need no command of their own.**
@@ -932,7 +932,7 @@ A fetch or import that also changes the source's config — its first population
 - `rescoreChanges` — the refreshed set of sources whose rules move a score, for the bake gate (the changed source's content changed; see `selfReady`).
   Consumed by `setShippedRescoreChanges` (update-when-present, not version-gated).
 - `axis` / `counts` — the refreshed all-sources axis + per-config summaries (`{ sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version }`), same shape/role as `editAck`'s.
-  **On receipt:** `applyConfigAck` consumes them exactly as it does an `editAck` (version-guarded `setShippedAllSourcesAxis` + `setShippedConfigCounts` → `configSummary$` repaints), so a content update needs no resync to keep the X-of-Y meta + badge axis + scoring legend current.
+  **On receipt:** `applyConfigAck` consumes them exactly as it does an `editAck` (version-guarded, then `configSummary$` repaints), so a content update needs no resync to keep the X-of-Y meta + badge axis + scoring legend current.
 
 #### `fetchDiffRows` (windowed update-diff row fetch)
 `{ type: 'fetchDiffRows', requestId, diffId, section, start, end }` — **request a window `[start, end)` of one section of a retained diff.**
@@ -1167,7 +1167,7 @@ A slow scan posts several as it crosses yield boundaries; a fast one posts a sin
   Main owns the per-run `_error` *reset* too — the client clears stale marks on every row at dispatch.
 
 #### `selfReady`
-`{ type: 'selfReady', configId, scope, count, failed, built, axis, version, sourceCounts, sourceTotals, rescoreChanges, mergedCount, mergedWidthBound }` — reply to `syncConfig`.
+`{ type: 'selfReady', configId, scope, count, failed, built, axis, counts: { sourceCounts, sourceTotals, mergedCount, mergedWidthBound, version }, rescoreChanges }` — reply to `syncConfig`.
 - `configId` — echoes the request's `configId` so the bridge resolves each `syncConfig`'s own reply (see `syncConfig` § *Reply correlation*).
 - `scope` — echoes the build's own scope (`scope ?? MERGED_ID`), so the durable `handleSelfReady` keys freshness off the message rather than a per-call closure.
 - `count` — the number of synced sources.
@@ -1177,13 +1177,13 @@ A slow scan posts several as it crosses yield boundaries; a fast one posts a sin
   It is the **deferred-run drain gate** on the client: `true` ⇒ a usable owned corpus committed for this sync's scope, so a deferred run for that scope can dispatch (no-hang settle paths 1/3); `false` (build failed, or this build was superseded by one for a different scope) ⇒ the client does **not** mark the worker fresh — for a genuinely failed *latest* build it settles the deferred run errored (path 4), for a superseded build it ignores the reply (a newer sync will drain).
 - `axis` — the per-config **all-sources histogram layout** (`{ mode, slots, min, max }`); see `syncConfig`.
   The scope-stable badge-gradient axis (`== the merged histogram layout`).
-- `version` — `ownedConfigVersion`, monotonic, bumped once per committed `syncConfig`.
+- `counts.version` — `ownedConfigVersion`, monotonic, bumped once per committed `syncConfig`.
   Main caches `axis`/`sourceCounts`/`mergedCount` keyed by it, each ignoring a repeat version.
-- `sourceCounts` — per-config **merged contribution counts**: `[{ sourceId, count }]`, one per configured source (`dbKey`, merge-priority order), `count` = how many merged entries that source *wins* (the "X" in the scope selector's "X of Y entries").
+- `counts.sourceCounts` — per-config **merged contribution counts**: `[{ sourceId, count }]`, one per configured source (`dbKey`, merge-priority order), `count` = how many merged entries that source *wins* (the "X" in the scope selector's "X of Y entries").
   Derived from `ownedMerged.sourceCounts` — **always the merged build, never the active-scope `ownedCorpus`**.
   `null` on a build failure.
   Per-config, never per-run.
-- `sourceTotals` — per-config **per-source totals**: `[{ sourceId, total }]`, one per configured source (`dbKey`, merge-priority order), `total` = that source's full entry count (`sourceAccessor(wl).count` — the columnar `cols.n` or My Edits' `rawEntries.length`).
+- `counts.sourceTotals` — per-config **per-source totals**: `[{ sourceId, total }]`, one per configured source (`dbKey`, merge-priority order), `total` = that source's full entry count (`sourceAccessor(wl).count` — the columnar `cols.n` or My Edits' `rawEntries.length`).
   Distinct from `sourceCounts`, which is the merge-*winner* subset (a disabled or fully-shadowed source is absent there, but present here) — so it's derived from `ownedBuilt` (every source), not `ownedMerged`.
   It's the "Y" in the scope selector's "X of Y entries" and the count shown in the scope dropdown / Manage dialog / download gates, read via `sourceTotal(wordlist)` ([`data/merge.js`](../site/src/data/merge.js)).
   `null` on a build failure (main keeps its last-good map).
@@ -1193,14 +1193,14 @@ A slow scan posts several as it crosses yield boundaries; a fast one posts a sin
   Shipped only here and on `fetchApplied` (never the per-edit `editAck`); consumed by `setShippedRescoreChanges` (update-when-present, **not** version-gated — only full-content events carry it, so it can't stale-overwrite).
   `null` on a build failure (main keeps its last-good map).
   Per-config.
-- `mergedCount` — `ownedMerged.entries.length`, the deduped merged total (the "All Wordlists" entry total, the download-button gate, the Help dialog's merge-diagram count — all reading `mergedEntryCount()`).
+- `counts.mergedCount` — `ownedMerged.entries.length`, the deduped merged total (the "All Wordlists" entry total, the download-button gate, the Help dialog's merge-diagram count — all reading `mergedEntryCount()`).
   `null` on a build failure.
   Per-config.
-- `mergedWidthBound` — `computeCorpusWidthBound(ownedMerged)` = `{ maxDisplayLen, maxLenDigits, maxScoreDigits }` over **every** merged entry.
+- `counts.mergedWidthBound` — `computeCorpusWidthBound(ownedMerged)` = `{ maxDisplayLen, maxLenDigits, maxScoreDigits }` over **every** merged entry.
   The client (`mergedWidthBound()`) **floors** the flat and transform tiers' column widths against it (with `mergedCount` as the count-column floor), so the table holds one set of widths across every scope/filter/stream — a filter-only result is a subset of the merge, so its own hints never exceed the floor; only a result that genuinely exceeds it (a multiplying tool, a scope-to-a-disabled-list-bigger-than-the-merge) grows past it.
   `null` on a build failure / before the first build.
   Per-config.
-- **On receipt (main):** the **persistent** `handleSelfReady` (not a per-call listener) **always** applies `axis`/`version` via `setShippedAllSourcesAxis` and `sourceCounts`/`sourceTotals`/`mergedCount`/`mergedWidthBound`/`version` via `setShippedConfigCounts` — these are the only source for those displays.
+- **On receipt (main):** the **persistent** `handleSelfReady` (not a per-call listener) **always** adopts `axis` and `counts` (`adoptConfigSummary`, shared with `editAck` and `fetchApplied`) — these are the only source for those displays.
   Each set bumps the `configSummary$` signal so the async-arriving counts repaint their consumers (the merged-count/X-of-Y/badge-axis displays subscribe to it; bumping `cacheVersion$` there would loop the re-sync).
   Then `applySelfReadyFreshness` uses `built` (+ the echoed `scope`) to drain or settle the deferred run, and the matching `_configWaiters` resolver settles the `syncConfig` promise.
   Durable consumption is load-bearing: a build slower than any timeout still establishes freshness whenever it lands, so a slow boot self-heals instead of orphaning the handshake.

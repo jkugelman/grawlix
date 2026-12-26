@@ -743,8 +743,7 @@ function encodeView(r, lo, hi) {
     tier: tierOf(r), atomCount: currentAtomCount(r.stack),
     total: resultLength(r), repeats: repeatsOf(r), windowStart: lo, rows: encodeWindow(r, lo, hi),
     ...(r === lastFlatResult ? {
-      widthHints: r.widthHints, stats: r.stats,
-      histogramCounts: r.histogram.counts, histogramLayout: r.histogram.layout,
+      widthHints: r.widthHints, stats: r.stats, ...r.histogram,
     } : r.summaries),
   };
 }
@@ -801,9 +800,13 @@ function flatHistogram(join, filter, scope, corpus) {
     scores[n++] = e.score;
   }
   const binned = n === join.length ? scores : scores.subarray(0, n);
-  if (scope === MERGED_ID) return { counts: bucketCounts(binned, ownedAllSourcesAxis), layout: null };
-  const layout = getHistogramLayout(entries, 'scoped:' + scope);
-  return { counts: bucketCounts(binned, layout), layout };
+  return histogramOf(binned, scope, entries);
+}
+
+// A merged result buckets against the axis main already holds, so it ships no layout.
+function histogramOf(scores, scope, entries = ownedCorpus.entries) {
+  const layout = scope === MERGED_ID ? null : getHistogramLayout(entries, 'scoped:' + scope);
+  return { histogramCounts: bucketCounts(scores, layout ?? ownedAllSourcesAxis), histogramLayout: layout };
 }
 
 function histogramLengthOk(filter) {
@@ -1026,16 +1029,9 @@ function packedTupleSummaries(join, view, corpus, scope) {
   let sp = 0;
   for (let v = 0; v < view.length; v++) { const ord = view[v]; for (let k = 0; k < arity; k++) statScores[sp++] = join.laneEntry(corpus, ord, k).score; }
 
-  let histogramCounts, histogramLayout = null;
-  if (scope === MERGED_ID) {
-    histogramCounts = bucketCounts(histScores, ownedAllSourcesAxis);
-  } else {
-    histogramLayout = getHistogramLayout(ownedCorpus.entries, 'scoped:' + scope);
-    histogramCounts = bucketCounts(histScores, histogramLayout);
-  }
   return {
     stats: computeStatsRaw(statScores),
-    histogramCounts, histogramLayout,
+    ...histogramOf(histScores, scope),
     widthHints: { maxCount: join.count ? arity : 0, groupCount: join.count, maxAnchorDisplayLen: 0, maxAnchorScoreDigits: 0, columnWidestByKey: {} },
     chainCount: view.length * arity,
   };
@@ -2363,28 +2359,20 @@ function distinctChains(groups) {
 }
 
 function groupSummaries(unfiltered, filtered, scope, stack, filter) {
-  const distinctFiltered = distinctChains(filtered);
-  const lenOk = histogramLengthOk(filter);
-  const histAtoms = bottomLineAtoms(distinctChains(unfiltered));
-  const histScores = (lenOk ? histAtoms.filter(lenOk) : histAtoms).map(e => e.score);
-  const statScores = bottomLineAtoms(distinctFiltered).map(e => e.score);
-
-  let histogramCounts, histogramLayout = null;
-  if (scope === MERGED_ID) {
-    histogramCounts = bucketCounts(histScores, ownedAllSourcesAxis);
-  } else {
-    histogramLayout = getHistogramLayout(ownedCorpus.entries, 'scoped:' + scope);
-    histogramCounts = bucketCounts(histScores, histogramLayout);
-  }
-
-  const chainCount = distinctFiltered.length;
-
+  const chains = distinctChains(filtered);
   return {
-    stats: computeStatsRaw(statScores),
-    histogramCounts,
-    histogramLayout,
+    ...chainSummaries(distinctChains(unfiltered), chains, scope, filter),
     widthHints: computeGroupWidthHints(unfiltered, stack),
-    chainCount,
+    chainCount: chains.length,
+  };
+}
+
+function chainSummaries(unfiltered, filtered, scope, filter) {
+  const lenOk = histogramLengthOk(filter);
+  const histAtoms = bottomLineAtoms(unfiltered);
+  return {
+    stats: computeStatsRaw(bottomLineAtoms(filtered).map(e => e.score)),
+    ...histogramOf((lenOk ? histAtoms.filter(lenOk) : histAtoms).map(e => e.score), scope),
   };
 }
 
@@ -2438,21 +2426,8 @@ function resolveRebindExists(existsQuery, rebindQuery) {
 // The transform-tier analogue of groupSummaries: histogram over the UNFILTERED
 // bottom-line scores (out-of-range bars stay clickable), stats over the filtered.
 function transformSummaries(unfiltered, filtered, scope, filter) {
-  const lenOk = histogramLengthOk(filter);
-  const histAtoms = bottomLineAtoms(unfiltered);
-  const histScores = (lenOk ? histAtoms.filter(lenOk) : histAtoms).map(e => e.score);
-  const statScores = bottomLineAtoms(filtered).map(e => e.score);
-  let histogramCounts, histogramLayout = null;
-  if (scope === MERGED_ID) {
-    histogramCounts = bucketCounts(histScores, ownedAllSourcesAxis);
-  } else {
-    histogramLayout = getHistogramLayout(ownedCorpus.entries, 'scoped:' + scope);
-    histogramCounts = bucketCounts(histScores, histogramLayout);
-  }
   return {
-    stats: computeStatsRaw(statScores),
-    histogramCounts,
-    histogramLayout,
+    ...chainSummaries(unfiltered, filtered, scope, filter),
     widthHints: computeTransformWidthHints(unfiltered, filtered),
   };
 }
@@ -2635,18 +2610,24 @@ function applyOwnedEdit(source, affectedNorms, mutate) {
   // axis/counts would silently outlive the edit unless refreshed here.
   ownedConfigVersion++;
   ownedAllSourcesAxis = computeAllSourcesAxis(ownedBuilt);
-  const counts = {
-    sourceCounts: ownedMerged.sourceCounts.map(s => ({ sourceId: s.wordlist.dbKey, count: s.count })),
-    sourceTotals: sourceTotalsFrom(ownedBuilt),
-    mergedCount: ownedMerged.entries.length,
-    mergedWidthBound: computeCorpusWidthBound(ownedMerged),
-    version: ownedConfigVersion,
-  };
 
   // `replaced` looks redundant with its local use above, but main also reads it off
   // the editAck to ride a streaming tuple run through a key-stable edit (replaced
   // false) instead of restarting it — prune it from the return and that silently breaks.
-  return { replaced, axis: ownedAllSourcesAxis, counts };
+  return { replaced, ...configSummary() };
+}
+
+function configSummary() {
+  return {
+    axis: ownedAllSourcesAxis,
+    counts: {
+      sourceCounts: ownedMerged && ownedMerged.sourceCounts.map(s => ({ sourceId: s.wordlist.dbKey, count: s.count })),
+      sourceTotals: sourceTotalsFrom(ownedBuilt),
+      mergedCount: ownedMerged && ownedMerged.entries.length,
+      mergedWidthBound: ownedMerged && computeCorpusWidthBound(ownedMerged),
+      version: ownedConfigVersion,
+    },
+  };
 }
 
 // Rebuild from the resident ownedBuilt if a syncConfig gap freed the corpus. Safe because
@@ -2668,7 +2649,7 @@ function handleEditEntry({ requestId, editId, writes }) {
   } else {
     // Reply even with no corpus to splice, else the request waits out its timeout. The
     // write is still saved, and the build in progress picks it up.
-    postMessage({ type: 'editAck', requestId, editId, axis: ownedAllSourcesAxis, counts: null });
+    postMessage({ type: 'editAck', requestId, editId, axis: null, counts: null });
   }
   handleSaveEdits();
 }
@@ -2810,16 +2791,7 @@ function rebuildOwnedFromBuilt(scope) {
     ? ownedMerged
     : buildScopeCorpus(ownedBuilt, scope);
   setOwnedCorpus(scopeCorpus, scope ?? MERGED_ID);
-  return {
-    axis: ownedAllSourcesAxis,
-    counts: {
-      sourceCounts: ownedMerged.sourceCounts.map(s => ({ sourceId: s.wordlist.dbKey, count: s.count })),
-      sourceTotals: sourceTotalsFrom(ownedBuilt),
-      mergedCount: ownedMerged.entries.length,
-      mergedWidthBound: computeCorpusWidthBound(ownedMerged),
-      version: ownedConfigVersion,
-    },
-  };
+  return configSummary();
 }
 
 // ─── Fetch content-diff ── see docs/worker-protocol.md ──────────────────────
@@ -3506,14 +3478,8 @@ onmessage = ({ data }) => {
           type: 'selfReady', configId: data.configId, count: data.sources.length, failed,
           scope: data.scope ?? MERGED_ID,
           built: ownedCorpusFresh && ownedScope === (data.scope ?? MERGED_ID),
-          axis: ownedAllSourcesAxis, version: ownedConfigVersion,
-          sourceCounts: ownedMerged
-            ? ownedMerged.sourceCounts.map(s => ({ sourceId: s.wordlist.dbKey, count: s.count }))
-            : null,
-          sourceTotals: sourceTotalsFrom(ownedBuilt),
+          ...configSummary(),
           rescoreChanges: rescoreChangesFrom(ownedBuilt),
-          mergedCount: ownedMerged ? ownedMerged.entries.length : null,
-          mergedWidthBound: ownedMerged ? computeCorpusWidthBound(ownedMerged) : null,
         }));
       break;
     }
