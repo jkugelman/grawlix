@@ -1,8 +1,10 @@
 import { test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import {
   rhymingPart, parseCmuDict, rhymingPartsOf, lastWordKey, setCmuDict, hasPronunciation, syllabify,
-  soundsOf, stressedSoundsOf,
+  soundsOf, stressedSoundsOf, cmuBase,
 } from '../../site/src/engine/phonetics.js';
 import { itemsOf, spacedReading } from '../../site/src/engine/phone-reading.js';
 
@@ -337,4 +339,18 @@ test('run-together words that could be contractions are read both ways, except a
   const spaced = spacedReading('illbe', { guess: () => ['ill', 'be'] });
   assert.deepEqual(rhymingPartsOf(spaced, 'whole'), ['AY L | IY', 'IH L | IY']);
   assert.equal(lastWordKey('i`ll'), 'ILL');
+});
+
+test('what was read from a dictionary is freed when the dictionary is dropped', async () => {
+  setFlagsFromString('--expose_gc');
+  const gc = runInNewContext('gc'), nextTask = () => new Promise(resolve => setImmediate(resolve));
+  setCmuDict({ CAT: 'K AE1 T' });
+  const read = new WeakRef(soundsOf('cat'));
+  await nextTask();
+  gc();
+  assert.ok(read.deref());
+  await nextTask();
+  cmuBase.invalidate();
+  gc();
+  assert.equal(read.deref(), undefined);
 });
