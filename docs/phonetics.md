@@ -27,9 +27,13 @@ An entry written without spaces has lost its apostrophes too, so when the segmen
 
 `N` is listed in the supplement as both the letter and "'n", since `HOT N COLD` and `GUNS N' ROSES` don't write it the way CMU does.
 
-**A word with a digit in it has no pronunciation.**
-CMU has no numerals, and dropping the digits reads `BUCK22` as "buck" and `1ST` as "street".
-Reading them aloud would take rules for each way they're said (`H2O`, `5TH`, `B52S`), so `H2O` doesn't rhyme with `SNOW`.
+**A word with a digit in it is read only if the supplement lists it.**
+There is no rule for saying numbers, since one would have to guess: `911` is "nine one one", `1999` "nineteen ninety-nine" and `90210` "nine oh two one oh".
+The supplement lists 1 to 100, ordinals, clock times and well-known names ([`cmu-supplement.md`](cmu-supplement.md) § *What's in it*), so `H2O` rhymes with `SNOW`, and `BUCK22` still has no pronunciation.
+An entry splits at its hyphens and spaces as usual, so `13` reads `PG-13` and `APOLLO 13`.
+A plural reads from its singular (`80S`, `MP3S`), but the segmenter never splits a word with a digit.
+A sign said along with a number is part of the word: `#`, `$`, `£` or `€` before it, `%` or `°` after it, and `.`, `,`, `:` or `/` between two digits.
+So `24/7` and `#1` read because they are listed that way, while `$100`, `1/2` and `2.0` go unread rather than be misread as "a hundred", "one two" and "two oh".
 
 **`&` is the word `AND`**, with or without spaces around it: `Q&A` ends in "ay".
 
@@ -66,7 +70,7 @@ Each word is tried in turn as:
    Two of them, or one at the end, count as unknown, because that is how the segmenter splits a word it doesn't know, and `DEFOGGERS` read as DEFOGGE R S would hear ARE in it.
 
 The tools differ only in which pronunciations they keep: Rhymes keeps the weak forms (§ *Rhymes*).
-A word that still can't be read, or that contains a digit, has no pronunciation; there is no letter-to-sound fallback. eSpeak NG would supply one; it was evaluated and not adopted ([`planned/phonetics.md`](planned/phonetics.md)).
+A word that still can't be read, or that has a digit and isn't listed, has no pronunciation; there is no letter-to-sound fallback. eSpeak NG would supply one; it was evaluated and not adopted ([`planned/phonetics.md`](planned/phonetics.md)).
 
 **The cot–caught merger is folded, except before R.** CMU records the AO/AA split, and records it arbitrarily: CAUGHT is listed both ways, GONE only AO, DON only AA, ON both; 10,164 of the 10,574 AO headwords carry no AA variant, so the exceptions are coin flips.
 Honoring the split tears rhyme families in half along those flips: GONE PRO and COINTREAU bucketed away from DON HO, JOHN DOE, and TONTO, with ON AUX, ON LOW, and ON TOE stranded in each half, which reads as a duplicate-row bug.
@@ -216,7 +220,7 @@ Its query is written in a small **sound dialect**: ARPABET sounds in capitals pl
 | `knight` | a word, read through CMU and written out as sounds |
 
 Capitals run together greedily, longest name first, so `SNOW` is S N OW, `SH` is SH, and `S HH` needs the space.
-A run of capitals that doesn't split into sounds is an error, with a fix that reads it as a word instead; only text with a lowercase letter is a word, so a phone keyboard's capitalized `No` still reads as a word.
+A run of capitals that doesn't split into sounds is an error, with a fix that reads it as a word instead; only text with a lowercase letter or a digit at its front is a word, so a phone keyboard's capitalized `No` still reads as a word.
 So `S` with Starts entry finds every entry that starts with an S sound, and with a blank replacement it turns SNOW into NO and KNOW.
 
 **Words are translated, and the translation is what runs.**

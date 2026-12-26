@@ -5,7 +5,7 @@ How it loads and how lookups use it is in [`phonetics.md`](phonetics.md) § *Pro
 
 ## What's in it
 
-About 121k words in CMU's format (`word PH ON1 ES`, a second pronunciation as `word(2)`), keyed the way Grawlix keys CMU: lowercase letters.
+About 121k words in CMU's format (`word PH ON1 ES`, a second pronunciation as `word(2)`), keyed the way Grawlix keys CMU: lowercase letters, plus the digits and signs of a word with a digit.
 A headword with accents (`pâté`) is read only for that spelling, and leaves the plain word (`pate`) alone.
 A word listed here replaces CMU's whole entry for it.
 
@@ -27,6 +27,10 @@ A word listed here replaces CMU's whole entry for it.
 - **Readings added to CMU's own** where it has only an anglicized one (`nino`, `jalapeno`), under plain letters.
   Since an entry replaces CMU's, it lists CMU's readings too.
 - **Fixes to CMU's own entries**: FLAUBERT, SADIE, SCARECROW's AE R, the -owski and -ov names, words listed with no primary stress (`INSTAGRAM`), and the rest.
+
+- **Words with digits**, checked by hand: 1 to 100 and a few round numbers, ordinals, clock times (`3am`), F1 to F12, and well-known names and terms (`h2o`, `911`, `r2d2`).
+  A sign said along with the number is part of the word (`24/7`, `#1`, `100%`).
+  List common ones that are always said the same way; `101` is left out because it's "one oh one" in ECON 101 and "a hundred and one" in 101 DALMATIANS.
 
 It holds single words only.
 A run-together phrase gets no entry even where the segmenter splits it badly; Grawlix reads it however its fallbacks do.

@@ -66,6 +66,8 @@ const SPELLINGS = {
   UW: 'oo u ou ew ue ui o oe ough wo',
 };
 
+const DIGIT_NAMES = ['OW', 'W AH N', 'T UW', 'TH R IY', 'F AO R', 'F AY V', 'S IH K S', 'S EH V AH N', 'EY T', 'N AY N'];
+
 // Dearer than a vowel guess plus a plain spelling, or SERGEANT reads its r as AR.
 const LETTER_NAME_COST = 3.5;
 
@@ -84,6 +86,7 @@ const INSERT_SCHWA_COST = 2.5;   // RHYTHM, PRISM: a syllabic schwa no letter sp
 const FALLBACK_COST = 6;
 
 const isVowelLetter = c => 'aeiouy'.includes(c);
+const isDigit = c => c >= '0' && c <= '9';
 
 let spellingTable = null;   // letters → [{ phones: string[], cost }]
 let maxSpelling = 0;
@@ -109,6 +112,7 @@ function table() {
     for (const e of list) add(letters + letters, e.phones, e.cost);
   }
   for (const [letter, name] of Object.entries(LETTER_NAMES)) add(letter, name.replace(/\d/g, '').split(' '), LETTER_NAME_COST);
+  DIGIT_NAMES.forEach((name, digit) => add(String(digit), name.split(' '), SPELLED_COST));
   return spellingTable;
 }
 
@@ -118,7 +122,7 @@ function vowelRun(word, i) {
   return j - i;
 }
 
-// `word` is lowercase letters; `phones` are stress-stripped. Steps run in order,
+// `word` is lowercase letters and digits; `phones` are stress-stripped. Steps run in order,
 // each { from, to, phoneFrom, phoneTo }; a silent letter has no phones.
 export function alignWord(word, phones) {
   const tbl = table();
@@ -155,7 +159,7 @@ export function alignWord(word, phones) {
       }
       if (i < n) relax(i, j, i + 1, j, SILENT_COST[word[i]] ?? SILENT_DEFAULT);
       if (j < m) relax(i, j, i, j + 1, phones[j] === 'AH' ? INSERT_SCHWA_COST : FALLBACK_COST);
-      if (i < n && j < m) relax(i, j, i + 1, j + 1, FALLBACK_COST);
+      if (i < n && j < m && !isDigit(word[i])) relax(i, j, i + 1, j + 1, FALLBACK_COST);
     }
   }
   const steps = [];

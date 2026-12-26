@@ -17,8 +17,14 @@ import { wordKinds } from './rule-query.js';
 // it's an initial: a lone letter beside a period, always said as its name (U.S.A.'s A,
 // not "uh").
 
-// Apostrophes join, or DON'T reads as DON plus a letter-name T. A digit makes the
-// token unreadable, as in phonetics.js cmuSpelling, and "&" is a token of its own, AND.
+// Apostrophes join, or DON'T reads as DON plus a letter-name T, and "&" is a token of its
+// own, AND. A sign said along with a number joins it: $100 isn't "a hundred", nor 1/2 "one
+// two", and a number with a sign reads only if the supplement lists it that way.
+const isDigit = ch => ch >= '0' && ch <= '9';
+const joinsNumber = (before, ch, after) => ('#$£€'.includes(ch) && isDigit(after))
+  || ('%°'.includes(ch) && isDigit(before))
+  || ('.,:/'.includes(ch) && isDigit(before) && isDigit(after));
+
 const ASCENDING = Array.from({ length: 64 }, (_, i) => i);
 export function tokensOf(display) {
   // Most of a wordlist, so it skips the walk.
@@ -34,7 +40,7 @@ export function tokensOf(display) {
     broke = false;
   };
   const close = () => {
-    if (cur) tokens.push({ ...cur, said: cur.said + quotes, initial: cur.letters.length === 1 && [display[cur.at[0] - 1], display[cur.at[0] + 1]].includes('.') });
+    if (cur) tokens.push({ ...cur, said: cur.said + quotes, initial: cur.letters.length === 1 && !cur.digits && [display[cur.at[0] - 1], display[cur.at[0] + 1]].includes('.') });
     cur = null;
     quotes = '';
   };
@@ -47,17 +53,20 @@ export function tokensOf(display) {
       broke = false;
       continue;
     }
+    if (joinsNumber(display[i - 1], ch, display[i + 1])) {
+      if ('#$£€'.includes(ch)) close();
+      open();
+      cur.said += ch;
+      continue;
+    }
     const folded = (ch > '\x7f' ? stripAccents(ch) : ch).toLowerCase();
     let letter = false;
     for (const c of folded) {
-      if (c >= 'a' && c <= 'z') {
+      if ((c >= 'a' && c <= 'z') || isDigit(c)) {
         open();
         cur.letters += c;
         cur.at.push(i);
-        letter = true;
-      } else if (c >= '0' && c <= '9') {
-        open();
-        cur.digits = true;
+        cur.digits ||= isDigit(c);
         letter = true;
       }
     }
@@ -117,9 +126,10 @@ function unitsOfParts(token, parts, lookup, from) {
 // The first split read in full, or else the first read in part: an unknown word doesn't
 // hide the ones around it, run together (SELFMADEMILLIONAIRES) or spaced.
 function unitsOf(token, splitsOf, lookup, lastWord) {
-  if (token.digits || !token.letters) return null;
-  const sounds = lookup(token.said, true, token.initial);
+  if (!token.letters) return null;
+  const sounds = lookup(token.said, !token.digits, token.initial);
   if (sounds) return [{ letters: token.letters, spellings: [token.said], at: token.at, sounds }];
+  if (token.digits) return null;
   let partial = null;
   for (const parts of splitsOf(token.letters)) {
     const units = unitsOfParts(token, parts, lookup, lastWord ? parts.length - 1 : 0);

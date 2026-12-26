@@ -13,10 +13,12 @@ const PHONE = /^((AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW)[012]|B|CH|D|DH|F
 // has ENAMELLER rhyme with FUR.
 const UNSTRESSED = new Set(['ans', 'dya', 'in', 'ler', 'n', 'othe', 'tha', 'thas', 'thed', 'thes', 'uns', 'à', 'shhs', 'tchs']);
 
+const WORD = /^(\p{Ll}[\p{Ll}\p{M}'’]*|(?=.*\d)[a-z\d#$%.,:/]+)$/u;
+
 const failing = holds => LINES.filter((entry, i) => !holds(entry, LINES[i - 1])).map(({ line }) => line);
 
-test('every line is a lowercase word and valid phones', () => {
-  assert.deepEqual(failing(({ word, pron }) => /^\p{Ll}[\p{Ll}\p{M}'’]*$/u.test(word) && pron?.split(' ').every(p => PHONE.test(p))), []);
+test('every line is a lowercase word, or one with a digit in it, and valid phones', () => {
+  assert.deepEqual(failing(({ word, pron }) => WORD.test(word) && pron?.split(' ').every(p => PHONE.test(p))), []);
 });
 
 test('a word’s readings are numbered in order, on neighboring lines', () => {

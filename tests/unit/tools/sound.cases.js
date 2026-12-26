@@ -16,11 +16,16 @@ export const CASES = [
   // Weak forms still count in Rhymes, unlike in the other sound tools.
   { tool: 'rhymes', typed: 'sit', finds: ['go get'], misses: [] },
 
-  { tool: 'rhymes', typed: 'day', finds: ['a la carte tray'], misses: ['K9', 'A24', '4K'] },
+  { tool: 'rhymes', typed: 'day', finds: ['a la carte tray', '4K'], misses: ['K9', 'A24', '6K'] },
   { tool: 'rhymes', typed: 'street', finds: ['feet'], misses: ['1st', '101st'] },
-  { tool: 'rhymes', typed: 'snow', finds: ['dough'], misses: ['H2O', 'C-3PO'] },
+  { tool: 'rhymes', typed: 'snow', finds: ['dough', 'H2O', 'C-3PO'], misses: ['CH2O'] },
   { tool: 'rhymes', typed: 'luck', finds: ['buck'], misses: ['buck22'] },
   { tool: 'rhymes', typed: 'eleventh', match: 'whole', finds: [], misses: ['7th'] },
+  { tool: 'rhymes', typed: 'heaven', finds: ['7-Eleven', '24/7'], misses: ['3/7', '1.7'] },
+  { tool: 'rhymes', typed: 'H2O', finds: ['dough'], misses: ['buck'] },
+  { tool: 'phone_search', typed: 'one', finds: ['#1 fan', '4th and 1', 'No. 1.'], misses: ['$1 bill', '1/2 cup', '9½ Weeks', '1%ers'] },
+  { tool: 'phone_search', typed: '911', finds: ['call nine one one'], misses: ['call 911', 'nine'] },
+  { tool: 'phone_search', typed: 'eighties', finds: ["'80s"], misses: ['80'] },
   { tool: 'phone_search', typed: 'buck', finds: ['buckle'], misses: ['buck22'] },
 
   { tool: 'rhymes', typed: 'day', finds: ['Q&A'], misses: [] },

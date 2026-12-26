@@ -67,7 +67,7 @@ const listed = key => cmuSupplement.get().get(key) ?? cmuBase.get().get(key);
 // Without a closing quote second, for ROCK 'N' ROLL's 'N.
 export const pronsOf = word => pronsOfSpelling(cmuSpelling(word));
 export function pronsOfSpelling(written) {
-  if (/^[A-Z]*$/.test(written)) return listed(written)?.split('|');
+  if (/^[A-Z]*$|\d/.test(written)) return listed(written)?.split('|');
   const spelled = stripAccents(written);
   const accented = spelled !== written && (listed(written) ?? listed(written.replace(/^'+|'+$/g, '')));
   if (accented) return accented.split('|');
@@ -75,12 +75,14 @@ export function pronsOfSpelling(written) {
   return (listed(spelled) ?? listed(spelled.replace(/'$/, '')) ?? listed(lettersOf(spelled)))?.split('|');
 }
 
-// A word with a digit in it has no spelling to look up: CMU has no numerals, and dropping
-// the digits reads H2O as "ho" and BUCK22 as "buck".
+// A word with a digit in it is looked up whole, signs and all (24/7, #1): dropping what
+// isn't a letter reads H2O as "ho" and BUCK22 as "buck". The quotes of '80S and 1'S go, but
+// not the one in 6'4.
+const numberSpelling = word => stripAccents(word).toUpperCase().replace(/’/g, "'").replace(/(?<!\d)'|'(?!\d)/g, '');
 export const cmuSpelling = word => (/^[A-Za-z]+$/.test(word) ? word.toUpperCase()
-  : /\p{N}/u.test(word) ? ''
+  : /\p{N}/u.test(word) ? numberSpelling(word)
   : word.normalize('NFC').toUpperCase().replace(/’/g, "'").replace(/[^\p{L}']/gu, ''));
-export const lettersOf = spelled => /^[A-Z]*$/.test(spelled) ? spelled : stripAccents(spelled).replace(/[^A-Z]/g, '');
+export const lettersOf = spelled => /^[A-Z]*$|\d/.test(spelled) ? spelled : stripAccents(spelled).replace(/[^A-Z]/g, '');
 export const cmuKey = word => lettersOf(cmuSpelling(word));
 
 // ─── Parsing ─────────────────────────────────────────────────────────────────
@@ -93,7 +95,7 @@ export function parseCmuDict(text) {
   const plain = new Map(), marked = new Map(), accented = new Map();
   for (const line of text.split('\n')) {
     if (!line || line.startsWith(';;;')) continue;
-    const hash = line.indexOf('#');
+    const hash = line.indexOf(' #');
     const body = (hash >= 0 ? line.slice(0, hash) : line).trim();
     const sp = body.indexOf(' ');
     if (sp < 0) continue;

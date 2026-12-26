@@ -54,6 +54,8 @@ const DOUBLE_NAMES = new Set([...CONSONANTS, ...VOWELS, 'AX'].filter(n => n.leng
 const SYNTAX = '[](),*?#@^';
 const isSpace = ch => ch === ' ' || ch === '\t' || ch === ' ';
 const hasLower = text => text !== text.toUpperCase();
+// No sound starts with a digit, so 911 can only be a word.
+const isWord = chunk => hasLower(chunk) || /^\d/.test(chunk);
 
 function splitSounds(chunk, at) {
   const names = [];
@@ -193,7 +195,7 @@ export function parsePhoneQuery(text, { replacement = false } = {}) {
     let end = i;
     while (end < text.length && !isSpace(text[end]) && !SYNTAX.includes(text[end]) && text[end] !== ',') end++;
     const chunk = text.slice(i, end);
-    if (hasLower(chunk)) {
+    if (isWord(chunk)) {
       if (group) fail({ s: i, e: end, msg: 'Inside parentheses, write sounds in capitals rather than words.', fixes: [{ label: `Use ${chunk.toUpperCase()}`, s: i, e: end, text: chunk.toUpperCase() }], ...FINAL });
       const prev = group ? null : alt?.parts.at(-1);
       if (prev?.type === 'word' && /^\s*$/.test(text.slice(prev.e, i))) {
