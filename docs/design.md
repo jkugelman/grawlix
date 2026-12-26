@@ -1604,7 +1604,7 @@ Before keeping anything whose size grows with the wordlist or with what the user
 3. **Pack it.**
    Per entry, use typed arrays, one long string with offsets, or indices into the corpus, not objects, arrays or a `Map` of strings.
    Text whose characters are all below U+0100 takes one byte a character in place of two.
-   `engine/byte-keys.js` numbers distinct byte strings, and `engine/sound-index.js`, `engine/word-sounds.js`, `engine/twins-swap.js` and `engine/packed-join.js` are examples.
+   `engine/byte-keys.js` numbers distinct byte strings, and `engine/sound-index.js`, `engine/word-sounds.js`, `engine/twins-swap.js`, `engine/packed-rows.js` and `engine/packed-join.js` are examples.
 4. **Measure it.**
    Compare the heap with and without it on a full merged list, and check that against the `bytes` it reports.
    An underpriced entry pushes the pool past its budget, and one priced over the budget is refused and rebuilt on every query.

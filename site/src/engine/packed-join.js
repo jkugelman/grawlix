@@ -29,12 +29,13 @@ import { cacheGroupStats, entryPredicate } from './executor.js';
 
 // `length` is the logical count; `a` keeps spare capacity, so never read at or
 // past `length` — it holds stale slots the doubling left behind.
-class Grow {
+export class Grow {
   constructor(Ctor, cap = 1024) { this.Ctor = Ctor; this.a = new Ctor(cap); this.length = 0; }
   push(v) {
     if (this.length === this.a.length) { const b = new this.Ctor(this.a.length * 2); b.set(this.a); this.a = b; }
     this.a[this.length++] = v;
   }
+  trim() { this.a = this.a.slice(0, this.length); }
 }
 
 export class PackedRecordJoin {
