@@ -647,17 +647,8 @@ export const GroupMorePopover = (() => {
     rendered = 0;
     renderChunk();
     anchor = anchorEl;
-    const r = anchorEl.getBoundingClientRect();
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const margin = 8;
-    const gap = 4;
-    const fitsBelow = r.bottom + gap + h + margin <= window.innerHeight;
-    const top = fitsBelow || (window.innerHeight - r.bottom) >= r.top
-      ? Math.max(margin, Math.min(r.bottom + gap, window.innerHeight - h - margin))
-      : Math.max(margin, r.top - gap - h);
-    el.style.top = top + 'px';
-    el.style.left = Math.max(margin, Math.min(r.right - w, window.innerWidth - w - margin)) + 'px';
+    el.style.removeProperty('--popover-room');
+    positionPopover(el, anchorEl, { placement: 'below', offset: 4, align: 'right' });
     if (sentinel) {
       io = new IntersectionObserver(entries => {
         if (entries.some(e => e.isIntersecting)) renderChunk();
@@ -2348,27 +2339,6 @@ export class EntriesScroller extends BaseVirtualScroller {
 }
 
 // ─── Shared editor helpers ───────────────────────────────────────────────────
-
-// Desktop only — the caller (ScorePicker) guards the mobile case, where CSS docks
-// the picker as a bottom sheet and inline coordinates must be left unset.
-function anchorDropdown(panel, anchorEl) {
-  const r = anchorEl.getBoundingClientRect();
-  panel.style.top = (r.bottom + 4) + 'px';
-  panel.style.left = r.left + 'px';
-  requestAnimationFrame(() => {
-    const pw = panel.offsetWidth, ph = panel.offsetHeight;
-    let left = r.left;
-    if (left + pw > window.innerWidth - 8) left = window.innerWidth - 8 - pw;
-    if (left < 8) left = 8;
-    let top = r.bottom + 4;
-    if (top + ph > window.innerHeight - 8) {
-      const above = r.top - ph - 4;
-      top = above >= 8 ? above : Math.max(8, window.innerHeight - 8 - ph);
-    }
-    panel.style.top = top + 'px';
-    panel.style.left = left + 'px';
-  });
-}
 
 const editsAt = norm => entriesAtNorms(getEditsWordlist()?.rawEntries ?? [], [norm]).get(norm);
 
@@ -4213,7 +4183,7 @@ export const ScorePicker = (() => {
     }
     const anchorBadge = activeAnchor.querySelector('.score-badge') ?? activeAnchor;
     const optBadge = el.querySelectorAll('.score-picker-opt')[startIndex]?.querySelector('.score-badge');
-    if (!optBadge) { anchorDropdown(el, activeAnchor); return; }
+    if (!optBadge) { positionPopover(el, activeAnchor, { placement: 'below', offset: 4 }); return; }
     const a = anchorBadge.getBoundingClientRect();
     const e = el.getBoundingClientRect();
     const b = optBadge.getBoundingClientRect();

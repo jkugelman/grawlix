@@ -227,6 +227,69 @@ export function onViewportMove(el, fn) {
   return () => ctl.abort();
 }
 
+export class HoverCard {
+  anchor = null;     // what the open card describes
+  _hovered = null;   // outlives a dismissal, so the card stays away until the mouse leaves
+
+  constructor(el, { selector, showDelay, hideDelay = 0, fill, place, onHide }) {
+    Object.assign(this, { el, showDelay, hideDelay, fill, place, onHide });
+    el.setAttribute('popover', 'manual');
+    document.body.appendChild(el);
+    document.addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse' || e.buttons) return;
+      if (el.contains(e.target)) { clearTimeout(this._timer); this._hovered = this.anchor; return; }
+      this._hover(e.target.closest(selector));
+    });
+    document.documentElement.addEventListener('pointerleave', () => this._hover(null));
+  }
+
+  show(anchor) {
+    if (this.anchor !== anchor) this.hide();
+    clearTimeout(this._timer);
+    if (!anchor.isConnected || this.fill(anchor) === false) { this.hide(); return; }
+    if (!this.anchor) this.el.showPopover();
+    this.anchor = anchor;
+    this.place(anchor);
+  }
+
+  hide() {
+    clearTimeout(this._timer);
+    if (!this.anchor) return;
+    this.onHide?.(this.anchor);
+    this.anchor = null;
+    this.el.hidePopover();
+  }
+
+  // A repaint can take the anchor away, or put another under a still mouse, and the
+  // card would go on describing the old one.
+  refresh() {
+    if (this.anchor && !this.anchor.isConnected) { this.hide(); this._hovered = null; }
+  }
+
+  _hover(anchor) {
+    if (anchor === this._hovered) return;
+    this._hovered = anchor;
+    clearTimeout(this._timer);
+    if (anchor === this.anchor) return;
+    if (anchor && this.anchor) this.show(anchor);
+    else if (anchor) this._timer = setTimeout(() => this.show(anchor), this.showDelay);
+    else if (this.hideDelay) this._timer = setTimeout(() => this.hide(), this.hideDelay);
+    else this.hide();
+  }
+}
+
+export function buildClassRunsHTML(text, classes) {
+  let html = '';
+  for (let k = 0; k < text.length;) {
+    let j = k;
+    while (j < text.length && classes[j] === classes[k]) j++;
+    const run = esc(text.slice(k, j)), cls = classes[k].trim();
+    html += cls ? `<span class="${cls}">${run}</span>` : run;
+    k = j;
+  }
+  return html;
+}
+
 export class PopupHelp {
   constructor(anchor, contentHTML, opts = {}) {
     this.anchor = anchor;
