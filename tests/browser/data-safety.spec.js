@@ -50,6 +50,8 @@ async function faultyWorker(page) {
 }
 
 test.beforeEach(async ({ context }) => { await stubPublisherFetches(context); });
+// A restarted worker can still be loading through faultyWorker's route when a test ends.
+test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreErrors' }); });
 
 test.describe('two tabs', () => {
   async function openTwo(page, context) {
