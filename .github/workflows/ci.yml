@@ -2,7 +2,7 @@ name: Test and deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
     paths:
       - 'site/**'
       - 'tests/**'
@@ -186,6 +186,9 @@ jobs:
           retention-days: 14
 
   deploy:
+    # `next` holds work John hasn't reviewed, and workflow_dispatch can run from
+    # any branch; only main may reach the live site.
+    if: github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     permissions:
