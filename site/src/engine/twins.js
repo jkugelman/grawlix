@@ -542,7 +542,8 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
         const q2 = { ...q, c, codes: Uint8Array.from(c, (ch) => ch.charCodeAt(0)) };
         const bar = (best ? Math.min(best.loose, maxLoose) : maxLoose) * Ld - K.blockSwap;
         if (bar <= 0 || align(q2.codes, e.codes, bar + slack) === Infinity) continue;
-        const h2 = detail(q2, e);
+        const h2 = detail(q2, e, undefined, undefined, maxLoose);
+        if (!h2) continue;
         const loose = (h2.cost + K.blockSwap) / Ld;
         if (loose <= maxLoose && (!best || loose < best.loose))
           best = { ...h2, cost: h2.cost + K.blockSwap, loose, blockSwap: [u, v], diff: `⇆${u}|${v} ${h2.diff}` };
@@ -594,8 +595,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     const dl = Math.abs(q.codes.length - e.codes.length);
     if (dl && O + K.extVowel * dl > limit + K.subOther * 4) return null;
     const base = align(q.codes, e.codes, limit);
-    let h = base === Infinity || (base - 4) / L > maxLoose + 1 ? null : detail(q, e, base, L);
-    if (h && h.loose > maxLoose) h = null;
+    let h = base === Infinity || (base - 4) / L > maxLoose + 1 ? null : detail(q, e, base, L, maxLoose);
     if (K.blockSwap !== Infinity && base !== Infinity && (!h || h.loose > 0.1)) {
       h = blockSwapRoute(q, e, h, maxLoose);
       if (!h || h.loose > 0.1) h = blockSwapRoute(e, q, h, maxLoose);
@@ -610,7 +610,7 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     return h;
   }
 
-  function detail(q, e, base, L) {
+  function detail(q, e, base, L, maxLoose = Infinity) {
     if (base === undefined) { L = lenOf(q, e); base = align(q.codes, e.codes, Infinity, true); }
     else align(q.codes, e.codes, Infinity, true);
     const ops = traceback(q.codes, e.codes);
@@ -651,14 +651,16 @@ export function makeScorer(overrides = {}, { relationOf = () => null, runBits = 
     const shared = sharedWords.length;
     L = dilutedLen(q, e, L, sharedWords);
 
-    const rel = K.related ? relationOf(q, e) : null;
     const cost = base - swapRefund
       + K.doubles * Math.abs(q.dbl - e.dbl)
       + K.shared * shared
       + K.siteSq * siteSq
-      + (K.affix && !realRespace(q, e) && affixed(q.variant, e.variant) ? K.affix : 0)
-      + (rel ? K.related : 0);
-    const capped = Math.max(0, cost);
+      + (K.affix && !realRespace(q, e) && affixed(q.variant, e.variant) ? K.affix : 0);
+    // A relation only adds cost, so it's looked up last, for the few pairs still in range.
+    if (Math.max(0, cost) / L > maxLoose) return null;
+    const rel = K.related ? relationOf(q, e) : null;
+    const capped = Math.max(0, cost + (rel ? K.related : 0));
+    if (capped / L > maxLoose) return null;
     return { e, cost: capped, loose: capped / L, rel, diff: diffText(runs) };
   }
 

@@ -598,6 +598,7 @@ Affix relatives (ENTHUSIAST / ENTHUSIASM) are charged, not dropped, so a respaci
 **Entries are read the way the rest of Grawlix reads them.**
 A run-together entry is segmented by the spacing table's first tier (its compound fallback invents breaks like PRESENTER → PRE SENTER, which would read as moved word breaks), family keys come from the merged vocabulary, and readings from the CMU core.
 The WordNet data is a shipped extract, [`site/data/twins-wordnet.txt`](../site/data/twins-wordnet.txt) (2.8 MB, 1.1 MB gzipped, from [`scripts/gen-twins-wordnet.js`](../scripts/gen-twins-wordnet.js)), listing each lemma's parts of speech and a set of keys (its synsets, itself, and the lemmas its derivation links reach); two words are related when lemmas of theirs share a key, which covers a shared synset, a direct link and a shared neighbor in one test.
+A relation only adds cost, so it's looked up only for pairs whose score is still under the cutoff, few enough that nothing is remembered between lookups.
 It is a worker data asset like CMU, freed when no row needs it.
 
 **Speed.**

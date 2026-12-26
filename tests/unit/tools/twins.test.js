@@ -342,3 +342,12 @@ test("the tool's examples are twins with at least three bars, the same typed fro
     def.prepare = prepare;
   }
 });
+
+test('only a pair in range has its meanings looked up', () => {
+  let asked = 0;
+  const scorer = makeScorer({}, { relationOf: () => { asked++; return null; } });
+  assert.equal(scorer.score(entry('bull market'), entry('fell parked'), 0.2), null);
+  assert.equal(asked, 0);
+  assert.ok(scorer.score(entry('bull market'), entry('bullet mark'), 0.4));
+  assert.ok(asked > 0);
+});
