@@ -276,6 +276,8 @@ Its words translate to exactly the sounds they would in the search box, so eithe
 A replacement's `(…)` and `(^ …)` apply to the spliced result: `pa`'s `P AO (^ R)` keeps MA → PA from turning MARSHA into PORSCHE.
 The rest of the entry is heard the way a typed word is, its sounds widened into the same sets, or ARBITER's unstressed -biter couldn't meet BITTER.
 A word's last AA or AO there loses AO when the splice puts an R right after it, as the merger stops before R. The result is a pattern over a whole entry, matched against an index of every corpus entry's readings built in `prepare` and kept in the prepare-artifact cache, so the output is whatever entries are pronounced that way, spelled however they are.
+The index is packed: readings of one length sit end to end in one string, a byte a sound, with typed arrays beside it for lookup ([`engine/sound-index.js`](../site/src/engine/sound-index.js)), 32 MB on a 753k-entry list.
+As an object per reading it would come to 135 MB, over the cache's 64 MB ceiling, and every query would rebuild it.
 The index keys each reading coarsely (T and D share a key, every vowel shares one), and a pattern looks up every key its sets combine into: `[S Z]` two, `#` twenty-three.
 Past 1,024 keys (three `#`) it checks every reading of its length instead.
 Since there's no way to spell a sound string, there is no **Allow unlisted**.
