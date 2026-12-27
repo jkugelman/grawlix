@@ -19,7 +19,7 @@ import { parseRanges } from '../engine/range.js';
 import { renderHighlightedText } from '../engine/search.js';
 import { FIND_MATCH_CAP } from '../engine/find.js';
 import { rowLastEntry, distinctEntryRows, rowSetAtoms } from '../engine/executor.js';
-import { chainThemeRow, entryThemeRow, tupleThemeRow } from '../engine/theme-rows.js';
+import { chainThemeRow, entryThemeRow, tupleThemeRow, themeRowKey } from '../engine/theme-rows.js';
 import { activeGroupColumns, activeGroupAnchorLabel, isMultiLaneTier } from '../engine/sort.js';
 import { state, getEditsWordlist } from '../data/state.js';
 import { mergedEntryCount, mergedWidthBound } from '../data/merge.js';
@@ -29,11 +29,11 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { currentTheme, isShown } from '../data/themes.js';
+import { currentTheme, isShown, ratingFilter } from '../data/themes.js';
 import { buildBookmarkHTML, paintBookmark, clickStar, rate } from './bookmark.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
 import {
-  fetchWorkerRows, fetchWorkerAllRows, lastCompletedRunId, fetchWorkerEditSeeds, askOnceCommitted,
+  fetchWorkerRows, fetchWorkerAllRows, fetchWorkerAllKeys, lastCompletedRunId, fetchWorkerEditSeeds, askOnceCommitted,
   sendViewport, findInResult, locateInResult,
 } from './pipeline-worker.js';
 import { BaseVirtualScroller } from './virtual-scroller.js';
@@ -1729,7 +1729,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     // _renderResult's reveal timer un-parks it on the typing pause.
     if (empty && existing && this._isReservationActive() && !this._revealEmpty) return;
 
-    const key = `${empty}|${scoped}`;
+    const rated = !!ratingFilter().keys || ratingFilter().keep;
+    const key = `${empty}|${scoped}|${rated}`;
     if (existing && existing.dataset.key === key) return;
 
     const el = existing || document.createElement('div');
@@ -1737,7 +1738,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     el.dataset.key = key;
     const switchBtn = `<button type="button" class="entries-footer-btn">Switch to ${MERGED_NAME}</button>`;
     el.innerHTML =
-      (empty ? '<p>No matches.</p>' : '')
+      (empty ? `<p>No matches.${rated ? ' Some may be hidden by their stars.' : ''}</p>` : '')
       + (scoped ? `<p>Expecting more? ${switchBtn}</p>` : '');
     if (scoped) el.querySelector('.entries-footer-btn').onclick = () => setScope(MERGED_ID);
 
@@ -1790,6 +1791,13 @@ export class EntriesScroller extends BaseVirtualScroller {
     const runId = this._currentStreamRunId();
     const reply = await fetchWorkerAllRows(runId);
     return reply && this._exportable(reply);
+  }
+
+  // Every row as it would be starred: a group's entries one by one, anything else whole.
+  async resultKeys() {
+    if (!isMultiLaneTier(this.sortTier)) return (await fetchWorkerAllKeys(this._currentStreamRunId()))?.split('\n').filter(Boolean) ?? null;
+    const rows = await this.exportRows();
+    return rows && (this.sortTier === 'tuple' ? rows.map(tupleThemeRow) : rows.flatMap(r => r.chains.map(chainThemeRow))).map(themeRowKey);
   }
 
   _exportable({ tier, rows }) {

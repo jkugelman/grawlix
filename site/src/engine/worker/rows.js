@@ -2,6 +2,8 @@
 
 // ─── Rows ── see docs/worker-protocol.md ─────────────────────────────────────
 
+import { displayOf } from '../norm.js';
+import { chainThemeRow, entryRowKey, themeRowKey } from '../theme-rows.js';
 import { hasMarkings, distinctEntryRows, rowAtoms, currentAtomCount } from '../executor.js';
 import { activeGroupRow } from '../sort.js';
 import { materializeRecordRow, materializeGroupRow } from '../packed-join.js';
@@ -186,6 +188,16 @@ export function handleFetchAllRows({ requestId, runId }) {
     type: 'allRows', requestId, runId, tier: r && tierOf(r),
     rows: r && encodeWindow(r, 0, resultLength(r), encodeGroupFull),
   });
+}
+
+// The keys to rate a whole flat or transform result by, one a line: shipping the rows
+// themselves takes seconds and hundreds of megabytes on a big one.
+export function handleFetchAllKeys({ requestId, runId }) {
+  const r = retainedResult(runId);
+  const keys = r && r !== lastGroupedResult && new Set(r === lastFlatResult
+    ? Array.from(r.indices, code => entryRowKey(displayOf(entryAt(ownedCorpus.entries, code))))
+    : r.chains.map(chain => themeRowKey(chainThemeRow(chain))));
+  postMessage({ type: 'allKeys', requestId, runId, keys: keys ? [...keys].join('\n') : null });
 }
 
 // ─── Windowed grouped-chain fetch ── see docs/worker-protocol.md ─────────────

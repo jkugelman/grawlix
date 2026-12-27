@@ -17,7 +17,7 @@ import {
 } from './worker/my-edits.js';
 import { stopPreroll, adoptPrerollProbe, handlePreroll, handleFetchRandomEntry } from './worker/dice.js';
 import { drainRuns } from './worker/runs.js';
-import { setViewport, handleFetchRows, handleFetchGroupChains, handleFetchAllRows } from './worker/rows.js';
+import { setViewport, handleFetchRows, handleFetchGroupChains, handleFetchAllRows, handleFetchAllKeys } from './worker/rows.js';
 import { handleReproject } from './worker/results.js';
 import { handleSetScope, handleSyncConfig, dumpCorpus, handleQueryEntry, handleSerializeFor } from './worker/corpus-store.js';
 import { handleCheckAssets, scheduleWarm } from './worker/assets.js';
@@ -138,6 +138,10 @@ onmessage = ({ data }) => {
 
     case 'fetchGroupChains':
       handleFetchGroupChains(data);
+      break;
+
+    case 'fetchAllKeys':
+      handleFetchAllKeys(data);
       break;
 
     case 'fetchAllRows':

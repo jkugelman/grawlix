@@ -5,7 +5,7 @@
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
-import { starsOf, setStars, isShown, storedRows, restoreRows, currentTheme } from '../data/themes.js';
+import { starsOf, setStars, isShown } from '../data/themes.js';
 import { announce } from './announce.js';
 import { toggleChoiceMenu } from './components.js';
 import { showUndoToast } from './toasts.js';
@@ -32,15 +32,14 @@ export function paintBookmark(btn, row) {
 }
 
 export function rate(rows, stars) {
-  if (!rows.length) return;
-  const { id } = currentTheme();
-  const before = storedRows(rows);
-  if (!setStars(rows, stars)) return;
+  const hadRating = rows.some(r => starsOf(r) !== null);
+  const undo = setStars(rows, stars);
+  if (!undo) return;
   announce('bookmark', stars === null ? 'Rating removed' : `Rated ${stars}`);
   // Gone from the results, or a note gone with its row: offer the way back.
-  if (isShown(stars) && !(stars === null && before.length)) return;
+  if (isShown(stars) && !(stars === null && hadRating)) return;
   const what = rows.length === 1 ? esc(themeRowLabel(rows[0])) : pluralize(rows.length, 'result', 'results');
-  showUndoToast(stars === null ? `Removed ${what}` : `Hid ${what}`, () => restoreRows(rows, before, id));
+  showUndoToast(stars === null ? `Removed ${what}` : `Hid ${what}`, undo);
 }
 
 export function clickStar(btn, row) {

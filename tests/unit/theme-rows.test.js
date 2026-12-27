@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chainThemeRow, tupleThemeRow, themeRowKey, longestFirst, themeCopyText, isThemeRow } from '../../site/src/engine/theme-rows.js';
+import { chainThemeRow, entryRowKey, entryThemeRow, tupleThemeRow, themeRowKey, themeRowOfKey, longestFirst, themeCopyText, isThemeRow } from '../../site/src/engine/theme-rows.js';
 
 const atom = (norm, { display = null, glyph = null } = {}) => ({ wlEntry: { norm, display, score: 50 }, highlights: null, glyph });
 const row = (...atoms) => ({ atoms });
@@ -40,4 +40,10 @@ test('rows sort longest first by letters, ties in the order added', () => {
 test('a stored row must have entries with letters in them', () => {
   assert.ok(isThemeRow(PAIR));
   for (const bad of [null, [], row(), row({}), row({ entry: '?!' }), row({ entry: 5 })]) assert.ok(!isThemeRow(bad));
+});
+
+test('a key turns back into its row', () => {
+  const lanes = row({ entry: 'closing time' }, { entry: 'losing time', glyph: '→' }, { entry: 'ate' });
+  for (const r of [PAIR, lanes, row({ entry: '>_<a' })]) assert.deepEqual(themeRowOfKey(themeRowKey(r)), r);
+  assert.equal(entryRowKey('the IRS'), themeRowKey(entryThemeRow('the IRS')));
 });

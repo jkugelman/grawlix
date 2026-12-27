@@ -275,14 +275,14 @@ export function runOnWorker(stack, sort) {
 const serializeStack = stack => stack.map(r => ({ tool: r.tool, params: r.params, grouped: r.grouped, invert: r.invert, reverse: r.reverse }));
 
 // Ahead of whatever asks for rows, and again after a respawn.
-let ratingFilterSentTo = null, ratingFilterSent = '';
+let ratingFilterSentTo = null, ratingFilterSent = null;
 function sendRatingFilter() {
   const w = getWorker();
   const filter = ratingFilter();
-  const sig = `${filter.keep}\n${filter.keys.join('\n')}`;
-  if (w === ratingFilterSentTo && sig === ratingFilterSent) return;
+  const sent = ratingFilterSent;
+  if (w === ratingFilterSentTo && sent?.keep === filter.keep && sent.keys === filter.keys) return;
   ratingFilterSentTo = w;
-  ratingFilterSent = sig;
+  ratingFilterSent = filter;
   w.postMessage({ type: 'ratingFilter', ...filter });
 }
 
@@ -887,6 +887,11 @@ export async function fetchWorkerAllRows(runId) {
   allRowsFetches++;
   const reply = await request({ type: 'fetchAllRows', runId });
   return reply?.rows ? { tier: reply.tier, rows: decodeRows(reply) } : null;
+}
+
+// Null for a grouped result, and when the result has gone.
+export async function fetchWorkerAllKeys(runId) {
+  return (await request({ type: 'fetchAllKeys', runId }))?.keys ?? null;
 }
 
 // ─── Corpus serialize bridge ── see docs/worker-protocol.md ──────────────────

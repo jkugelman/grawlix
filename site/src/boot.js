@@ -152,7 +152,7 @@ export function boot({ workerURL, siteRoot }) {
   });
   configureStorage({ onSettingsSaved: reportSettingsSaved });
   configureThemes({
-    onSaveFailed: () => showToast('Couldn’t save your theme. Your browser’s storage may be full.'),
+    onSaveFailed: () => showToast('Couldn’t save your stars. Your browser’s storage may be full.'),
   });
 
   configureSyncDialog({ WordlistActions });

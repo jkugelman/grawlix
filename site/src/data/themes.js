@@ -1,14 +1,15 @@
 'use strict';
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
-// Stored as { current, themes: [{ id, name, notes, rows }] }; see engine/theme-rows.js for
-// a row. Every change starts from what's stored, not from what this tab last read, so two
-// tabs can bookmark into the same theme without undoing each other.
+// Stored as { current, themes: [{ id, name, notes, query, starring, hide, starred, rev }] },
+// with each one's rated rows apart (ratings.js). Every change starts from what's stored,
+// not from what this tab last read, so two tabs don't undo each other.
 
 import { signal } from '../core/signals.js';
-import { themeRowKey, isThemeRow } from '../engine/theme-rows.js';
+import { themeRowKey, themeRowOfKey, isThemeRow, longestFirst } from '../engine/theme-rows.js';
 import { lsLoad, lsSave } from './storage.js';
 import { newDbKey } from './state.js';
+import { RatingList, sweepRatings } from './ratings.js';
 
 export const THEMES_KEY = 'themes';
 export const themes$ = signal(0);
@@ -21,19 +22,23 @@ const text = v => (typeof v === 'string' ? v : '');
 function read() {
   let raw = null;
   try { raw = JSON.parse(lsLoad(THEMES_KEY)); } catch { /* reads as no themes */ }
-  const themes = (Array.isArray(raw?.themes) ? raw.themes : [])
-    .filter(t => typeof t?.id === 'string' && Array.isArray(t.rows))
-    .map(t => ({
+  const stored = (Array.isArray(raw?.themes) ? raw.themes : []).filter(t => typeof t?.id === 'string');
+  const themes = stored.map(t => {
+    const rows = Array.isArray(t.rows) ? t.rows.filter(isThemeRow).map(r => ({ ...r, stars: r.stars ?? 1 })) : null;
+    return {
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
-      rows: t.rows.filter(isThemeRow).map(r => ({ ...r, stars: r.stars ?? 1 })),
-      starring: t.starring ?? !!(t.rows.length || t.name || t.notes), hide: Array.isArray(t.hide) ? t.hide : [0],
-    }));
+      // The stand-in is only ever alone.
+      starring: stored.length > 1 || (t.starring ?? !!(rows?.length || t.name || t.notes)),
+      hide: Array.isArray(t.hide) ? t.hide : [0], starred: t.starred ?? 0, rev: t.rev ?? null,
+      ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
+    };
+  });
   // There's always one to work in. Its id is fixed so that every tab makes up the same one.
   if (!themes.length) themes.push(blankTheme('default'));
   return { themes, current: (themes.find(t => t.id === raw?.current) ?? themes[0]).id };
 }
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', rows: [], starring: false, hide: [0] });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: false, hide: [0], starred: 0, rev: null });
 
 // Which one is open belongs to the browser tab, like the URL. The stored `current` is the
 // last one opened anywhere, for a new visit to start from.
@@ -42,14 +47,51 @@ const openId = () => { try { return sessionStorage.getItem(OPEN_KEY); } catch { 
 const setOpenId = id => { try { sessionStorage.setItem(OPEN_KEY, id); } catch { /* the stored one stands in */ } };
 
 let _held = null;       // what's stored, parsed
-let _stars = null;      // the current theme's stars, by row key
+let _ratings = null;    // the open one's
+let _ratingsRev = null; // the last version of them this tab has heard of
+let _filter = null;
 
 const held = () => _held ??= read();
 
 export function reloadThemes() {
-  _held = _stars = null;
+  _held = null;
+  const { id, rev } = currentTheme();
+  if (_ratings?.id === id && _ratingsRev !== rev) { _ratingsRev = rev; _ratings.reload().catch(() => {}); }
+  changed();
+}
+
+function changed() {
+  _filter = null;
   themes$.set(themes$.peek() + 1);
 }
+
+function openRatings() {
+  const theme = currentTheme();
+  if (_ratings?.id !== theme.id) { _ratingsRev = theme.rev; _ratings = ratingsFor(theme); }
+  return _ratings;
+}
+
+function ratingsFor({ id, rows }) {
+  return new RatingList(id, {
+    legacyRows: rows,
+    onChange: () => { if (_ratings?.id === id) changed(); },
+    onSaved: (list, rev) => {
+      if (_ratings === list) _ratingsRev = rev;
+      change(data => {
+        const theme = data.themes.find(t => t.id === id);
+        if (!theme) return;
+        delete theme.rows;
+        Object.assign(theme, { rev, starred: starredIn(list) });
+      });
+    },
+    onFailed: () => _onSaveFailed(),
+  });
+}
+
+const starredIn = list => [...list.rated.values()].filter(r => r.stars > 0).length;
+
+// Closed lists' leftovers; see sweepRatings.
+export const tidyRatings = () => sweepRatings(allThemes().map(t => t.id));
 
 function change(edit) {
   const data = read();
@@ -64,10 +106,7 @@ export const allThemes = () => held().themes;
 const openIn = data => data.themes.find(t => t.id === openId()) ?? data.themes.find(t => t.id === data.current) ?? data.themes[0];
 export const currentTheme = () => openIn(held());
 
-export function starsOf(row) {
-  _stars ??= new Map(currentTheme().rows.map(r => [themeRowKey(r), r.stars]));
-  return _stars.get(themeRowKey(row)) ?? null;
-}
+export const starsOf = row => openRatings().starsOf(themeRowKey(row));
 
 // The tools change on every keystroke, and nothing about the rows does, so this has a
 // signal of its own.
@@ -114,43 +153,84 @@ export const isShown = stars => !currentTheme().hide.includes(stars ?? UNRATED);
 
 // What the worker needs to know to leave out the hidden ratings.
 export function ratingFilter() {
-  const { rows, hide, starring } = currentTheme();
-  if (!starring) return { keys: [], keep: false };
-  const keep = hide.includes(UNRATED);
-  return { keep, keys: rows.filter(r => hide.includes(r.stars) !== keep).map(themeRowKey) };
+  return _filter ??= findRatingFilter();
 }
 
-export const updateRow = (row, fields) => change(data => {
-  const key = themeRowKey(row);
-  const found = openIn(data).rows.find(r => themeRowKey(r) === key);
-  if (found) Object.assign(found, fields);
+function findRatingFilter() {
+  const { hide, starring } = currentTheme();
+  if (!starring) return { keys: '', keep: false };
+  const { rated, zeros } = openRatings();
+  const keep = hide.includes(UNRATED);
+  const listed = stars => hide.includes(stars) !== keep;
+  const keys = [];
+  for (const [key, row] of rated) if (listed(row.stars)) keys.push(key);
+  if (listed(0)) for (const key of zeros) keys.push(key);
+  return { keep, keys: keys.join('\n') };
+}
+
+// How many of the open one's rows have each number of stars.
+export function ratingCounts() {
+  const { rated, zeros } = openRatings();
+  const counts = new Map([[0, zeros.size]]);
+  for (const { stars } of rated.values()) counts.set(stars, (counts.get(stars) ?? 0) + 1);
+  return counts;
+}
+
+// The open one's rows, less the hidden ratings. The bare 0s come last, and there can be
+// hundreds of thousands of them: `limit` caps how many rows to make.
+export function shownRows(limit = Infinity) {
+  const { hide } = currentTheme();
+  const { rated, zeros } = openRatings();
+  const rows = longestFirst([...rated.values()].filter(r => !hide.includes(r.stars))).slice(0, limit);
+  if (!hide.includes(0)) {
+    for (const key of zeros) {
+      if (rows.length >= limit) break;
+      rows.push({ ...themeRowOfKey(key), stars: 0 });
+    }
+  }
+  return rows;
+}
+
+export const setNote = (row, note) => openRatings().edit(list => {
+  const stars = list.starsOf(themeRowKey(row));
+  if (stars !== null) list.put(row, stars, note);
 });
 
-// Null stars takes the rows out. With no `id` this is the open theme.
-export function setStars(rows, stars, id = null) {
-  const keys = new Set(rows.map(themeRowKey));
-  return change(data => {
-    const theme = id == null ? openIn(data) : data.themes.find(t => t.id === id);
-    if (!theme) return;
-    if (stars === null) { theme.rows = theme.rows.filter(r => !keys.has(themeRowKey(r))); return; }
-    for (const r of theme.rows) if (keys.delete(themeRowKey(r))) r.stars = stars;
-    theme.rows.push(...rows.filter(r => keys.delete(themeRowKey(r))).map(r => ({ ...r, stars })));
+// Both raters return a way back, or null if nothing had to change.
+
+// Null stars takes the rows out.
+export function setStars(rows, stars) {
+  const { id } = currentTheme();
+  const list = openRatings();
+  const before = rows.map(row => [themeRowKey(row), list.rowOf(themeRowKey(row))]);
+  if (before.every(([, was]) => (was?.stars ?? null) === stars)) return null;
+  list.edit(l => {
+    for (const row of rows) {
+      const key = themeRowKey(row);
+      if (stars === null) l.remove(key);
+      else l.put(row, stars, l.rowOf(key)?.note);
+    }
+  });
+  return () => putBack(id, l => {
+    for (const [key, was] of before) { l.remove(key); if (was) l.put(was, was.stars); }
   });
 }
 
-// Puts rows back as they were: `before` holds the stored ones, and the rest of `rows` had none.
-export function restoreRows(rows, before, id) {
-  const keys = new Set(rows.map(themeRowKey));
-  return change(data => {
-    const theme = data.themes.find(t => t.id === id);
-    if (theme) theme.rows = [...theme.rows.filter(r => !keys.has(themeRowKey(r))), ...before];
-  });
+// Resolves once it's saved: to { count, undo }, or to null if it couldn't be.
+export async function hideUnratedKeys(keys) {
+  const { id } = currentTheme();
+  const list = openRatings();
+  await list.ready;
+  const added = keys.filter(key => list.starsOf(key) === null);
+  if (!added.length) return { count: 0 };
+  const saved = await list.edit(l => { for (const key of added) if (l.starsOf(key) === null) l.zeros.add(key); });
+  return saved ? { count: added.length, undo: () => putBack(id, l => { for (const key of added) l.zeros.delete(key); }) } : null;
 }
 
-export function storedRows(rows) {
-  const keys = new Set(rows.map(themeRowKey));
-  return currentTheme().rows.filter(r => keys.has(themeRowKey(r)));
-}
+const putBack = (id, edit) => {
+  const theme = allThemes().find(t => t.id === id);
+  if (theme) (theme.id === currentTheme().id ? openRatings() : ratingsFor(theme)).edit(edit);
+};
 
 export function deleteTheme(id) {
   const at = allThemes().findIndex(t => t.id === id);

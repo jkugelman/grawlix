@@ -17,6 +17,13 @@ export const tupleThemeRow = tuple => ({ atoms: tuple.chains.flatMap(chainAtoms)
 
 // Any glyph is as good as another: a mirrored pair's → becomes ↔ partway through a run.
 export const themeRowKey = row => row.atoms.map(({ entry, glyph }) => `${glyph ? '>' : ''}\0${entry}`).join('\0\0');
+export const entryRowKey = entry => `\0${entry}`;
+export const themeRowOfKey = key => ({
+  atoms: key.split('\0\0').map(atom => {
+    const [glyph, entry] = atom.split('\0');
+    return glyph ? { entry, glyph: '→' } : { entry };
+  }),
+});
 
 const rowLength = row => toNorm(row.atoms[0].entry).length;
 export const longestFirst = rows => [...rows].sort((a, b) => rowLength(b) - rowLength(a) || b.stars - a.stars);
@@ -33,7 +40,7 @@ export function themeCopyText(rows) {
 
 // One line per row for a spreadsheet: each entry with its length, then the rating and note.
 export function themeTable(rows, { header = false, cell = v => String(v).replace(/[\t\r\n]+/g, ' '), sep = '\t' } = {}) {
-  const wide = Math.max(1, ...rows.map(r => r.atoms.length));
+  const wide = rows.reduce((n, r) => Math.max(n, r.atoms.length), 1);
   const cols = Array.from({ length: wide }, (_, i) => i);
   const lines = rows.map(r => [
     ...cols.flatMap(i => (r.atoms[i] ? [r.atoms[i].entry, toNorm(r.atoms[i].entry).length] : ['', ''])), r.stars, r.note ?? '',
