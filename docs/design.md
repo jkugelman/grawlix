@@ -203,6 +203,8 @@ A phone lists only the matches instead, and puts the card away while the find bo
 Focus stays in that box, a combobox over a listbox of names, and the arrow keys move the selection: up and down through the names, left and right between columns, Home and End to the ends.
 Once there's text in the box, left, right, Home, and End go back to moving its caret, and up and down visit only the matches.
 Enter adds the selected tool, Tab moves on to the card's buttons, and tabbing past them closes the index.
+Escape, the Tools button, or a click outside closes it too, but the index nearly fills a laptop screen, so it also has an ✕ at every width.
+The ✕ isn't a Tab stop, since it would come between the find box and the card.
 `findTools` ([`engine/tool-finder.js`](../site/src/engine/tool-finder.js)) matches names first; when none match it reads the query as a description, against each tool's `keywords`, `desc`, and category, so `acronym` finds Initialisms.
 
 **Examples are hand-picked data.**

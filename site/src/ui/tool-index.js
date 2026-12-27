@@ -223,7 +223,7 @@ export const ToolIndex = (() => {
         <div class="tool-index-find">
           ${buildClearableInputHTML('<input class="tool-index-input" type="text" role="combobox" aria-expanded="true" aria-controls="tool-index-list" aria-autocomplete="list" aria-label="Find a tool" placeholder="Find a tool" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">', false)}
           <span role="status"></span>
-          <button type="button" class="dialog-close-btn" aria-label="Close">✕</button>
+          <button type="button" class="dialog-close-btn" tabindex="-1" aria-label="Close">✕</button>
         </div>
         <div class="tool-index-body">
           <div class="tool-index-list" id="tool-index-list" role="listbox" aria-label="Tools"></div>

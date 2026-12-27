@@ -334,6 +334,20 @@ test('in a window too short for a pinned card, everything can still be scrolled 
   await expect(stack(page)).toHaveText(['Reverse alphabetical']);
 });
 
+for (const [name, viewport] of [['a laptop', { width: 1280, height: 715 }], ['a phone', PHONE]]) {
+  test(`on ${name}, the ✕ at the top right closes the index`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await gotoApp(page);
+    await openToolIndex(page);
+    const close = index(page).getByRole('button', { name: 'Close' });
+    const popup = await index(page).boundingBox(), x = await close.boundingBox();
+    expect(popup.x + popup.width - x.x - x.width).toBeLessThan(40);
+    expect(x.y - popup.y).toBeLessThan(40);
+    await close.click();
+    await expect(index(page)).toBeHidden();
+  });
+}
+
 test('a click anywhere outside the index closes it', async ({ page }) => {
   await gotoApp(page);
   await fillTable(page);
