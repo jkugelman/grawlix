@@ -91,7 +91,7 @@ function ratingsFor({ id, rows }) {
 const starredIn = list => [...list.rated.values()].filter(r => r.stars > 0).length;
 
 // Closed lists' leftovers; see sweepRatings.
-export const tidyRatings = () => sweepRatings(allThemes().map(t => t.id));
+export const tidyRatings = () => sweepRatings(() => read().themes.map(t => t.id));
 
 function change(edit) {
   const data = read();
@@ -223,7 +223,7 @@ export async function hideUnratedKeys(keys) {
   await list.ready;
   const added = keys.filter(key => list.starsOf(key) === null);
   if (!added.length) return { count: 0 };
-  const saved = await list.edit(l => { for (const key of added) if (l.starsOf(key) === null) l.zeros.add(key); });
+  const saved = await list.edit(l => { for (const key of added) if (l.starsOf(key) === null) l.zeros.add(key); }, { held: true });
   return saved ? { count: added.length, undo: () => putBack(id, l => { for (const key of added) l.zeros.delete(key); }) } : null;
 }
 

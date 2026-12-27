@@ -11,6 +11,7 @@ import { state, getEditsWordlist } from '../data/state.js';
 import { Storage } from '../data/storage.js';
 import { batchUpdate, serializeMetaEntry } from '../data/persist.js';
 import { THEMES_KEY, reloadThemes } from '../data/themes.js';
+import { hasUnsavedRatings } from '../data/ratings.js';
 import { invalidateWordlistCaches } from '../data/invalidate.js';
 import { dropSyncTarget } from '../data/disk-sync.js';
 import { renderAll, renderSources, setScope } from '../ui/rendering.js';
@@ -32,6 +33,7 @@ export function startTabSync() {
     if (SHARED_KEYS.some(key => e.key === LS_PREFIX + key)) adoptStoredSettings();
     if (e.key === LS_PREFIX + THEMES_KEY) reloadThemes();
   });
+  window.addEventListener('beforeunload', e => { if (hasUnsavedRatings()) e.preventDefault(); });
   // A sleeping tab can miss the messages, so it catches up when shown.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') catchUp();
