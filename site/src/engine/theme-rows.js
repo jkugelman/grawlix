@@ -15,7 +15,8 @@ export const entryThemeRow = entry => ({ atoms: [{ entry }] });
 export const chainThemeRow = chain => ({ atoms: chainAtoms(chain) });
 export const tupleThemeRow = tuple => ({ atoms: tuple.chains.flatMap(chainAtoms) });
 
-export const themeRowKey = row => row.atoms.map(({ entry, glyph = '' }) => `${glyph}\0${entry}`).join('\0\0');
+// Any glyph is as good as another: a mirrored pair's → becomes ↔ partway through a run.
+export const themeRowKey = row => row.atoms.map(({ entry, glyph }) => `${glyph ? '>' : ''}\0${entry}`).join('\0\0');
 
 const rowLength = row => toNorm(row.atoms[0].entry).length;
 export const longestFirst = rows => [...rows].sort((a, b) => rowLength(b) - rowLength(a) || b.stars - a.stars);
@@ -28,6 +29,17 @@ export function themeCopyText(rows) {
     const text = `${toNorm(entry).length} ${entry.toUpperCase()}`;
     return glyph ? ` ${glyph} ${text}` : (i ? ', ' : '') + text;
   }).join('')).join('\n');
+}
+
+// One line per row for a spreadsheet: each entry with its length, then the rating and note.
+export function themeTable(rows, { header = false, cell = v => String(v).replace(/[\t\r\n]+/g, ' '), sep = '\t' } = {}) {
+  const wide = Math.max(1, ...rows.map(r => r.atoms.length));
+  const cols = Array.from({ length: wide }, (_, i) => i);
+  const lines = rows.map(r => [
+    ...cols.flatMap(i => (r.atoms[i] ? [r.atoms[i].entry, toNorm(r.atoms[i].entry).length] : ['', ''])), r.stars, r.note ?? '',
+  ]);
+  if (header) lines.unshift([...cols.flatMap(i => (wide > 1 ? [`entry_${i + 1}`, `length_${i + 1}`] : ['entry', 'length'])), 'stars', 'note']);
+  return lines.map(l => l.map(cell).join(sep)).join('\n');
 }
 
 export function isThemeRow(row) {

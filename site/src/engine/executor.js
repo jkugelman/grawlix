@@ -981,6 +981,7 @@ export function needsPredicate({ score }, merged) {
 export function applyViewFilterToRows(rows, filter, laneKind, oneWord = null) {
   if (!filter) return rows;
   const chainOk = chainPredicate(filter);
+  const { rows: byRating } = filter;
   if (laneKind === 'record') {
     // A record's lanes are positional — each is part of one solution, so the range
     // can't trim a lane the way it trims a cluster member without rendering a row
@@ -988,7 +989,7 @@ export function applyViewFilterToRows(rows, filter, laneKind, oneWord = null) {
     // whole (the §Umiaq "all lanes in range" rule).
     const out = [];
     for (const g of rows) {
-      if (!g.chains.every(chainOk)) continue;
+      if (!g.chains.every(chainOk) || (byRating && !byRating.tuple(g.chains))) continue;
       cacheGroupStats(g);
       out.push(g);
     }
@@ -1001,7 +1002,7 @@ export function applyViewFilterToRows(rows, filter, laneKind, oneWord = null) {
       // the cluster was found from, not a candidate answer, so gating it would drop
       // every cluster whenever the seed's own length missed the filter.
       if (g.anchor && filter.score && !matchesRange(g.anchor.score, filter.score)) continue;
-      const chains = g.chains.filter(chainOk);
+      const chains = g.chains.filter(c => chainOk(c) && (!byRating || byRating.chain(c)));
       if (chains.length < 2) continue;
       if (chains.length < g.chains.length && oneWord?.(chains)) continue;
       // A grouped filter tags its matches; once the range trims members, the
@@ -1015,7 +1016,7 @@ export function applyViewFilterToRows(rows, filter, laneKind, oneWord = null) {
     }
     return out;
   }
-  return rows.filter(chainOk);
+  return rows.filter(c => chainOk(c) && (!byRating || byRating.chain(c)));
 }
 
 export function* rowSetAtoms(rows) {

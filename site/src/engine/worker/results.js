@@ -27,7 +27,7 @@ import { renderCtx, cacheStats, unpackJoin, finishedCache } from './pipeline-cac
 
 export function flatRowPredicate(filter) {
   const entryOk = entryPredicate(filter), needsOk = needsPredicate(filter, ownedMerged);
-  return (e, needs) => entryOk(e) && (!needsOk || needsOk(needs));
+  return (e, needs) => entryOk(e) && (!needsOk || needsOk(needs)) && (!filter.rows || filter.rows.entry(e));
 }
 
 // The join is UNFILTERED, which is what lets a widening filter re-admit rows the

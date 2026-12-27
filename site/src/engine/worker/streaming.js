@@ -199,7 +199,7 @@ export function makePackedTupleStreamEmitter(runId, viewSpec, scope, stack, sign
     const cmp = recordComparator(viewSpec.sort, join, ownedCorpus);
     const batchOrds = [];
     for (let ord = startOrd; ord < join.count; ord++) {
-      if (laneOk && !recordPasses(join, ownedCorpus, ord, laneOk)) continue;
+      if (laneOk && !recordPasses(join, ownedCorpus, ord, laneOk, filter.rows)) continue;
       batchOrds.push(ord);
     }
     const batchView = Int32Array.from(batchOrds);
@@ -293,7 +293,7 @@ export function makeTransformStreamEmitter(runId, viewSpec, scope, stack, signal
         }
         continue;
       }
-      if (!chainOk || chainOk(row)) {
+      if (!filter || (chainOk(row) && (!filter.rows || filter.rows.chain(row)))) {
         newInRange.push(row);
         if (anchors && foldChainAnchor(anchors, row)) dropped.add(chainFamily(row));
       }

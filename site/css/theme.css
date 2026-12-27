@@ -8,9 +8,8 @@
   --tool-bar-h: 41px;
   --pinned-h: 179px;
   --entry-panel-w: 500px;
-  --theme-panel-w: 380px;
   --row-gutter: 34px;
-  --sidebar-w: 236px;
+  --sidebar-w: 340px;
   --star-on-accent: #ffd54f;
 }
 html.dark-mode {

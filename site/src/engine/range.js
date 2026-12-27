@@ -50,10 +50,14 @@ export function matchesRange(value, ranges) {
   return false;
 }
 
-// Null when neither range is set — every caller keys its unfiltered fast path
-// off that null, so an empty object would silently slow every unfiltered run.
+let _rows = null;
+export function setRowFilter(rows) { _rows = rows; }
+
+// Null when nothing is set — every caller keys its unfiltered fast path off that null,
+// so an empty object would silently slow every unfiltered run. `rows` is the rating
+// filter (rating-filter.js).
 export function parseViewFilter({ scoreRange, lengthRange }) {
   const score  = scoreRange  ? parseRanges(scoreRange)  : null;
   const length = lengthRange ? parseRanges(lengthRange) : null;
-  return (score || length) ? { score, length } : null;
+  return (score || length || _rows) ? { score, length, rows: _rows } : null;
 }

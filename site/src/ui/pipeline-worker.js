@@ -4,6 +4,7 @@
 // site/ serves it from src/ui/, so a literal relative to it would resolve to
 // different places in the two builds.
 
+import { ratingFilter } from '../data/themes.js';
 import { currentAtomCount } from '../engine/executor.js';
 import { prerollContext } from '../engine/preroll.js';
 import { anyAssetAutoUpdates } from '../engine/assets.js';
@@ -273,6 +274,18 @@ export function runOnWorker(stack, sort) {
 
 const serializeStack = stack => stack.map(r => ({ tool: r.tool, params: r.params, grouped: r.grouped, invert: r.invert, reverse: r.reverse }));
 
+// Ahead of whatever asks for rows, and again after a respawn.
+let ratingFilterSentTo = null, ratingFilterSent = '';
+function sendRatingFilter() {
+  const w = getWorker();
+  const filter = ratingFilter();
+  const sig = `${filter.keep}\n${filter.keys.join('\n')}`;
+  if (w === ratingFilterSentTo && sig === ratingFilterSent) return;
+  ratingFilterSentTo = w;
+  ratingFilterSent = sig;
+  w.postMessage({ type: 'ratingFilter', ...filter });
+}
+
 function dispatchRun(stack, sort, scope) {
   const serialized = serializeStack(stack);
   const runId = ++runCounter;
@@ -286,6 +299,7 @@ function dispatchRun(stack, sort, scope) {
   // or its awaiter (and pipelineIdle, which the whole suite gates on) dangles.
   if (pendingRun) pendingRun.resolve({ aborted: true });
 
+  sendRatingFilter();
   const w = getWorker();
   return new Promise(resolve => {
     pendingRun = { runId, resolve, stack, scope, sort };
@@ -328,6 +342,7 @@ export function reprojectPipeline(sort, scoreRange, lengthRange, recomputeHistog
   if (pendingRun) pendingRun.sort = sort;   // a crash re-dispatch must use the current sort
   if (pendingReproject) { pendingReproject.resolve({ stale: false }); pendingReproject = null; }
   const reprojectId = ++reprojectCounter;
+  sendRatingFilter();
   return new Promise(resolve => {
     pendingReproject = { reprojectId, resolve };
     getWorker().postMessage({ type: 'reproject', runId, reprojectId, sort, scoreRange, lengthRange, recomputeHistogram });

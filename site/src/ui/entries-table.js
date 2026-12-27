@@ -29,6 +29,7 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
+import { currentTheme, isShown } from '../data/themes.js';
 import { buildBookmarkHTML, paintBookmark, clickStar, rate } from './bookmark.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
 import {
@@ -379,7 +380,9 @@ export class EntriesScroller extends BaseVirtualScroller {
   // The worker holds the whole selection; only its rows near the viewport are cached here.
   // A flat row is one entry, so its identity is all a bookmark needs.
   _rateSelection(stars) {
-    const ids = this._selection.size ? this._selectedEntries() : this._cursor ? [this._cursor] : [];
+    const ids = this._selection.size ? this._selectedEntries() : [this._cursor ?? this._rowIdentity(this._cursorIndex)].filter(Boolean);
+    // The cursor keeps its place and lets go of its row, so it lands on the next one.
+    if (!isShown(stars)) { this._selection.clear(); this._cursor = this._anchor = null; }
     rate(ids.map(id => entryThemeRow(displayOf(id))), stars);
   }
 
@@ -587,6 +590,9 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (this._cursor) {
       const idx = this._indexOfIdentity(this._cursor);
       this._cursorIndex = idx >= 0 ? idx : Math.min(Math.max(0, this._cursorIndex), n - 1);
+    } else if (this._cursorIndex >= 0) {
+      this._selectSingleAt(Math.min(this._cursorIndex, n - 1));
+      return true;
     }
     if (this._anchor) {
       const idx = this._indexOfIdentity(this._anchor);
@@ -1045,7 +1051,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (e.key === 'Escape') { if (this._clearSelection()) e.preventDefault(); return; }
     if (e.key === 'Enter') { if (this._cursorIndex >= 0) { e.preventDefault(); this._openCursorPanel(); } return; }
     if (e.key === ' ' || e.key === 'Spacebar') { if (this._cursorIndex >= 0) { e.preventDefault(); this._toggleSelectionAt(this._cursorIndex); } return; }
-    if (/^[0-5]$/.test(e.key) && !mod) { e.preventDefault(); this._rateSelection(Number(e.key)); return; }
+    if (/^[0-5]$/.test(e.key) && !mod && currentTheme().starring) { e.preventDefault(); this._rateSelection(Number(e.key)); return; }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 
     if (this._cursorIndex < 0 && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) {

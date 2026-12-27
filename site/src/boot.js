@@ -31,7 +31,6 @@ import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
 import { Sidebar, configureSidebar } from './ui/sidebar.js';
 import { decodeRows } from './app/url-codec.js';
-import { ThemePanel } from './ui/theme-panel.js';
 import { EntryPeek } from './ui/entry-peek.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
 import { mountHistogramPointer, onHistogramPointerDown } from './ui/histogram-view.js';
@@ -60,7 +59,7 @@ import {
   adoptStoredEdits, deleteFromEdits, saveEdit, attachExternalEditHandlers, refreshDerivedDisplays,
 } from './app/my-edits.js';
 import { applyWordlistText, fetchWordlist, checkForUpdates, ingestFile, getAutoUpdate } from './app/fetch-import.js';
-import { downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel } from './app/downloads.js';
+import { triggerDownload, downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel } from './app/downloads.js';
 import {
   buildShareControlHTML, buildWordlistText, openCopyPopover, exportWordlist, exportCSV, exportJSON,
 } from './app/export.js';
@@ -241,10 +240,10 @@ export function boot({ workerURL, siteRoot }) {
   configureSidebar({
     describe: query => decodeRows(new URLSearchParams(query)).rows,
     open: id => Router.openTheme(id),
-    create: () => Router.newTheme(),
+    create: (query, name) => Router.newTheme(query, name),
+    download: triggerDownload,
   });
   Sidebar.mount();
-  ThemePanel.mount();   // its button goes on the tool index's bar
   ToolTip.mount();
   EntryPeek.mount();
   DiscoveryBanner.mount();

@@ -90,8 +90,8 @@ test('parseViewFilter returns null when both ranges are unparseable', () => {
 });
 
 test('parseViewFilter parses each half independently', () => {
-  assert.deepEqual(parseViewFilter({ lengthRange: '7' }), { score: null, length: range(7, 7) });
-  assert.deepEqual(parseViewFilter({ scoreRange: '30+' }), { score: [{ min: 30, max: null }], length: null });
+  assert.deepEqual(parseViewFilter({ lengthRange: '7' }), { score: null, length: range(7, 7), rows: null });
+  assert.deepEqual(parseViewFilter({ scoreRange: '30+' }), { score: [{ min: 30, max: null }], length: null, rows: null });
   assert.deepEqual(parseViewFilter({ scoreRange: '30-50', lengthRange: '5-7' }),
-    { score: range(30, 50), length: range(5, 7) });
+    { score: range(30, 50), length: range(5, 7), rows: null });
 });

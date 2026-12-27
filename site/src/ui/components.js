@@ -201,8 +201,9 @@ export function positionPopover(el, anchor, { placement = 'above', offset = 6, a
   placePopover(el, g, side, offset, align);
 }
 
-export function positionMenu(el, anchor, { offset = 3, align = 'left', margin } = {}) {
-  placePopover(el, popoverGeometry(el, anchor, offset, margin), 'below', offset, align);
+export function positionMenu(el, anchor, { offset = 3, align = 'left', margin, flip = false } = {}) {
+  const g = popoverGeometry(el, anchor, offset, margin);
+  placePopover(el, g, flip && g.e.height > g.room.below && g.e.height <= g.room.above ? 'above' : 'below', offset, align);
 }
 
 // Returns null without moving `el` when it fits whole on screen on neither side;
@@ -430,8 +431,8 @@ let _openMenu = null;   // { menu, trigger, anchor, align, offset, margin, stayO
 const menuItems = menu => [...menu.querySelectorAll('[role^="menuitem"], [role="option"]')].filter(b => !b.disabled);
 
 function placeOpenMenu() {
-  const { menu, anchor, align, offset, margin } = _openMenu;
-  positionMenu(menu, anchor, { align, offset, margin });
+  const { menu, anchor, align, offset, margin, flip } = _openMenu;
+  positionMenu(menu, anchor, { align, offset, margin, flip });
 }
 
 // ─── Choice menu ─────────────────────────────────────────────────────────────
@@ -444,7 +445,7 @@ export function buildChoiceArrowHTML(title) {
 
 let _choiceMenu = null, _choicePick = null;
 
-export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, onPick }) {
+export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, flip, onPick }) {
   if (!_choiceMenu) {
     _choiceMenu = document.createElement('div');
     _choiceMenu.className = 'split-btn-menu choice-menu';
@@ -465,13 +466,13 @@ export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, 
   _choiceMenu.innerHTML = choices.map(c =>
     `<button type="button" role="menuitemradio" aria-checked="${c.value === current}"`
     + ` data-value="${esc(c.value)}">${esc(c.label)}</button>`).join('');
-  openMenu(_choiceMenu, trigger, { anchor, align: 'left', offset: 4 });
+  openMenu(_choiceMenu, trigger, { anchor, align: 'left', offset: 4, flip });
 }
 
-export function openMenu(menu, trigger, { anchor = trigger, align = 'right', offset = 3, margin, stayOpen = false } = {}) {
+export function openMenu(menu, trigger, { anchor = trigger, align = 'right', offset = 3, margin, flip = false, stayOpen = false } = {}) {
   closeMenus();
   const stopFollowing = onViewportMove(menu, () => (trigger.isConnected ? placeOpenMenu() : closeMenus()));
-  _openMenu = { menu, trigger, anchor, align, offset, margin, stayOpen, stopFollowing };
+  _openMenu = { menu, trigger, anchor, align, offset, margin, flip, stayOpen, stopFollowing };
   // Safari doesn't focus a pressed button; without this, a press would move focus out
   // of the menu and close it before the click lands.
   menu.tabIndex = -1;

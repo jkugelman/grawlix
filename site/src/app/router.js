@@ -156,7 +156,7 @@ export const Router = (() => {
   }
 
   function openTheme(id) { if (selectTheme(id)) showOpenTheme(); }
-  function newTheme() { if (createTheme()) showOpenTheme(); }
+  function newTheme(query, name) { if (createTheme(query, name)) showOpenTheme(); }
 
   return { navigate, applyURL, openPendingEntry, restoreTheme, openTheme, newTheme };
 })();

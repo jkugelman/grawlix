@@ -139,10 +139,10 @@ export function materializeRecordRow(join, corpus, ord) {
 // Every lane passes — the applyViewFilterToRows 'record' rule: a positional lane is
 // never trimmed, so the tuple drops whole or not at all. Takes the built predicate,
 // not the filter: callers loop over up to ~500k records and must hoist it.
-export function recordPasses(join, corpus, ord, ok) {
+export function recordPasses(join, corpus, ord, ok, byRating) {
   const arity = join.arity, base = ord * join.arity, li = join.laneIdx.a, entries = corpus.entries;
   for (let k = 0; k < arity; k++) if (!ok(entries[li[base + k]])) return false;
-  return true;
+  return !byRating || byRating.lanes(Array.from({ length: arity }, (_, k) => entries[li[base + k]]));
 }
 
 // The packed analogue of groupSortAxes for a tuple (no group tool ⇒ plain
@@ -184,7 +184,7 @@ export function recordView(join, viewSpec, corpus) {
   const ok = filter && entryPredicate(filter);
   const ords = [];
   for (let ord = 0; ord < join.count; ord++) {
-    if (ok && !recordPasses(join, corpus, ord, ok)) continue;
+    if (ok && !recordPasses(join, corpus, ord, ok, filter.rows)) continue;
     ords.push(ord);
   }
   const view = Int32Array.from(ords);

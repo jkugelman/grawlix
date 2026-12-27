@@ -26,14 +26,14 @@ function read() {
     .map(t => ({
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
       rows: t.rows.filter(isThemeRow).map(r => ({ ...r, stars: r.stars ?? 1 })),
+      starring: t.starring ?? !!(t.rows.length || t.name || t.notes), hide: Array.isArray(t.hide) ? t.hide : [0],
     }));
   // There's always one to work in. Its id is fixed so that every tab makes up the same one.
   if (!themes.length) themes.push(blankTheme('default'));
   return { themes, current: (themes.find(t => t.id === raw?.current) ?? themes[0]).id };
 }
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', rows: [] });
-const isUntouched = t => !t.name && !t.notes && !t.query && !t.rows.length;
+const blankTheme = id => ({ id, name: '', notes: '', query: '', rows: [], starring: false, hide: [0] });
 
 // Which one is open belongs to the browser tab, like the URL. The stored `current` is the
 // last one opened anywhere, for a new visit to start from.
@@ -66,7 +66,7 @@ export const currentTheme = () => openIn(held());
 
 export function starsOf(row) {
   _stars ??= new Map(currentTheme().rows.map(r => [themeRowKey(r), r.stars]));
-  return _stars.get(themeRowKey(row)) ?? 0;
+  return _stars.get(themeRowKey(row)) ?? null;
 }
 
 // The tools change on every keystroke, and nothing about the rows does, so this has a
@@ -81,9 +81,12 @@ export function saveThemeQuery(query) {
   themeQuery$.set(themeQuery$.peek() + 1);
 }
 
-export const createTheme = (query = '') => change(data => {
-  const theme = { ...blankTheme(newDbKey()), query };
-  data.themes.push(theme);
+// Until a list is started there's a stand-in for it, which keeps the tools in use but shows
+// no sign of stars. Starting one takes its place.
+export const startedThemes = () => allThemes().filter(t => t.starring);
+export const createTheme = (query = '', name = '') => change(data => {
+  const theme = { ...blankTheme(newDbKey()), query, name, starring: true };
+  data.themes = [...data.themes.filter(t => t.starring), theme];
   data.current = theme.id;
   setOpenId(theme.id);
 });
@@ -95,7 +98,8 @@ export const selectTheme = id => { setOpenId(id); return change(data => { data.c
 export function openThemeFor(query) {
   const theme = currentTheme();
   const same = new URLSearchParams(query).toString() === new URLSearchParams(theme.query).toString();
-  if (query && !same && !isUntouched(theme)) createTheme(query);
+  if (!theme.starring) saveThemeQuery(query);
+  else if (query && !same) createTheme(query);
   else setOpenId(theme.id);
   return currentTheme();
 }
@@ -105,16 +109,47 @@ export const updateTheme = (id, fields) => change(data => {
   if (theme) Object.assign(theme, fields);
 });
 
-// Zero stars takes the rows out. With no `id` this is the open theme.
+export const UNRATED = 'unrated';
+export const isShown = stars => !currentTheme().hide.includes(stars ?? UNRATED);
+
+// What the worker needs to know to leave out the hidden ratings.
+export function ratingFilter() {
+  const { rows, hide, starring } = currentTheme();
+  if (!starring) return { keys: [], keep: false };
+  const keep = hide.includes(UNRATED);
+  return { keep, keys: rows.filter(r => hide.includes(r.stars) !== keep).map(themeRowKey) };
+}
+
+export const updateRow = (row, fields) => change(data => {
+  const key = themeRowKey(row);
+  const found = openIn(data).rows.find(r => themeRowKey(r) === key);
+  if (found) Object.assign(found, fields);
+});
+
+// Null stars takes the rows out. With no `id` this is the open theme.
 export function setStars(rows, stars, id = null) {
   const keys = new Set(rows.map(themeRowKey));
   return change(data => {
     const theme = id == null ? openIn(data) : data.themes.find(t => t.id === id);
     if (!theme) return;
-    if (!stars) { theme.rows = theme.rows.filter(r => !keys.has(themeRowKey(r))); return; }
+    if (stars === null) { theme.rows = theme.rows.filter(r => !keys.has(themeRowKey(r))); return; }
     for (const r of theme.rows) if (keys.delete(themeRowKey(r))) r.stars = stars;
     theme.rows.push(...rows.filter(r => keys.delete(themeRowKey(r))).map(r => ({ ...r, stars })));
   });
+}
+
+// Puts rows back as they were: `before` holds the stored ones, and the rest of `rows` had none.
+export function restoreRows(rows, before, id) {
+  const keys = new Set(rows.map(themeRowKey));
+  return change(data => {
+    const theme = data.themes.find(t => t.id === id);
+    if (theme) theme.rows = [...theme.rows.filter(r => !keys.has(themeRowKey(r))), ...before];
+  });
+}
+
+export function storedRows(rows) {
+  const keys = new Set(rows.map(themeRowKey));
+  return currentTheme().rows.filter(r => keys.has(themeRowKey(r)));
 }
 
 export function deleteTheme(id) {
@@ -128,7 +163,7 @@ export function deleteTheme(id) {
     if (data.current === id) data.current = next?.id ?? null;
   })) return null;
   return () => change(data => {
-    if (data.themes.some(t => t.id === id)) return;
+    data.themes = data.themes.filter(t => t.starring);
     data.themes.splice(at, 0, theme);
   });
 }

@@ -1,5 +1,6 @@
 // ─── Pipeline worker host ── see docs/worker-protocol.md ─────────────────────
 
+import { configureRatingFilter } from './rating-filter.js';
 import { configureUmiaq, configureWeave } from './tools.js';
 import { configureExecutorYield } from './executor.js';
 import { configureSpaceOutBigrams } from './segmenter.js';
@@ -83,6 +84,10 @@ onmessage = ({ data }) => {
 
     case 'viewport':
       setViewport(data);
+      break;
+
+    case 'ratingFilter':
+      configureRatingFilter(data);
       break;
 
     case 'reproject':
