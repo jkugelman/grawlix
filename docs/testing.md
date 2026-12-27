@@ -80,7 +80,7 @@ Cross-browser catches the rare Chrome-only API leak; on a smoke suite the mainte
 **CI runs all three; `npm test` runs chromium.**
 The engines cost different amounts — measured locally at the default worker count (half the cores) against `dist`: chromium 57s, firefox 96s, webkit 90s.
 They compose additively, so the full local matrix is ~243s (4 min) versus ~57s for chromium alone.
-That 4.3x is paid on every run to re-prove what CI proves anyway: the matrix job runs all three engines sharded 18 ways, and `deploy` declares `needs: test`, so an engine-specific break blocks the release rather than shipping.
+That 4.3x is paid on every run to re-prove what CI proves anyway: the matrix job runs all three engines sharded 18 ways, and `deploy` waits for a passing run, so an engine-specific break blocks the release rather than shipping.
 Locally the full matrix is also *less* trustworthy than CI's — it runs fully parallel with no retries, so a saturated box produces contention timeouts that read as failures.
 Hence the split: `npm test` for the everyday gate, `npm run test:all` before a push you want extra confidence in.
 Reach for `test:all` when you have touched anything engine-shaped — storage, the File System Access API, workers, or rendering geometry.
@@ -484,6 +484,8 @@ GitHub Actions runs the suite on push to `next`, where finished work collects, a
 Only a run on `main` deploys; the deploy job is skipped everywhere else, including a manual run from another branch.
 CI first builds the bundled production artifact (`npm run build` → `dist/`, where esbuild bundles the module graph and minifies) and runs the suite against *that*, not the `site/` source — so a bundling- or minification-induced break fails the build before it can deploy.
 The deploy job ships the exact `dist/` artifact the tests ran against.
+A push to `main` whose exact commit already passed, normally on `next`, skips the build and the tests and deploys that run's `dist/`, in about a minute.
+Without a passing run, or once its artifact has expired (90 days), everything runs as usual; so does a manual run, which is the way to force a fresh build.
 On `next`, a test that passes only on a retry fails the run (`failOnFlakyTests` in [`playwright.config.js`](../playwright.config.js)).
 On `main` it doesn't, so a flake can't block a deploy.
 Failed runs upload traces and screenshots as artifacts; download from the run page to inspect.
