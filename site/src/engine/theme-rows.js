@@ -1,0 +1,35 @@
+'use strict';
+
+// ─── Theme rows ───────────────────────────────────────────────────────────────
+// A bookmarked result, as a theme stores it: `{ atoms: [{ entry, glyph? }] }`, top to bottom
+// as the table shows it. An atom without a glyph starts a new lane, so a tuple keeps its lanes.
+// Stored entries carry no score: the panel looks up the current one.
+
+import { displayOf, toNorm } from './norm.js';
+import { contentAtoms } from './executor.js';
+
+const chainAtoms = chain => Array.from(contentAtoms(chain), ({ wlEntry, glyph }) =>
+  glyph ? { entry: displayOf(wlEntry), glyph } : { entry: displayOf(wlEntry) });
+
+export const entryThemeRow = entry => ({ atoms: [{ entry }] });
+export const chainThemeRow = chain => ({ atoms: chainAtoms(chain) });
+export const tupleThemeRow = tuple => ({ atoms: tuple.chains.flatMap(chainAtoms) });
+
+export const themeRowKey = row => row.atoms.map(({ entry, glyph = '' }) => `${glyph}\0${entry}`).join('\0\0');
+
+const rowLength = row => toNorm(row.atoms[0].entry).length;
+export const longestFirst = rows => [...rows].sort((a, b) => rowLength(b) - rowLength(a));
+
+export const themeRowLabel = row => row.atoms.map(a => a.entry).join(', ');
+
+// The Share popover's results format, so both paste alike.
+export function themeCopyText(rows) {
+  return rows.map(row => row.atoms.map(({ entry, glyph }, i) => {
+    const text = `${toNorm(entry).length} ${entry.toUpperCase()}`;
+    return glyph ? ` ${glyph} ${text}` : (i ? ', ' : '') + text;
+  }).join('')).join('\n');
+}
+
+export function isThemeRow(row) {
+  return Array.isArray(row?.atoms) && row.atoms.length > 0 && row.atoms.every(a => typeof a?.entry === 'string' && toNorm(a.entry));
+}

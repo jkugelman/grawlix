@@ -13,6 +13,7 @@ import { EntryPanel } from '../ui/entry-panel.js';
 import { handleScoreDigitShortcut } from '../ui/score-picker.js';
 import { ToolStack } from '../ui/tool-stack.js';
 import { ToolIndex } from '../ui/tool-index.js';
+import { ThemePanel } from '../ui/theme-panel.js';
 import { getEntriesScroller, renderMergedDetail } from '../ui/rendering.js';
 import { Router } from './router.js';
 
@@ -71,6 +72,7 @@ const PAGE_SHORTCUTS = {
   KeyL: focusLengthRange,
   KeyA: openCreateEntry,
   KeyT: () => ToolIndex.open(),
+  KeyB: () => ThemePanel.toggle(),
 };
 
 function onShortcut(e) {

@@ -9,6 +9,7 @@ import { fetchStatus$ } from './data/fetch-status.js';
 import { Storage, configureStorage } from './data/storage.js';
 import { serializeEntries } from './engine/serialize.js';
 import { getOutputFormat, setOutputFormat } from './data/serialize.js';
+import { configureThemes } from './data/themes.js';
 import { persistMeta, persistScoring } from './data/persist.js';
 import { configureSyncDialogs, configureMirrorSerializer, configureEditsMerger } from './data/disk-sync.js';
 import { mountClearableInputs, buildClearableInputHTML, toggleSplitMenu, mountMenus } from './ui/components.js';
@@ -28,6 +29,7 @@ import { ErrorPopover } from './ui/error-popover.js';
 import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
 import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
+import { ThemePanel } from './ui/theme-panel.js';
 import { EntryPeek } from './ui/entry-peek.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
 import { mountHistogramPointer, onHistogramPointerDown } from './ui/histogram-view.js';
@@ -148,6 +150,9 @@ export function boot({ workerURL, siteRoot }) {
     },
   });
   configureStorage({ onSettingsSaved: reportSettingsSaved });
+  configureThemes({
+    onSaveFailed: () => showToast('Couldn’t save your theme. Your browser’s storage may be full.'),
+  });
 
   configureSyncDialog({ WordlistActions });
   configureAddWordlist({ addNewWordlist, fetchWordlist, ingestFile });
@@ -231,6 +236,7 @@ export function boot({ workerURL, siteRoot }) {
   WordlistSelector.mount();
   ManagePanel.mount();
   ToolIndex.mount();
+  ThemePanel.mount();   // its button goes on the tool index's bar
   ToolTip.mount();
   EntryPeek.mount();
   DiscoveryBanner.mount();

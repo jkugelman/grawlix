@@ -361,7 +361,7 @@ mark.find-hit:last-child,
   grid-auto-rows: var(--row-height, 24px);
   align-items: center;
   column-gap: 14px;
-  padding: 0 16px;
+  padding: 0 16px 0 var(--row-gutter);
   white-space: nowrap;
 }
 /* Font isolated into its own class so off-screen measurement probes can size
@@ -494,7 +494,7 @@ mark.find-hit:last-child,
 .group-row, .group-headers {
   display: flex; align-items: flex-start;
   gap: 14px;
-  padding: 0 16px;
+  padding: 0 16px 0 var(--row-gutter);
   white-space: nowrap;
 }
 .group-row {
@@ -517,7 +517,7 @@ mark.find-hit:last-child,
 .group-rownum { min-width: var(--group-rownum-w, 2ch); color: var(--faint); }
 .group-count  { min-width: var(--group-count-w, 2ch); }
 .group-chains {
-  flex: 1; display: flex; gap: 18px;
+  flex: 1; display: flex; gap: 6px;
   min-width: 0; overflow: hidden;
   position: relative;
 }
@@ -528,14 +528,14 @@ mark.find-hit:last-child,
 .group-chain {
   flex: none;
   display: grid;
-  grid-template-columns: max-content max-content;
+  grid-template-columns: max-content max-content 16px;
   grid-auto-rows: var(--row-height, 24px);
   column-gap: 5px;
   align-items: center;
 }
 .group-chain .atom { display: contents; }
-.group-chain .atom-entry { cursor: pointer; }
-.group-chain .atom-score { cursor: pointer; }
+.group-chain .atom-entry { grid-column: 1; cursor: pointer; }
+.group-chain .atom-score { grid-column: 2; cursor: pointer; }
 .group-chain .atom-noedit { cursor: default; }
 .group-chain.skeleton {
   display: flex; align-items: center;
@@ -582,6 +582,77 @@ mark.find-hit:last-child,
   border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
 }
 .group-popover-sentinel { flex-basis: 100%; height: 1px; }
+
+/* ─── Bookmarks & the theme panel ───────────────────────────────────────────── */
+.bookmark-icon { flex: none; width: 10px; height: 13px; fill: none; }
+.bookmark { padding: 0; border: none; background: none; color: var(--faint); }
+.bookmark:hover:not(:disabled) { background: none; color: var(--accent); }
+.bookmark:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bookmark[aria-pressed="true"] { color: var(--accent); }
+.bookmark[aria-pressed="true"] .bookmark-icon { fill: currentColor; }
+:is(.entry-row, .group-row) > .bookmark { position: absolute; left: 8px; top: 0; width: 26px; height: var(--row-height, 24px); }
+:is(.entry-row, .tuple-row).bookmarked:not(.active, .selected, :hover) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* A tuple's bookmark is in the gutter, so its lanes have none to space them out. */
+.tuple-row .group-chains { gap: 18px; }
+.tuple-row .group-chain { grid-template-columns: max-content max-content; }
+.group-chain > .bookmark { grid-column: 3; grid-row: 1; width: 16px; height: 100%; }
+/* In a group there's one per entry, so they show only where they're wanted. */
+@media (hover: hover) {
+  .group-chain:not(:hover) > .bookmark:not([aria-pressed="true"], :focus-visible) { opacity: 0; }
+}
+
+.theme-btn { flex: 0 1 auto; min-width: 60px; margin-left: auto; font-weight: 600; }
+.theme-btn .bookmark-icon { color: var(--accent); fill: currentColor; }
+.theme-btn-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.theme-btn-count { flex: none; padding: 2px 6px; border-radius: 9px; background: var(--accent); color: white; font-size: 11px; }
+
+#theme-panel { position: fixed; z-index: 55; top: var(--theme-panel-top, 0); right: 0; bottom: 0; width: var(--theme-panel-w); display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border); }
+#theme-panel[hidden] { display: none; }
+#theme-panel:focus { outline: none; }
+.theme-head { display: flex; align-items: center; gap: 2px; padding: 10px 10px 4px; }
+.theme-head button { flex: none; width: 30px; height: 30px; padding: 0; border: none; background: none; color: var(--muted); }
+.theme-head button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.theme-switch .more-menu-caret { width: 9px; height: 6px; }
+.theme-title { flex: 1; min-width: 0; display: flex; align-items: center; }
+input.theme-name { flex: 1; min-width: 0; padding: 5px 6px; border-color: transparent; background: none; font-size: 16px; font-weight: 700; text-overflow: ellipsis; }
+input.theme-name:hover:not(:disabled) { border-color: var(--border); }
+input.theme-name:focus { border-color: var(--accent); background: var(--input-bg); }
+.theme-notes { flex: none; margin: 0 10px 8px; padding: 5px 6px; min-height: 44px; max-height: 30%; resize: none; field-sizing: content; border-color: transparent; background: none; color: var(--muted); line-height: 1.4; }
+.theme-notes:hover:not(:disabled) { border-color: var(--border); }
+.theme-notes:focus { background: var(--input-bg); color: var(--text); }
+.theme-rows { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border2); list-style: none; }
+.theme-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(28px, auto) 24px; column-gap: 8px; align-items: center; padding: 5px 8px 5px 16px; border-bottom: 1px solid var(--border3); }
+.theme-entry { grid-column: 1; justify-self: start; padding: 2px 0; border: none; background: none; font-family: var(--font-mono); font-size: 13px; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
+span.theme-entry { color: var(--muted); }
+button.theme-entry { display: inline; }
+button.theme-entry:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 2px; }
+.theme-len { grid-column: 2; text-align: right; font-size: 12px; }
+.theme-score { grid-column: 3; justify-self: end; }
+.theme-row-remove { grid-column: 4; grid-row: 1; width: 24px; height: 24px; padding: 0; border: none; background: none; color: var(--faint); font-size: 11px; }
+.theme-row-remove:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.theme-empty { padding: 24px 16px; color: var(--muted); text-align: center; }
+.theme-foot { flex: none; display: flex; gap: 8px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--border2); }
+.theme-add { flex: 1; min-width: 0; padding: 6px 8px; }
+
+@media (min-width: 760px) {
+  .theme-panel-open #add-fab { right: calc(var(--theme-panel-w) + 24px); }
+}
+@media (min-width: 1100px) {
+  .theme-panel-open #detail-panel { margin-right: var(--theme-panel-w); }
+}
+@media (max-width: 1099px) {
+  #theme-panel { box-shadow: var(--shadow); }
+}
+@media (max-width: 759px) {
+  .theme-btn-name { display: none; }
+  .theme-btn { min-width: 0; }
+  /* A sheet over the bottom half, so the results stay in view to bookmark from. */
+  #theme-panel { top: auto; width: auto; left: 0; height: 52dvh; border-left: none; border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; }
+  .theme-panel-open #add-fab { display: none; }
+  .theme-panel-open #detail-panel { padding-bottom: 52dvh; }
+  :is(.theme-notes, .theme-add) { font-size: 16px; }   /* or iOS zooms in on focus */
+  .theme-notes { min-height: 0; max-height: 25%; }
+}
 
 /* ─── Find bar ──────────────────────────────────────────────────────────────── */
 /* Appended into .sticky-stack (entries-table.js) — viewport-fixed offsets look

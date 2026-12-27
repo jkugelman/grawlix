@@ -6,6 +6,8 @@ import { positionPopover } from './components.js';
 import { fetchWorkerGroupChains, lastCompletedRunId } from './pipeline-worker.js';
 import { EntryPanel } from './entry-panel.js';
 import { buildGroupChainHTML } from './entry-row.js';
+import { chainThemeRow } from '../engine/theme-rows.js';
+import { paintBookmark, toggleBookmarks } from './bookmark.js';
 
 export const GroupMorePopover = (() => {
   const POPOVER_CHUNK = 200;
@@ -31,6 +33,8 @@ export const GroupMorePopover = (() => {
     document.body.appendChild(el);
 
     el.addEventListener('click', e => {
+      const bookmark = e.target.closest('.bookmark');
+      if (bookmark) { toggleBookmarks([bookmarkRow(bookmark)]); return; }
       const target = e.target.closest('.atom-score, .atom-entry');
       if (!target || target.classList.contains('atom-noedit')) return;
       const chainEl = target.closest('.group-chain');
@@ -42,6 +46,12 @@ export const GroupMorePopover = (() => {
       const field = target.classList.contains('atom-score') ? 'score' : null;
       EntryPanel.open(atom.wlEntry, null, scroller, field);
     });
+  }
+
+  const bookmarkRow = btn => chainThemeRow(chainCache.get(Number(btn.closest('.group-chain').dataset.chain)));
+
+  function refreshBookmarks() {
+    for (const btn of el.querySelectorAll('.bookmark')) paintBookmark(btn, bookmarkRow(btn));
   }
 
   function close() {
@@ -88,6 +98,7 @@ export const GroupMorePopover = (() => {
     let fetchLo = rendered;
     while (fetchLo < end && chainCache.has(fetchLo)) fetchLo++;
     rendered = end;
+    refreshBookmarks();
     if (fetchLo < end) fetchWindow(fetchLo, end);
 
     if (rendered >= total) {
@@ -110,6 +121,7 @@ export const GroupMorePopover = (() => {
         const skel = el.querySelector(`.group-chain.skeleton[data-chain="${abs}"]`);
         if (skel) skel.outerHTML = buildGroupChainHTML(reply.chains[k], abs);
       }
+      refreshBookmarks();
       paintFindTarget();
     });
   }
@@ -131,6 +143,7 @@ export const GroupMorePopover = (() => {
     const node = el.querySelector(`.group-chain[data-chain="${i}"]`);
     if (!chain || !node) return;
     node.outerHTML = buildGroupChainHTML(chain, i, findTarget.ranges);
+    refreshBookmarks();
     el.querySelector(`.group-chain[data-chain="${i}"]`)?.scrollIntoView({ block: 'center' });
     findTarget = null;
   }
@@ -142,6 +155,7 @@ export const GroupMorePopover = (() => {
       const chain = chainCache.get(i);
       if (chain) node.outerHTML = buildGroupChainHTML(chain, i);
     });
+    refreshBookmarks();
   }
 
   function toggle(nextGroup, anchorEl, nextScroller) {
@@ -171,5 +185,5 @@ export const GroupMorePopover = (() => {
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('mousedown', onOutside, true);
   }
-  return { mount, toggle, close, revealMember };
+  return { mount, toggle, close, revealMember, refreshBookmarks };
 })();

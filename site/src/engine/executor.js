@@ -3,7 +3,7 @@
 import { matchesRange } from './range.js';
 import { displayOf, toNorm, synthWlEntry } from './norm.js';
 import { normalizeParams } from './tools.js';
-import { mergedRowsForNorm, familyOf } from './corpus.js';
+import { mergedRowsForNorm, familyOf, mergeKey } from './corpus.js';
 import { respellText } from './morphology.js';
 
 const ZERO_SCORE = { score: 0 };
@@ -29,6 +29,20 @@ export const distinctEntryRows = rows => (rows.some(r => r.marking) ? rows.filte
 export const hasMarkings = stack => stack.some(row => !row.isInert() && row.marksMany());
 
 export const rowLastEntry = r => r.atoms ? r.atoms[r.atoms.length - 1].wlEntry : r;
+
+// A chain's atoms less the repeats: a multi-search row stacks the same entry under several
+// highlights. Keyed by (norm, display), not norm: a Space out re-spacing shares its input's
+// norm, and a norm key silently drops it.
+export function* contentAtoms(chain) {
+  let prevKey = null;
+  for (const atom of chain.atoms) {
+    const key = mergeKey(atom.wlEntry.norm, atom.wlEntry.display);
+    if (key === prevKey) continue;
+    yield atom;
+    prevKey = key;
+  }
+}
+
 export const rowAtoms = r => r.atoms ?? [{ wlEntry: r, highlights: null, glyph: null }];
 
 // The chain shape is derivable from the catalog records alone — no per-row

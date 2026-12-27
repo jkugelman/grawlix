@@ -19,6 +19,7 @@ import { parseRanges } from '../engine/range.js';
 import { renderHighlightedText } from '../engine/search.js';
 import { FIND_MATCH_CAP } from '../engine/find.js';
 import { rowLastEntry, distinctEntryRows, rowSetAtoms } from '../engine/executor.js';
+import { chainThemeRow, entryThemeRow, tupleThemeRow } from '../engine/theme-rows.js';
 import { activeGroupColumns, activeGroupAnchorLabel, isMultiLaneTier } from '../engine/sort.js';
 import { state, getEditsWordlist } from '../data/state.js';
 import { mergedEntryCount, mergedWidthBound } from '../data/merge.js';
@@ -28,6 +29,7 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
+import { buildBookmarkHTML, paintBookmark, toggleBookmarks } from './bookmark.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
 import {
   fetchWorkerRows, fetchWorkerAllRows, lastCompletedRunId, fetchWorkerEditSeeds, askOnceCommitted,
@@ -290,6 +292,12 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.sizer.addEventListener('click', e => {
       // A click that ends a drag-select must not fall through and re-select one row.
       if (this._suppressClick) { this._suppressClick = false; return; }
+      const bookmark = e.target.closest('.bookmark');
+      if (bookmark) {
+        const row = this._bookmarkRow(bookmark);
+        if (row) toggleBookmarks([row]);
+        return;
+      }
       const moreBtn = e.target.closest('.group-more');
       if (moreBtn) {
         const gr = moreBtn.closest('.group-row');
@@ -335,7 +343,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // so this just opens on it. The score badge keeps its quick-pick, so it's exempt.
     this.sizer.addEventListener('dblclick', e => {
       if (!this._flat) return;
-      if (e.target.closest('.atom-score, .group-more')) return;
+      if (e.target.closest('.atom-score, .group-more, .bookmark')) return;
       const rowEl = e.target.closest('.entry-row');
       if (!rowEl || rowEl.classList.contains('skeleton')) return;
       // WebKit's default double-click word-select lands on the just-focused panel
@@ -346,6 +354,33 @@ export class EntriesScroller extends BaseVirtualScroller {
       this._cursor = this._rowIdentity(idx);
       this._openCursorPanel();
     });
+  }
+
+  // What a bookmark button saves: its own chain in a grouped row, else the whole row.
+  _bookmarkRow(btn) {
+    const cached = this._groupAt(btn.closest('.entry-row, .group-row')?.dataset.idx);
+    if (!cached) return null;
+    if (cached.atoms) return chainThemeRow(cached);
+    const chainEl = btn.closest('.group-chain');
+    return chainEl ? chainThemeRow(cached.chains[chainEl.dataset.chain]) : tupleThemeRow(cached);
+  }
+
+  _paintBookmarks(rowEl) {
+    for (const btn of rowEl.querySelectorAll('.bookmark')) {
+      const on = paintBookmark(btn, this._bookmarkRow(btn));
+      if (!btn.closest('.group-chain')) rowEl.classList.toggle('bookmarked', on);
+    }
+  }
+
+  refreshBookmarks() {
+    for (const { node } of this._mounted.values()) this._paintBookmarks(node);
+  }
+
+  // The worker holds the whole selection; only its rows near the viewport are cached here.
+  // A flat row is one entry, so its identity is all a bookmark needs.
+  _bookmarkSelection() {
+    const ids = this._selection.size ? this._selectedEntries() : this._cursor ? [this._cursor] : [];
+    toggleBookmarks(ids.map(id => entryThemeRow(displayOf(id))));
   }
 
   _resolveAtomTarget(node) {
@@ -476,7 +511,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _onRowMouseDown(e) {
     if (!this._flat || e.button !== 0) return;
-    if (e.target.closest('.group-more')) return;
+    if (e.target.closest('.group-more, .bookmark')) return;
     const rowEl = e.target.closest('.entry-row');
     if (!rowEl || rowEl.classList.contains('skeleton')) return;
     // Kill the native text selection a drag would start — WebKit ignores the rows'
@@ -1010,6 +1045,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (e.key === 'Escape') { if (this._clearSelection()) e.preventDefault(); return; }
     if (e.key === 'Enter') { if (this._cursorIndex >= 0) { e.preventDefault(); this._openCursorPanel(); } return; }
     if (e.key === ' ' || e.key === 'Spacebar') { if (this._cursorIndex >= 0) { e.preventDefault(); this._toggleSelectionAt(this._cursorIndex); } return; }
+    if (e.key.toLowerCase() === 'b' && !mod) { e.preventDefault(); this._bookmarkSelection(); return; }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 
     if (this._cursorIndex < 0 && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) {
@@ -1425,6 +1461,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       }
       node.classList.toggle('active', !!built?.active);
       plan.decorateRow(node, i);
+      this._paintBookmarks(node);
       if (built?.active) nextActiveRow = node;
 
       if (prev ? prev.nextSibling !== node : this.sizer.firstChild !== node) {
@@ -1532,8 +1569,8 @@ export class EntriesScroller extends BaseVirtualScroller {
   _renderTupleRowHTML(tuple, rowIdx) {
     const rowMatches = this._find?.byRow.get(rowIdx) || null;
     const chainsHTML = tuple.chains
-      .map((c, ci) => buildGroupChainHTML(c, ci, this._groupMemberFind(rowMatches, ci))).join('');
-    return `<span class="group-rownum">${rowIdx + 1}.</span>` +
+      .map((c, ci) => buildGroupChainHTML(c, ci, this._groupMemberFind(rowMatches, ci), { bookmark: false })).join('');
+    return buildBookmarkHTML() + `<span class="group-rownum">${rowIdx + 1}.</span>` +
       `<div class="group-chains">${chainsHTML}</div>`;
   }
 
@@ -1600,7 +1637,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const atoms = chainRow.atoms;
     const rowMatches = this._find?.byRow.get(i) || null;
     let active = false;
-    let html = `<span class="atom-count">${i + 1}.</span>`;
+    let html = buildBookmarkHTML({ inListbox: this._flat }) + `<span class="atom-count">${i + 1}.</span>`;
     atoms.forEach((atom, ai) => {
       const { highlights, glyph } = atom;
       const { wlEntry } = atom;
@@ -1645,7 +1682,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     let visibleCount = 0;
     for (let ci = 0; ci < chains.length; ci++) {
       if (visibleCount > 0 && leftEdge >= ctx.slot) break;
-      leftEdge += (ci > 0 ? 18 : 0) + estimateChainWidth(chains[ci], ctx);
+      leftEdge += (ci > 0 ? 6 : 0) + estimateChainWidth(chains[ci], ctx);
       visibleCount = ci + 1;
     }
     // Tripwire: GROUP_FIRST_WINDOW must over-cover the slot. If the layout runs the
@@ -1734,7 +1771,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       columnsW += colW;
     }
     const flexChildren = 2 + (anchorLabel ? 1 : 0) + columns.length;
-    this._groupChromeWidth = 32 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
+    this._groupChromeWidth = 48 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
     this._groupMonoCh = monoCh;
     this._groupGlyphPx = measureAtomGlyphPx();
   }

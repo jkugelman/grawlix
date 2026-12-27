@@ -284,6 +284,14 @@ const SECTIONS = [
           <p>What's that good for? Heck if I know. Try it, let me know what you come up with.</p>`,
       },
       {
+        slug: 'themes',
+        q: 'How do I keep track of theme ideas?',
+        a: `
+          <p>Click the bookmark to the left of any result you like. It goes into your current <strong>theme</strong>, whose name and count are at the right end of the tool bar. Click that to see the list beside your results.</p>
+          <p>There you can name the theme, jot down notes, type in entries of your own, or copy the whole list. Working on several ideas? Click the arrow by the name to switch themes or start a new one.</p>
+          <p>If a tool turned one entry into another, the bookmark keeps the pair together. In results that come in groups, point at an entry to see its bookmark.</p>`,
+      },
+      {
         slug: 'umiaq',
         q: 'What are Umiaq and those capital-letter patterns?',
         a: `

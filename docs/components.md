@@ -85,6 +85,7 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   `showProgressToast(msg)` says that slow work is under way: it appears after 300 ms and stays until you call the function it returns, so quick work never flashes it.
   Toasts are announced, stay up while hovered or focused, and give focus back when they go; Alt-U focuses the newest one's action, except from a text field on Apple platforms.
   `showNotice(id, msg, actionLabel, onAction)` looks the same but stays until `clearNotice(id)`, for a problem that lasts, such as edits that aren't being saved.
+- **Bookmarks** — [`ui/bookmark.js`](../site/src/ui/bookmark.js): `buildBookmarkHTML` for the button on a result, `paintBookmark` for its state, and `toggleBookmarks`.
 - **Tool tips** — [`ui/tool-tip.js`](../site/src/ui/tool-tip.js): `ToolTip`, the hover card explaining a tool, on stack-row names and favorites, with Add on a favorite, the Favorite star, and Invert results or the ⇄ switch.
   `buildToolInfoHTML(slug, { action, descId })` ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) fills both it and the index's card: description, examples, and buttons, styled by `.tool-info`.
 - **Entry peek** — [`ui/entry-peek.js`](../site/src/ui/entry-peek.js): `EntryPeek` shows the whole of a cut-off `.atom-entry` in `.entries-table-rows` on hover, in place and with its highlights.
@@ -101,7 +102,8 @@ If you're styling one of these, the rule already exists — extend it rather tha
 | `.seg-ctrl`, `.seg-btn` | `buildSegCtrlHTML` |
 | `.split-btn`, `.split-btn-main`, `.split-btn-arrow`, `.split-btn-menu`, `.split-btn-menu-header` | `buildSplitBtn`, `buildMoreMenuHTML` |
 | `.more-menu-btn`, `.more-menu-caret` | `buildMoreMenuHTML` |
-| `.bar-btn` | Nothing: put it on a `<button>` that sits on a toolbar. Borderless, fills on hover and while `aria-expanded="true"`. The wordlist selector, the Tools button, and the favorites use it. |
+| `.bar-btn` | Nothing: put it on a `<button>` that sits on a toolbar. Borderless, fills on hover and while `aria-expanded="true"`. The wordlist selector, the Tools button, the favorites, and the theme button use it. |
+| `.bookmark`, `.bookmark-icon` | `buildBookmarkHTML`, `buildBookmarkIconHTML` ([`ui/bookmark.js`](../site/src/ui/bookmark.js)) |
 | `.choice-arrow`, `.choice-menu` | `buildChoiceArrowHTML`, `toggleChoiceMenu` |
 | `.badge` | `buildBadgeHTML` |
 | `.clearable-input`, `.clear-btn` | `buildClearableInputHTML` |

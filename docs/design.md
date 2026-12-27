@@ -81,7 +81,7 @@ Per-wordlist scope is the organizing idea, and it's the load-bearing reason the 
 Filtering tools by wordlist, sorting and editing a single wordlist's entries, and viewing the merge are then all the same screen with a different selection.
 
 **The tool bar pins above the tool stack.**
-It holds a Tools button, which drops down the index of every tool, and the user's favorite tools, one click each (§ *Tool index & stack*).
+It holds a Tools button, which drops down the index of every tool, the user's favorite tools, one click each (§ *Tool index & stack*), and the current theme (§ *Theme lists*).
 Every tool stays in reach however far the table is scrolled, for 41px of height.
 
 **Stats bar always renders, even for empty wordlists** — a zero entries count and a flat histogram baseline.
@@ -155,6 +155,7 @@ The global shortcuts, where Ctrl/Cmd means Cmd on Apple platforms and Ctrl elsew
 - **Alt-L** — focus the length box, unless it's disabled for a tuple tool ([`pipeline.md`](pipeline.md) § *Length filter*).
 - **Alt-A** — add an entry, same as the floating **+** button: a blank entry panel that saves into My Edits; inert while the panel is already open.
 - **Alt-↑ / Alt-↓** — walk to the previous / next entry with the entry panel open, saving the current edit ([`entry-panel.md`](entry-panel.md) § *Walking a set*); with it closed, they move the table cursor like the plain arrows.
+- **Alt-B** — open or close the theme panel (§ *Theme lists*).
 - **Alt-U** — focus Undo, or whatever action the newest toast offers.
   The toast stays up while its button has focus, and focus goes back where it was afterward.
   The key is left alone when no toast offers an action, and in text fields on Apple platforms, where Option-U types an umlaut.
@@ -892,7 +893,7 @@ The empty line rides the reservation/reveal parking — the sizer holds its prio
 ### Keyboard navigation & multi-select
 
 The flat entries list is a fully keyboard-operable, virtualized `role="listbox"`.
-Arrow / PgUp / PgDn / Home / End move a **cursor** (Alt+↑/↓ mirror the plain arrows, so the same up/down reflex serves the table cursor and the entry panel's walk); Shift extends a contiguous range; Ctrl/Cmd moves the cursor without disturbing the selection; Space toggles the cursor row; Ctrl/Cmd+A selects the whole filtered view; Enter opens the entry panel; Escape clears the selection; Alt+digit rescores the selection and Delete (My Edits scope) deletes it.
+Arrow / PgUp / PgDn / Home / End move a **cursor** (Alt+↑/↓ mirror the plain arrows, so the same up/down reflex serves the table cursor and the entry panel's walk); Shift extends a contiguous range; Ctrl/Cmd moves the cursor without disturbing the selection; Space toggles the cursor row; Ctrl/Cmd+A selects the whole filtered view; Enter opens the entry panel; B bookmarks the selection (§ *Theme lists*); Escape clears the selection; Alt+digit rescores the selection and Delete (My Edits scope) deletes it.
 Only the flat tier is selectable today (§ *Parked*); the group/transform tiers leave the machinery inert.
 
 **Selection is data, not DOM focus.**
@@ -945,6 +946,36 @@ A polite live region announces the result count (debounced) when a search or fil
 **Parked.**
 The multi-atom tiers (transform, group) and a deeper multi-entry *panel* editor — editing a selection's shared fields (one comment template, one score) at once, past the per-member walk ([`entry-panel.md`](entry-panel.md) § *Walking a set*) — are deferred with a designed-in path, not a rewrite.
 See [`planned/editing.md`](planned/editing.md), which also holds the bulk-editing stretch goal (batch-editing related entries with parallel-but-not-identical changes) that motivates the whole effort.
+
+### Theme lists
+
+A constructor researching a theme needs somewhere to keep the good finds.
+A **theme** is a named list of bookmarked results with notes, and there can be any number of them.
+One is current: bookmarks go into it, and the table shows which results it already holds.
+
+**The bookmark saves the whole row.**
+A transform's row is a before and after, and a tuple's is several entries that only work together, so splitting either would lose the find.
+In a grouped row each entry has its own bookmark, since a group is a pile of candidates to pick from.
+Those stay hidden until the mouse is over the entry (or always show, on a touch screen), and a flat or transform row keeps its bookmark in the left gutter.
+On the flat tier, **B** bookmarks the selected rows, or takes them all off when every one is already bookmarked.
+The first bookmark starts a theme by itself, so nobody has to set one up to use the feature.
+
+**The panel sits beside the results.**
+The button at the right end of the tool bar names the current theme and counts its rows, and opens the panel ([`ui/theme-panel.js`](../site/src/ui/theme-panel.js)).
+The panel isn't modal, because the point is to go on searching while the list grows.
+From 1100px up the table makes room for it, below that it covers the table's right edge, and on a phone it's a sheet over the bottom half, which leaves results in reach to bookmark.
+It switches, names, and deletes themes, holds the notes, takes typed entries that no wordlist has, and copies the list in the Share popover's results format.
+Rows are listed longest first, since a theme set needs entries of matching lengths.
+Removing a row and deleting a theme both offer Undo rather than asking first.
+
+**A theme isn't a wordlist.**
+A wordlist line holds one entry, which can't carry a pair, and a theme's entries have no business in the merge.
+So a theme stores only text: each row is an object holding its entries and the glyphs between them (`engine/theme-rows.js`).
+The panel looks up each entry's current All Wordlists score, and an entry in no wordlist shows a dash.
+A bookmark matches on the entry as it's spelled, so one saved from a list that later respells the entry stays in the theme but no longer lights up in the table.
+
+Themes live in the standalone `themes` localStorage key (`data/themes.js`).
+Every change is made to what's stored at that moment, not to what the tab last read, so two tabs can bookmark into the same theme.
 
 ### Find in page (Ctrl/Cmd+F)
 

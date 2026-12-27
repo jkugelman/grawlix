@@ -9,7 +9,7 @@ import { parseRanges } from '../engine/range.js';
 import { isReplacing } from '../engine/tools/shared.js';
 import { serializeEntries, formatEntryText, AS_IS_FORMAT } from '../engine/serialize.js';
 import { getOutputFormat, getTrashScore, DEFAULT_TRASH_SCORE } from '../data/serialize.js';
-import { mergeKey } from '../engine/corpus.js';
+import { contentAtoms } from '../engine/executor.js';
 import { showToast } from '../ui/toasts.js';
 import { positionMenu, onViewportMove, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
 import { moveFocus } from '../ui/focus.js';
@@ -23,19 +23,6 @@ export function buildShareControlHTML() {
   return `<div class="split-btn">` +
     `<button class="more-menu-btn more-menu-labeled" onclick="openCopyPopover(event)" title="Share results" aria-haspopup="dialog">Share${buildMenuCaretHTML()}</button>` +
     `</div>`;
-}
-
-// Fold repeats of the previous atom's entry (a multi-search row stacks the same
-// word under several highlights). Keyed by (norm, display), not norm: a Space out
-// re-spacing shares its input's norm, and a norm key silently exports the glued input.
-function* contentAtoms(chain) {
-  let prevKey = null;
-  for (const atom of chain.atoms) {
-    const key = mergeKey(atom.wlEntry.norm, atom.wlEntry.display);
-    if (key === prevKey) continue;
-    yield atom;
-    prevKey = key;
-  }
 }
 
 export function chainContentEntries(chain) {
