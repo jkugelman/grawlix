@@ -23,17 +23,31 @@ function read() {
   try { raw = JSON.parse(lsLoad(THEMES_KEY)); } catch { /* reads as no themes */ }
   const themes = (Array.isArray(raw?.themes) ? raw.themes : [])
     .filter(t => typeof t?.id === 'string' && Array.isArray(t.rows))
-    .map(t => ({ id: t.id, name: text(t.name), notes: text(t.notes), rows: t.rows.filter(isThemeRow) }));
-  return { themes, current: (themes.find(t => t.id === raw.current) ?? themes[0])?.id ?? null };
+    .map(t => ({
+      id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
+      rows: t.rows.filter(isThemeRow).map(r => ({ ...r, stars: r.stars ?? 1 })),
+    }));
+  // There's always one to work in. Its id is fixed so that every tab makes up the same one.
+  if (!themes.length) themes.push(blankTheme('default'));
+  return { themes, current: (themes.find(t => t.id === raw?.current) ?? themes[0]).id };
 }
 
+const blankTheme = id => ({ id, name: '', notes: '', query: '', rows: [] });
+const isUntouched = t => !t.name && !t.notes && !t.query && !t.rows.length;
+
+// Which one is open belongs to the browser tab, like the URL. The stored `current` is the
+// last one opened anywhere, for a new visit to start from.
+const OPEN_KEY = 'grawlix_openTheme';
+const openId = () => { try { return sessionStorage.getItem(OPEN_KEY); } catch { return null; } };
+const setOpenId = id => { try { sessionStorage.setItem(OPEN_KEY, id); } catch { /* the stored one stands in */ } };
+
 let _held = null;       // what's stored, parsed
-let _savedKeys = null;  // the current theme's row keys
+let _stars = null;      // the current theme's stars, by row key
 
 const held = () => _held ??= read();
 
 export function reloadThemes() {
-  _held = _savedKeys = null;
+  _held = _stars = null;
   themes$.set(themes$.peek() + 1);
 }
 
@@ -47,56 +61,74 @@ function change(edit) {
 }
 
 export const allThemes = () => held().themes;
-export const currentTheme = () => held().themes.find(t => t.id === held().current) ?? null;
+const openIn = data => data.themes.find(t => t.id === openId()) ?? data.themes.find(t => t.id === data.current) ?? data.themes[0];
+export const currentTheme = () => openIn(held());
 
-export function isBookmarked(row) {
-  _savedKeys ??= new Set(currentTheme()?.rows.map(themeRowKey));
-  return _savedKeys.has(themeRowKey(row));
+export function starsOf(row) {
+  _stars ??= new Map(currentTheme().rows.map(r => [themeRowKey(r), r.stars]));
+  return _stars.get(themeRowKey(row)) ?? 0;
 }
 
-function untitledName(themes) {
-  const taken = new Set(themes.map(t => t.name));
-  for (let n = 1; ; n++) {
-    const name = n === 1 ? 'Untitled theme' : `Untitled theme ${n}`;
-    if (!taken.has(name)) return name;
-  }
+// The tools change on every keystroke, and nothing about the rows does, so this has a
+// signal of its own.
+export const themeQuery$ = signal(0);
+export function saveThemeQuery(query) {
+  if (currentTheme().query === query) return;
+  const data = read();
+  openIn(data).query = query;
+  lsSave(THEMES_KEY, JSON.stringify(data));
+  _held = data;
+  themeQuery$.set(themeQuery$.peek() + 1);
 }
 
-function addTheme(data) {
-  const theme = { id: newDbKey(), name: untitledName(data.themes), notes: '', rows: [] };
+export const createTheme = (query = '') => change(data => {
+  const theme = { ...blankTheme(newDbKey()), query };
   data.themes.push(theme);
   data.current = theme.id;
-  return theme;
+  setOpenId(theme.id);
+});
+
+export const selectTheme = id => { setOpenId(id); return change(data => { data.current = id; }); };
+
+// Settles which one a page load opens. A reload stays where it was, and a bare address
+// reopens the last one. A link brings its own tools, so it opens as a new one.
+export function openThemeFor(query) {
+  const theme = currentTheme();
+  const same = new URLSearchParams(query).toString() === new URLSearchParams(theme.query).toString();
+  if (query && !same && !isUntouched(theme)) createTheme(query);
+  else setOpenId(theme.id);
+  return currentTheme();
 }
-
-export const createTheme = () => change(addTheme);
-
-export const selectTheme = id => change(data => { data.current = id; });
 
 export const updateTheme = (id, fields) => change(data => {
   const theme = data.themes.find(t => t.id === id);
   if (theme) Object.assign(theme, fields);
 });
 
-// Puts rows in a theme, or takes them out. With no `id` they go in the current theme, and
-// the first bookmark ever starts one.
-export function setBookmarked(rows, on, id = null) {
+// Zero stars takes the rows out. With no `id` this is the open theme.
+export function setStars(rows, stars, id = null) {
   const keys = new Set(rows.map(themeRowKey));
   return change(data => {
-    const theme = data.themes.find(t => t.id === (id ?? data.current)) ?? (on && id == null ? addTheme(data) : null);
+    const theme = id == null ? openIn(data) : data.themes.find(t => t.id === id);
     if (!theme) return;
-    theme.rows = theme.rows.filter(r => !keys.has(themeRowKey(r)) || (on && keys.delete(themeRowKey(r))));
-    if (on) theme.rows.push(...rows.filter(r => keys.delete(themeRowKey(r))));
+    if (!stars) { theme.rows = theme.rows.filter(r => !keys.has(themeRowKey(r))); return; }
+    for (const r of theme.rows) if (keys.delete(themeRowKey(r))) r.stars = stars;
+    theme.rows.push(...rows.filter(r => keys.delete(themeRowKey(r))).map(r => ({ ...r, stars })));
   });
 }
 
 export function deleteTheme(id) {
   const at = allThemes().findIndex(t => t.id === id);
   const theme = allThemes()[at];
-  if (!change(data => { data.themes = data.themes.filter(t => t.id !== id); })) return null;
+  const wasOpen = currentTheme().id === id;
+  const next = allThemes()[at + 1] ?? allThemes()[at - 1];
+  if (wasOpen && next) setOpenId(next.id);
+  if (!change(data => {
+    data.themes = data.themes.filter(t => t.id !== id);
+    if (data.current === id) data.current = next?.id ?? null;
+  })) return null;
   return () => change(data => {
     if (data.themes.some(t => t.id === id)) return;
     data.themes.splice(at, 0, theme);
-    data.current = id;
   });
 }

@@ -7,6 +7,8 @@ import { defaultSortFor, isValidSortAxis } from '../engine/sort.js';
 import { EntryPanel, entryPanelRouteValue } from '../ui/entry-panel.js';
 import { ToolStack } from '../ui/tool-stack.js';
 import { encodeRow, decodeRows } from './url-codec.js';
+import { openThemeFor, saveThemeQuery, selectTheme, createTheme, currentTheme } from '../data/themes.js';
+import { renderMergedDetail } from '../ui/rendering.js';
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 // Keeps the URL in sync with the tool stack via history.replaceState. URL shape:
@@ -35,7 +37,7 @@ export const Router = (() => {
     return !row.invert && row.def.params.every(p => !row.params[p.key]);
   }
 
-  function buildQuery() {
+  function buildQuery({ withEntry = true } = {}) {
     // The full pipeline — user tools plus the permanent Search bar as its
     // last row. Each row serializes via encodeRow; empty values are kept
     // (`anagram=`) so an added-but-unfilled row survives reload. The lone
@@ -44,7 +46,7 @@ export const Router = (() => {
     // stays at a bare URL while an added Search tool still round-trips.
     const stack = ToolStack.getStack();
     const parts = [];
-    const entry = entryPanelRouteValue() ?? pendingEntry;
+    const entry = withEntry && (entryPanelRouteValue() ?? pendingEntry);
     if (entry) parts.push('entry=' + encodeURIComponent(entry));   // leads, for shareable `?entry=BAGEL&…`
     // AppView.lengthRange, not activeLengthRange(): a tuple stack makes the filter
     // inert, but dropping it from the URL would erase the user's value the moment
@@ -71,6 +73,7 @@ export const Router = (() => {
   }
 
   function navigate({ push = false } = {}) {
+    saveThemeQuery(buildQuery({ withEntry: false }));
     const target = location.pathname + buildSearch();
     // Replace preserves history.state: the entry panel tags its pushed entry there
     // (EntryPanel.open) to drive close-time history, and a stray replace while it's
@@ -133,5 +136,27 @@ export const Router = (() => {
     EntryPanel.openFromRoute({ norm: toNorm(display), display });
   }
 
-  return { navigate, applyURL, openPendingEntry };
+  // Before the first applyURL.
+  function restoreTheme() {
+    const params = new URLSearchParams(location.search);
+    params.delete('entry');
+    const theme = openThemeFor(params.toString());
+    if (!location.search && theme.query) showQuery(theme.query);
+  }
+
+  function showQuery(query) {
+    history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
+  }
+
+  function showOpenTheme() {
+    showQuery(currentTheme().query);
+    applyURL();
+    window.scrollTo(0, 0);
+    renderMergedDetail();
+  }
+
+  function openTheme(id) { if (selectTheme(id)) showOpenTheme(); }
+  function newTheme() { if (createTheme()) showOpenTheme(); }
+
+  return { navigate, applyURL, openPendingEntry, restoreTheme, openTheme, newTheme };
 })();

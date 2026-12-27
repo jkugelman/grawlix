@@ -10,6 +10,7 @@
   --entry-panel-w: 500px;
   --theme-panel-w: 380px;
   --row-gutter: 34px;
+  --sidebar-w: 236px;
   --star-on-accent: #ffd54f;
 }
 html.dark-mode {

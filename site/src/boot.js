@@ -29,6 +29,8 @@ import { ErrorPopover } from './ui/error-popover.js';
 import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
 import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
+import { Sidebar, configureSidebar } from './ui/sidebar.js';
+import { decodeRows } from './app/url-codec.js';
 import { ThemePanel } from './ui/theme-panel.js';
 import { EntryPeek } from './ui/entry-peek.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
@@ -236,6 +238,12 @@ export function boot({ workerURL, siteRoot }) {
   WordlistSelector.mount();
   ManagePanel.mount();
   ToolIndex.mount();
+  configureSidebar({
+    describe: query => decodeRows(new URLSearchParams(query)).rows,
+    open: id => Router.openTheme(id),
+    create: () => Router.newTheme(),
+  });
+  Sidebar.mount();
   ThemePanel.mount();   // its button goes on the tool index's bar
   ToolTip.mount();
   EntryPeek.mount();

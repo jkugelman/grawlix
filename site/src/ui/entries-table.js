@@ -29,7 +29,7 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { buildBookmarkHTML, paintBookmark, toggleBookmarks } from './bookmark.js';
+import { buildBookmarkHTML, paintBookmark, clickStar, rate } from './bookmark.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
 import {
   fetchWorkerRows, fetchWorkerAllRows, lastCompletedRunId, fetchWorkerEditSeeds, askOnceCommitted,
@@ -295,7 +295,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const bookmark = e.target.closest('.bookmark');
       if (bookmark) {
         const row = this._bookmarkRow(bookmark);
-        if (row) toggleBookmarks([row]);
+        if (row) clickStar(bookmark, row);
         return;
       }
       const moreBtn = e.target.closest('.group-more');
@@ -378,9 +378,9 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   // The worker holds the whole selection; only its rows near the viewport are cached here.
   // A flat row is one entry, so its identity is all a bookmark needs.
-  _bookmarkSelection() {
+  _rateSelection(stars) {
     const ids = this._selection.size ? this._selectedEntries() : this._cursor ? [this._cursor] : [];
-    toggleBookmarks(ids.map(id => entryThemeRow(displayOf(id))));
+    rate(ids.map(id => entryThemeRow(displayOf(id))), stars);
   }
 
   _resolveAtomTarget(node) {
@@ -1045,7 +1045,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (e.key === 'Escape') { if (this._clearSelection()) e.preventDefault(); return; }
     if (e.key === 'Enter') { if (this._cursorIndex >= 0) { e.preventDefault(); this._openCursorPanel(); } return; }
     if (e.key === ' ' || e.key === 'Spacebar') { if (this._cursorIndex >= 0) { e.preventDefault(); this._toggleSelectionAt(this._cursorIndex); } return; }
-    if (e.key.toLowerCase() === 'b' && !mod) { e.preventDefault(); this._bookmarkSelection(); return; }
+    if (/^[0-5]$/.test(e.key) && !mod) { e.preventDefault(); this._rateSelection(Number(e.key)); return; }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 
     if (this._cursorIndex < 0 && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) {

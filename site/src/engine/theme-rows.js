@@ -18,7 +18,7 @@ export const tupleThemeRow = tuple => ({ atoms: tuple.chains.flatMap(chainAtoms)
 export const themeRowKey = row => row.atoms.map(({ entry, glyph = '' }) => `${glyph}\0${entry}`).join('\0\0');
 
 const rowLength = row => toNorm(row.atoms[0].entry).length;
-export const longestFirst = rows => [...rows].sort((a, b) => rowLength(b) - rowLength(a));
+export const longestFirst = rows => [...rows].sort((a, b) => rowLength(b) - rowLength(a) || b.stars - a.stars);
 
 export const themeRowLabel = row => row.atoms.map(a => a.entry).join(', ');
 

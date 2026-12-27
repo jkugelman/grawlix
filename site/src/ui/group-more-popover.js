@@ -7,7 +7,7 @@ import { fetchWorkerGroupChains, lastCompletedRunId } from './pipeline-worker.js
 import { EntryPanel } from './entry-panel.js';
 import { buildGroupChainHTML } from './entry-row.js';
 import { chainThemeRow } from '../engine/theme-rows.js';
-import { paintBookmark, toggleBookmarks } from './bookmark.js';
+import { paintBookmark, clickStar } from './bookmark.js';
 
 export const GroupMorePopover = (() => {
   const POPOVER_CHUNK = 200;
@@ -34,7 +34,7 @@ export const GroupMorePopover = (() => {
 
     el.addEventListener('click', e => {
       const bookmark = e.target.closest('.bookmark');
-      if (bookmark) { toggleBookmarks([bookmarkRow(bookmark)]); return; }
+      if (bookmark) { clickStar(bookmark, bookmarkRow(bookmark)); return; }
       const target = e.target.closest('.atom-score, .atom-entry');
       if (!target || target.classList.contains('atom-noedit')) return;
       const chainEl = target.closest('.group-chain');

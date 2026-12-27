@@ -43,6 +43,7 @@ function resetView() {
   if (!location.search) return;   // every resettable bit round-trips the URL, so a bare one is already reset
   history.replaceState(history.state, '', location.pathname);
   Router.applyURL();
+  Router.navigate();
   renderMergedDetail();
 }
 

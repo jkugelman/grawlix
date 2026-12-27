@@ -127,6 +127,7 @@ export async function init() {
   ensureScoring();
   AppView.restoreScoreRange(restoreScoreRange());
 
+  Router.restoreTheme();
   Router.applyURL();
 
   ensureEdits();
