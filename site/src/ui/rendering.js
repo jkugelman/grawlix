@@ -4,6 +4,7 @@
 // Top of the ui layer. Must never import app/ or main.js: app-layer callees
 // arrive through `configureRendering`, sibling-ui cycles are define-only.
 
+import { buildDownFilterHTML } from './rating.js';
 import { MERGED_ID } from '../core/constants.js';
 import { pluralize } from '../core/util.js';
 import { effect } from '../core/signals.js';
@@ -380,6 +381,7 @@ export function buildStatsBarHTML() {
         <div class="histogram" title="Histogram • Click to filter" onpointerdown="onHistogramPointerDown(event)">${bars}<div class="histogram-rect" hidden></div></div>
         ${rangeHTML}
         ${lengthHTML}
+        ${buildDownFilterHTML()}
         ${buildResultsStaleChipHTML()}
       </div>
       <div class="stats-bar-controls">${shareHTML}</div>

@@ -31,7 +31,7 @@ import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
 import { Sidebar, configureSidebar } from './ui/sidebar.js';
 import { RatePopup } from './ui/rate-popup.js';
-import { restoreLook } from './ui/rating.js';
+import { mountRatings } from './ui/rating.js';
 import { SelectionBar } from './ui/selection-bar.js';
 import { decodeRows } from './app/url-codec.js';
 import { EntryPeek } from './ui/entry-peek.js';
@@ -246,7 +246,7 @@ export function boot({ workerURL, siteRoot }) {
     create: (query, name) => Router.newTheme(query, name),
     download: triggerDownload,
   });
-  restoreLook();
+  mountRatings();
   RatePopup.mount();
   SelectionBar.mount();
   Sidebar.mount();

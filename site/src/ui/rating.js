@@ -1,65 +1,52 @@
 'use strict';
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
-// The like and hide buttons on a result. How they look isn't settled, so it's all in LOOKS
-// and the `rate-apart` class, and the sidebar can switch both.
+// The thumbs up and down on a result, and the filter that hides what's rated down. A rating
+// goes up and down a step at a time with no end either way, and 0 is unrated.
 
-import { esc, pluralize } from '../core/util.js';
+import { pluralize } from '../core/util.js';
 import { signal } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
-import { starsOf, setStars, addLike, isShown } from '../data/themes.js';
+import { starsOf, rate, currentTheme, updateTheme, hidesDown, downCount } from '../data/themes.js';
 import { announce } from './announce.js';
 import { RatePopup } from './rate-popup.js';
 import { Sidebar } from './sidebar.js';
 import { showUndoToast } from './toasts.js';
 
-// `faces` are the first levels; past the last, it carries the number.
-export const LOOKS = {
-  hearts: { faces: ['❤️', '💖', '💎'], off: '♡', hide: '✕' },
-  thumbs: { faces: ['👍', '👍👍'], off: '👍', hide: '👎' },
-  stars: { faces: ['★', '★★', '★★★'], last: '★', off: '☆', hide: '✕' },
-};
+// Being tried out: 2 and 3 as that many icons in a pile, rather than an icon and a number.
+export const pile$ = signal(false);
+export function setPile(on) { lsSave('ratePile', on ? '1' : '0'); pile$.set(on); }
 
-export const look$ = signal('hearts');
-export const apart$ = signal(false);
-export function restoreLook() {
-  if (LOOKS[lsLoad('rateLook')]) look$.set(lsLoad('rateLook'));
-  apart$.set(lsLoad('rateApart') === '1');
-}
-export function setLook(name) { lsSave('rateLook', name); look$.set(name); }
-export function setApart(on) { lsSave('rateApart', on ? '1' : '0'); apart$.set(on); }
-
-export function buildFaceHTML(stars) {
-  const { faces, last, off, hide } = LOOKS[look$.peek()];
-  if (stars === 0) return `<span class="rate-face">${hide}</span>`;
-  if (!stars) return `<span class="rate-face rate-off">${off}</span>`;
-  if (stars <= faces.length) return `<span class="rate-face">${faces[stars - 1]}</span>`;
-  return `<span class="rate-face">${last ?? [...faces.at(-1)][0]}<small>${stars}</small></span>`;
+// One either way is the bare icon, and more add the number.
+export function buildFaceHTML(stars, pile = pile$.peek()) {
+  const size = Math.abs(stars);
+  const piled = pile && size > 1 && size < 4;
+  const icon = `<span class="rate-icon">${stars < 0 ? '👎' : '👍'}</span>`;
+  return `<span class="rate-face${stars ? '' : ' rate-off'}">${piled ? icon.repeat(size) : icon}${size > 1 && !piled ? `<small>${size}</small>` : ''}</span>`;
 }
 
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
 export function buildRateHTML({ inListbox = false } = {}) {
   const tab = inListbox ? ' tabindex="-1"' : '';
   const key = k => (inListbox ? ` (${k})` : '');
-  return `<span class="rate"><button type="button" class="rate-like"${tab} title="Like${key('L')}"></button>`
-    + `<button type="button" class="rate-hide"${tab} title="Hide${key('X')}"></button></span>`;
+  return `<span class="rate"><button type="button" class="rate-up"${tab} title="Thumbs up${key('L')}"></button>`
+    + `<button type="button" class="rate-down"${tab} title="Thumbs down${key('D')}"></button></span>`;
 }
 
 export function paintRate(el, row) {
   const stars = starsOf(row);
   const label = themeRowLabel(row);
-  const [like, hide] = el.children;
-  like.innerHTML = buildFaceHTML(stars || null);
-  like.setAttribute('aria-pressed', String(stars > 0));
-  like.setAttribute('aria-label', stars > 0 ? `Liked ${label}, ${stars}` : `Like ${label}`);
-  hide.innerHTML = buildFaceHTML(0);
-  hide.setAttribute('aria-pressed', String(stars === 0));
-  hide.setAttribute('aria-label', `Hide ${label}`);
+  const [up, down] = el.children;
+  up.innerHTML = buildFaceHTML(Math.max(stars, 0));
+  down.innerHTML = stars < 0 ? buildFaceHTML(stars) : OFF_DOWN;
+  up.setAttribute('aria-pressed', String(stars > 0));
+  down.setAttribute('aria-pressed', String(stars < 0));
+  up.setAttribute('aria-label', `Thumbs up, ${label}${stars > 0 ? `, ${stars}` : ''}`);
+  down.setAttribute('aria-label', `Thumbs down, ${label}${stars < 0 ? `, ${-stars}` : ''}`);
   return stars;
 }
-
-const describe = rows => (rows.length === 1 ? esc(themeRowLabel(rows[0])) : pluralize(rows.length, 'result', 'results'));
+const OFF_DOWN = '<span class="rate-face rate-off"><span class="rate-icon">👎</span></span>';
 
 // Going through results one by one would pile these up, so a new one replaces the last.
 let dismissLast = null;
@@ -68,40 +55,24 @@ export function offerUndo(msg, undo) {
   dismissLast = showUndoToast(msg, undo);
 }
 
-function tell(what, rows, undo) {
-  if (undo) offerUndo(`${what} ${describe(rows)}`, undo);
+// Rating one is as easily put back with the other thumb. Several takes an Undo.
+export async function rateRows(rows, by) {
+  const fresh = rows.filter(row => !starsOf(row)).length;
+  const undo = await rate(rows, by);
+  if (!undo) return;
+  if (rows.length > 1) offerUndo(`${by > 0 ? '👍' : '👎'} ${pluralize(fresh || rows.length, 'result', 'results')}`, undo);
+  else announce('rating', `${themeRowLabel(rows[0])}, ${starsOf(rows[0]) || 'not rated'}`);
 }
 
-export async function hideRows(rows) {
-  const undo = await setStars(rows, 0);
-  if (rows.length > 1 || !isShown(0)) tell('Hid', rows, undo);
-}
-
-export async function likeRows(rows) {
-  const undo = await addLike(rows, 1);
-  if (rows.length > 1) tell('Liked', rows, undo);
-  else if (undo) announce('rating', `Liked, ${starsOf(rows[0])}`);
-}
-
-// Taking the last like away takes the row out, along with anything written on it.
-export async function unlikeRow(row, written) {
-  const undo = await addLike([row], -1);
-  if (written && starsOf(row) === null) tell('Removed', [row], undo);
-}
-
-// The first press likes. Later ones only add to it while the popup is up, so coming back to
-// an entry to read or edit what's on it doesn't raise its rating.
-export function clickRate(btn, row) {
+// The thumbs always rate, so the number on one is what opens the popup by itself.
+export function clickRate(btn, row, target) {
   const stars = starsOf(row);
-  if (btn.classList.contains('rate-hide')) {
-    RatePopup.close();
-    if (stars === 0) setStars([row], null);
-    else hideRows([row]);
-    return;
-  }
-  if (!stars) { likeRows([row]); fly(btn); }
-  else if (RatePopup.isFor(row)) likeRows([row]);
-  RatePopup.open([row], btn);
+  if (target.closest('small')) { RatePopup.open([row], btn); return; }
+  const by = btn.classList.contains('rate-up') ? 1 : -1;
+  rateRows([row], by);
+  if (!stars && by > 0) fly(btn);
+  if (stars + by > 0 && by > 0) RatePopup.open([row], btn);
+  else if (!RatePopup.isFor(row) || (by < 0 && hidesDown() && stars + by < 0)) RatePopup.close();
 }
 
 // Shows where a new like went.
@@ -124,4 +95,27 @@ function fly(from) {
     el.remove();
     to.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 220 });
   });
+}
+
+// ── The filter ──
+
+// It's with the other filters, and goes with the open list.
+export function buildDownFilterHTML() {
+  return `<label class="stat range-filter down-filter" title="Leave out what you’ve rated down"><span class="stat-label">Hide</span>`
+    + `<span><input type="checkbox"${hidesDown() ? ' checked' : ''}> 👎 <span class="down-count">${downCountText()}</span></span></label>`;
+}
+const downCountText = () => (downCount() ? downCount().toLocaleString() : '');
+
+export function syncDownFilter() {
+  const label = document.querySelector('#stats .down-filter');
+  if (!label) return;
+  label.querySelector('input').checked = hidesDown();
+  label.querySelector('.down-count').textContent = downCountText();
+}
+
+export const setHidesDown = on => updateTheme(currentTheme().id, { hideDown: on });
+
+export function mountRatings() {
+  pile$.set(lsLoad('ratePile') === '1');
+  document.addEventListener('change', e => { if (e.target.closest?.('.down-filter')) setHidesDown(e.target.checked); });
 }

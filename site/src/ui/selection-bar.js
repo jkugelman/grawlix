@@ -1,7 +1,7 @@
 'use strict';
 
 // ─── Selection bar ────────────────────────────────────────────────────────────
-// Pops up while several results are selected, to like, hide or tag them all at once.
+// Pops up while several results are selected, to rate or tag them all at once.
 
 import { currentTheme } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
@@ -18,8 +18,8 @@ export const SelectionBar = (() => {
     const show = currentTheme().starring && n >= (isMobile() ? 1 : 2);
     if (show) {
       el.querySelector('.selection-count').textContent = `${n.toLocaleString()} selected`;
-      el.querySelector('.selection-like').innerHTML = `${buildFaceHTML(1)} Like`;
-      el.querySelector('.selection-hide').innerHTML = `${buildFaceHTML(0)} Hide`;
+      el.querySelector('.selection-up').innerHTML = `${buildFaceHTML(1)} Up`;
+      el.querySelector('.selection-down').innerHTML = `${buildFaceHTML(-1)} Down`;
     }
     if (show === shown) return;
     shown = show;
@@ -35,8 +35,8 @@ export const SelectionBar = (() => {
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', 'Selected results');
     el.innerHTML = `<span class="selection-count"></span>
-      <button type="button" class="selection-like" title="Like (L)"></button>
-      <button type="button" class="selection-hide" title="Hide (X)"></button>
+      <button type="button" class="selection-up" title="Thumbs up (L)"></button>
+      <button type="button" class="selection-down" title="Thumbs down (D)"></button>
       <button type="button" class="selection-tag" title="Tag (T)">🏷️ Tag</button>
       <button type="button" class="selection-clear" aria-label="Clear the selection" title="Clear (Esc)">✕</button>`;
     document.body.append(el);
@@ -44,8 +44,8 @@ export const SelectionBar = (() => {
     el.addEventListener('click', e => {
       const btn = e.target.closest('button'), scroller = getEntriesScroller();
       if (!btn) return;
-      if (btn.matches('.selection-like')) scroller.likeSelection();
-      else if (btn.matches('.selection-hide')) scroller.hideSelection();
+      if (btn.matches('.selection-up')) scroller.rateSelection(1);
+      else if (btn.matches('.selection-down')) scroller.rateSelection(-1);
       else if (btn.matches('.selection-tag')) scroller.tagSelection(btn);
       else scroller.clearSelection();
     });

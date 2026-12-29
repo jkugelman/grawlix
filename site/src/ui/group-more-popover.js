@@ -34,7 +34,7 @@ export const GroupMorePopover = (() => {
 
     el.addEventListener('click', e => {
       const rateBtn = e.target.closest('.rate button');
-      if (rateBtn) { clickRate(rateBtn, ratedRow(rateBtn)); return; }
+      if (rateBtn) { clickRate(rateBtn, ratedRow(rateBtn), e.target); return; }
       const target = e.target.closest('.atom-score, .atom-entry');
       if (!target || target.classList.contains('atom-noedit')) return;
       const chainEl = target.closest('.group-chain');

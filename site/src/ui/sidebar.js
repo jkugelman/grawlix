@@ -14,11 +14,11 @@ import {
 } from '../engine/theme-rows.js';
 import { state, configSummary$ } from '../data/state.js';
 import {
-  themes$, themeQuery$, startedThemes, currentTheme, deleteTheme, updateTheme, starsOf, viewRows, hiddenCount, tagCounts, ratingFilter,
+  themes$, themeQuery$, startedThemes, currentTheme, deleteTheme, updateTheme, starsOf, viewRows, downCount, hidesDown, tagCounts, ratingFilter,
 } from '../data/themes.js';
 import { buildScoreCellHTML } from '../model/score-display.js';
 import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
-import { LOOKS, look$, apart$, setLook, setApart, buildFaceHTML, likeRows } from './rating.js';
+import { buildFaceHTML, pile$, setPile, rateRows, setHidesDown, syncDownFilter } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { EntryPanel } from './entry-panel.js';
@@ -52,11 +52,10 @@ export function themeLabel(theme) {
   return tools.map(t => (typeof t.input === 'string' && t.input ? `${t.name} ${t.input}` : t.name)).join(', ');
 }
 
-const intro = face => `<span data-face="${face}"></span>`;
 const csvCell = v => (/[",\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
-const SORTS = { length: 'Longest first', rating: 'Most liked', entry: 'A to Z', tag: 'Tag', added: 'Newest first' };
-const GROUPS = { '': 'No groups', tag: 'By tag', length: 'By length', rating: 'By likes' };
+const SORTS = { length: 'Longest first', rating: 'Highest rated', entry: 'A to Z', tag: 'Tag', added: 'Newest first' };
+const GROUPS = { '': 'No groups', tag: 'By tag', length: 'By length', rating: 'By rating' };
 const optionsHTML = (choices, picked) => Object.entries(choices).map(([value, label]) =>
   `<option value="${value}"${value === String(picked) ? ' selected' : ''}>${label}</option>`).join('');
 
@@ -71,7 +70,7 @@ export const Sidebar = (() => {
   let winnersToken = 0;
 
   const isOpen = () => !el.hidden;
-  // Hiding results can make a list thousands long, and nobody reads those here.
+  // Rating results down can make a list thousands long, and nobody reads those here.
   const ROW_CAP = 500;
 
   // ── Rendering ──────────────────────────────────────────────────────────────
@@ -84,25 +83,25 @@ export const Sidebar = (() => {
     const icon = tool ? buildToolLabelHTML({ icon: tool.icon, name: '' }) : '<span class="sidebar-blank"></span>';
     return `<li class="sidebar-item${on ? ' on' : ''}">
       <button type="button" class="sidebar-pick" data-key="${esc(theme.id)}"${on ? ' aria-current="true"' : ''} title="${esc(label)}">
-        ${icon}<span class="sidebar-name">${esc(label)}</span>${n ? `<span class="sidebar-count" aria-label="${n} liked">${buildFaceHTML(1)} ${n}</span>` : ''}
+        ${icon}<span class="sidebar-name">${esc(label)}</span>${n ? `<span class="sidebar-count" aria-label="${n} liked" title="${n} liked">${n}</span>` : ''}
       </button>
       <button type="button" class="sidebar-close" data-key="${esc(theme.id)}" aria-label="Close ${esc(label)}" title="Close">✕</button>
     </li>`;
   }
 
   function renderFilters() {
-    const { view, showHidden } = currentTheme();
-    const hidden = hiddenCount();
+    const { view } = currentTheme();
+    const down = downCount();
     const tags = [...tagCounts()].sort((a, b) => b[1] - a[1]);
-    const mins = { 1: 'All likes', 2: '2 likes and up', 3: '3 likes and up', 4: '4 likes and up', 5: '5 likes and up' };
+    const mins = { 1: 'All 👍', 2: '👍 2 and up', 3: '👍 3 and up', 4: '👍 4 and up', 5: '👍 5 and up', all: '👍 and 👎' };
     keepFocus(filters, () => {
       filters.innerHTML = `
         <select data-key="sort" aria-label="Sort">${optionsHTML(SORTS, view.sort)}</select>
         <select data-key="group" aria-label="Group">${optionsHTML(GROUPS, view.group)}</select>
-        <select data-key="min" aria-label="Likes">${optionsHTML(mins, view.min)}</select>
+        <select data-key="min" aria-label="Ratings">${optionsHTML(mins, view.min)}</select>
         ${tags.length ? `<div class="list-tags" role="group" aria-label="Only show">${tags.map(([tag, n]) =>
           `<button type="button" class="tag${view.tag === tag ? ' on' : ''}" data-key="${esc(tag)}" aria-pressed="${view.tag === tag}">${esc(tag)} <small>${n}</small></button>`).join('')}</div>` : ''}
-        ${hidden || showHidden ? `<label class="list-hidden" title="Here and in the results"><input type="checkbox" data-key="hidden"${showHidden ? ' checked' : ''}> Show ${hidden.toLocaleString()} hidden</label>` : ''}`;
+        ${down ? `<label class="list-down"><input type="checkbox" data-key="down"${hidesDown() ? ' checked' : ''}> Hide ${down.toLocaleString()} 👎 in the results</label>` : ''}`;
     });
   }
 
@@ -119,8 +118,8 @@ export const Sidebar = (() => {
   function buildRowHTML(row, i) {
     const label = esc(themeRowLabel(row));
     const tags = (row.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
-    return `<li class="theme-row${row.stars === 0 ? ' rated-hidden' : ''}" data-row="${i}">
-      <button type="button" class="theme-rate" data-key="${i}" aria-label="${row.stars ? `Liked ${row.stars}` : 'Hidden'}: ${label}" title="Likes, tags and note">${buildFaceHTML(row.stars)}</button>${row.atoms.map(buildAtomHTML).join('')}
+    return `<li class="theme-row${row.stars < 0 ? ' rated-down' : ''}" data-row="${i}">
+      <button type="button" class="theme-rate" data-key="${i}" aria-label="${row.stars ? `Rated ${row.stars}` : 'Not rated'}: ${label}" title="Rating, tags and note">${buildFaceHTML(row.stars)}</button>${row.atoms.map(buildAtomHTML).join('')}
       <button type="button" class="theme-extras${tags || row.note ? '' : ' none'}" data-key="${i}">${tags}${row.note ? `<span class="row-note">${esc(row.note)}</span>` : tags ? '' : 'Add a tag or note'}</button>
     </li>`;
   }
@@ -142,7 +141,7 @@ export const Sidebar = (() => {
       if (!found.total) {
         const narrowed = currentTheme().starred > 0;
         rowsEl.innerHTML = `<li class="theme-empty">${narrowed ? 'Nothing you’ve liked fits that.'
-          : `${describeTools(currentTheme()).length ? 'Click' : 'Pick some tools, then click'} ${buildFaceHTML(null)} beside a result to keep it here. ${buildFaceHTML(0)} hides one you don’t want.`}</li>`;
+          : `${describeTools(currentTheme()).length ? 'Click' : 'Pick some tools, then click'} 👍 beside a result to keep it here.`}</li>`;
       }
       const more = found.total - found.rows.length;
       if (more) rowsEl.insertAdjacentHTML('beforeend', `<li class="theme-empty">+${more.toLocaleString()} more</li>`);
@@ -155,9 +154,9 @@ export const Sidebar = (() => {
   // The button says what's going on while the sidebar is closed: how many are liked, and
   // whether results are being left out.
   function renderButton() {
-    const { starring, starred, showHidden } = currentTheme();
-    const hidden = starring && !showHidden ? hiddenCount() : 0;
-    button.innerHTML = buildFaceHTML(starring ? 1 : null)
+    const { starring, starred } = currentTheme();
+    const hidden = starring && hidesDown() ? downCount() : 0;
+    button.innerHTML = buildFaceHTML(1)
       + (hidden ? `<span class="likes-fab-status">${hidden.toLocaleString()} hidden</span>` : '')
       + (starred ? `<span class="likes-fab-badge">${starred.toLocaleString()}</span>` : '');
     button.setAttribute('aria-label', ['Your lists', starred && `${starred} liked`, hidden && `${hidden} hidden`].filter(Boolean).join(', '));
@@ -291,8 +290,8 @@ export const Sidebar = (() => {
 
   function onFilter(e) {
     const { key } = e.target.dataset;
-    if (key === 'hidden') updateTheme(currentTheme().id, { showHidden: e.target.checked });
-    else setView({ [key]: key === 'min' ? Number(e.target.value) : e.target.value });
+    if (key === 'down') setHidesDown(e.target.checked);
+    else setView({ [key]: key === 'min' && e.target.value !== 'all' ? Number(e.target.value) : e.target.value });
   }
 
   function onFilterTag(e) {
@@ -305,7 +304,7 @@ export const Sidebar = (() => {
     if (!toNorm(entry)) return;
     const row = entryThemeRow(entry);
     if (starsOf(row) > 0) { showToast(`${esc(entry)} is already here`); return; }
-    likeRows([row]);
+    rateRows([row], 1);
     addInput.value = '';
   }
 
@@ -356,8 +355,8 @@ export const Sidebar = (() => {
           <div class="start-intro">
             <p>Looking for theme entries, or just the best of a long list of results? Start a list to keep track of them.</p>
             <ul>
-              <li>${intro('like')} <b>Like</b> a result to keep it. Click again to like it even more.</li>
-              <li>${intro('hide')} <b>Hide</b> the ones you don’t want, so you see what’s left.</li>
+              <li><b>👍</b> a result to keep it. Click again to rate it even higher.</li>
+              <li><b>👎</b> the ones you don’t want. You can hide those, to see what’s left.</li>
               <li><b>Add tags and notes</b>, for a pattern you’re tracking or a clue idea.</li>
               <li><b>Make more lists</b> for other ideas. Each one remembers its own tools.</li>
             </ul>
@@ -379,10 +378,7 @@ export const Sidebar = (() => {
           <button type="button" class="theme-copy">Copy</button>
           <button type="button" class="theme-download" aria-haspopup="menu" aria-expanded="false">Download ${buildMenuCaretHTML()}</button>
         </form>
-        <div class="look-switch">
-          Try a look: ${Object.keys(LOOKS).map(name => `<button type="button" class="look" data-look="${name}">${LOOKS[name].faces[0]}</button>`).join('')}
-          <label><input type="checkbox" class="look-apart"> ✕ at the far end</label>
-        </div>
+        <label class="pile-switch"><input type="checkbox"> Show 2 and 3 as ${buildFaceHTML(2, true)} ${buildFaceHTML(3, true)}</label>
         </div>
       </aside>
       <button type="button" id="likes-fab" aria-controls="sidebar" aria-expanded="false" title="Your lists (Alt-B)"></button>`);
@@ -405,8 +401,7 @@ export const Sidebar = (() => {
     list.addEventListener('click', onPickList);
     filters.addEventListener('change', onFilter);
     filters.addEventListener('click', onFilterTag);
-    el.querySelector('.look-switch').addEventListener('click', e => { if (e.target.closest('.look')) setLook(e.target.closest('.look').dataset.look); });
-    el.querySelector('.look-apart').addEventListener('change', e => setApart(e.target.checked));
+    el.querySelector('.pile-switch').addEventListener('change', e => setPile(e.target.checked));
     nameInput.addEventListener('input', () => updateTheme(shownId, { name: nameInput.value }));
     notes.addEventListener('input', () => updateTheme(shownId, { notes: notes.value }));
     rowsEl.addEventListener('click', onRowsClick);
@@ -422,13 +417,9 @@ export const Sidebar = (() => {
 
     effect(() => {
       themes$.get();
-      look$.get();
-      document.documentElement.classList.toggle('rate-apart', apart$.get());
-      document.documentElement.dataset.look = look$.get();
-      el.querySelector('.look-apart').checked = apart$.get();
-      for (const btn of el.querySelectorAll('.look')) btn.setAttribute('aria-pressed', String(btn.dataset.look === look$.get()));
-      for (const face of el.querySelectorAll('.start-intro [data-face]')) face.innerHTML = buildFaceHTML(face.dataset.face === 'like' ? 1 : 0);
+      el.querySelector('.pile-switch input').checked = pile$.get();
       render();
+      syncDownFilter();
       getEntriesScroller()?.refreshRatings();
       GroupMorePopover.refreshRatings();
       RatePopup.refresh();

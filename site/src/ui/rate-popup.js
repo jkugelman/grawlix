@@ -8,11 +8,11 @@
 import { esc, pluralize } from '../core/util.js';
 import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
 import {
-  rowOf, tagCounts, tagRows, setNote, currentTheme, startedThemes, addToTheme, addToNewTheme,
+  rowOf, starsOf, isHidden, tagCounts, tagRows, setNote, currentTheme, startedThemes, addToTheme, addToNewTheme,
 } from '../data/themes.js';
 import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
 import { moveFocus } from './focus.js';
-import { buildFaceHTML, likeRows, offerUndo, unlikeRow } from './rating.js';
+import { buildFaceHTML, offerUndo, rateRows } from './rating.js';
 import { themeLabel } from './sidebar.js';
 import { showToast } from './toasts.js';
 
@@ -33,8 +33,7 @@ export const RatePopup = (() => {
     const kept = single ? rowOf(rows[0]) : null;
     el.classList.toggle('tags-only', !single);
     el.querySelector('.rate-title').textContent = single ? themeRowLabel(rows[0]) : pluralize(rows.length, 'result', 'results');
-    el.querySelector('.rate-now').innerHTML = buildFaceHTML(kept?.stars || null);
-    el.querySelector('.rate-less').disabled = !kept?.stars;
+    el.querySelector('.rate-now').innerHTML = buildFaceHTML(kept?.stars ?? 0);
     if (document.activeElement !== noteInput) noteInput.value = kept?.note ?? '';
     renderTags();
   }
@@ -67,6 +66,12 @@ export const RatePopup = (() => {
     tagInput.value = '';
     for (const name of typed) tag(name);
     renderTags();
+  }
+
+  async function lower() {
+    const [row] = rows;
+    await rateRows(rows, -1);
+    if (isFor(row) && isHidden(starsOf(row))) close();
   }
 
   function saveNote() {
@@ -165,7 +170,7 @@ export const RatePopup = (() => {
       <div class="rate-head">
         <span class="rate-title"></span>
         <span class="rate-stepper">
-          <button type="button" class="rate-less" aria-label="Like less" title="Less">−</button><span class="rate-now"></span><button type="button" class="rate-more" aria-label="Like more" title="More">+</button>
+          <button type="button" class="rate-less" aria-label="Rate lower" title="Lower">−</button><span class="rate-now"></span><button type="button" class="rate-more" aria-label="Rate higher" title="Higher">+</button>
         </span>
         <button type="button" class="rate-close" aria-label="Close" title="Close">✕</button>
       </div>
@@ -183,8 +188,8 @@ export const RatePopup = (() => {
     el.addEventListener('click', e => {
       const chip = e.target.closest('.tag');
       if (chip) { tag(chip.dataset.tag, !chip.classList.contains('on')); tagInput.value = ''; }
-      else if (e.target.closest('.rate-more')) likeRows(rows);
-      else if (e.target.closest('.rate-less')) { const kept = rowOf(rows[0]); unlikeRow(rows[0], kept?.note || kept?.tags?.length); }
+      else if (e.target.closest('.rate-more')) rateRows(rows, 1);
+      else if (e.target.closest('.rate-less')) lower();
       else if (e.target.closest('.rate-add-to')) addTo(e.target.closest('.rate-add-to'));
       else if (e.target.closest('.rate-close')) close();
       linger();

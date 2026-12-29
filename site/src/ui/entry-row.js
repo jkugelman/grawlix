@@ -18,7 +18,7 @@ const SRC_SLOT_W = 16;
 const SRC_SLOT_GAP = 5;
 
 // .group-chain's column of rating buttons and the gap before it, in app.css.
-const CHAIN_RATE_W = 46 + 5;
+const CHAIN_RATE_W = 64 + 5;
 
 // The slot universe must mirror the worker's contributor universe (shipContributors,
 // worker/rows.js): a row's sourceId with no slot here renders nowhere, silently dropping it.

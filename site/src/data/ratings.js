@@ -2,8 +2,8 @@
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
 // The rows one list has rated, stored under `stars_<id>` in IndexedDB. Weeding out a big
-// result hides hundreds of thousands of rows, so those are kept as bare keys:
-// `zeros` holds every hidden row with nothing written on it, and `rated` holds everything else whole.
+// result rates hundreds of thousands of rows down, so the ones with nothing written on them
+// are only a key and a rating in `bare`. `rated` holds everything else whole.
 
 import { idbDel, idbGet, idbGetAllKeys, idbUpdate } from '../core/idb.js';
 import { themeRowKey, themeRowOfKey } from '../engine/theme-rows.js';
@@ -16,7 +16,7 @@ export const hasUnsavedRatings = () => unsaved.size > 0;
 
 export class RatingList {
   rated = new Map();
-  zeros = new Set();
+  bare = new Map();
   loaded = false;
   _rev = null;       // the stored version this holds, less what's pending
   _pending = [];     // edits not yet saved: { change, held, made }
@@ -44,8 +44,13 @@ export class RatingList {
 
   _adopt(stored) {
     this._rev = stored?.rev ?? null;
-    this.rated = new Map((stored?.rated ?? []).map(row => [themeRowKey(row), row]));
-    this.zeros = new Set(stored?.zeros ? stored.zeros.split('\n') : []);
+    // The star prototypes hid rows with a 0, and kept them in `zeros`.
+    const old = stored && !stored.bare;
+    this.rated = new Map((stored?.rated ?? []).map(row => [themeRowKey(row), old && row.stars === 0 ? { ...row, stars: -1 } : row]));
+    this.bare = new Map();
+    for (const [stars, keys] of Object.entries((old ? { '-1': stored.zeros } : stored?.bare) ?? {})) {
+      if (keys) for (const key of keys.split('\n')) this.bare.set(key, Number(stars));
+    }
     for (const edit of this._pending) edit.made = false;
     this._make(this._pending.filter(edit => !edit.held));
   }
@@ -54,16 +59,21 @@ export class RatingList {
     for (const edit of edits) if (!edit.made) { edit.made = true; edit.change(this); }
   }
 
-  starsOf(key) { return this.rated.get(key)?.stars ?? (this.zeros.has(key) ? 0 : null); }
-  rowOf(key) { return this.rated.get(key) ?? (this.zeros.has(key) ? { ...themeRowOfKey(key), stars: 0 } : null); }
+  starsOf(key) { return this.rated.get(key)?.stars ?? this.bare.get(key) ?? 0; }
+  rowOf(key) { return this.rated.get(key) ?? (this.bare.has(key) ? { ...themeRowOfKey(key), stars: this.bare.get(key) } : null); }
 
-  remove(key) { this.rated.delete(key); this.zeros.delete(key); }
+  remove(key) { this.rated.delete(key); this.bare.delete(key); }
 
-  // `stars` is the likes, and 0 is hidden. Keeps a row it already has in its place.
+  // `stars` is above 0 for thumbs up and below it for thumbs down. A row with neither is
+  // kept only for what's written on it. One it already has keeps its place.
   put({ atoms, stars, note, tags }) {
     const key = themeRowKey({ atoms });
-    if (stars === 0 && !note && !tags?.length) { this.rated.delete(key); this.zeros.add(key); return; }
-    this.zeros.delete(key);
+    this.bare.delete(key);
+    if (stars <= 0 && !note && !tags?.length) {
+      this.rated.delete(key);
+      if (stars) this.bare.set(key, stars);
+      return;
+    }
     this.rated.set(key, { atoms, stars, ...(note && { note }), ...(tags?.length && { tags }) });
   }
 
@@ -88,7 +98,7 @@ export class RatingList {
           this._make(this._pending);
           saving = this._pending.length;
           this._rev = newDbKey();
-          return { rev: this._rev, rated: [...this.rated.values()], zeros: [...this.zeros].join('\n') };
+          return { rev: this._rev, rated: [...this.rated.values()], bare: this._packBare() };
         });
         this._pending.splice(0, saving);
         this._onSaved(this, this._rev);
@@ -103,6 +113,12 @@ export class RatingList {
       await this.reload().catch(() => {});
       return false;
     }
+  }
+
+  _packBare() {
+    const keys = {};
+    for (const [key, stars] of this.bare) (keys[stars] ??= []).push(key);
+    return Object.fromEntries(Object.entries(keys).map(([stars, list]) => [stars, list.join('\n')]));
   }
 
   // In step with the last look at what's pending, or an edit made in between would wait on

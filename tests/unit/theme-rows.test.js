@@ -63,7 +63,7 @@ test('a row is grouped under each of its tags', () => {
     [['cat', ['bobcat']], ['eel', ['steeler', 'bobcat']], ['', ['zoo']]]);
 });
 
-test('a spreadsheet gets the rating, with 0 for hidden, then the tags and note', () => {
-  assert.equal(themeTable([KEPT[1], { ...kept('ant', 0), note: 'dull' }], { header: true }),
-    'entry\tlength\trating\ttags\tnote\nbobcat\t6\t4\tcat, eel\t\nant\t3\t0\t\tdull');
+test('a spreadsheet gets the rating, below 0 for thumbs down, then the tags and note', () => {
+  assert.equal(themeTable([KEPT[1], { ...kept('ant', -2), note: 'dull' }], { header: true }),
+    'entry\tlength\trating\ttags\tnote\nbobcat\t6\t4\tcat, eel\t\nant\t3\t-2\t\tdull');
 });

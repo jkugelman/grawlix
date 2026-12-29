@@ -57,9 +57,9 @@ export function themeCopyText(rows) {
   }).join('')).join('\n');
 }
 
-// How a rating reads in a spreadsheet: 1 and up for likes, 0 for hidden, blank for neither.
+// How a rating reads in a spreadsheet: above 0 for thumbs up, below for thumbs down, blank for neither.
 export const RATING_COLUMNS = ['rating', 'tags', 'note'];
-export const ratingCells = kept => [kept?.stars ?? '', kept?.tags?.join(', ') ?? '', kept?.note ?? ''];
+export const ratingCells = kept => [kept?.stars || '', kept?.tags?.join(', ') ?? '', kept?.note ?? ''];
 
 // One line per row for a spreadsheet: each entry with its length, then the rating, tags and note.
 export function themeTable(rows, { header = false, cell = v => String(v).replace(/[\t\r\n]+/g, ' '), sep = '\t' } = {}) {

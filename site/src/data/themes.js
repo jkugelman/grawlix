@@ -1,7 +1,7 @@
 'use strict';
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
-// Stored as { current, themes: [{ id, name, notes, query, starring, showHidden, view, starred, rev }] },
+// Stored as { current, themes: [{ id, name, notes, query, starring, hideDown, view, starred, rev }] },
 // with each one's rated rows apart (ratings.js). Every change starts from what's stored,
 // not from what this tab last read, so two tabs don't undo each other.
 
@@ -17,7 +17,8 @@ export const themes$ = signal(0);
 let _onSaveFailed = () => {};
 export function configureThemes({ onSaveFailed }) { _onSaveFailed = onSaveFailed; }
 
-// How the sidebar shows a list. `min` is the fewest likes, and `tag` null is any.
+// How the sidebar shows a list. `min` is the fewest thumbs up, or 'all' for the thumbs down
+// too, and `tag` null is any.
 const VIEW = { sort: 'length', group: '', min: 1, tag: null };
 
 const text = v => (typeof v === 'string' ? v : '');
@@ -27,12 +28,13 @@ function read() {
   try { raw = JSON.parse(lsLoad(THEMES_KEY)); } catch { /* reads as no themes */ }
   const stored = (Array.isArray(raw?.themes) ? raw.themes : []).filter(t => typeof t?.id === 'string');
   const themes = stored.map(t => {
-    const rows = Array.isArray(t.rows) ? t.rows.filter(isThemeRow).map(r => ({ ...r, stars: r.stars ?? 1 })) : null;
+    const rows = Array.isArray(t.rows) ? t.rows.filter(isThemeRow).map(r => ({ ...r, stars: r.stars === 0 ? -1 : r.stars ?? 1 })) : null;
     return {
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
       // The stand-in is only ever alone.
       starring: stored.length > 1 || (t.starring ?? !!(rows?.length || t.name || t.notes)),
-      showHidden: Array.isArray(t.hide) ? !t.hide.includes(0) : !!t.showHidden,   // `hide` is from the star prototypes
+      // Null is a list from the prototypes that hid what they rated down; see settleOld.
+      hideDown: t.hideDown !== undefined ? t.hideDown : (Array.isArray(t.hide) ? !t.hide.includes(0) : !!t.showHidden) ? false : null,
       view: { ...VIEW, ...t.view }, starred: t.starred ?? 0, rev: t.rev ?? null,
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
     };
@@ -42,7 +44,7 @@ function read() {
   return { themes, current: (themes.find(t => t.id === raw?.current) ?? themes[0]).id };
 }
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: false, showHidden: false, view: VIEW, starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: false, hideDown: false, view: VIEW, starred: 0, rev: null });
 
 // Which one is open belongs to the browser tab, like the URL. The stored `current` is the
 // last one opened anywhere, for a new visit to start from.
@@ -71,8 +73,14 @@ function changed() {
 
 function openRatings() {
   const theme = currentTheme();
-  if (_ratings?.id !== theme.id) { _ratingsRev = theme.rev; _ratings = ratingsFor(theme); }
+  if (_ratings?.id !== theme.id) { _ratingsRev = theme.rev; _ratings = ratingsFor(theme); settleOld(theme.id, _ratings); }
   return _ratings;
+}
+
+// Hiding is a filter now, off to begin with. A list that's hiding some keeps it on.
+function settleOld(id, list) {
+  if (currentTheme().hideDown !== null) return;
+  list.ready.then(() => updateTheme(id, { hideDown: countDown(list) > 0 }), () => {});
 }
 
 function ratingsFor({ id, rows }) {
@@ -152,28 +160,28 @@ export const updateTheme = (id, fields) => change(data => {
   if (theme) Object.assign(theme, fields);
 });
 
-export const isShown = stars => stars !== 0 || currentTheme().showHidden;
+export const hidesDown = () => currentTheme().hideDown ?? true;
+export const isHidden = stars => stars < 0 && hidesDown();
 
-// The keys the worker needs to leave out the hidden rows, one a line.
+// The keys the worker needs to leave out the rows rated down, one a line.
 export function ratingFilter() {
   return _filter ??= findRatingFilter();
 }
 
 function findRatingFilter() {
-  const { showHidden, starring } = currentTheme();
-  if (!starring || showHidden) return '';
-  const { rated, zeros } = openRatings();
-  const keys = [...zeros];
-  for (const [key, row] of rated) if (row.stars === 0) keys.push(key);
+  if (!currentTheme().starring || !hidesDown()) return '';
+  const { rated, bare } = openRatings();
+  const keys = [...bare.keys()];
+  for (const [key, row] of rated) if (row.stars < 0) keys.push(key);
   return keys.join('\n');
 }
 
-export function hiddenCount() {
-  const { rated, zeros } = openRatings();
-  let n = zeros.size;
-  for (const row of rated.values()) if (row.stars === 0) n++;
+function countDown({ rated, bare }) {
+  let n = bare.size;
+  for (const row of rated.values()) if (row.stars < 0) n++;
   return n;
 }
+export const downCount = () => countDown(openRatings());
 
 export function tagCounts() {
   const counts = new Map();
@@ -182,18 +190,18 @@ export function tagCounts() {
 }
 
 // The open list's rows as the sidebar shows them, and how many there are in all. The bare
-// hidden ones come last, and there can be hundreds of thousands: `limit` caps what's made.
+// ones come last, and there can be hundreds of thousands: `limit` caps what's made.
 export function viewRows(limit = Infinity) {
-  const { showHidden, view: { sort, min, tag } } = currentTheme();
-  const { rated, zeros } = openRatings();
-  const listed = [...rated.values()].filter(r => (r.stars >= min || (r.stars === 0 && showHidden)) && (tag === null || r.tags?.includes(tag)));
-  const rows = sortRows(listed, sort).sort((a, b) => (a.stars === 0) - (b.stars === 0)).slice(0, limit);
-  if (!showHidden || tag !== null) return { rows, total: listed.length };
-  for (const key of zeros) {
+  const { view: { sort, min, tag } } = currentTheme();
+  const { rated, bare } = openRatings();
+  const listed = [...rated.values()].filter(r => (min === 'all' || r.stars >= min) && (tag === null || r.tags?.includes(tag)));
+  const rows = sortRows(listed, sort).sort((a, b) => (a.stars < 0) - (b.stars < 0)).slice(0, limit);
+  if (min !== 'all' || tag !== null) return { rows, total: listed.length };
+  for (const [key, stars] of bare) {
     if (rows.length >= limit) break;
-    rows.push({ ...themeRowOfKey(key), stars: 0 });
+    rows.push({ ...themeRowOfKey(key), stars });
   }
-  return { rows, total: listed.length + zeros.size };
+  return { rows, total: listed.length + bare.size };
 }
 
 // ── Rating ──
@@ -201,7 +209,7 @@ export function viewRows(limit = Infinity) {
 
 export const rowOf = row => openRatings().rowOf(themeRowKey(row));
 
-const sameRating = (a, b) => (a?.stars ?? null) === (b?.stars ?? null) && (a?.note ?? '') === (b?.note ?? '')
+const sameRating = (a, b) => (a?.stars ?? 0) === (b?.stars ?? 0) && (a?.note ?? '') === (b?.note ?? '')
   && (a?.tags ?? []).join('\0') === (b?.tags ?? []).join('\0');
 
 // Past this many it takes long enough to save to be worth waiting for; see RatingList.edit.
@@ -228,15 +236,13 @@ async function editRows(rows, next) {
   };
 }
 
-// Null takes the rows out. Zero hides them, keeping what's written on them.
-export const setStars = (rows, stars) => editRows(rows, was => (stars === null ? null : { ...was, stars }));
-
-// Liking several gives a first like to the ones without. If they all have one, each goes up.
-export function addLike(rows, by) {
-  const firsts = by > 0 && rows.some(row => !starsOf(row));
+// Moves ratings by one, up or down. Among several, the ones without a rating go first, and
+// the rest stay put: picking out a few and then rating everything down spares the few.
+export function rate(rows, by) {
+  const firsts = rows.some(row => !starsOf(row));
   return editRows(rows, was => {
-    const stars = firsts ? was?.stars || 1 : (was?.stars ?? 0) + by;
-    return stars > 0 ? { ...was, stars } : null;
+    const stars = was?.stars ?? 0;
+    return firsts && stars ? was : { ...was, stars: stars + by };
   });
 }
 
@@ -261,7 +267,7 @@ export async function addToTheme(id, row) {
   const list = ratingsFor(allThemes().find(t => t.id === id));
   await list.ready;
   if (list.starsOf(themeRowKey(row)) > 0) return false;
-  await list.edit(l => { const was = l.rowOf(themeRowKey(row)); if (!was?.stars) l.put({ ...was, atoms: row.atoms, stars: 1 }); });
+  await list.edit(l => { const was = l.rowOf(themeRowKey(row)); if (!(was?.stars > 0)) l.put({ ...was, atoms: row.atoms, stars: 1 }); });
   return true;
 }
 

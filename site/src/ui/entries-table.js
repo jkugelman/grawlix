@@ -29,8 +29,8 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { currentTheme, isShown, ratingFilter, rowOf } from '../data/themes.js';
-import { buildRateHTML, paintRate, clickRate, likeRows, hideRows } from './rating.js';
+import { currentTheme, hidesDown, isHidden, ratingFilter, rowOf, starsOf } from '../data/themes.js';
+import { buildRateHTML, paintRate, clickRate, rateRows } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
@@ -304,12 +304,12 @@ export class EntriesScroller extends BaseVirtualScroller {
       const rateBtn = e.target.closest('.rate button');
       if (rateBtn) {
         const row = this._ratedRow(rateBtn);
-        if (row) clickRate(rateBtn, row);
+        if (row) clickRate(rateBtn, row, e.target);
         return;
       }
       const tags = e.target.closest('.row-tags');
       if (tags?.children.length) {
-        RatePopup.open([this._ratedRow(tags)], tags.closest('.entry-row').querySelector('.rate-like'));
+        RatePopup.open([this._ratedRow(tags)], tags.closest('.entry-row').querySelector('.rate-up'));
         return;
       }
       if (this._isTouchSelecting() && e.target.closest('.entry-row')) {
@@ -390,7 +390,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const stars = paintRate(el, row);
       const marked = el.closest('.group-chain') ?? rowEl;
       marked.classList.toggle('liked', stars > 0);
-      marked.classList.toggle('rated-hidden', stars === 0);
+      marked.classList.toggle('rated-down', stars < 0);
       const tags = rowEl.querySelector('.row-tags');
       if (tags) tags.innerHTML = buildTagsHTML(rowOf(row));
     }
@@ -411,22 +411,17 @@ export class EntriesScroller extends BaseVirtualScroller {
   clearSelection() { this._clearSelection(); }
 
   _cursorButton() {
-    return SelectionBar.tagButton() ?? this._mounted.get(this._cursorIndex)?.node.querySelector('.rate-like') ?? this.sizer;
+    return SelectionBar.tagButton() ?? this._mounted.get(this._cursorIndex)?.node.querySelector('.rate-up') ?? this.sizer;
   }
 
-  likeSelection() {
+  rateSelection(by) {
     const rows = this._targets();
     if (!rows.length) return;
-    likeRows(rows);
-    if (rows.length === 1 && !isMobile()) RatePopup.open(rows, this._cursorButton());
-  }
-
-  hideSelection() {
-    const rows = this._targets();
     // The cursor keeps its place and lets go of its row, so it lands on the next one.
-    if (rows.length && !isShown(0)) { this._selection.clear(); this._cursor = this._anchor = null; }
-    RatePopup.close();
-    hideRows(rows);
+    if (by < 0 && (rows.length > 1 ? hidesDown() : isHidden(starsOf(rows[0]) + by))) { this._selection.clear(); this._cursor = this._anchor = null; }
+    const opens = by > 0 && rows.length === 1 && !isMobile();
+    rateRows(rows, by);
+    if (opens) RatePopup.open(rows, this._cursorButton()); else if (rows.length > 1 || !RatePopup.isFor(rows[0])) RatePopup.close();
     SelectionBar.refresh();
   }
 
@@ -1126,8 +1121,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (e.key === 'Escape') { if (this._clearSelection()) e.preventDefault(); return; }
     if (e.key === 'Enter') { if (this._cursorIndex >= 0) { e.preventDefault(); this._openCursorPanel(); } return; }
     if (e.key === ' ' || e.key === 'Spacebar') { if (this._cursorIndex >= 0) { e.preventDefault(); this._toggleSelectionAt(this._cursorIndex); } return; }
-    const rate = !mod && currentTheme().starring && { l: 'likeSelection', x: 'hideSelection', t: 'tagSelection' }[e.key.toLowerCase()];
-    if (rate) { e.preventDefault(); this[rate](); return; }
+    const rate = !mod && currentTheme().starring && { l: () => this.rateSelection(1), d: () => this.rateSelection(-1), t: () => this.tagSelection() }[e.key.toLowerCase()];
+    if (rate) { e.preventDefault(); rate(); return; }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 
     if (this._cursorIndex < 0 && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) {
@@ -1815,7 +1810,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     el.dataset.key = key;
     const switchBtn = `<button type="button" class="entries-footer-btn">Switch to ${MERGED_NAME}</button>`;
     el.innerHTML =
-      (empty ? `<p>No matches.${rated ? ' Some may be ones you hid.' : ''}</p>` : '')
+      (empty ? `<p>No matches.${rated ? ' Some may be hidden because you rated them 👎.' : ''}</p>` : '')
       + (scoped ? `<p>Expecting more? ${switchBtn}</p>` : '');
     if (scoped) el.querySelector('.entries-footer-btn').onclick = () => setScope(MERGED_ID);
 
