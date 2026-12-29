@@ -223,6 +223,9 @@ const LONG_PRESS_MS = 450;
 const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('')
   + (kept?.note ? `<span class="row-note">${esc(kept.note)}</span>` : '');
 
+// The theme bar covers the bottom of the window.
+const viewBottom = () => window.innerHeight - (document.getElementById('theme-bar')?.offsetHeight ?? 0);
+
 export class EntriesScroller extends BaseVirtualScroller {
   constructor(host) {
     super(host, 'entries-table-rows');
@@ -805,7 +808,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _pageRows() {
-    return Math.max(1, Math.floor((window.innerHeight - this._stickyOffsetPx()) / this._rowStride()));
+    return Math.max(1, Math.floor((viewBottom() - this._stickyOffsetPx()) / this._rowStride()));
   }
 
   _firstVisibleIndex() {
@@ -824,7 +827,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const rowTop = this.host.getBoundingClientRect().top + this._rowTop(i);
     const top = this._stickyOffsetPx();
     if (rowTop < top) window.scrollBy({ top: rowTop - top - 4 });
-    else if (rowTop + height > window.innerHeight) window.scrollBy({ top: rowTop + height - window.innerHeight + 8 });
+    else if (rowTop + height > viewBottom()) window.scrollBy({ top: rowTop + height - viewBottom() + 8 });
   }
 
   _scrollIndexToCenter(i) {
@@ -832,8 +835,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     const height = this._rowSpan(i);
     const rowTop = this.host.getBoundingClientRect().top + this._rowTop(i);
     const top = this._stickyOffsetPx();
-    if (rowTop >= top && rowTop + height <= window.innerHeight) return;
-    window.scrollBy({ top: (rowTop + height / 2) - (top + (window.innerHeight - top) / 2) });
+    if (rowTop >= top && rowTop + height <= viewBottom()) return;
+    window.scrollBy({ top: (rowTop + height / 2) - (top + (viewBottom() - top) / 2) });
   }
 
   // ─── Find in page ── see docs/design.md ─────────────────────────────────────
@@ -1032,7 +1035,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   _rowInView(i) {
     const height = this._rowSpan(i);
     const rowTop = this.host.getBoundingClientRect().top + this._rowTop(i);
-    return rowTop >= this._stickyOffsetPx() && rowTop + height <= window.innerHeight;
+    return rowTop >= this._stickyOffsetPx() && rowTop + height <= viewBottom();
   }
 
   _updateFindBar() {

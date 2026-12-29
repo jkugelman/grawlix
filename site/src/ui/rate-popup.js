@@ -8,12 +8,12 @@
 import { esc, pluralize } from '../core/util.js';
 import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
 import {
-  rowOf, starsOf, isHidden, tagCounts, tagRows, setNote, currentTheme, startedThemes, addToTheme, addToNewTheme,
+  rowOf, starsOf, isHidden, tagCounts, tagRows, setNote, currentTheme, allThemes, addToTheme, addToNewTheme,
 } from '../data/themes.js';
 import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
 import { moveFocus } from './focus.js';
 import { buildFaceHTML, offerUndo, rateRows } from './rating.js';
-import { themeLabel } from './sidebar.js';
+import { themeLabel } from './theme-bar.js';
 import { showToast } from './toasts.js';
 
 const LINGER_MS = 8000;
@@ -79,7 +79,7 @@ export const RatePopup = (() => {
   }
 
   function addTo(trigger) {
-    const others = startedThemes().filter(t => t.id !== currentTheme().id);
+    const others = allThemes().filter(t => t.id !== currentTheme().id);
     toggleChoiceMenu(trigger, {
       flip: true,
       choices: [...others.map(t => ({ value: t.id, label: themeLabel(t) })), { value: '', label: '＋ New theme…' }],

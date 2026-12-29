@@ -9,9 +9,7 @@
   --pinned-h: 179px;
   --entry-panel-w: 500px;
   --row-gutter: 86px;
-  --sidebar-w: 340px;
   --star-on-accent: #ffd54f;
-  --like: #e0447c;
 }
 html.dark-mode {
   color-scheme: dark;

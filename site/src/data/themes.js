@@ -1,9 +1,10 @@
 'use strict';
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
-// Stored as { current, themes: [{ id, name, notes, query, starring, hidden, starred, rev }] },
-// with each one's rated rows apart (ratings.js). Every change starts from what's stored,
-// not from what this tab last read, so two tabs don't undo each other.
+// Stored as { current, last, themes: [{ id, name, notes, query, hidden, starred, rev }] }, where
+// `current` is '' for plain Grawlix and `last` is the one to open again.
+// Each one's rated rows are apart (ratings.js). Every change starts from what's stored, not
+// from what this tab last read, so two tabs don't undo each other.
 
 import { signal } from '../core/signals.js';
 import { themeRowKey, isThemeRow } from '../engine/theme-rows.js';
@@ -39,25 +40,27 @@ function read() {
     const rows = Array.isArray(t.rows) ? t.rows.filter(isThemeRow).map(r => ({ ...r, stars: r.stars === 0 ? -1 : r.stars ?? 1 })) : null;
     return {
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
-      // The stand-in is only ever alone.
+      // The prototypes stored a stand-in for plain Grawlix, always alone, which isn't kept.
       starring: stored.length > 1 || (t.starring ?? !!(rows?.length || t.name || t.notes)),
       hidden: hiddenOf(t),
       starred: t.starred ?? 0, rev: t.rev ?? null,
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
     };
-  });
-  // There's always one to work in. Its id is fixed so that every tab makes up the same one.
-  if (!themes.length) themes.push(blankTheme('default'));
-  return { themes, current: (themes.find(t => t.id === raw?.current) ?? themes[0]).id };
+  }).filter(t => t.starring);
+  const idOf = id => (themes.some(t => t.id === id) ? id : '');
+  return { themes, current: idOf(raw?.current), last: idOf(raw?.last ?? raw?.current) };
 }
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: false, hidden: HIDE_NONE, starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, hidden: HIDE_NONE, starred: 0, rev: null });
 
-// Which one is open belongs to the browser tab, like the URL. The stored `current` is the
-// last one opened anywhere, for a new visit to start from.
-const OPEN_KEY = 'grawlix_openTheme';
-const openId = () => { try { return sessionStorage.getItem(OPEN_KEY); } catch { return null; } };
-const setOpenId = id => { try { sessionStorage.setItem(OPEN_KEY, id); } catch { /* the stored one stands in */ } };
+// Which one is open belongs to the browser tab, like the URL, and so do the tools up in plain
+// Grawlix. The stored `current` is for a new visit to start from.
+const OPEN_KEY = 'grawlix_openTheme', PLAIN_KEY = 'grawlix_plainQuery';
+const tabLoad = key => { try { return sessionStorage.getItem(key); } catch { return null; } };
+const tabSave = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* the stored one stands in */ } };
+const setOpenId = id => tabSave(OPEN_KEY, id);
+let _plain = null;
+const plain = () => _plain ??= { ...blankTheme(''), starring: false, query: tabLoad(PLAIN_KEY) ?? '' };
 
 let _held = null;       // what's stored, parsed
 let _ratings = null;    // the open one's
@@ -122,8 +125,8 @@ function change(edit) {
 }
 
 export const allThemes = () => held().themes;
-const openIn = data => data.themes.find(t => t.id === openId()) ?? data.themes.find(t => t.id === data.current) ?? data.themes[0];
-export const currentTheme = () => openIn(held());
+export const currentTheme = () => held().themes.find(t => t.id === (tabLoad(OPEN_KEY) ?? held().current)) ?? plain();
+export const lastTheme = () => allThemes().find(t => t.id === held().last) ?? allThemes()[0];
 
 export const starsOf = row => openRatings().starsOf(themeRowKey(row));
 
@@ -131,34 +134,42 @@ export const starsOf = row => openRatings().starsOf(themeRowKey(row));
 // signal of its own.
 export const themeQuery$ = signal(0);
 export function saveThemeQuery(query) {
-  if (currentTheme().query === query) return;
-  const data = read();
-  openIn(data).query = query;
-  lsSave(THEMES_KEY, JSON.stringify(data));
-  _held = data;
+  const { id, query: was } = currentTheme();
+  if (was === query) return;
+  if (id) {
+    const data = read(), theme = data.themes.find(t => t.id === id);
+    if (theme) theme.query = query;
+    lsSave(THEMES_KEY, JSON.stringify(data));
+    _held = data;
+  } else {
+    _plain = { ...plain(), query };
+    tabSave(PLAIN_KEY, query);
+  }
   themeQuery$.set(themeQuery$.peek() + 1);
 }
 
-// Until a list is started there's a stand-in for it, which keeps the tools in use but shows
-// no sign of stars. Starting one takes its place.
-export const startedThemes = () => allThemes().filter(t => t.starring);
-export const createTheme = (query = '', name = '') => change(data => {
-  const theme = { ...blankTheme(newDbKey()), query, name, starring: true };
-  data.themes = [...data.themes.filter(t => t.starring), theme];
-  data.current = theme.id;
+export const createTheme = (query = '', name = '') => {
+  const theme = { ...blankTheme(newDbKey()), query, name };
   setOpenId(theme.id);
-});
+  return change(data => {
+    data.themes.push(theme);
+    data.current = data.last = theme.id;
+  });
+};
 
-export const selectTheme = id => { setOpenId(id); return change(data => { data.current = id; }); };
+// '' is plain Grawlix.
+export const selectTheme = id => {
+  setOpenId(id);
+  return change(data => { data.current = id; if (id) data.last = id; });
+};
 
 // Settles which one a page load opens. A reload stays where it was, and a bare address
-// reopens the last one. A link brings its own tools, so it opens as a new one.
+// goes back to the last one open. A link brings its own tools, so it opens in plain Grawlix.
 export function openThemeFor(query) {
   const theme = currentTheme();
   const same = new URLSearchParams(query).toString() === new URLSearchParams(theme.query).toString();
-  if (!theme.starring) saveThemeQuery(query);
-  else if (query && !same) createTheme(query);
-  else setOpenId(theme.id);
+  setOpenId(theme.starring && query && !same ? '' : theme.id);
+  if (!currentTheme().starring) saveThemeQuery(query);
   return currentTheme();
 }
 
@@ -218,7 +229,6 @@ function countDown({ rated, bare }) {
   for (const row of rated.values()) if (row.stars < 0) n++;
   return n;
 }
-export const hiddenCount = () => [...levelCounts()].reduce((sum, [n, count]) => sum + (isHidden(n) ? count : 0), 0);
 
 export function tagCounts() {
   const counts = new Map();
@@ -294,22 +304,20 @@ export async function addToTheme(id, row) {
 }
 
 export function addToNewTheme(name, row) {
-  const theme = { ...blankTheme(newDbKey()), name, starring: true };
+  const theme = { ...blankTheme(newDbKey()), name };
   if (change(data => { data.themes.push(theme); })) addToTheme(theme.id, row);
 }
 
 export function deleteTheme(id) {
   const at = allThemes().findIndex(t => t.id === id);
   const theme = allThemes()[at];
-  const wasOpen = currentTheme().id === id;
-  const next = allThemes()[at + 1] ?? allThemes()[at - 1];
-  if (wasOpen && next) setOpenId(next.id);
+  if (currentTheme().id === id) setOpenId('');
   if (!change(data => {
     data.themes = data.themes.filter(t => t.id !== id);
-    if (data.current === id) data.current = next?.id ?? null;
+    if (data.current === id) data.current = '';
+    if (data.last === id) data.last = '';
   })) return null;
   return () => change(data => {
-    data.themes = data.themes.filter(t => t.starring);
     data.themes.splice(at, 0, theme);
   });
 }

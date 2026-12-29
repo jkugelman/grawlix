@@ -13,7 +13,7 @@ import { announce } from './announce.js';
 import { toggleMenu, buildMenuCaretHTML } from './components.js';
 import { keepFocus } from './focus.js';
 import { RatePopup } from './rate-popup.js';
-import { Sidebar } from './sidebar.js';
+import { ThemeBar } from './theme-bar.js';
 import { showUndoToast } from './toasts.js';
 
 // One either way is the bare icon, and more add the number.
@@ -75,7 +75,7 @@ export function clickRate(btn, row, target) {
 
 // Shows where a new like went.
 function fly(from) {
-  const to = Sidebar.likeTarget();
+  const to = ThemeBar.likeTarget();
   if (!to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
   const el = document.createElement('span');

@@ -29,7 +29,7 @@ import { ErrorPopover } from './ui/error-popover.js';
 import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
 import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
-import { Sidebar, configureSidebar } from './ui/sidebar.js';
+import { ThemeBar, configureThemeBar } from './ui/theme-bar.js';
 import { RatePopup } from './ui/rate-popup.js';
 import { mountRatings } from './ui/rating.js';
 import { SelectionBar } from './ui/selection-bar.js';
@@ -155,7 +155,7 @@ export function boot({ workerURL, siteRoot }) {
   });
   configureStorage({ onSettingsSaved: reportSettingsSaved });
   configureThemes({
-    onSaveFailed: () => showToast('Couldn’t save your likes. Your browser’s storage may be full.'),
+    onSaveFailed: () => showToast('Couldn’t save your ratings. Your browser’s storage may be full.'),
   });
 
   configureSyncDialog({ WordlistActions });
@@ -240,7 +240,7 @@ export function boot({ workerURL, siteRoot }) {
   WordlistSelector.mount();
   ManagePanel.mount();
   ToolIndex.mount();
-  configureSidebar({
+  configureThemeBar({
     describe: query => decodeRows(new URLSearchParams(query)).rows,
     open: id => Router.openTheme(id),
     create: (query, name) => Router.newTheme(query, name),
@@ -248,7 +248,7 @@ export function boot({ workerURL, siteRoot }) {
   mountRatings();
   RatePopup.mount();
   SelectionBar.mount();
-  Sidebar.mount();
+  ThemeBar.mount();
   ToolTip.mount();
   EntryPeek.mount();
   DiscoveryBanner.mount();
