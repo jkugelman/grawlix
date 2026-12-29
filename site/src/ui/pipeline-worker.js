@@ -278,12 +278,11 @@ const serializeStack = stack => stack.map(r => ({ tool: r.tool, params: r.params
 let ratingFilterSentTo = null, ratingFilterSent = null;
 function sendRatingFilter() {
   const w = getWorker();
-  const filter = ratingFilter();
-  const sent = ratingFilterSent;
-  if (w === ratingFilterSentTo && sent?.keep === filter.keep && sent.keys === filter.keys) return;
+  const keys = ratingFilter();
+  if (w === ratingFilterSentTo && keys === ratingFilterSent) return;
   ratingFilterSentTo = w;
-  ratingFilterSent = filter;
-  w.postMessage({ type: 'ratingFilter', ...filter });
+  ratingFilterSent = keys;
+  w.postMessage({ type: 'ratingFilter', keys });
 }
 
 function dispatchRun(stack, sort, scope) {
@@ -887,11 +886,6 @@ export async function fetchWorkerAllRows(runId) {
   allRowsFetches++;
   const reply = await request({ type: 'fetchAllRows', runId });
   return reply?.rows ? { tier: reply.tier, rows: decodeRows(reply) } : null;
-}
-
-// Null for a grouped result, and when the result has gone.
-export async function fetchWorkerAllKeys(runId) {
-  return (await request({ type: 'fetchAllKeys', runId }))?.keys ?? null;
 }
 
 // ─── Corpus serialize bridge ── see docs/worker-protocol.md ──────────────────

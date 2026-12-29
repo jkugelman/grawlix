@@ -10,6 +10,8 @@ import { isReplacing } from '../engine/tools/shared.js';
 import { serializeEntries, formatEntryText, AS_IS_FORMAT } from '../engine/serialize.js';
 import { getOutputFormat, getTrashScore, DEFAULT_TRASH_SCORE } from '../data/serialize.js';
 import { contentAtoms } from '../engine/executor.js';
+import { chainThemeRow, tupleThemeRow, RATING_COLUMNS, ratingCells } from '../engine/theme-rows.js';
+import { currentTheme, rowOf } from '../data/themes.js';
 import { showToast } from '../ui/toasts.js';
 import { positionMenu, onViewportMove, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
 import { moveFocus } from '../ui/focus.js';
@@ -421,10 +423,11 @@ function csvRow(cells) { return cells.map(csvCell).join(','); }
 // A solution reads across (entry_1 beside entry_2), so a tuple gets its own shape:
 // one row per tuple with the lanes spread into columns, not the grouped shape's
 // one-row-per-member.
-export function buildTupleCSV(rows, fmt = AS_IS_FORMAT) {
+export function buildTupleCSV(rows, fmt = AS_IS_FORMAT, ratingOf = null) {
   const laneCount = rows[0]?.chains.length ?? 0;
   const header = [];
   for (let i = 1; i <= laneCount; i++) header.push(`entry_${i}`, `length_${i}`, `score_${i}`, `comment_${i}`, `source_${i}`);
+  if (ratingOf) header.push(...RATING_COLUMNS);
   const out = [csvRow(header)];
   let excluded = 0;
   for (const tuple of rows) {
@@ -436,13 +439,15 @@ export function buildTupleCSV(rows, fmt = AS_IS_FORMAT) {
       if (!wlE) cells.push('', '', '', '', '');
       else cells.push(texts[i], wlE.norm.length, wlE.score, wlE.comment || '', wlE.wordlist?.name ?? '');
     });
+    if (ratingOf) cells.push(...ratingCells(ratingOf(tupleThemeRow(tuple))));
     out.push(csvRow(cells));
   }
   return { text: out.join('\r\n') + '\r\n', excluded };
 }
 
-export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FORMAT) {
-  if (tuple) return buildTupleCSV(rows, fmt);
+// `ratingOf` looks up what the open list has on a row, and adds its columns.
+export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FORMAT, ratingOf = null) {
+  if (tuple) return buildTupleCSV(rows, fmt, ratingOf);
   const atomCount = currentContentAtomCount(stack);
   const isMulti = atomCount > 1;
   const groupCols = grouped ? activeGroupColumns(stack) : [];
@@ -462,6 +467,7 @@ export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FO
       if (!grouped) header.push(`comment_${i}`, `source_${i}`);
     }
   }
+  if (ratingOf) header.push(...RATING_COLUMNS);
 
   const out = [csvRow(header)];
   let excluded = 0;
@@ -490,10 +496,13 @@ export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FO
         if (!grouped) cells.push(wlE.comment || '', wlE.wordlist?.name ?? '');
       }
     }
+    if (ratingOf) cells.push(...ratingCells(ratingOf(chainThemeRow(chain))));
     out.push(csvRow(cells));
   }
   return { text: out.join('\r\n') + '\r\n', excluded };
 }
+
+const openRatingOf = () => (currentTheme().starring ? rowOf : null);
 
 export async function exportCSV() {
   const scroller = getEntriesScroller();
@@ -502,7 +511,7 @@ export async function exportCSV() {
   const rows = await rowsToExport(scroller);
   if (!rows) return;
   const fmt = getOutputFormat();
-  const { text, excluded } = buildCSVText(rows, isMultiLaneTier(tier), ToolStack.getStack(), tier === 'tuple', fmt);
+  const { text, excluded } = buildCSVText(rows, isMultiLaneTier(tier), ToolStack.getStack(), tier === 'tuple', fmt, openRatingOf());
   triggerDownload(text, exportFilename(ToolStack.getStack(), 'csv'));
   let msg = `Downloaded ${exportCountPhrase(rows, tier, excluded)}`;
   if (excluded) msg += ` (${tierCountPhrase(excluded, tier)} with ${excludedKinds(fmt)} skipped)`;
@@ -511,13 +520,18 @@ export async function exportCSV() {
 
 // ── JSON ──
 
-export function buildExportJSONObject(rows, grouped, stack, tuple = false) {
+export function buildExportJSONObject(rows, grouped, stack, tuple = false, ratingOf = null) {
   const obj = { url: location.href, tools: exportToolsMetadata(stack) };
   const range = exportScoreRangeMetadata();
   if (range) obj.score_range = range;
   obj.sort = exportSortMetadata();
   const groupCols = grouped ? activeGroupColumns(stack) : [];
   const toolCol = grouped ? null : activeToolColumn(stack);
+
+  function ratingObj(row) {
+    const kept = ratingOf?.(row);
+    return kept ? { rating: kept.stars, tags: kept.tags ?? [], note: kept.note ?? '' } : {};
+  }
 
   function chainObj(chain, includeProvenance) {
     const entries = chainContentEntries(chain).map(wlE => {
@@ -528,7 +542,7 @@ export function buildExportJSONObject(rows, grouped, stack, tuple = false) {
       }
       return e;
     });
-    return toolCol ? { [toolCol.key]: chain.columnValue ?? null, entries } : { entries };
+    return { ...(toolCol && { [toolCol.key]: chain.columnValue ?? null }), entries, ...ratingObj(chainThemeRow(chain)) };
   }
 
   if (tuple) {
@@ -537,6 +551,7 @@ export function buildExportJSONObject(rows, grouped, stack, tuple = false) {
         const wlE = chainContentEntries(lane)[0];
         return wlE ? { entry: displayOf(wlE), score: wlE.score, comment: wlE.comment || '', source: wlE.wordlist?.name ?? null } : null;
       }),
+      ...ratingObj(tupleThemeRow(t)),
     }));
     return obj;
   }
@@ -560,7 +575,7 @@ export async function exportJSON() {
   const grouped = isMultiLaneTier(scroller.sortTier);
   const rows = await rowsToExport(scroller);
   if (!rows) return;
-  const obj = buildExportJSONObject(rows, grouped, ToolStack.getStack(), scroller.sortTier === 'tuple');
+  const obj = buildExportJSONObject(rows, grouped, ToolStack.getStack(), scroller.sortTier === 'tuple', openRatingOf());
   triggerDownload(JSON.stringify(obj, null, 2) + '\n', exportFilename(ToolStack.getStack(), 'json'));
   showToast(`Downloaded ${exportCountPhrase(rows, scroller.sortTier)}`);
 }

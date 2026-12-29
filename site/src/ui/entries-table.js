@@ -19,7 +19,7 @@ import { parseRanges } from '../engine/range.js';
 import { renderHighlightedText } from '../engine/search.js';
 import { FIND_MATCH_CAP } from '../engine/find.js';
 import { rowLastEntry, distinctEntryRows, rowSetAtoms } from '../engine/executor.js';
-import { chainThemeRow, entryThemeRow, tupleThemeRow, themeRowKey } from '../engine/theme-rows.js';
+import { chainThemeRow, entryThemeRow, tupleThemeRow } from '../engine/theme-rows.js';
 import { activeGroupColumns, activeGroupAnchorLabel, isMultiLaneTier } from '../engine/sort.js';
 import { state, getEditsWordlist } from '../data/state.js';
 import { mergedEntryCount, mergedWidthBound } from '../data/merge.js';
@@ -29,11 +29,13 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { currentTheme, isShown, ratingFilter } from '../data/themes.js';
-import { buildBookmarkHTML, paintBookmark, clickStar, rate } from './bookmark.js';
+import { currentTheme, isShown, ratingFilter, rowOf } from '../data/themes.js';
+import { buildRateHTML, paintRate, clickRate, likeRows, hideRows } from './rating.js';
+import { RatePopup } from './rate-popup.js';
+import { SelectionBar } from './selection-bar.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
 import {
-  fetchWorkerRows, fetchWorkerAllRows, fetchWorkerAllKeys, lastCompletedRunId, fetchWorkerEditSeeds, askOnceCommitted,
+  fetchWorkerRows, fetchWorkerAllRows, lastCompletedRunId, fetchWorkerEditSeeds, askOnceCommitted,
   sendViewport, findInResult, locateInResult,
 } from './pipeline-worker.js';
 import { BaseVirtualScroller } from './virtual-scroller.js';
@@ -216,6 +218,11 @@ class WindowCache {
   }
 }
 
+const LONG_PRESS_MS = 450;
+
+const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('')
+  + (kept?.note ? `<span class="row-note">${esc(kept.note)}</span>` : '');
+
 export class EntriesScroller extends BaseVirtualScroller {
   constructor(host) {
     super(host, 'entries-table-rows');
@@ -289,14 +296,24 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.sizer.addEventListener('keydown', e => this._onListboxKeydown(e));
 
     this.sizer.addEventListener('mousedown', e => this._onRowMouseDown(e));
+    this._installLongPress();
 
     this.sizer.addEventListener('click', e => {
       // A click that ends a drag-select must not fall through and re-select one row.
       if (this._suppressClick) { this._suppressClick = false; return; }
-      const bookmark = e.target.closest('.bookmark');
-      if (bookmark) {
-        const row = this._bookmarkRow(bookmark);
-        if (row) clickStar(bookmark, row);
+      const rateBtn = e.target.closest('.rate button');
+      if (rateBtn) {
+        const row = this._ratedRow(rateBtn);
+        if (row) clickRate(rateBtn, row);
+        return;
+      }
+      const tags = e.target.closest('.row-tags');
+      if (tags?.children.length) {
+        RatePopup.open([this._ratedRow(tags)], tags.closest('.entry-row').querySelector('.rate-like'));
+        return;
+      }
+      if (this._isTouchSelecting() && e.target.closest('.entry-row')) {
+        this._toggleSelectionAt(parseInt(e.target.closest('.entry-row').dataset.idx, 10));
         return;
       }
       const moreBtn = e.target.closest('.group-more');
@@ -344,7 +361,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // so this just opens on it. The score badge keeps its quick-pick, so it's exempt.
     this.sizer.addEventListener('dblclick', e => {
       if (!this._flat) return;
-      if (e.target.closest('.atom-score, .group-more, .bookmark')) return;
+      if (e.target.closest('.atom-score, .group-more, .rate, .row-tags')) return;
       const rowEl = e.target.closest('.entry-row');
       if (!rowEl || rowEl.classList.contains('skeleton')) return;
       // WebKit's default double-click word-select lands on the just-focused panel
@@ -357,34 +374,92 @@ export class EntriesScroller extends BaseVirtualScroller {
     });
   }
 
-  // What a bookmark button saves: its own chain in a grouped row, else the whole row.
-  _bookmarkRow(btn) {
-    const cached = this._groupAt(btn.closest('.entry-row, .group-row')?.dataset.idx);
+  // What a row's rating is of: its own chain in a grouped row, else the whole row.
+  _ratedRow(node) {
+    const cached = this._groupAt(node.closest('.entry-row, .group-row')?.dataset.idx);
     if (!cached) return null;
     if (cached.atoms) return chainThemeRow(cached);
-    const chainEl = btn.closest('.group-chain');
+    const chainEl = node.closest('.group-chain');
     return chainEl ? chainThemeRow(cached.chains[chainEl.dataset.chain]) : tupleThemeRow(cached);
   }
 
-  _paintBookmarks(rowEl) {
-    for (const btn of rowEl.querySelectorAll('.bookmark')) {
-      const on = paintBookmark(btn, this._bookmarkRow(btn));
-      if (!btn.closest('.group-chain')) rowEl.classList.toggle('bookmarked', on);
+  _paintRatings(rowEl) {
+    for (const el of rowEl.querySelectorAll('.rate')) {
+      const row = this._ratedRow(el);
+      if (!row) continue;
+      const stars = paintRate(el, row);
+      const marked = el.closest('.group-chain') ?? rowEl;
+      marked.classList.toggle('liked', stars > 0);
+      marked.classList.toggle('rated-hidden', stars === 0);
+      const tags = rowEl.querySelector('.row-tags');
+      if (tags) tags.innerHTML = buildTagsHTML(rowOf(row));
     }
   }
 
-  refreshBookmarks() {
-    for (const { node } of this._mounted.values()) this._paintBookmarks(node);
+  refreshRatings() {
+    for (const { node } of this._mounted.values()) this._paintRatings(node);
   }
 
   // The worker holds the whole selection; only its rows near the viewport are cached here.
-  // A flat row is one entry, so its identity is all a bookmark needs.
-  _rateSelection(stars) {
+  // A flat row is one entry, so its identity is all a rating needs.
+  _targets() {
     const ids = this._selection.size ? this._selectedEntries() : [this._cursor ?? this._rowIdentity(this._cursorIndex)].filter(Boolean);
-    // The cursor keeps its place and lets go of its row, so it lands on the next one.
-    if (!isShown(stars)) { this._selection.clear(); this._cursor = this._anchor = null; }
-    rate(ids.map(id => entryThemeRow(displayOf(id))), stars);
+    return ids.map(id => entryThemeRow(displayOf(id)));
   }
+
+  selectionCount() { return this._flat ? this._selection.size : 0; }
+  clearSelection() { this._clearSelection(); }
+
+  _cursorButton() {
+    return SelectionBar.tagButton() ?? this._mounted.get(this._cursorIndex)?.node.querySelector('.rate-like') ?? this.sizer;
+  }
+
+  likeSelection() {
+    const rows = this._targets();
+    if (!rows.length) return;
+    likeRows(rows);
+    if (rows.length === 1 && !isMobile()) RatePopup.open(rows, this._cursorButton());
+  }
+
+  hideSelection() {
+    const rows = this._targets();
+    // The cursor keeps its place and lets go of its row, so it lands on the next one.
+    if (rows.length && !isShown(0)) { this._selection.clear(); this._cursor = this._anchor = null; }
+    RatePopup.close();
+    hideRows(rows);
+    SelectionBar.refresh();
+  }
+
+  tagSelection(from = this._cursorButton()) {
+    const rows = this._targets();
+    if (rows.length) RatePopup.open(rows, from, { focusTags: true });
+  }
+
+  // Press and hold starts selecting on a phone, where a tap opens the entry. After that a
+  // tap adds or drops a row, until none are left.
+  _installLongPress() {
+    let timer = 0, from = null;
+    const stop = () => clearTimeout(timer);
+    this.sizer.addEventListener('pointerdown', e => {
+      stop();
+      const rowEl = e.target.closest('.entry-row');
+      if (e.pointerType !== 'touch' || !this._flat || !currentTheme().starring || !rowEl || e.target.closest('.rate')) return;
+      this._suppressClick = false;
+      from = [e.clientX, e.clientY];
+      timer = setTimeout(() => {
+        this._suppressClick = true;   // the finger's still down, and lifting it clicks
+        navigator.vibrate?.(15);
+        this._toggleSelectionAt(parseInt(rowEl.dataset.idx, 10));
+      }, LONG_PRESS_MS);
+    });
+    this.sizer.addEventListener('pointermove', e => {
+      if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) stop();
+    });
+    for (const type of ['pointerup', 'pointercancel']) this.sizer.addEventListener(type, stop);
+    this.sizer.addEventListener('contextmenu', e => { if (this._suppressClick || this._isTouchSelecting()) e.preventDefault(); });
+  }
+
+  _isTouchSelecting() { return isMobile() && this._flat && this._selection.size > 0 && currentTheme().starring; }
 
   _resolveAtomTarget(node) {
     const target = node.closest?.('.atom-entry, .atom-score');
@@ -514,7 +589,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _onRowMouseDown(e) {
     if (!this._flat || e.button !== 0) return;
-    if (e.target.closest('.group-more, .bookmark')) return;
+    if (e.target.closest('.group-more, .rate, .row-tags')) return;
     const rowEl = e.target.closest('.entry-row');
     if (!rowEl || rowEl.classList.contains('skeleton')) return;
     // Kill the native text selection a drag would start — WebKit ignores the rows'
@@ -1051,7 +1126,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (e.key === 'Escape') { if (this._clearSelection()) e.preventDefault(); return; }
     if (e.key === 'Enter') { if (this._cursorIndex >= 0) { e.preventDefault(); this._openCursorPanel(); } return; }
     if (e.key === ' ' || e.key === 'Spacebar') { if (this._cursorIndex >= 0) { e.preventDefault(); this._toggleSelectionAt(this._cursorIndex); } return; }
-    if (/^[0-5]$/.test(e.key) && !mod && currentTheme().starring) { e.preventDefault(); this._rateSelection(Number(e.key)); return; }
+    const rate = !mod && currentTheme().starring && { l: 'likeSelection', x: 'hideSelection', t: 'tagSelection' }[e.key.toLowerCase()];
+    if (rate) { e.preventDefault(); this[rate](); return; }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 
     if (this._cursorIndex < 0 && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) {
@@ -1467,7 +1543,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       }
       node.classList.toggle('active', !!built?.active);
       plan.decorateRow(node, i);
-      this._paintBookmarks(node);
+      this._paintRatings(node);
       if (built?.active) nextActiveRow = node;
 
       if (prev ? prev.nextSibling !== node : this.sizer.firstChild !== node) {
@@ -1484,6 +1560,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (nextActiveRow) EntryPanel.rebindRow(nextActiveRow);
     EntryPeek.refresh();
 
+    SelectionBar.refresh();
     this._applyListboxRole();
     if (this._flat && this._cursorIndex >= start && this._cursorIndex < end) {
       this.sizer.setAttribute('aria-activedescendant', 'entry-opt-' + this._cursorIndex);
@@ -1575,8 +1652,8 @@ export class EntriesScroller extends BaseVirtualScroller {
   _renderTupleRowHTML(tuple, rowIdx) {
     const rowMatches = this._find?.byRow.get(rowIdx) || null;
     const chainsHTML = tuple.chains
-      .map((c, ci) => buildGroupChainHTML(c, ci, this._groupMemberFind(rowMatches, ci), { bookmark: false })).join('');
-    return buildBookmarkHTML() + `<span class="group-rownum">${rowIdx + 1}.</span>` +
+      .map((c, ci) => buildGroupChainHTML(c, ci, this._groupMemberFind(rowMatches, ci), { rate: false })).join('');
+    return buildRateHTML() + `<span class="group-rownum">${rowIdx + 1}.</span>` +
       `<div class="group-chains">${chainsHTML}</div>`;
   }
 
@@ -1643,7 +1720,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const atoms = chainRow.atoms;
     const rowMatches = this._find?.byRow.get(i) || null;
     let active = false;
-    let html = buildBookmarkHTML({ inListbox: this._flat }) + `<span class="atom-count">${i + 1}.</span>`;
+    let html = buildRateHTML({ inListbox: this._flat }) + `<span class="atom-count">${i + 1}.</span>`;
     atoms.forEach((atom, ai) => {
       const { highlights, glyph } = atom;
       const { wlEntry } = atom;
@@ -1667,7 +1744,7 @@ export class EntriesScroller extends BaseVirtualScroller {
         `<span class="atom-len">${norm.length}</span>` +
         `<span class="atom-score">${scoreInner}</span>` +
         (ai === 0 && chainRow.columnValue !== undefined ? toolCellHTML(chainRow.columnValue) : '') +
-        `<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span>` +
+        `<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${ai === 0 ? '<span class="row-tags"></span>' : ''}${commentInner}</span>` +
         sourceCell +
         `</span>`;
     });
@@ -1729,7 +1806,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // _renderResult's reveal timer un-parks it on the typing pause.
     if (empty && existing && this._isReservationActive() && !this._revealEmpty) return;
 
-    const rated = !!ratingFilter().keys || ratingFilter().keep;
+    const rated = !!ratingFilter();
     const key = `${empty}|${scoped}|${rated}`;
     if (existing && existing.dataset.key === key) return;
 
@@ -1738,7 +1815,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     el.dataset.key = key;
     const switchBtn = `<button type="button" class="entries-footer-btn">Switch to ${MERGED_NAME}</button>`;
     el.innerHTML =
-      (empty ? `<p>No matches.${rated ? ' Some may be hidden by their stars.' : ''}</p>` : '')
+      (empty ? `<p>No matches.${rated ? ' Some may be ones you hid.' : ''}</p>` : '')
       + (scoped ? `<p>Expecting more? ${switchBtn}</p>` : '');
     if (scoped) el.querySelector('.entries-footer-btn').onclick = () => setScope(MERGED_ID);
 
@@ -1791,13 +1868,6 @@ export class EntriesScroller extends BaseVirtualScroller {
     const runId = this._currentStreamRunId();
     const reply = await fetchWorkerAllRows(runId);
     return reply && this._exportable(reply);
-  }
-
-  // Every row as it would be starred: a group's entries one by one, anything else whole.
-  async resultKeys() {
-    if (!isMultiLaneTier(this.sortTier)) return (await fetchWorkerAllKeys(this._currentStreamRunId()))?.split('\n').filter(Boolean) ?? null;
-    const rows = await this.exportRows();
-    return rows && (this.sortTier === 'tuple' ? rows.map(tupleThemeRow) : rows.flatMap(r => r.chains.map(chainThemeRow))).map(themeRowKey);
   }
 
   _exportable({ tier, rows }) {

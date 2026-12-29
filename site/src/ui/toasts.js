@@ -78,6 +78,7 @@ export function showToast(msg) {
 // onExpire fires only on a timer/non-action dismissal, never when the action is
 // taken — so "Details" hands the diff to the dialog without also freeing it (a
 // double-free that would yank the diff out from under the dialog about to show it).
+// Returns a function that takes it down early.
 export function showActionToast(msg, actionLabel, onAction, onExpire = null) {
   const el = document.createElement('div');
   el.className = 'toast';
@@ -88,9 +89,10 @@ export function showActionToast(msg, actionLabel, onAction, onExpire = null) {
     onAction();
   });
   _mountToast(el, 10000, onExpire);
+  return () => _dismissToast(el);
 }
 export function showUndoToast(msg, onUndo) {
-  showActionToast(msg, 'Undo', onUndo);
+  return showActionToast(msg, 'Undo', onUndo);
 }
 
 const PROGRESS_DELAY = 300;

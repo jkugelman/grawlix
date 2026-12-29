@@ -30,6 +30,9 @@ import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-
 import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
 import { Sidebar, configureSidebar } from './ui/sidebar.js';
+import { RatePopup } from './ui/rate-popup.js';
+import { restoreLook } from './ui/rating.js';
+import { SelectionBar } from './ui/selection-bar.js';
 import { decodeRows } from './app/url-codec.js';
 import { EntryPeek } from './ui/entry-peek.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
@@ -152,7 +155,7 @@ export function boot({ workerURL, siteRoot }) {
   });
   configureStorage({ onSettingsSaved: reportSettingsSaved });
   configureThemes({
-    onSaveFailed: () => showToast('Couldn’t save your stars. Your browser’s storage may be full.'),
+    onSaveFailed: () => showToast('Couldn’t save your likes. Your browser’s storage may be full.'),
   });
 
   configureSyncDialog({ WordlistActions });
@@ -243,6 +246,9 @@ export function boot({ workerURL, siteRoot }) {
     create: (query, name) => Router.newTheme(query, name),
     download: triggerDownload,
   });
+  restoreLook();
+  RatePopup.mount();
+  SelectionBar.mount();
   Sidebar.mount();
   ToolTip.mount();
   EntryPeek.mount();

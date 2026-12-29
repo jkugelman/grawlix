@@ -1,0 +1,213 @@
+'use strict';
+
+// ─── Rate popup ───────────────────────────────────────────────────────────────
+// What you can say about a result you've just liked: how much, its tags, a note, and other
+// lists it belongs in. It never takes focus, and goes away by itself if it's left alone.
+// Opened for several rows at once, it only has the tags.
+
+import { esc, pluralize } from '../core/util.js';
+import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
+import {
+  rowOf, tagCounts, tagRows, setNote, currentTheme, startedThemes, addToTheme, addToNewTheme,
+} from '../data/themes.js';
+import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
+import { moveFocus } from './focus.js';
+import { buildFaceHTML, likeRows, offerUndo, unlikeRow } from './rating.js';
+import { themeLabel } from './sidebar.js';
+import { showToast } from './toasts.js';
+
+const LINGER_MS = 8000;
+const MAX_SUGGESTIONS = 8;
+const isDocked = () => matchMedia('(max-width: 759px)').matches;
+
+export const RatePopup = (() => {
+  let el, tagInput, noteInput;
+  let rows = null, anchor = null, timer = 0, stopFollowing = null, returnTo = null;
+
+  const isOpen = () => !!rows;
+  const isFor = row => isOpen() && rows.length === 1 && themeRowKey(rows[0]) === themeRowKey(row);
+
+  function refresh() {
+    if (!isOpen()) return;
+    const single = rows.length === 1;
+    const kept = single ? rowOf(rows[0]) : null;
+    el.classList.toggle('tags-only', !single);
+    el.querySelector('.rate-title').textContent = single ? themeRowLabel(rows[0]) : pluralize(rows.length, 'result', 'results');
+    el.querySelector('.rate-now').innerHTML = buildFaceHTML(kept?.stars || null);
+    el.querySelector('.rate-less').disabled = !kept?.stars;
+    if (document.activeElement !== noteInput) noteInput.value = kept?.note ?? '';
+    renderTags();
+  }
+
+  // On several rows, a tag counts as on once they all have it.
+  function tagsOn() {
+    const each = rows.slice(0, 2000).map(row => rowOf(row)?.tags ?? []);
+    return each[0].filter(tag => each.every(tags => tags.includes(tag)));
+  }
+
+  function renderTags() {
+    const on = tagsOn();
+    el.querySelector('.rate-tags-on').innerHTML = on.map(tag =>
+      `<button type="button" class="tag on" data-tag="${esc(tag)}" title="Remove this tag">${esc(tag)} <span aria-hidden="true">✕</span></button>`).join('');
+    const typed = tagInput.value.trim().toLowerCase();
+    el.querySelector('.rate-tags-more').innerHTML = [...tagCounts()]
+      .filter(([tag]) => !on.includes(tag) && tag.toLowerCase().includes(typed))
+      .sort((a, b) => b[1] - a[1]).slice(0, MAX_SUGGESTIONS)
+      .map(([tag, n]) => `<button type="button" class="tag" data-tag="${esc(tag)}" title="Add this tag">${esc(tag)} <small>${n}</small></button>`).join('');
+  }
+
+  async function tag(name, on = true) {
+    const several = rows.length > 1 && pluralize(rows.length, 'result', 'results');
+    const undo = await tagRows(rows, name, on);
+    if (several && undo) offerUndo(on ? `Tagged ${several} <b>${esc(name)}</b>` : `Took <b>${esc(name)}</b> off ${several}`, undo);
+  }
+
+  function addTyped() {
+    const typed = tagInput.value.split(',').map(t => t.trim()).filter(Boolean);
+    tagInput.value = '';
+    for (const name of typed) tag(name);
+    renderTags();
+  }
+
+  function saveNote() {
+    if (rows?.length === 1 && (rowOf(rows[0])?.note ?? '') !== noteInput.value.trim()) setNote(rows[0], noteInput.value.trim());
+  }
+
+  function addTo(trigger) {
+    const others = startedThemes().filter(t => t.id !== currentTheme().id);
+    toggleChoiceMenu(trigger, {
+      flip: true,
+      choices: [...others.map(t => ({ value: t.id, label: themeLabel(t) })), { value: '', label: '＋ New list…' }],
+      onPick: async id => {
+        if (!id) { showNewList(true); return; }
+        const row = rows[0], theme = others.find(t => t.id === id);
+        const added = await addToTheme(id, row);
+        showToast(`${esc(themeRowLabel(row))} ${added ? 'added to' : 'is already in'} ${esc(themeLabel(theme))}`);
+      },
+    });
+  }
+
+  function showNewList(on) {
+    const form = el.querySelector('.rate-new-list');
+    form.hidden = !on;
+    if (on) { form.elements[0].value = ''; form.elements[0].focus(); }
+    place();
+  }
+
+  function createList(e) {
+    e.preventDefault();
+    const name = e.target.elements[0].value.trim();
+    if (!name) return;
+    addToNewTheme(name, rows[0]);
+    showNewList(false);
+    showToast(`${esc(themeRowLabel(rows[0]))} added to ${esc(name)}`);
+  }
+
+  // Beside the entry, clear of the next rows' buttons. On a phone the CSS docks it.
+  function place() {
+    if (!isOpen()) return;
+    if (isDocked()) { el.style.left = el.style.top = ''; return; }
+    if (!anchor?.isConnected) return;
+    const rowEl = anchor.closest('.entry-row, .theme-row');
+    const row = (rowEl ?? anchor).getBoundingClientRect();
+    if (row.bottom < 0 || row.top > innerHeight) { if (!el.contains(document.activeElement)) close(); return; }
+    const last = rowEl?.querySelector('.atom-score') ?? rowEl ?? anchor;
+    const { width, height } = el.getBoundingClientRect();
+    const fit = (at, size, room) => Math.max(8, Math.min(at, room - size - 8));
+    el.style.left = `${fit(last.getBoundingClientRect().right + 20, width, document.documentElement.clientWidth)}px`;
+    el.style.top = `${anchor.closest('.selection-bar') ? row.top - height - 8 : fit(row.top - 8, height, innerHeight)}px`;
+  }
+
+  function linger() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (el.matches(':hover') || el.contains(document.activeElement) || document.querySelector('.choice-menu:popover-open')) linger();
+      else close();
+    }, LINGER_MS);
+  }
+
+  function open(forRows, from, { focusTags = false } = {}) {
+    if (isOpen()) saveNote();
+    const same = forRows.length === 1 && isFor(forRows[0]);
+    rows = forRows;
+    anchor = from;
+    if (!same) { tagInput.value = ''; el.querySelector('.rate-new-list').hidden = true; noteInput.blur(); }
+    el.hidden = false;
+    document.documentElement.classList.add('rate-popup-open');
+    refresh();
+    place();
+    linger();
+    stopFollowing ??= onViewportMove(el, place);
+    if (focusTags) { returnTo = document.activeElement; tagInput.focus(); }
+  }
+
+  function close() {
+    if (!isOpen()) return;
+    saveNote();
+    clearTimeout(timer);
+    stopFollowing?.();
+    stopFollowing = null;
+    const hadFocus = el.contains(document.activeElement);
+    rows = anchor = null;
+    el.hidden = true;
+    document.documentElement.classList.remove('rate-popup-open');
+    if (hadFocus && returnTo?.isConnected) moveFocus(returnTo);
+    returnTo = null;
+  }
+
+  function mount() {
+    el = document.createElement('div');
+    el.id = 'rate-popup';
+    el.hidden = true;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'About this entry');
+    el.innerHTML = `
+      <div class="rate-head">
+        <span class="rate-title"></span>
+        <span class="rate-stepper">
+          <button type="button" class="rate-less" aria-label="Like less" title="Less">−</button><span class="rate-now"></span><button type="button" class="rate-more" aria-label="Like more" title="More">+</button>
+        </span>
+        <button type="button" class="rate-close" aria-label="Close" title="Close">✕</button>
+      </div>
+      <div class="rate-tags"><span class="rate-tags-on"></span><input type="text" class="rate-tag-input" aria-label="Add a tag" placeholder="Add a tag" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+      <div class="rate-tags-more"></div>
+      <div class="rate-foot">
+        <input type="text" class="rate-note" aria-label="Note" placeholder="Note, or a clue idea" autocomplete="off" enterkeyhint="done">
+        <button type="button" class="rate-add-to" aria-haspopup="menu" aria-expanded="false">Add to… ${buildMenuCaretHTML()}</button>
+      </div>
+      <form class="rate-new-list" hidden><input type="text" aria-label="New list’s name" placeholder="New list’s name" autocomplete="off"><button type="submit">Add</button></form>`;
+    document.body.append(el);
+    tagInput = el.querySelector('.rate-tag-input');
+    noteInput = el.querySelector('.rate-note');
+
+    el.addEventListener('click', e => {
+      const chip = e.target.closest('.tag');
+      if (chip) { tag(chip.dataset.tag, !chip.classList.contains('on')); tagInput.value = ''; }
+      else if (e.target.closest('.rate-more')) likeRows(rows);
+      else if (e.target.closest('.rate-less')) { const kept = rowOf(rows[0]); unlikeRow(rows[0], kept?.note || kept?.tags?.length); }
+      else if (e.target.closest('.rate-add-to')) addTo(e.target.closest('.rate-add-to'));
+      else if (e.target.closest('.rate-close')) close();
+      linger();
+    });
+    tagInput.addEventListener('input', renderTags);
+    noteInput.addEventListener('change', saveNote);
+    el.querySelector('.rate-new-list').addEventListener('submit', createList);
+    el.addEventListener('keydown', e => {
+      if (e.target === tagInput && (e.key === 'Enter' || e.key === ',')) {
+        e.preventDefault();
+        if (tagInput.value.trim()) addTyped(); else close();
+      } else if (e.target === tagInput && e.key === 'Backspace' && !tagInput.value && tagsOn().length) tag(tagsOn().at(-1), false);
+      else if (e.target === noteInput && e.key === 'Enter') close();
+      e.stopPropagation();
+      if (e.key === 'Escape') close();
+    });
+    document.addEventListener('keydown', e => {
+      if (isOpen() && e.key === 'Escape' && !document.querySelector('.choice-menu:popover-open')) { e.preventDefault(); e.stopPropagation(); close(); }
+    }, true);
+    document.addEventListener('pointerdown', e => {
+      if (isOpen() && !e.target.closest?.('#rate-popup, .choice-menu, .rate, .theme-rate, #notify-stack')) close();
+    }, true);
+  }
+
+  return { mount, open, close, refresh, isFor, isOpen };
+})();

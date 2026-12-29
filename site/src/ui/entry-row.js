@@ -10,15 +10,15 @@ import { renderHighlightedText } from '../engine/search.js';
 import { state } from '../data/state.js';
 import { buildScoreBadgeHTML, buildScoreCellHTML } from '../model/score-display.js';
 import { getWordlistIcon } from './icons.js';
-import { buildBookmarkHTML } from './bookmark.js';
+import { buildRateHTML } from './rating.js';
 
 // Must match .src-slot width / .atom-source gap in app.css — sourceColMaxPx sizes
 // --source-max from these, so a drift silently clips the matrix or leaves dead space.
 const SRC_SLOT_W = 16;
 const SRC_SLOT_GAP = 5;
 
-// .group-chain's bookmark column and the gap before it, in app.css.
-const CHAIN_BOOKMARK_W = 16 + 5;
+// .group-chain's column of rating buttons and the gap before it, in app.css.
+const CHAIN_RATE_W = 46 + 5;
 
 // The slot universe must mirror the worker's contributor universe (shipContributors,
 // worker/rows.js): a row's sourceId with no slot here renders nowhere, silently dropping it.
@@ -105,7 +105,7 @@ export function estimateChainWidth(chain, ctx) {
     const scoreW = badgeWidthPx(String(atom.wlEntry.score).length);
     if (scoreW > maxScoreW) maxScoreW = scoreW;
   }
-  return maxEntryW + 5 + maxScoreW + CHAIN_BOOKMARK_W;
+  return maxEntryW + 5 + maxScoreW + CHAIN_RATE_W;
 }
 
 export function buildGroupAnchorHTML(anchor, findRanges = null) {
@@ -120,8 +120,8 @@ export function buildGroupAnchorHTML(anchor, findRanges = null) {
   `</span>`;
 }
 
-// `bookmark` is off for a tuple's lanes: the whole row is bookmarked, not one of them.
-export function buildGroupChainHTML(chain, ci, memberFind = null, { bookmark = true } = {}) {
+// `rate` is off for a tuple's lanes: the whole row is rated, not one of them.
+export function buildGroupChainHTML(chain, ci, memberFind = null, { rate = true } = {}) {
   const atoms = chain.atoms;
   const html = [];
   for (let ai = 0; ai < atoms.length; ai++) {
@@ -139,5 +139,5 @@ export function buildGroupChainHTML(chain, ci, memberFind = null, { bookmark = t
       : `<span class="atom-score${noedit}">${buildScoreCellHTML(wlEntry)}</span>`;
     html.push(`<span class="atom" data-atom="${ai}">${entryCell}${scoreCell}</span>`);
   }
-  return `<div class="group-chain" data-chain="${ci}">${html.join('')}${bookmark ? buildBookmarkHTML() : ''}</div>`;
+  return `<div class="group-chain" data-chain="${ci}">${html.join('')}${rate ? buildRateHTML() : ''}</div>`;
 }

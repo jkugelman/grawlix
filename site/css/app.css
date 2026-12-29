@@ -361,7 +361,7 @@ mark.find-hit:last-child,
   grid-auto-rows: var(--row-height, 24px);
   align-items: center;
   column-gap: 14px;
-  padding: 0 16px 0 var(--row-gutter);
+  padding: 0 var(--row-end, 16px) 0 var(--row-gutter);
   white-space: nowrap;
 }
 /* Font isolated into its own class so off-screen measurement probes can size
@@ -494,7 +494,7 @@ mark.find-hit:last-child,
 .group-row, .group-headers {
   display: flex; align-items: flex-start;
   gap: 14px;
-  padding: 0 16px 0 var(--row-gutter);
+  padding: 0 var(--row-end, 16px) 0 var(--row-gutter);
   white-space: nowrap;
 }
 .group-row {
@@ -528,7 +528,7 @@ mark.find-hit:last-child,
 .group-chain {
   flex: none;
   display: grid;
-  grid-template-columns: max-content max-content 16px;
+  grid-template-columns: max-content max-content 46px;
   grid-auto-rows: var(--row-height, 24px);
   column-gap: 5px;
   align-items: center;
@@ -583,35 +583,80 @@ mark.find-hit:last-child,
 }
 .group-popover-sentinel { flex-basis: 100%; height: 1px; }
 
-/* ─── Stars & the sidebar ─────────────────────────────────────────────────── */
-:is(.bookmark, .theme-stars) { padding: 0; border: none; background: none; color: var(--faint); font-size: 15px; line-height: 1; white-space: nowrap; }
-:is(.bookmark, .theme-stars):hover:not(:disabled) { background: none; color: var(--star); }
-.bookmark:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.bookmark[aria-pressed="true"], .theme-stars, .theme-btn-star { color: var(--star); }
-:is(.bookmark, .theme-stars) small { margin-left: 1px; color: var(--muted); font-size: 10px; font-weight: 700; vertical-align: 4px; }
-:is(.entry-row, .group-row) > .bookmark { position: absolute; left: 8px; top: 0; width: 26px; height: var(--row-height, 24px); }
-:is(.entry-row, .tuple-row).bookmarked:not(.active, .selected, :hover) { background: color-mix(in srgb, var(--star) 9%, transparent); }
-/* A tuple's bookmark is in the gutter, so its lanes have none to space them out. */
+/* ─── Likes & the sidebar ─────────────────────────────────────────────────── */
+/* Both buttons sit in the gutter, or with .rate-apart, hiding is at the row's far end. */
+.rate { display: inline-flex; align-items: center; }
+.rate button, .theme-rate { display: flex; align-items: center; justify-content: center; height: var(--row-height, 24px); padding: 0; border: none; background: none; font-size: 13px; line-height: 1; white-space: nowrap; }
+.rate button:hover:not(:disabled), .theme-rate:hover:not(:disabled) { background: none; transform: scale(1.2); }
+.rate button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rate-like { width: 36px; }
+.rate-hide { width: 24px; color: var(--faint); }
+.rate-hide:hover, .rate-hide[aria-pressed="true"] { color: var(--text); }
+.rate-face { white-space: nowrap; }
+.rate-face small { margin-left: 1px; color: var(--muted); font: 700 11px var(--font-sans); }
+.rate-off { color: var(--muted); font-size: 16px; }
+html[data-look="stars"] :is(.rate-like, .rate-now, .theme-rate, .selection-like, .sidebar-count, .rate-fly) .rate-face:not(.rate-off) { color: var(--star); letter-spacing: -1px; }
+html[data-look="thumbs"] :is(.rate-off, .rate-hide:not([aria-pressed="true"], :hover)) { filter: grayscale(1); opacity: 0.45; font-size: 12px; }
+:is(.entry-row, .group-row) > .rate { position: absolute; left: 6px; top: 0; }
+:is(.entry-row, .tuple-row).liked:not(.active, .selected, :hover) { background: color-mix(in srgb, var(--like) 7%, transparent); }
+:is(.entry-row, .tuple-row, .group-chain).rated-hidden > :not(.rate) { opacity: 0.45; }
+/* A tuple's buttons are in the gutter, so its lanes have none to space them out. */
 .tuple-row .group-chains { gap: 18px; }
 .tuple-row .group-chain { grid-template-columns: max-content max-content; }
-.group-chain > .bookmark { grid-column: 3; grid-row: 1; width: 22px; height: 100%; }
-/* In a group there's one per entry, so they show only where they're wanted. */
+.group-chain > .rate { grid-column: 3; grid-row: 1; }
+.group-chain .rate-like { width: 26px; }
+.group-chain .rate-hide { width: 20px; }
+/* In a group there's a pair per entry, so they show only where they're wanted. */
 @media (hover: hover) {
-  .group-chain:not(:hover) > .bookmark:not([aria-pressed="true"], :focus-visible) { opacity: 0; }
+  .group-chain:not(:hover) .rate button:not([aria-pressed="true"], :focus-visible) { opacity: 0; }
 }
+.rate-apart { --row-end: 40px; }
+.rate-apart :is(.entry-row, .group-row) > .rate { right: 6px; justify-content: space-between; pointer-events: none; }
+.rate-apart .rate button { pointer-events: auto; }
+.rate-apart.starring { --row-gutter: 46px; }
+.rate-fly { position: fixed; left: 0; top: 0; z-index: 1001; font-size: 20px; pointer-events: none; }
+
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 11px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }
+.tag.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.tag small { color: var(--muted); }
+.row-tags { cursor: pointer; }
+.row-tags:not(:empty) { margin-right: 8px; }
+.row-tags .tag { margin-right: 4px; padding: 0 7px; }
+.row-note { color: var(--muted); font-style: italic; }
+
+#rate-popup { position: fixed; z-index: 610; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 8px 28px rgba(0,0,0,0.28); }
+.rate-head { display: flex; align-items: center; gap: 8px; }
+.rate-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--font-mono); }
+.rate-stepper { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 15px; }
+.rate-stepper button { width: 30px; height: 28px; padding: 0; border: none; border-radius: 15px; background: none; font-size: 17px; line-height: 1; }
+.rate-now { min-width: 30px; text-align: center; font-size: 16px; }
+.rate-close { width: 24px; height: 28px; padding: 0; border: none; background: none; color: var(--muted); }
+.rate-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.rate-tags-on, .rate-tags-more { display: flex; flex-wrap: wrap; gap: 5px; }
+:is(.rate-tags-on, .rate-tags-more):empty { display: none; }
+.rate-tag-input { flex: 1; min-width: 90px; padding: 5px 8px; }
+.rate-foot, .rate-new-list { display: flex; gap: 6px; }
+:is(.rate-note, .rate-new-list input) { flex: 1; min-width: 0; padding: 5px 8px; }
+.rate-add-to .more-menu-caret { width: 8px; height: 5px; }
+.tags-only :is(.rate-stepper, .rate-foot) { display: none; }
+
+.selection-bar { position: fixed; z-index: 73; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 16px; border: 1px solid var(--border); border-radius: 26px; background: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,0.3); white-space: nowrap; }
+.selection-count { margin-right: 6px; font-weight: 600; }
+.selection-bar button { gap: 6px; height: 34px; padding: 0 13px; border-radius: 17px; }
+.selection-bar .selection-clear { width: 34px; padding: 0; border: none; background: none; color: var(--muted); }
+.selecting #notify-stack { bottom: 88px; }
 
 html:not(.starring) { --row-gutter: 16px; }
-html:not(.starring) .bookmark { display: none; }
+html:not(.starring) .rate { display: none; }
 html:not(.starring) .group-chains { gap: 18px; }
 html:not(.starring) .group-chain { grid-template-columns: max-content max-content; }
-.star-zero { font-size: 12px; font-weight: 700; color: var(--muted); }
-
-#stars-fab { position: fixed; left: 24px; bottom: 24px; z-index: 72; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 12px; border: none; border-radius: 22px; background: var(--accent); color: white; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.32); }
-#stars-fab:hover:not(:disabled) { background: var(--accent-hover); }
-.stars-fab-star { font-size: 20px; line-height: 1; }
-.starring .stars-fab-star { color: var(--star-on-accent); }
-.stars-fab-status { padding-left: 8px; border-left: 1px solid rgba(255,255,255,0.4); font-size: 12px; font-weight: 400; }
-.sidebar-open #stars-fab { display: none; }
+#likes-fab { position: fixed; left: 24px; bottom: 24px; z-index: 72; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 12px; border: none; border-radius: 22px; background: var(--accent); color: white; box-shadow: 0 4px 14px rgba(0,0,0,0.32); }
+#likes-fab:hover:not(:disabled) { background: var(--accent-hover); }
+#likes-fab .rate-face { font-size: 19px; line-height: 1; }
+#likes-fab .rate-off { color: white; font-size: 24px; filter: none; opacity: 1; }
+.likes-fab-status { font-size: 12px; }
+.likes-fab-badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid var(--bg); border-radius: 11px; background: var(--like); color: white; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
+.sidebar-open #likes-fab { display: none; }
 
 #sidebar { position: fixed; z-index: 71; left: 0; top: var(--sidebar-top, 0); bottom: 0; width: var(--sidebar-w); display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
 #sidebar[hidden] { display: none; }
@@ -649,27 +694,34 @@ input.theme-name { flex: none; margin: 10px 10px 0; padding: 5px 6px; border-col
 .theme-notes { flex: none; margin: 0 10px 6px; padding: 5px 6px; max-height: 20%; resize: none; field-sizing: content; border-color: transparent; background: none; color: var(--muted); line-height: 1.4; }
 :is(input.theme-name, .theme-notes):hover:not(:disabled) { border-color: var(--border); }
 :is(input.theme-name, .theme-notes):focus { border-color: var(--accent); background: var(--input-bg); color: var(--text); }
-.star-levels { flex: none; display: flex; flex-wrap: wrap; gap: 5px; padding: 0 16px 8px; }
-.star-level { padding: 4px 9px; border: 1px solid var(--border); border-radius: 13px; background: none; color: var(--muted); font-size: 12px; text-decoration: line-through; }
-.star-level[aria-pressed="true"] { border-color: transparent; background: color-mix(in srgb, var(--star) 22%, transparent); color: var(--text); text-decoration: none; }
-.star-level-count { display: inline-block; margin-left: 3px; color: var(--muted); }
-.sidebar-rest { flex: none; margin: 0 16px 10px; }
+.list-filters { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
+.list-filters select { flex: 1; min-width: 0; padding: 4px 2px; font-size: 12px; }
+.list-tags { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 5px; max-height: 84px; overflow-y: auto; }
+.list-hidden { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .theme-rows { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border2); list-style: none; }
-.theme-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto minmax(28px, auto); column-gap: 8px; align-items: center; padding: 5px 16px 5px 10px; border-bottom: 1px solid var(--border3); }
-.theme-stars { grid-column: 1; grid-row: 1; height: 24px; }
+.theme-group { padding: 8px 16px 4px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-weight: 600; font-size: 12px; }
+.theme-group small { color: var(--muted); font-weight: 400; }
+.theme-row.rated-hidden > :not(.theme-rate) { opacity: 0.55; }
+.theme-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto minmax(28px, auto); column-gap: 8px; align-items: center; padding: 5px 16px 5px 10px; border-bottom: 1px solid var(--border3); }
+.theme-rate { grid-column: 1; grid-row: 1; }
 .theme-entry { grid-column: 2; justify-self: start; padding: 2px 0; border: none; background: none; font-family: var(--font-mono); font-size: 13px; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
 span.theme-entry { color: var(--muted); }
 button.theme-entry { display: inline; }
 button.theme-entry:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 2px; }
 .theme-len { grid-column: 3; text-align: right; font-size: 12px; }
 .theme-score { grid-column: 4; justify-self: end; }
-input.theme-note { grid-column: 2 / -1; padding: 2px 0; border: none; background: none; color: var(--muted); font-size: 12px; }
+.theme-extras { grid-column: 2 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 4px; padding: 1px 0; border: none; background: none; color: var(--muted); font-size: 12px; text-align: left; white-space: normal; }
+.theme-extras:hover:not(:disabled) { background: none; }
 @media (hover: hover) {
-  .theme-row:not(:hover, .has-note, :focus-within) .theme-note { display: none; }
+  .theme-row:not(:hover, :focus-within) .theme-extras.none { display: none; }
 }
 .theme-empty { padding: 20px 16px; color: var(--muted); text-align: center; }
 .theme-download .more-menu-caret { margin-left: 5px; }
 .theme-foot { flex: none; display: flex; gap: 6px; margin: 0; padding: 10px; border-top: 1px solid var(--border2); }
+.look-switch { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 12px 10px; color: var(--muted); font-size: 12px; }
+.look { width: 30px; height: 26px; padding: 0; }
+.look[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.look-switch label { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .theme-add { flex: 1; min-width: 0; padding: 6px 8px; }
 
 @media (min-width: 760px) {
@@ -677,9 +729,17 @@ input.theme-note { grid-column: 2 / -1; padding: 2px 0; border: none; background
 }
 @media (max-width: 759px) {
   #sidebar { z-index: 82; top: 0; right: 0; width: auto; border: none; }
-  .starring #notify-stack { bottom: 80px; }   /* clear of the star button's pill */
+  html.starring #notify-stack { bottom: 80px; }   /* clear of the button and bar */
+  .selecting :is(#likes-fab, #add-fab) { display: none; }
+  .selection-bar { gap: 4px; padding-left: 14px; bottom: 16px; }
+  .selection-bar button { height: 40px; padding: 0 11px; }
+  #rate-popup { left: 8px; right: 8px; bottom: 8px; width: auto; }
+  .rate-popup-open :is(#likes-fab, #add-fab) { visibility: hidden; }
+  html.rate-popup-open #notify-stack { bottom: 190px; }
+  .rate-stepper button, .rate-close { width: 40px; height: 36px; }
+  .rate-popup-open .tag { padding: 5px 11px; border-radius: 15px; }
   .sidebar-pick { padding-block: 11px; }
-  :is(.theme-notes, .theme-add, .start-name, input.theme-note) { font-size: 16px; }   /* or iOS zooms in on focus */
+  :is(.theme-notes, .theme-add, .start-name, .list-filters select, #rate-popup input) { font-size: 16px; }   /* or iOS zooms in on focus */
 }
 
 /* ─── Find bar ──────────────────────────────────────────────────────────────── */

@@ -2,8 +2,8 @@
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
 // The rows one list has rated, stored under `stars_<id>` in IndexedDB. Weeding out a big
-// result gives 0 stars to hundreds of thousands of rows, so those are kept as bare keys:
-// `zeros` holds every 0-star row without a note, and `rated` holds everything else whole.
+// result hides hundreds of thousands of rows, so those are kept as bare keys:
+// `zeros` holds every hidden row with nothing written on it, and `rated` holds everything else whole.
 
 import { idbDel, idbGet, idbGetAllKeys, idbUpdate } from '../core/idb.js';
 import { themeRowKey, themeRowOfKey } from '../engine/theme-rows.js';
@@ -36,7 +36,7 @@ export class RatingList {
     const stored = await idbGet(PREFIX + this.id);
     this._adopt(stored);
     this.loaded = true;
-    if (legacyRows && !stored) this.edit(list => { for (const row of legacyRows) list.put(row, row.stars); });
+    if (legacyRows && !stored) this.edit(list => { for (const row of legacyRows) list.put(row); });
     this._onChange();
   }
 
@@ -59,11 +59,12 @@ export class RatingList {
 
   remove(key) { this.rated.delete(key); this.zeros.delete(key); }
 
-  put(row, stars, note = row.note) {
-    const key = themeRowKey(row);
-    this.remove(key);
-    if (stars === 0 && !note) this.zeros.add(key);
-    else this.rated.set(key, { atoms: row.atoms, stars, ...(note && { note }) });
+  // `stars` is the likes, and 0 is hidden. Keeps a row it already has in its place.
+  put({ atoms, stars, note, tags }) {
+    const key = themeRowKey({ atoms });
+    if (stars === 0 && !note && !tags?.length) { this.rated.delete(key); this.zeros.add(key); return; }
+    this.zeros.delete(key);
+    this.rated.set(key, { atoms, stars, ...(note && { note }), ...(tags?.length && { tags }) });
   }
 
   // Resolves to whether it was saved. `change` may run again, over what another tab saved
