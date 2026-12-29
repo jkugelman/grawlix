@@ -528,7 +528,7 @@ mark.find-hit:last-child,
 .group-chain {
   flex: none;
   display: grid;
-  grid-template-columns: max-content max-content 46px;
+  grid-template-columns: max-content max-content 64px;
   grid-auto-rows: var(--row-height, 24px);
   column-gap: 5px;
   align-items: center;
@@ -593,7 +593,6 @@ mark.find-hit:last-child,
 .rate-face { display: inline-flex; align-items: center; white-space: nowrap; }
 /* A fixed width, so icons line up with or without a number. */
 .rate-icon { flex: none; width: 16px; text-align: center; }
-.rate-icon + .rate-icon { margin-left: -7px; filter: drop-shadow(-1.5px 0 0 var(--bg)); }
 /* Tall enough to press on its own, since it opens the popup. */
 .rate-face small { margin-left: 2px; color: var(--text); font: 700 11px/var(--row-height, 24px) var(--font-sans); }
 .rate-off { filter: grayscale(1); opacity: 0.45; }
@@ -695,7 +694,6 @@ input.theme-name { flex: none; margin: 10px 10px 0; padding: 5px 6px; border-col
 .list-filters { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
 .list-filters select { flex: 1; min-width: 0; padding: 4px 2px; font-size: 12px; }
 .list-tags { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 5px; max-height: 84px; overflow-y: auto; }
-.pile-switch { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px 10px; color: var(--muted); font-size: 12px; }
 .list-down { flex-basis: 100%; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .theme-rows { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border2); list-style: none; }
 .theme-group { padding: 8px 16px 4px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-weight: 600; font-size: 12px; }

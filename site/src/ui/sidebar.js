@@ -18,7 +18,7 @@ import {
 } from '../data/themes.js';
 import { buildScoreCellHTML } from '../model/score-display.js';
 import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
-import { buildFaceHTML, pile$, setPile, rateRows, setHidesDown, syncDownFilter } from './rating.js';
+import { buildFaceHTML, rateRows, setHidesDown, syncDownFilter } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { EntryPanel } from './entry-panel.js';
@@ -378,7 +378,6 @@ export const Sidebar = (() => {
           <button type="button" class="theme-copy">Copy</button>
           <button type="button" class="theme-download" aria-haspopup="menu" aria-expanded="false">Download ${buildMenuCaretHTML()}</button>
         </form>
-        <label class="pile-switch"><input type="checkbox"> Show 2 and 3 as ${buildFaceHTML(2, true)} ${buildFaceHTML(3, true)}</label>
         </div>
       </aside>
       <button type="button" id="likes-fab" aria-controls="sidebar" aria-expanded="false" title="Your lists (Alt-B)"></button>`);
@@ -401,7 +400,6 @@ export const Sidebar = (() => {
     list.addEventListener('click', onPickList);
     filters.addEventListener('change', onFilter);
     filters.addEventListener('click', onFilterTag);
-    el.querySelector('.pile-switch').addEventListener('change', e => setPile(e.target.checked));
     nameInput.addEventListener('input', () => updateTheme(shownId, { name: nameInput.value }));
     notes.addEventListener('input', () => updateTheme(shownId, { notes: notes.value }));
     rowsEl.addEventListener('click', onRowsClick);
@@ -417,7 +415,6 @@ export const Sidebar = (() => {
 
     effect(() => {
       themes$.get();
-      el.querySelector('.pile-switch input').checked = pile$.get();
       render();
       syncDownFilter();
       getEntriesScroller()?.refreshRatings();

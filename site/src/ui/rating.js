@@ -5,8 +5,6 @@
 // goes up and down a step at a time with no end either way, and 0 is unrated.
 
 import { pluralize } from '../core/util.js';
-import { signal } from '../core/signals.js';
-import { lsLoad, lsSave } from '../data/storage.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import { starsOf, rate, currentTheme, updateTheme, hidesDown, downCount } from '../data/themes.js';
 import { announce } from './announce.js';
@@ -14,30 +12,25 @@ import { RatePopup } from './rate-popup.js';
 import { Sidebar } from './sidebar.js';
 import { showUndoToast } from './toasts.js';
 
-// Being tried out: 2 and 3 as that many icons in a pile, rather than an icon and a number.
-export const pile$ = signal(false);
-export function setPile(on) { lsSave('ratePile', on ? '1' : '0'); pile$.set(on); }
-
 // One either way is the bare icon, and more add the number.
-export function buildFaceHTML(stars, pile = pile$.peek()) {
+export function buildFaceHTML(stars) {
   const size = Math.abs(stars);
-  const piled = pile && size > 1 && size < 4;
   const icon = `<span class="rate-icon">${stars < 0 ? '👎' : '👍'}</span>`;
-  return `<span class="rate-face${stars ? '' : ' rate-off'}">${piled ? icon.repeat(size) : icon}${size > 1 && !piled ? `<small>${size}</small>` : ''}</span>`;
+  return `<span class="rate-face${stars ? '' : ' rate-off'}">${icon}${size > 1 ? `<small>${size}</small>` : ''}</span>`;
 }
 
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
 export function buildRateHTML({ inListbox = false } = {}) {
   const tab = inListbox ? ' tabindex="-1"' : '';
   const key = k => (inListbox ? ` (${k})` : '');
-  return `<span class="rate"><button type="button" class="rate-up"${tab} title="Thumbs up${key('L')}"></button>`
-    + `<button type="button" class="rate-down"${tab} title="Thumbs down${key('D')}"></button></span>`;
+  return `<span class="rate"><button type="button" class="rate-down"${tab} title="Thumbs down${key('D')}"></button>`
+    + `<button type="button" class="rate-up"${tab} title="Thumbs up${key('L')}"></button></span>`;
 }
 
 export function paintRate(el, row) {
   const stars = starsOf(row);
   const label = themeRowLabel(row);
-  const [up, down] = el.children;
+  const [down, up] = el.children;
   up.innerHTML = buildFaceHTML(Math.max(stars, 0));
   down.innerHTML = stars < 0 ? buildFaceHTML(stars) : OFF_DOWN;
   up.setAttribute('aria-pressed', String(stars > 0));
@@ -116,6 +109,5 @@ export function syncDownFilter() {
 export const setHidesDown = on => updateTheme(currentTheme().id, { hideDown: on });
 
 export function mountRatings() {
-  pile$.set(lsLoad('ratePile') === '1');
   document.addEventListener('change', e => { if (e.target.closest?.('.down-filter')) setHidesDown(e.target.checked); });
 }
