@@ -17,7 +17,7 @@ import {
   themes$, themeQuery$, startedThemes, currentTheme, deleteTheme, updateTheme, starsOf, viewRows, downCount, hiddenCount, hidesDown, setHidesDown, tagCounts, ratingFilter,
 } from '../data/themes.js';
 import { buildScoreCellHTML } from '../model/score-display.js';
-import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
+import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML, buildTrashIconHTML } from './components.js';
 import { buildFaceHTML, rateRows, syncLevelFilter } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
@@ -85,7 +85,7 @@ export const Sidebar = (() => {
       <button type="button" class="sidebar-pick" data-key="${esc(theme.id)}"${on ? ' aria-current="true"' : ''} title="${esc(label)}">
         ${icon}<span class="sidebar-name">${esc(label)}</span>${n ? `<span class="sidebar-count" aria-label="${n} liked" title="${n} liked">${n}</span>` : ''}
       </button>
-      <button type="button" class="sidebar-close" data-key="${esc(theme.id)}" aria-label="Close ${esc(label)}" title="Close">✕</button>
+      <button type="button" class="sidebar-delete" data-key="${esc(theme.id)}" aria-label="Delete ${esc(label)}" title="Delete">${buildTrashIconHTML()}</button>
     </li>`;
   }
 
@@ -247,13 +247,13 @@ export const Sidebar = (() => {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
-  function close(theme) {
+  function remove(theme) {
     const label = themeLabel(theme);
     const wasCurrent = theme.id === currentTheme().id;
     const restore = deleteTheme(theme.id);
     if (!restore) return;
     if (wasCurrent) _open(currentTheme().id);
-    showUndoToast(`Closed ${esc(label)}`, () => { if (restore() && wasCurrent) _open(theme.id); });
+    showUndoToast(`Deleted ${esc(label)}`, () => { if (restore() && wasCurrent) _open(theme.id); });
   }
 
   function start() {
@@ -277,7 +277,7 @@ export const Sidebar = (() => {
     const btn = e.target.closest('button');
     const theme = startedThemes().find(t => t.id === btn?.dataset.key);
     if (!theme) return;
-    if (btn.classList.contains('sidebar-close')) { close(theme); return; }
+    if (btn.classList.contains('sidebar-delete')) { remove(theme); return; }
     if (starting) ask(false);
     if (theme.id !== currentTheme().id) _open(theme.id);
     else if (isDrawer()) setOpen(false);

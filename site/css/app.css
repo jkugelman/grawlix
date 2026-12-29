@@ -685,12 +685,12 @@ html:not(.starring) .group-chain { grid-template-columns: max-content max-conten
 .sidebar-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
 .sidebar-blank { width: 4px; }
 .sidebar-count { flex: none; color: var(--muted); font-size: 12px; font-weight: 400; }
-:is(.sidebar-close, .sidebar-hide) { flex: none; width: 26px; height: 30px; padding: 0; border: none; background: none; color: var(--faint); font-size: 11px; }
-:is(.sidebar-close, .sidebar-hide):hover:not(:disabled) { background: none; color: var(--text); }
+:is(.sidebar-delete, .sidebar-hide) { flex: none; width: 26px; height: 30px; padding: 0; border: none; background: none; color: var(--faint); font-size: 11px; }
+:is(.sidebar-delete, .sidebar-hide):hover:not(:disabled) { background: none; color: var(--text); }
 .sidebar-hide { color: var(--muted); font-size: 14px; }
 .sidebar-new { justify-content: flex-start; width: 100%; padding: 7px 10px; border: none; background: none; color: var(--muted); }
 @media (hover: hover) {
-  .sidebar-item:not(:hover, .on, :focus-within) .sidebar-close { opacity: 0; }
+  .sidebar-item:not(:hover, .on, :focus-within) .sidebar-delete { opacity: 0; }
 }
 
 input.theme-name { flex: none; margin: 10px 10px 0; padding: 5px 6px; border-color: transparent; background: none; font-size: 16px; font-weight: 700; text-overflow: ellipsis; }
