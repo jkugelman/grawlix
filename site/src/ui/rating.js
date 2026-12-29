@@ -7,7 +7,7 @@
 import { pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
-  starsOf, rate, isHidden, levelCounts, ratingLevels, showLevel, showAllLevels,
+  starsOf, rate, isHidden, levelCounts, ratingLevels, showLevel,
 } from '../data/themes.js';
 import { announce } from './announce.js';
 import { toggleMenu, buildMenuCaretHTML } from './components.js';
@@ -99,7 +99,7 @@ function fly(from) {
 
 // It's with the other filters, and goes with the open list.
 export function buildLevelFilterHTML() {
-  return `<div class="stat range-filter level-filter"><span class="stat-label">Thumbs</span>`
+  return `<div class="stat range-filter level-filter"><span class="stat-label">Ratings</span>`
     + `<button type="button" class="level-btn${anyHidden() ? ' on' : ''}" aria-haspopup="menu" aria-expanded="false" title="Pick which ratings to show">${levelBtnHTML()}</button></div>`;
 }
 
@@ -125,16 +125,14 @@ function renderLevelMenu() {
   const item = (key, on, label, count) =>
     `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${key}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
   keepFocus(levelMenu, () => {
-    levelMenu.innerHTML = item('all', !anyHidden(), 'All') + ratingLevels().map(n => item(n, !isHidden(n), levelName(n), counts.get(n))).join('');
+    levelMenu.innerHTML = ratingLevels().map(n => item(n, !isHidden(n), levelName(n), counts.get(n))).join('');
   });
 }
 
 function onLevelMenu(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
-  const { key } = btn.dataset, on = btn.getAttribute('aria-checked') !== 'true';
-  if (key === 'all') showAllLevels(on);
-  else showLevel(Number(key), on);
+  showLevel(Number(btn.dataset.key), btn.getAttribute('aria-checked') !== 'true');
 }
 
 export function syncLevelFilter() {

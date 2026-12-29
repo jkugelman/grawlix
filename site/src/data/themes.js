@@ -199,7 +199,6 @@ export function showLevel(level, on) {
   setHidden({ levels: [...hide].filter(n => below === null || n > below), below });
 }
 
-export const showAllLevels = on => setHidden(on ? HIDE_NONE : { levels: ratingLevels().filter(n => n >= 0), below: -1 });
 
 // For the worker: '-' and the rows to leave out, or '+' and the only ones to show, one key
 // a line. Empty leaves none out.
