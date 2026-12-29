@@ -48,7 +48,7 @@ function describeTools(theme) {
 export function themeLabel(theme) {
   if (theme.name.trim()) return theme.name.trim();
   const tools = describeTools(theme);
-  if (!tools.length) return 'New list';
+  if (!tools.length) return 'New theme list';
   return tools.map(t => (typeof t.input === 'string' && t.input ? `${t.name} ${t.input}` : t.name)).join(', ');
 }
 
@@ -159,7 +159,7 @@ export const Sidebar = (() => {
     button.innerHTML = buildFaceHTML(1)
       + (hidden ? `<span class="likes-fab-status">${hidden.toLocaleString()} hidden</span>` : '')
       + (starred ? `<span class="likes-fab-badge">${starred.toLocaleString()}</span>` : '');
-    button.setAttribute('aria-label', ['Your lists', starred && `${starred} liked`, hidden && `${hidden} hidden`].filter(Boolean).join(', '));
+    button.setAttribute('aria-label', ['Your theme lists', starred && `${starred} liked`, hidden && `${hidden} hidden`].filter(Boolean).join(', '));
   }
 
   // Where a new like flies to: the open list's count, or the button when that's away.
@@ -182,7 +182,7 @@ export const Sidebar = (() => {
     const first = !startedThemes().length;
     const tools = describeTools(currentTheme()).length ? esc(themeLabel({ ...currentTheme(), name: '' })) : '';
     startForm.querySelector('.start-intro').hidden = !first;
-    startForm.querySelector('h2').textContent = first ? 'Keep the good ones' : 'New list';
+    startForm.querySelector('h2').textContent = first ? 'Keep the good ones' : 'New theme list';
     startForm.querySelector('.start-tools').innerHTML = tools
       ? `<label><input type="checkbox" class="start-keep"${first ? ' checked' : ''}> <span>Keep the tools that are open: <b>${tools}</b></span></label>`
       : 'Pick your tools once it’s started.';
@@ -344,27 +344,27 @@ export const Sidebar = (() => {
 
   function mount() {
     document.querySelector('body > main').insertAdjacentHTML('beforeend', `
-      <aside id="sidebar" aria-label="Your lists" tabindex="-1" hidden>
-        <div class="sidebar-head"><span>Your lists</span><button type="button" class="sidebar-hide" aria-label="Hide" title="Hide">✕</button></div>
+      <aside id="sidebar" aria-label="Your theme lists" tabindex="-1" hidden>
+        <div class="sidebar-head"><span>Theme lists</span><button type="button" class="sidebar-hide" aria-label="Hide" title="Hide">✕</button></div>
         <div class="sidebar-lists">
           <ul class="sidebar-list"></ul>
-          <button type="button" class="sidebar-new">＋ New list</button>
+          <button type="button" class="sidebar-new">＋ New theme list</button>
         </div>
         <form class="start-form">
           <h2></h2>
           <div class="start-intro">
-            <p>Looking for theme entries, or just the best of a long list of results? Start a list to keep track of them.</p>
+            <p>Looking for theme entries, or just the best of a lot of results? Start a theme list to keep track of them.</p>
             <ul>
               <li><b>👍</b> a result to keep it. Click again to rate it even higher.</li>
               <li><b>👎</b> the ones you don’t want. You can hide those, to see what’s left.</li>
               <li><b>Add tags and notes</b>, for a pattern you’re tracking or a clue idea.</li>
-              <li><b>Make more lists</b> for other ideas. Each one remembers its own tools.</li>
+              <li><b>Make more theme lists</b> for other ideas. Each one remembers its own tools.</li>
             </ul>
           </div>
           <input type="text" class="start-name" aria-label="Name" placeholder="Name (you can add one later)" autocomplete="off" spellcheck="false">
           <div class="start-tools"></div>
           <div class="start-buttons">
-            <button type="submit" class="primary">Start a list</button>
+            <button type="submit" class="primary">Start a theme list</button>
             <button type="button" class="start-cancel">Cancel</button>
           </div>
         </form>
@@ -380,7 +380,7 @@ export const Sidebar = (() => {
         </form>
         </div>
       </aside>
-      <button type="button" id="likes-fab" aria-controls="sidebar" aria-expanded="false" title="Your lists (Alt-B)"></button>`);
+      <button type="button" id="likes-fab" aria-controls="sidebar" aria-expanded="false" title="Your theme lists (Alt-B)"></button>`);
     el = document.getElementById('sidebar');
     button = document.getElementById('likes-fab');
     startForm = el.querySelector('.start-form');

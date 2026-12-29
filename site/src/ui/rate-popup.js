@@ -82,7 +82,7 @@ export const RatePopup = (() => {
     const others = startedThemes().filter(t => t.id !== currentTheme().id);
     toggleChoiceMenu(trigger, {
       flip: true,
-      choices: [...others.map(t => ({ value: t.id, label: themeLabel(t) })), { value: '', label: '＋ New list…' }],
+      choices: [...others.map(t => ({ value: t.id, label: themeLabel(t) })), { value: '', label: '＋ New theme list…' }],
       onPick: async id => {
         if (!id) { showNewList(true); return; }
         const row = rows[0], theme = others.find(t => t.id === id);
@@ -178,9 +178,9 @@ export const RatePopup = (() => {
       <div class="rate-tags-more"></div>
       <div class="rate-foot">
         <input type="text" class="rate-note" aria-label="Note" placeholder="Note, or a clue idea" autocomplete="off" enterkeyhint="done">
-        <button type="button" class="rate-add-to" aria-haspopup="menu" aria-expanded="false">Add to… ${buildMenuCaretHTML()}</button>
+        <button type="button" class="rate-add-to" aria-haspopup="menu" aria-expanded="false">Add to theme… ${buildMenuCaretHTML()}</button>
       </div>
-      <form class="rate-new-list" hidden><input type="text" aria-label="New list’s name" placeholder="New list’s name" autocomplete="off"><button type="submit">Add</button></form>`;
+      <form class="rate-new-list" hidden><input type="text" aria-label="New theme list’s name" placeholder="New theme list’s name" autocomplete="off"><button type="submit">Add</button></form>`;
     document.body.append(el);
     tagInput = el.querySelector('.rate-tag-input');
     noteInput = el.querySelector('.rate-note');
