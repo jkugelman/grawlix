@@ -145,7 +145,7 @@ input:disabled, select:disabled { opacity: 0.5; cursor: not-allowed; }
 .more-menu-btn:has(svg) { background: none; border: none; color: var(--text); padding: 4px 6px; }
 .more-menu-btn:has(svg):hover:not(:disabled) { background: var(--hover); }
 .more-menu-btn.more-menu-labeled { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 4px 8px; }
-.more-menu-btn.more-menu-labeled .more-menu-caret, .bar-btn .more-menu-caret, .theme-download .more-menu-caret { width: 8px; height: 5px; display: inline-block; }
+.more-menu-btn.more-menu-labeled .more-menu-caret, .bar-btn .more-menu-caret { width: 8px; height: 5px; display: inline-block; }
 
 .copy-popover { position: fixed; display: none; width: 360px; max-width: calc(100vw - 16px); padding: 12px; --copy-arrow-w: 26px; }
 .copy-popover.open { display: block; }
@@ -585,10 +585,9 @@ mark.find-hit:last-child,
 
 /* ─── Likes & the sidebar ─────────────────────────────────────────────────── */
 .rate { display: inline-flex; align-items: center; }
-.rate button, .theme-rate { display: flex; align-items: center; justify-content: center; height: var(--row-height, 24px); padding: 0; border: none; background: none; font-size: 13px; line-height: 1; white-space: nowrap; }
-.rate button:hover:not(:disabled), .theme-rate:hover:not(:disabled) { background: none; transform: scale(1.2); }
+.rate button { display: flex; align-items: center; justify-content: flex-start; height: var(--row-height, 24px); padding: 0; border: none; background: none; font-size: 13px; line-height: 1; white-space: nowrap; }
+.rate button:hover:not(:disabled) { background: none; transform: scale(1.2); }
 .rate button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-:is(.rate button, .theme-rate) { justify-content: flex-start; }
 .rate button { width: 36px; padding-left: 2px; }
 .rate-face { display: inline-flex; align-items: center; white-space: nowrap; }
 /* A fixed width, so icons line up with or without a number. */
@@ -675,7 +674,7 @@ html:not(.starring) .group-chain { grid-template-columns: max-content max-conten
 .start-tools { color: var(--muted); }
 .start-tools label { display: flex; align-items: flex-start; gap: 6px; }
 .start-buttons { display: flex; gap: 8px; }
-.sidebar-lists { flex: none; max-height: 34%; padding: 4px 8px 8px; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--border2); }
+.sidebar-lists { flex: 0 1 auto; min-height: 90px; padding: 4px 8px 8px; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--border2); }
 .sidebar-list { margin: 0; padding: 0; list-style: none; }
 .sidebar-item { display: flex; align-items: center; margin-bottom: 2px; border-radius: 7px; }
 .sidebar-item:hover { background: var(--row-hover); }
@@ -694,34 +693,9 @@ html:not(.starring) .group-chain { grid-template-columns: max-content max-conten
 }
 
 input.theme-name { flex: none; margin: 10px 10px 0; padding: 5px 6px; border-color: transparent; background: none; font-size: 16px; font-weight: 700; text-overflow: ellipsis; }
-.theme-notes { flex: none; margin: 0 10px 6px; padding: 5px 6px; max-height: 20%; resize: none; field-sizing: content; border-color: transparent; background: none; color: var(--muted); line-height: 1.4; }
+.theme-notes { flex: none; margin: 0 10px 6px; padding: 5px 6px; max-height: 40vh; resize: none; field-sizing: content; border-color: transparent; background: none; color: var(--muted); line-height: 1.4; }
 :is(input.theme-name, .theme-notes):hover:not(:disabled) { border-color: var(--border); }
 :is(input.theme-name, .theme-notes):focus { border-color: var(--accent); background: var(--input-bg); color: var(--text); }
-.list-filters { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 10px; }
-.list-filters select { flex: 1; min-width: 0; padding: 4px 2px; font-size: 12px; }
-.list-tags { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 5px; max-height: 84px; overflow-y: auto; }
-.list-down { flex-basis: 100%; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-.theme-rows { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border2); list-style: none; }
-.theme-group { padding: 8px 16px 4px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-weight: 600; font-size: 12px; }
-.theme-group small { color: var(--muted); font-weight: 400; }
-.theme-row.rated-down > :not(.theme-rate) { opacity: 0.55; }
-.theme-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto minmax(28px, auto); column-gap: 8px; align-items: center; padding: 5px 16px 5px 10px; border-bottom: 1px solid var(--border3); }
-.theme-rate { grid-column: 1; grid-row: 1; }
-.theme-entry { grid-column: 2; justify-self: start; padding: 2px 0; border: none; background: none; font-family: var(--font-mono); font-size: 13px; line-height: 1.3; text-align: left; overflow-wrap: anywhere; }
-span.theme-entry { color: var(--muted); }
-button.theme-entry { display: inline; }
-button.theme-entry:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 2px; }
-.theme-len { grid-column: 3; text-align: right; font-size: 12px; }
-.theme-score { grid-column: 4; justify-self: end; }
-.theme-extras { grid-column: 2 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 4px; padding: 1px 0; border: none; background: none; color: var(--muted); font-size: 12px; text-align: left; white-space: normal; }
-.theme-extras:hover:not(:disabled) { background: none; }
-@media (hover: hover) {
-  .theme-row:not(:hover, :focus-within) .theme-extras.none { display: none; }
-}
-.theme-empty { padding: 20px 16px; color: var(--muted); text-align: center; }
-.theme-download .more-menu-caret { margin-left: 5px; }
-.theme-foot { flex: none; display: flex; gap: 6px; margin: 0; padding: 10px; border-top: 1px solid var(--border2); }
-.theme-add { flex: 1; min-width: 0; padding: 6px 8px; }
 
 @media (min-width: 760px) {
   .sidebar-open body > main { padding-left: var(--sidebar-w); }
@@ -738,7 +712,7 @@ button.theme-entry:hover:not(:disabled) { background: none; text-decoration: und
   .rate-stepper button, .rate-close { width: 40px; height: 36px; }
   .rate-popup-open .tag { padding: 5px 11px; border-radius: 15px; }
   .sidebar-pick { padding-block: 11px; }
-  :is(.theme-notes, .theme-add, .start-name, .list-filters select, #rate-popup input) { font-size: 16px; }   /* or iOS zooms in on focus */
+  :is(.theme-notes, .start-name, #rate-popup input) { font-size: 16px; }   /* or iOS zooms in on focus */
 }
 
 /* ─── Find bar ──────────────────────────────────────────────────────────────── */

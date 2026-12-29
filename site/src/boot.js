@@ -62,7 +62,7 @@ import {
   adoptStoredEdits, deleteFromEdits, saveEdit, attachExternalEditHandlers, refreshDerivedDisplays,
 } from './app/my-edits.js';
 import { applyWordlistText, fetchWordlist, checkForUpdates, ingestFile, getAutoUpdate } from './app/fetch-import.js';
-import { triggerDownload, downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel } from './app/downloads.js';
+import { downloadSourceWordlist, downloadOriginalWordlist, downloadMergedWordlistFromPanel } from './app/downloads.js';
 import {
   buildShareControlHTML, buildWordlistText, openCopyPopover, exportWordlist, exportCSV, exportJSON,
 } from './app/export.js';
@@ -244,7 +244,6 @@ export function boot({ workerURL, siteRoot }) {
     describe: query => decodeRows(new URLSearchParams(query)).rows,
     open: id => Router.openTheme(id),
     create: (query, name) => Router.newTheme(query, name),
-    download: triggerDownload,
   });
   mountRatings();
   RatePopup.mount();

@@ -1,12 +1,12 @@
 'use strict';
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
-// Stored as { current, themes: [{ id, name, notes, query, starring, hidden, view, starred, rev }] },
+// Stored as { current, themes: [{ id, name, notes, query, starring, hidden, starred, rev }] },
 // with each one's rated rows apart (ratings.js). Every change starts from what's stored,
 // not from what this tab last read, so two tabs don't undo each other.
 
 import { signal } from '../core/signals.js';
-import { themeRowKey, themeRowOfKey, isThemeRow, sortRows } from '../engine/theme-rows.js';
+import { themeRowKey, isThemeRow } from '../engine/theme-rows.js';
 import { lsLoad, lsSave } from './storage.js';
 import { newDbKey } from './state.js';
 import { RatingList, sweepRatings } from './ratings.js';
@@ -16,10 +16,6 @@ export const themes$ = signal(0);
 
 let _onSaveFailed = () => {};
 export function configureThemes({ onSaveFailed }) { _onSaveFailed = onSaveFailed; }
-
-// How the sidebar shows a list. `min` is the fewest thumbs up, or 'all' for the thumbs down
-// too, and `tag` null is any.
-const VIEW = { sort: 'length', group: '', min: 1, tag: null };
 
 // The ratings left out of the results: each of `levels`, and everything from `below` down,
 // so that hiding thumbs down covers ones lower than any given yet. Other new levels show.
@@ -46,7 +42,7 @@ function read() {
       // The stand-in is only ever alone.
       starring: stored.length > 1 || (t.starring ?? !!(rows?.length || t.name || t.notes)),
       hidden: hiddenOf(t),
-      view: { ...VIEW, ...t.view }, starred: t.starred ?? 0, rev: t.rev ?? null,
+      starred: t.starred ?? 0, rev: t.rev ?? null,
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
     };
   });
@@ -55,7 +51,7 @@ function read() {
   return { themes, current: (themes.find(t => t.id === raw?.current) ?? themes[0]).id };
 }
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: false, hidden: HIDE_NONE, view: VIEW, starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: false, hidden: HIDE_NONE, starred: 0, rev: null });
 
 // Which one is open belongs to the browser tab, like the URL. The stored `current` is the
 // last one opened anywhere, for a new visit to start from.
@@ -174,10 +170,8 @@ export const updateTheme = (id, fields) => change(data => {
 const hiddenNow = () => currentTheme().hidden ?? HIDE_DOWN;
 const hides = ({ levels, below }, stars) => levels.includes(stars) || (below !== null && stars <= below);
 export const isHidden = stars => hides(hiddenNow(), stars);
-export const hidesDown = () => hiddenNow().below === -1;
 
 const setHidden = hidden => updateTheme(currentTheme().id, { hidden });
-export const setHidesDown = on => setHidden({ levels: hiddenNow().levels.filter(n => n >= 0), below: on ? -1 : null });
 
 export function levelCounts() {
   const { rated, bare } = openRatings();
@@ -224,28 +218,12 @@ function countDown({ rated, bare }) {
   for (const row of rated.values()) if (row.stars < 0) n++;
   return n;
 }
-export const downCount = () => countDown(openRatings());
 export const hiddenCount = () => [...levelCounts()].reduce((sum, [n, count]) => sum + (isHidden(n) ? count : 0), 0);
 
 export function tagCounts() {
   const counts = new Map();
   for (const { tags } of openRatings().rated.values()) for (const tag of tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   return counts;
-}
-
-// The open list's rows as the sidebar shows them, and how many there are in all. The bare
-// ones come last, and there can be hundreds of thousands: `limit` caps what's made.
-export function viewRows(limit = Infinity) {
-  const { view: { sort, min, tag } } = currentTheme();
-  const { rated, bare } = openRatings();
-  const listed = [...rated.values()].filter(r => (min === 'all' || r.stars >= min) && (tag === null || r.tags?.includes(tag)));
-  const rows = sortRows(listed, sort).sort((a, b) => (a.stars < 0) - (b.stars < 0)).slice(0, limit);
-  if (min !== 'all' || tag !== null) return { rows, total: listed.length };
-  for (const [key, stars] of bare) {
-    if (rows.length >= limit) break;
-    rows.push({ ...themeRowOfKey(key), stars });
-  }
-  return { rows, total: listed.length + bare.size };
 }
 
 // ── Rating ──

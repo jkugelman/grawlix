@@ -1,40 +1,32 @@
 'use strict';
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
-// The lists being worked on, each with its own tools and likes (like a browser's vertical
-// tabs), and what the open one holds. Until it's first used, the rest of the app shows no
-// sign of any of this but its button.
+// The themes being worked on, each with its own tools and ratings (like a browser's vertical
+// tabs). Until it's first used, the rest of the app shows no sign of any of this but its
+// button.
 
-import { esc, pluralize } from '../core/util.js';
+import { esc } from '../core/util.js';
 import { effect } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
-import { toNorm } from '../engine/norm.js';
 import {
-  entryThemeRow, themeRowLabel, themeTable, themeCopyText, groupRows,
-} from '../engine/theme-rows.js';
-import { state, configSummary$ } from '../data/state.js';
-import {
-  themes$, themeQuery$, startedThemes, currentTheme, deleteTheme, updateTheme, starsOf, viewRows, downCount, hiddenCount, hidesDown, setHidesDown, tagCounts, ratingFilter,
+  themes$, themeQuery$, startedThemes, currentTheme, deleteTheme, updateTheme, hiddenCount, ratingFilter,
 } from '../data/themes.js';
-import { buildScoreCellHTML } from '../model/score-display.js';
-import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML, buildTrashIconHTML } from './components.js';
-import { buildFaceHTML, rateRows, syncLevelFilter } from './rating.js';
+import { onViewportMove, buildTrashIconHTML } from './components.js';
+import { buildFaceHTML, syncLevelFilter } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
-import { EntryPanel } from './entry-panel.js';
 import { GroupMorePopover } from './group-more-popover.js';
 import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
-import { askOnceCommitted, fetchWorkerEditSeeds } from './pipeline-worker.js';
 import { moveFocus, keepFocus } from './focus.js';
 import { buildToolLabelHTML } from './tool-stack.js';
-import { showToast, showUndoToast } from './toasts.js';
+import { showUndoToast } from './toasts.js';
 
 // Narrow screens get it as a drawer, which goes away once it's used.
 const isDrawer = () => matchMedia('(max-width: 759px)').matches;
 
-let _describe, _open, _create, _download;
-export function configureSidebar({ describe, open, create, download }) {
-  _describe = describe; _open = open; _create = create; _download = download;
+let _describe, _open, _create;
+export function configureSidebar({ describe, open, create }) {
+  _describe = describe; _open = open; _create = create;
 }
 
 // Until it's named, one goes by its tools.
@@ -48,30 +40,18 @@ function describeTools(theme) {
 export function themeLabel(theme) {
   if (theme.name.trim()) return theme.name.trim();
   const tools = describeTools(theme);
-  if (!tools.length) return 'New theme list';
+  if (!tools.length) return 'New theme';
   return tools.map(t => (typeof t.input === 'string' && t.input ? `${t.name} ${t.input}` : t.name)).join(', ');
 }
 
-const csvCell = v => (/[",\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-
-const SORTS = { length: 'Longest first', rating: 'Highest rated', entry: 'A to Z', tag: 'Tag', added: 'Newest first' };
-const GROUPS = { '': 'No groups', tag: 'By tag', length: 'By length', rating: 'By rating' };
-const optionsHTML = (choices, picked) => Object.entries(choices).map(([value, label]) =>
-  `<option value="${value}"${value === String(picked) ? ' selected' : ''}>${label}</option>`).join('');
-
 export const Sidebar = (() => {
-  let el, button, list, filters, nameInput, notes, rowsEl, addInput;
+  let el, button, list, nameInput, notes;
   let starting = false;   // naming another list, with one already open
   let startForm, main;
   let shownId = null;
   let filteredBy = null;
-  let listed = { rows: [], total: 0 };   // what's on screen; a row's data-row is its place in `rows`
-  let winners = new Map();   // entry text → its All Wordlists entry, or null when it has none
-  let winnersToken = 0;
 
   const isOpen = () => !el.hidden;
-  // Rating results down can make a list thousands long, and nobody reads those here.
-  const ROW_CAP = 500;
 
   // ── Rendering ──────────────────────────────────────────────────────────────
 
@@ -89,68 +69,6 @@ export const Sidebar = (() => {
     </li>`;
   }
 
-  function renderFilters() {
-    const { view } = currentTheme();
-    const down = downCount();
-    const tags = [...tagCounts()].sort((a, b) => b[1] - a[1]);
-    const mins = { 1: 'All 👍', 2: '👍 2 and up', 3: '👍 3 and up', 4: '👍 4 and up', 5: '👍 5 and up', all: '👍 and 👎' };
-    keepFocus(filters, () => {
-      filters.innerHTML = `
-        <select data-key="sort" aria-label="Sort">${optionsHTML(SORTS, view.sort)}</select>
-        <select data-key="group" aria-label="Group">${optionsHTML(GROUPS, view.group)}</select>
-        <select data-key="min" aria-label="Ratings">${optionsHTML(mins, view.min)}</select>
-        ${tags.length ? `<div class="list-tags" role="group" aria-label="Only show">${tags.map(([tag, n]) =>
-          `<button type="button" class="tag${view.tag === tag ? ' on' : ''}" data-key="${esc(tag)}" aria-pressed="${view.tag === tag}">${esc(tag)} <small>${n}</small></button>`).join('')}</div>` : ''}
-        ${down ? `<label class="list-down"><input type="checkbox" data-key="down"${hidesDown() ? ' checked' : ''}> Hide ${down.toLocaleString()} 👎 in the results</label>` : ''}`;
-    });
-  }
-
-  function buildAtomHTML({ entry, glyph }, i) {
-    const winner = winners.get(entry);
-    const glyphHTML = glyph ? `<span class="atom-glyph">${esc(glyph)} </span>` : '';
-    const entryHTML = winner === null
-      ? `<span class="theme-entry" title="Not in your wordlists">${glyphHTML}${esc(entry)}</span>`
-      : `<button type="button" class="theme-entry" data-atom="${i}">${glyphHTML}${esc(entry)}</button>`;
-    return `${entryHTML}<span class="theme-len">${toNorm(entry).length}</span>`
-      + `<span class="theme-score">${winner === undefined ? '' : buildScoreCellHTML(winner ?? { coined: true })}</span>`;
-  }
-
-  function buildRowHTML(row, i) {
-    const label = esc(themeRowLabel(row));
-    const tags = (row.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
-    return `<li class="theme-row${row.stars < 0 ? ' rated-down' : ''}" data-row="${i}">
-      <button type="button" class="theme-rate" data-key="${i}" aria-label="${row.stars ? `Rated ${row.stars}` : 'Not rated'}: ${label}" title="Rating, tags and note">${buildFaceHTML(row.stars)}</button>${row.atoms.map(buildAtomHTML).join('')}
-      <button type="button" class="theme-extras${tags || row.note ? '' : ' none'}" data-key="${i}">${tags}${row.note ? `<span class="row-note">${esc(row.note)}</span>` : tags ? '' : 'Add a tag or note'}</button>
-    </li>`;
-  }
-
-  function buildGroupHeadHTML(by, { key, rows }) {
-    if (key === null) return '';
-    const label = { tag: () => (key ? esc(key) : 'No tag'), length: () => pluralize(key, 'letter', 'letters'), rating: () => buildFaceHTML(key) }[by]();
-    return `<li class="theme-group">${label} <small>${rows.length}</small></li>`;
-  }
-
-  function renderRows() {
-    const { view } = currentTheme();
-    const found = viewRows(ROW_CAP);
-    const groups = groupRows(found.rows, view.group);
-    listed = { rows: groups.flatMap(g => g.rows), total: found.total };
-    let i = 0;
-    keepFocus(rowsEl, () => {
-      rowsEl.innerHTML = groups.map(g => buildGroupHeadHTML(view.group, g) + g.rows.map(row => buildRowHTML(row, i++)).join('')).join('');
-      if (!found.total) {
-        const narrowed = currentTheme().starred > 0;
-        rowsEl.innerHTML = `<li class="theme-empty">${narrowed ? 'Nothing you’ve liked fits that.'
-          : `${describeTools(currentTheme()).length ? 'Click' : 'Pick some tools, then click'} 👍 beside a result to keep it here.`}</li>`;
-      }
-      const more = found.total - found.rows.length;
-      if (more) rowsEl.insertAdjacentHTML('beforeend', `<li class="theme-empty">+${more.toLocaleString()} more</li>`);
-    }, () => addInput);
-    const copyBtn = el.querySelector('.theme-copy');
-    copyBtn.textContent = found.total ? `Copy ${found.total.toLocaleString()}` : 'Copy';
-    copyBtn.disabled = el.querySelector('.theme-download').disabled = !found.total;
-  }
-
   // The button says what's going on while the sidebar is closed: how many are liked, and
   // whether results are being left out.
   function renderButton() {
@@ -159,7 +77,7 @@ export const Sidebar = (() => {
     button.innerHTML = buildFaceHTML(1)
       + (hidden ? `<span class="likes-fab-status">${hidden.toLocaleString()} hidden</span>` : '')
       + (starred ? `<span class="likes-fab-badge">${starred.toLocaleString()}</span>` : '');
-    button.setAttribute('aria-label', ['Your theme lists', starred && `${starred} liked`, hidden && `${hidden} hidden`].filter(Boolean).join(', '));
+    button.setAttribute('aria-label', ['Your themes', starred && `${starred} liked`, hidden && `${hidden} hidden`].filter(Boolean).join(', '));
   }
 
   // Where a new like flies to: the open list's count, or the button when that's away.
@@ -182,7 +100,7 @@ export const Sidebar = (() => {
     const first = !startedThemes().length;
     const tools = describeTools(currentTheme()).length ? esc(themeLabel({ ...currentTheme(), name: '' })) : '';
     startForm.querySelector('.start-intro').hidden = !first;
-    startForm.querySelector('h2').textContent = first ? 'Keep the good ones' : 'New theme list';
+    startForm.querySelector('h2').textContent = first ? 'Keep the good ones' : 'New theme';
     startForm.querySelector('.start-tools').innerHTML = tools
       ? `<label><input type="checkbox" class="start-keep"${first ? ' checked' : ''}> <span>Keep the tools that are open: <b>${tools}</b></span></label>`
       : 'Pick your tools once it’s started.';
@@ -201,27 +119,10 @@ export const Sidebar = (() => {
     el.querySelector('.sidebar-lists').hidden = !startedThemes().length;
     renderList();
     if (asking) { renderStart(); return; }
-    if (theme.id !== shownId) rowsEl.scrollTop = 0;
     shownId = theme.id;
     fillField(nameInput, theme.name);
     fillField(notes, theme.notes);
     nameInput.placeholder = themeLabel(theme);
-    renderFilters();
-    renderRows();
-  }
-
-  async function lookUpEntries() {
-    const token = ++winnersToken;
-    const entries = [...new Set(listed.rows.flatMap(row => row.atoms.map(a => a.entry)))];
-    if (entries.every(e => winners.has(e))) return;
-    const ids = entries.map(entry => {
-      const norm = toNorm(entry);
-      return { norm, display: entry === norm ? null : entry };
-    });
-    const found = await askOnceCommitted(() => fetchWorkerEditSeeds(ids, true, 5000));
-    if (token !== winnersToken || !found) return;
-    winners = new Map(entries.map((entry, i) => [entry, found[i]]));
-    renderRows();
   }
 
   // ── Opening ────────────────────────────────────────────────────────────────
@@ -237,7 +138,7 @@ export const Sidebar = (() => {
     document.documentElement.classList.toggle('sidebar-open', open);
     button.setAttribute('aria-expanded', String(open));
     if (!isDrawer()) lsSave('sidebarOpen', open ? '1' : '0');
-    if (open) { place(); render(); lookUpEntries(); }
+    if (open) { place(); render(); }
   }
 
   function toggle() {
@@ -283,114 +184,47 @@ export const Sidebar = (() => {
     else if (isDrawer()) setOpen(false);
   }
 
-  function setView(fields) {
-    const { id, view } = currentTheme();
-    updateTheme(id, { view: { ...view, ...fields } });
-  }
-
-  function onFilter(e) {
-    const { key } = e.target.dataset;
-    if (key === 'down') setHidesDown(e.target.checked);
-    else setView({ [key]: key === 'min' && e.target.value !== 'all' ? Number(e.target.value) : e.target.value });
-  }
-
-  function onFilterTag(e) {
-    const btn = e.target.closest('.tag');
-    if (btn) setView({ tag: currentTheme().view.tag === btn.dataset.key ? null : btn.dataset.key });
-  }
-
-  function addTyped() {
-    const entry = addInput.value.trim();
-    if (!toNorm(entry)) return;
-    const row = entryThemeRow(entry);
-    if (starsOf(row) > 0) { showToast(`${esc(entry)} is already here`); return; }
-    rateRows([row], 1);
-    addInput.value = '';
-  }
-
-  async function copy() {
-    const { rows } = viewRows();
-    try {
-      await navigator.clipboard.writeText(themeTable(rows));
-      showToast(`Copied ${pluralize(rows.length, 'row', 'rows')}, ready to paste into a spreadsheet`);
-    } catch {
-      showToast('Copy failed — clipboard permission denied');
-    }
-  }
-
-  function download(trigger) {
-    toggleChoiceMenu(trigger, {
-      flip: true,
-      choices: [{ value: 'csv', label: 'Spreadsheet (CSV)' }, { value: 'txt', label: 'Plain text' }],
-      onPick: ext => _download(
-        ext === 'csv' ? themeTable(viewRows().rows, { header: true, cell: csvCell, sep: ',' }) : themeCopyText(viewRows().rows),
-        `${themeLabel(currentTheme())}.${ext}`),
-    });
-  }
-
-  function onRowsClick(e) {
-    const rowEl = e.target.closest('.theme-row');
-    if (!rowEl) return;
-    const row = listed.rows[rowEl.dataset.row];
-    const rate = e.target.closest('.theme-rate, .theme-extras');
-    if (rate) { RatePopup.open([row], rate, { focusTags: !isDrawer() && rate.matches('.theme-extras') }); return; }
-    const winner = winners.get(row.atoms[e.target.closest('button.theme-entry')?.dataset.atom]?.entry);
-    if (!winner) return;
-    const wordlist = state.sources.find(s => s.dbKey === winner.sourceId) ?? null;
-    EntryPanel.open({ ...winner, wordlist }, null, getEntriesScroller(), null);
-  }
-
   // ── Mounting ───────────────────────────────────────────────────────────────
 
   function mount() {
     document.querySelector('body > main').insertAdjacentHTML('beforeend', `
-      <aside id="sidebar" aria-label="Your theme lists" tabindex="-1" hidden>
-        <div class="sidebar-head"><span>Theme lists</span><button type="button" class="sidebar-hide" aria-label="Hide" title="Hide">✕</button></div>
+      <aside id="sidebar" aria-label="Your themes" tabindex="-1" hidden>
+        <div class="sidebar-head"><span>Themes</span><button type="button" class="sidebar-hide" aria-label="Hide" title="Hide">✕</button></div>
         <div class="sidebar-lists">
           <ul class="sidebar-list"></ul>
-          <button type="button" class="sidebar-new">＋ New theme list</button>
+          <button type="button" class="sidebar-new">＋ New theme</button>
         </div>
         <form class="start-form">
           <h2></h2>
           <div class="start-intro">
-            <p>Looking for theme entries, or just the best of a lot of results? Start a theme list to keep track of them.</p>
+            <p>Looking for theme entries, or just the best of a lot of results? Start a theme to keep track of them.</p>
             <ul>
               <li><b>👍</b> a result to keep it. Click again to rate it even higher.</li>
               <li><b>👎</b> the ones you don’t want. You can hide those, to see what’s left.</li>
               <li><b>Add tags and notes</b>, for a pattern you’re tracking or a clue idea.</li>
-              <li><b>Make more theme lists</b> for other ideas. Each one remembers its own tools.</li>
+              <li><b>Make more themes</b> for other ideas. Each one remembers its own tools.</li>
             </ul>
           </div>
           <input type="text" class="start-name" aria-label="Name" placeholder="Name (you can add one later)" autocomplete="off" spellcheck="false">
           <div class="start-tools"></div>
           <div class="start-buttons">
-            <button type="submit" class="primary">Start a theme list</button>
+            <button type="submit" class="primary">Start a theme</button>
             <button type="button" class="start-cancel">Cancel</button>
           </div>
         </form>
         <div class="sidebar-main">
         <input type="text" class="theme-name" aria-label="Name" title="Rename" autocomplete="off" spellcheck="false">
         <textarea class="theme-notes" rows="1" aria-label="Notes" placeholder="Notes"></textarea>
-        <div class="list-filters"></div>
-        <ul class="theme-rows"></ul>
-        <form class="theme-foot">
-          <input type="text" class="theme-add" aria-label="Add an entry" placeholder="Type in any entry" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <button type="button" class="theme-copy">Copy</button>
-          <button type="button" class="theme-download" aria-haspopup="menu" aria-expanded="false">Download ${buildMenuCaretHTML()}</button>
-        </form>
         </div>
       </aside>
-      <button type="button" id="likes-fab" aria-controls="sidebar" aria-expanded="false" title="Your theme lists (Alt-B)"></button>`);
+      <button type="button" id="likes-fab" aria-controls="sidebar" aria-expanded="false" title="Your themes (Alt-B)"></button>`);
     el = document.getElementById('sidebar');
     button = document.getElementById('likes-fab');
     startForm = el.querySelector('.start-form');
     main = el.querySelector('.sidebar-main');
     list = el.querySelector('.sidebar-list');
-    filters = el.querySelector('.list-filters');
     nameInput = el.querySelector('.theme-name');
     notes = el.querySelector('.theme-notes');
-    rowsEl = el.querySelector('.theme-rows');
-    addInput = el.querySelector('.theme-add');
 
     button.addEventListener('click', toggle);
     el.querySelector('.sidebar-hide').addEventListener('click', toggle);
@@ -398,14 +232,8 @@ export const Sidebar = (() => {
     startForm.addEventListener('submit', e => { e.preventDefault(); start(); });
     startForm.querySelector('.start-cancel').addEventListener('click', () => ask(false));
     list.addEventListener('click', onPickList);
-    filters.addEventListener('change', onFilter);
-    filters.addEventListener('click', onFilterTag);
     nameInput.addEventListener('input', () => updateTheme(shownId, { name: nameInput.value }));
     notes.addEventListener('input', () => updateTheme(shownId, { notes: notes.value }));
-    rowsEl.addEventListener('click', onRowsClick);
-    el.querySelector('.theme-foot').addEventListener('submit', e => { e.preventDefault(); addTyped(); });
-    el.querySelector('.theme-copy').addEventListener('click', copy);
-    el.querySelector('.theme-download').addEventListener('click', e => download(e.currentTarget));
     el.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
@@ -421,19 +249,12 @@ export const Sidebar = (() => {
       GroupMorePopover.refreshRatings();
       RatePopup.refresh();
       SelectionBar.refresh();
-      if (isOpen()) lookUpEntries();
       // Opening another list runs its tools, which brings its filter along.
       const keys = ratingFilter(), { id } = currentTheme();
       if (filteredBy?.id === id && filteredBy.keys !== keys) reprojectMergedScroller();
       filteredBy = { id, keys };
     });
     effect(() => { themeQuery$.get(); if (isOpen()) render(); });
-    effect(() => {
-      configSummary$.get();   // scores change with the wordlists
-      winners = new Map();
-      if (isOpen()) lookUpEntries();
-    });
-
     if (!isDrawer() && lsLoad('sidebarOpen') === '1' && currentTheme().starring) setOpen(true);
   }
 

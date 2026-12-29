@@ -82,7 +82,7 @@ export const RatePopup = (() => {
     const others = startedThemes().filter(t => t.id !== currentTheme().id);
     toggleChoiceMenu(trigger, {
       flip: true,
-      choices: [...others.map(t => ({ value: t.id, label: themeLabel(t) })), { value: '', label: '＋ New theme list…' }],
+      choices: [...others.map(t => ({ value: t.id, label: themeLabel(t) })), { value: '', label: '＋ New theme…' }],
       onPick: async id => {
         if (!id) { showNewList(true); return; }
         const row = rows[0], theme = others.find(t => t.id === id);
@@ -113,7 +113,7 @@ export const RatePopup = (() => {
     if (!isOpen()) return;
     if (isDocked()) { el.style.left = el.style.top = ''; return; }
     if (!anchor?.isConnected) return;
-    const rowEl = anchor.closest('.entry-row, .theme-row');
+    const rowEl = anchor.closest('.entry-row');
     const row = (rowEl ?? anchor).getBoundingClientRect();
     if (row.bottom < 0 || row.top > innerHeight) { if (!el.contains(document.activeElement)) close(); return; }
     const last = rowEl?.querySelector('.atom-score') ?? rowEl ?? anchor;
@@ -180,7 +180,7 @@ export const RatePopup = (() => {
         <input type="text" class="rate-note" aria-label="Note" placeholder="Note, or a clue idea" autocomplete="off" enterkeyhint="done">
         <button type="button" class="rate-add-to" aria-haspopup="menu" aria-expanded="false">Add to theme… ${buildMenuCaretHTML()}</button>
       </div>
-      <form class="rate-new-list" hidden><input type="text" aria-label="New theme list’s name" placeholder="New theme list’s name" autocomplete="off"><button type="submit">Add</button></form>`;
+      <form class="rate-new-list" hidden><input type="text" aria-label="New theme’s name" placeholder="New theme’s name" autocomplete="off"><button type="submit">Add</button></form>`;
     document.body.append(el);
     tagInput = el.querySelector('.rate-tag-input');
     noteInput = el.querySelector('.rate-note');
@@ -210,7 +210,7 @@ export const RatePopup = (() => {
       if (isOpen() && e.key === 'Escape' && !document.querySelector('.choice-menu:popover-open')) { e.preventDefault(); e.stopPropagation(); close(); }
     }, true);
     document.addEventListener('pointerdown', e => {
-      if (isOpen() && !e.target.closest?.('#rate-popup, .choice-menu, .rate, .theme-rate, #notify-stack')) close();
+      if (isOpen() && !e.target.closest?.('#rate-popup, .choice-menu, .rate, #notify-stack')) close();
     }, true);
   }
 
