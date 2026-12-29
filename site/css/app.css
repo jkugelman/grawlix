@@ -210,7 +210,7 @@ html.light-mode .histogram-bar { filter: saturate(1.8) brightness(0.9); }
 html.light-mode .histogram-rect { opacity: 0.11; }
 
 /* ─── Search bar ────────────────────────────────────────────────────────────── */
-.search-bar { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border2); display: grid; grid-template-columns: auto auto auto minmax(0, auto) auto 1fr auto auto; align-items: center; column-gap: 0; row-gap: 6px; position: relative; }
+.search-bar { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border2); display: grid; grid-template-columns: auto auto auto minmax(0, auto) auto 1fr; align-items: center; column-gap: 0; row-gap: 6px; position: relative; }
 .search-bar > .tool-label { margin-left: 12px; }
 .search-bar > .find-replace-caret { margin-left: 4px; }
 .search-bar > .tool-row-param-text { padding-left: 12px; }
@@ -1362,6 +1362,8 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .tool-info-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .tool-info-actions button { gap: 4px; }
 .tool-info-favorite[aria-pressed="false"] .tool-star { color: inherit; }
+.tool-info-invert[aria-pressed="true"] { border-color: #e53935; }
+.tool-info-invert[aria-pressed="true"] svg { color: #e53935; }
 
 .tool-detail { position: sticky; top: 0; --card-room: calc(var(--popover-room, 65dvh) - 76px); min-height: min(372px, var(--card-room)); max-height: max(var(--card-room), 160px); }
 .tool-detail[hidden] { display: none; }
@@ -1379,6 +1381,7 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .tool-tip { width: 360px; max-width: calc(100vw - 16px); max-height: var(--popover-room, 65dvh); box-shadow: var(--shadow); }
 .tool-tip:not(:popover-open) { display: none; }
 :is(.tool-row, .search-bar) > .tool-label { cursor: default; }
+:is(.tool-row, .search-bar) > .tool-label:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 
 @media (max-width: 999px) {
   .tool-index-body { grid-template-columns: minmax(0, 1fr) 290px; gap: 20px; }
@@ -1425,7 +1428,7 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
    doesn't shrink below the height of an input-bearing row, and the search
    bar (visually the bottom row of the stack) lines up with them. */
 .tool-row, .search-bar { min-height: 42px; --tool-control-h: 30px; }
-.tool-row { position: relative; display: grid; grid-template-columns: auto auto auto minmax(0, auto) auto 1fr auto auto; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border2); column-gap: 0; row-gap: 6px; overflow: hidden; }
+.tool-row { position: relative; display: grid; grid-template-columns: auto auto auto minmax(0, auto) auto 1fr auto; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border2); column-gap: 0; row-gap: 6px; overflow: hidden; }
 .tool-row > .tool-label { margin-left: 12px; }
 /* The tool name and its handle sit on the first control line, not centered
    against a multi-line body (e.g. a Rebus row with several pairs). */
@@ -1442,13 +1445,9 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .tool-row > .tool-row-param:not(.tool-row-param-text) { margin-left: 12px; }
 .tool-row > .tool-row-asides { margin-left: 12px; }
 .tool-row > .tool-row-remove { grid-column: -2 / -1; margin-left: 12px; }
-.tool-row > .tool-row-invert, .search-bar > .tool-row-invert,
-.tool-row > .tool-row-reverse { grid-column: 7; margin-left: 8px; }
-.tool-row > .tool-row-invert + .tool-row-remove,
-.tool-row > .tool-row-reverse + .tool-row-remove { margin-left: 2px; }
 .tool-row > .tool-row-replace > .tool-row-param-text { grid-column: 4; grid-row: 2; padding-left: 6px; }
 .tool-row > .tool-row-replace > .tool-row-asides { grid-column: 5; grid-row: 2; margin-left: 12px; }
-.tool-row:has(> .tool-row-asides > .tool-row-param-text) { grid-template-columns: auto auto auto minmax(0, auto) minmax(0, auto) 1fr auto auto; }
+.tool-row:has(> .tool-row-asides > .tool-row-param-text) { grid-template-columns: auto auto auto minmax(0, auto) minmax(0, auto) 1fr auto; }
 .tool-row > .tool-row-asides:has(> .tool-row-param-text) { min-width: 0; }
 .tool-row-asides > .tool-row-param-text { width: 116px; }
 @media (max-width: 480px) {
@@ -1549,22 +1548,10 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .tool-row-dice:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 .tool-row-all-toggle .ast-glyph { font-size: 15px; line-height: 1; display: inline-block; }
 
-.tool-row-invert, .tool-row-reverse { padding: 5px; background: none; border: 0; cursor: pointer; color: var(--faint); display: flex; align-items: center; justify-content: center; line-height: 1; transition: color 0.15s; }
-.tool-row-invert > svg, .tool-row-reverse > svg { display: block; }
-.tool-row-invert:focus-visible, .tool-row-reverse:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
-.tool-row-invert.active { color: #e53935; }
-.tool-row-reverse.active { color: var(--accent); }
-.tool-row-invert.disabled { opacity: 0.4; cursor: default; }
-@media (hover: hover) {
-  .tool-row-invert:not(.active):not(.disabled):hover,
-  .tool-row-reverse:not(.active):hover { color: var(--text); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .tool-row-invert, .tool-row-reverse, .tool-row-icon-glyph { transition: none; }
+  .tool-row-icon-glyph { transition: none; }
 }
 
-/* Deliberately redundant with the button: keep both — dropping this red slash on the
-   tool's own icon loses inversion's at-a-glance read on the row. */
 .tool-row.inverted > .tool-label .tool-row-icon-glyph,
 .search-bar.inverted > .tool-label .tool-row-icon-glyph { filter: grayscale(1); opacity: 0.5; }
 .tool-row.inverted > .tool-label .tool-row-icon::after,
@@ -1575,9 +1562,6 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 }
 .tool-row-remove { background: none; border: none; color: var(--faint); cursor: pointer; padding: 5px; border-radius: 4px; line-height: 1; display: flex; align-items: center; justify-content: center; }
 .tool-row-remove:hover { color: var(--text); background: var(--hover); }
-.tool-row-remove-placeholder { width: 24px; height: 24px; }
-.search-bar > .tool-row-remove-placeholder { grid-column: -2 / -1; }
-.search-bar.solo > .tool-row-remove-placeholder { width: 0; }
 .tool-row > .tool-row-error-btn { grid-column: 6; justify-self: start; margin-left: 12px; }
 
 /* Rebus pair list */

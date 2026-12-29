@@ -293,24 +293,11 @@ export const SymbolSuggest = (() => {
   };
 })();
 
-// Renders for every filter-CAPABLE tool, graying out when params currently make the
-// row a transform. Gating on kind() instead reads cleaner but rebuilds the row
-// mid-keystroke, dropping the search bar's focus.
-function invertOptsFor(row, rowToken) {
-  const def = TOOLS[row.tool];
-  if (def.kind !== 'filter' && typeof def.kind !== 'function') return null;
-  return { rowToken, active: row.inverted(), canInvert: row.kind() === 'filter' };
-}
-
-function reverseOptsFor(row, rowToken) {
-  const def = TOOLS[row.tool];
-  if (!def.reversible) return null;
-  return { rowToken, active: row.reversed(), name: def.name, reverseName: def.reverseName };
-}
-
 function labelDefFor(row, def) {
-  return { icon: def.icon, name: row.name(), shortName: def.shortName };
+  return { icon: def.icon, name: row.name(), shortName: def.shortName, opensCard: true };
 }
+
+const rowAriaLabel = row => row.name() + (row.inverted() ? ', inverted' : '');
 
 export function buildSearchBarHTML() {
   const row = ToolStack.getSearchBarRow();
@@ -321,61 +308,26 @@ export function buildSearchBarHTML() {
     p => paramWiring(TOOLS.search, p, 'bar') + (p.key === 'pattern' ? ' title="Search (Alt-S)"' : ''),
     { findReplace: true, rowToken: 'bar', expanded: ToolStack.isRowExpanded('bar') });
   const label = buildToolLabelHTML(labelDefFor(row, TOOLS.search));
-  const invert = buildInvertButtonHTML(invertOptsFor(row, 'bar'));
   const solo = ToolStack.getUserStack().length === 0 ? ' solo' : '';
   const inverted = row.inverted() ? ' inverted' : '';
-  return `<div class="search-bar${solo}${inverted}" role="group" aria-label="${esc(row.name())}">
+  return `<div class="search-bar${solo}${inverted}" role="group" aria-label="${esc(rowAriaLabel(row))}">
       ${buildDragHandleHTML({ hidden: true })}
       ${label}
       ${parts.caret}
       ${parts.main}
       ${parts.asides}
-      ${invert}
-      <span class="tool-row-remove-placeholder" aria-hidden="true"></span>
       ${parts.replace}
     </div>`;
 }
 
-// Inline icon + name pair used everywhere a tool is named.
-export function buildToolLabelHTML({ icon, name, shortName }) {
+// Inline icon + name pair used everywhere a tool is named. `opensCard` is for a stack
+// row's label, which opens the tool's card (ToolTip).
+export function buildToolLabelHTML({ icon, name, shortName, opensCard }) {
   const nameHTML = shortName
     ? `${esc(shortName)}<span class="tool-row-name-rest">${esc(name.slice(shortName.length))}</span>` : esc(name);
-  return `<span class="tool-label"><span class="icon tool-row-icon"><span class="tool-row-icon-glyph">${icon.startsWith('<svg') ? icon : buildEmojiIconHTML(icon)}</span></span> `
+  const attrs = opensCard ? ' role="button" tabindex="0" aria-haspopup="dialog"' : '';
+  return `<span class="tool-label"${attrs}><span class="icon tool-row-icon"><span class="tool-row-icon-glyph">${icon.startsWith('<svg') ? icon : buildEmojiIconHTML(icon)}</span></span> `
     + `<span class="tool-row-name">${nameHTML}</span></span>`;
-}
-
-export function invertTooltip({ canInvert }) {
-  if (!canInvert) return 'Inverting needs a filter — clear the replacement';
-  return 'Exclude matches';
-}
-
-function buildInvertButtonHTML(invert) {
-  if (!invert) return '';
-  const { rowToken, active, canInvert } = invert;
-  const title = invertTooltip({ canInvert });
-  const cls = ['tool-row-invert'];
-  if (active) cls.push('active');
-  if (!canInvert) cls.push('disabled');
-  return `<button type="button" class="${cls.join(' ')}" data-invert="${rowToken}"`
-    + ` aria-pressed="${active}" aria-disabled="${!canInvert}"`
-    + ` title="${esc(title)}" aria-label="Exclude matches">`
-    + `<svg width="14" height="14" aria-hidden="true"><use href="#icon-ban"/></svg></button>`;
-}
-
-export function reverseTooltip({ active, name, reverseName }) {
-  return `Switch to ${active ? name : reverseName}`;
-}
-
-function buildReverseButtonHTML(reverse) {
-  if (!reverse) return '';
-  const { rowToken, active, reverseName } = reverse;
-  const title = reverseTooltip(reverse);
-  const cls = ['tool-row-reverse'];
-  if (active) cls.push('active');
-  return `<button type="button" class="${cls.join(' ')}" data-reverse="${rowToken}"`
-    + ` aria-pressed="${active}"`
-    + ` title="${esc(title)}" aria-label="${esc(reverseName)}">`
-    + `<svg width="14" height="14" aria-hidden="true"><use href="#icon-swap"/></svg></button>`;
 }
 
 export function allModeTooltip({ blocked, active }) {
@@ -432,18 +384,14 @@ export const ToolStack = (() => {
     if (hasAllToggle(tool)) main = decorateMainWithAllToggle(main, idx, row);
     const remove = `<button type="button" class="tool-row-remove" data-remove="${idx}" title="Remove" aria-label="Remove ${esc(tool.name)}"><svg width="12" height="12"><use href="#icon-x"/></svg></button>`;
     const errBtn = `<button type="button" class="icon tool-row-error-btn" data-error-row="${idx}" aria-label="Tool error" hidden>⚠️</button>`;
-    const invert = buildInvertButtonHTML(invertOptsFor(row, idx));
-    const reverse = buildReverseButtonHTML(reverseOptsFor(row, idx));
     const inverted = row.inverted() ? ' inverted' : '';
-    return `<div class="tool-row${inverted}" role="group" aria-label="${esc(row.name())}" data-tool="${esc(row.tool)}">
+    return `<div class="tool-row${inverted}" role="group" aria-label="${esc(rowAriaLabel(row))}" data-tool="${esc(row.tool)}">
       ${buildDragHandleHTML()}
       ${buildToolLabelHTML(labelDefFor(row, tool))}
       ${parts.caret}
       ${main}
       ${tool.dice ? withDice(parts.asides, idx) : parts.asides}
       ${errBtn}
-      ${invert}
-      ${reverse}
       ${remove}
       ${parts.replace}
     </div>`;
@@ -666,21 +614,33 @@ export const ToolStack = (() => {
     repaintAfterStackChange();
   }
 
-  function toggleInvert(token) {
-    const row = token === 'bar' ? getSearchBarRow() : stack[parseInt(token, 10)];
+  // Null for a tool that is never a filter. `idx` counts the Search bar, as the last row.
+  function invertState(idx) {
+    const row = stack[idx];
+    if (!row || (row.def.kind !== 'filter' && typeof row.def.kind !== 'function')) return null;
+    return { active: row.inverted(), canInvert: row.kind() === 'filter' };
+  }
+
+  function toggleInvert(idx) {
+    const row = stack[idx];
     if (!row || row.kind() !== 'filter') return;
     row.invert = !row.invert;
-    // searchBarEl, not rowEls()[last]: rowEls() is the user tool rows only — the bar
-    // isn't in it, so an index lookup silently repaints the wrong row or nothing.
-    syncInvertState(token === 'bar' ? searchBarEl() : rowEls()[parseInt(token, 10)], row);
+    syncInvertState([...rowEls(), searchBarEl()][idx], row);
     repaintAfterStackChange();
   }
 
-  function toggleReverse(token) {
-    const row = stack[parseInt(token, 10)];
-    if (!row || !row.def.reversible) return;
+  // What reversing the row would turn it into, or null if it can't be reversed.
+  function reverseTarget(idx) {
+    const row = stack[idx];
+    if (!row?.def.reversible) return null;
+    return row.reversed() ? row.def.name : row.def.reverseName;
+  }
+
+  function toggleReverse(idx) {
+    const row = stack[idx];
+    if (!row?.def.reversible) return;
     row.reverse = !row.reverse;
-    rerenderRows();   // the label's icon+name and the button state both change
+    rerenderRows();
     repaintAfterStackChange();
   }
 
@@ -688,18 +648,9 @@ export const ToolStack = (() => {
   // ✱ switched on) moves the row out of filter kind, and the flag left behind would
   // encode a `not` into a shared URL that no stage honors.
   function syncInvertState(rowEl, row) {
-    const canInvert = row.kind() === 'filter';
-    if (!canInvert) row.invert = false;
-    const on = row.inverted();
-    rowEl?.classList.toggle('inverted', on);
-    const btn = rowEl?.querySelector('.tool-row-invert');
-    if (!btn) return;
-    const title = invertTooltip({ canInvert });
-    btn.classList.toggle('active', on);
-    btn.classList.toggle('disabled', !canInvert);
-    btn.title = title;
-    btn.setAttribute('aria-pressed', String(on));
-    btn.setAttribute('aria-disabled', String(!canInvert));
+    if (row.kind() !== 'filter') row.invert = false;
+    rowEl?.classList.toggle('inverted', row.inverted());
+    rowEl?.setAttribute('aria-label', rowAriaLabel(row));
   }
 
   function refreshOtherAllToggles(skipIdx) {
@@ -827,16 +778,6 @@ export const ToolStack = (() => {
         _navigate();
         return;
       }
-      const reverseBtn = e.target.closest('.tool-row-reverse[data-reverse]');
-      if (reverseBtn) {
-        toggleReverse(reverseBtn.dataset.reverse);
-        return;
-      }
-      const invertBtn = e.target.closest('.tool-row-invert[data-invert]');
-      if (invertBtn) {
-        if (!invertBtn.classList.contains('disabled')) toggleInvert(invertBtn.dataset.invert);
-        return;
-      }
       const caret = e.target.closest('.find-replace-caret[data-replace-row]');
       if (caret) {
         const token = caret.dataset.replaceRow;
@@ -855,7 +796,6 @@ export const ToolStack = (() => {
           delete row.params.replace;
         }
         rowEl.querySelector(':scope > .tool-label .tool-row-name').textContent = row.name();
-        rowEl.setAttribute('aria-label', row.name());
         syncInvertState(rowEl, row);
         bumpPipelineVersion();
         _navigate();
@@ -970,5 +910,5 @@ export const ToolStack = (() => {
     });
   }
 
-  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, removeAt, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
+  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseTarget, toggleReverse, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
 })();

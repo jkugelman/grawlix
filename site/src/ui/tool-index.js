@@ -38,25 +38,34 @@ function buildExamplesHTML(tool) {
   return `<ul class="tool-examples${paired ? ' paired' : ''}">${rows.join('')}</ul>`;
 }
 
-function buildActionHTML(slug, action) {
+function buildAddButtonHTML(slug) {
   const { name } = TOOLS[slug];
-  const button = (verb, cls, attrs = '') =>
-    `<button type="button" class="${cls}" aria-label="${verb} ${esc(name)}"${attrs}>${verb}<span class="tool-info-label">${esc(name)}</span></button>`;
-  if (action === 'remove') return button('Remove', 'tool-info-remove');
-  if (action !== 'add') return '';
-  return button('Add', 'primary tool-info-add',
-    ToolStack.canAdd(slug) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`);
+  const blocked = ToolStack.canAdd(slug) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`;
+  return `<button type="button" class="primary tool-info-add" aria-label="Add ${esc(name)}"${blocked}>Add<span class="tool-info-label">${esc(name)}</span></button>`;
 }
 
-// `action` is 'add', 'remove', or null for a tool that can be neither.
-export function buildToolInfoHTML(slug, { action, descId }) {
+function buildInvertButtonHTML({ active, canInvert }) {
+  return `<button type="button" class="tool-info-invert" aria-pressed="${active}"`
+    + (canInvert ? ' title="Exclude matches"' : ' disabled title="Inverting needs a filter — clear the replacement"')
+    + `><svg width="13" height="13" aria-hidden="true"><use href="#icon-ban"/></svg>Invert results</button>`;
+}
+
+function buildReverseButtonHTML(target) {
+  return `<button type="button" class="tool-info-reverse"><svg width="13" height="13" aria-hidden="true"><use href="#icon-swap"/></svg>Switch to ${esc(target)}</button>`;
+}
+
+// `add` offers to add the tool. For a stack row, `invert` is its
+// ToolStack.invertState() and `reverseTo` its ToolStack.reverseTarget().
+export function buildToolInfoHTML(slug, { add, invert, reverseTo, descId }) {
   const tool = TOOLS[slug];
   const favorite = favoriteTools().includes(slug);
   return `<p><span id="${descId}">${esc(tool.desc)}.</span> ${tool.details ?? ''}</p>
     ${buildExamplesHTML(tool)}
     <div class="tool-info-actions">
-      ${buildActionHTML(slug, action)}
+      ${add ? buildAddButtonHTML(slug) : ''}
       <button type="button" class="tool-info-favorite" aria-label="Favorite" aria-pressed="${favorite}"><span class="tool-star" aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="tool-info-label">Favorite</span></button>
+      ${invert ? buildInvertButtonHTML(invert) : ''}
+      ${reverseTo ? buildReverseButtonHTML(reverseTo) : ''}
     </div>`;
 }
 
@@ -88,7 +97,7 @@ export const ToolIndex = (() => {
   function show(slug) {
     shown = slug;
     detail.innerHTML = `<h2>${buildToolLabelHTML(TOOLS[slug])}</h2>
-      ${buildToolInfoHTML(slug, { action: 'add', descId: 'tool-detail-desc' })}`;
+      ${buildToolInfoHTML(slug, { add: true, descId: 'tool-detail-desc' })}`;
     detail.scrollTop = 0;
     reserveCardRoom();
   }

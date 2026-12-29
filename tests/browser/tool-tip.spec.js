@@ -46,17 +46,13 @@ test('the tip follows the mouse along the favorites, and a click adds the tool a
 
 const button = (page, name) => tip(page).getByRole('button', { name });
 
-test('the card stays while the mouse is on it, and Remove takes out its own row', async ({ page }) => {
+test('the card stays while the mouse is on it', async ({ page }) => {
   await addTool(page, 'kangaroos');
   await addTool(page, 'joeys');
   await rowLabel(page).nth(1).hover();
-  await expect(button(page, 'Remove Joeys')).toHaveText(/^Remove\s+Joeys$/, { useInnerText: true });
-  await button(page, 'Remove').hover();
+  await button(page, 'Favorite').hover();
   await page.waitForTimeout(500);   // past the hide delay
   await expectTipFor(page, TOOLS.joeys);
-  await button(page, 'Remove').click();
-  await expect(rowLabel(page)).toHaveText([/Kangaroos/]);
-  await expect(tip(page)).toBeHidden();
 });
 
 test('a row\'s star puts its tool on the bar and takes it off, with the card still up', async ({ page }) => {
@@ -82,16 +78,16 @@ test('a favorite\'s card adds the tool, and its star takes the favorite off the 
   await expect(tip(page)).toBeHidden();
 });
 
-test('the Search bar\'s card offers only the star', async ({ page }) => {
+test('a stack row\'s card has no Add', async ({ page }) => {
   await barLabel(page).hover();
-  await expect(tip(page).getByRole('button')).toHaveText([/Favorite/]);
+  await expect(tip(page).getByRole('button')).toHaveText([/Favorite/, 'Invert results']);
 });
 
 test('in a short window the examples scroll and the buttons stay on screen', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 420 });
   await addTool(page, 'twins');
   await rowLabel(page).hover();
-  await expect(button(page, 'Remove')).toBeInViewport({ ratio: 1 });
+  await expect(button(page, 'Favorite')).toBeInViewport({ ratio: 1 });
   const list = tip(page).locator('.tool-examples');
   expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
 });
@@ -122,7 +118,6 @@ test.describe('on a touch phone', () => {
     await addTool(page, 'kangaroos');
     await rowLabel(page).tap();
     await expectTipFor(page, TOOLS.kangaroos);
-    await expect(button(page, 'Remove Kangaroos')).toHaveText('Remove', { useInnerText: true });
     const box = await tip(page).boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);

@@ -53,14 +53,15 @@ test('the All|One split button switches occurrence mode and writes it to the URL
   expect(page.url()).toContain('remove=er&mode=all');
 });
 
-test('clicking the ⇄ button flips Remove string to Add string, keeping the occurrence mode', async ({ page }) => {
+test('the card\'s ⇄ button flips Remove string to Add string, keeping the occurrence mode', async ({ page }) => {
   await fixture(page, ['derrieres', 'drieres', 'dries']);
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'remove', params: { pattern: 'er', mode: 'all' } }]));
 
   const label = page.locator('.tool-row .tool-label').first();
-  const reverseBtn = page.locator('.tool-row .tool-row-reverse').first();
+  const switchTo = name => page.locator('.tool-tip').getByRole('button', { name: `Switch to ${name}` });
   await expect(label).toContainText('Remove string');
-  await reverseBtn.click();
+  await label.click();
+  await switchTo('Add string').click();
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
 
   await expect(label).toContainText('Add string');
@@ -68,18 +69,43 @@ test('clicking the ⇄ button flips Remove string to Add string, keeping the occ
   expect(page.url()).toContain('add=er&mode=all');
 });
 
-test('clicking the ⇄ button flips Head off to Head on and reverses the result', async ({ page }) => {
+test('the card\'s ⇄ button flips Head off to Head on and reverses the result', async ({ page }) => {
   await fixture(page, ['wing', 'swing', 'read', 'bread']);
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'head_off', params: { pattern: '?' } }]));
   expect(asSet(await readVisible(page))).toEqual(new Set(['swing>wing', 'bread>read']));
 
   const label = page.locator('.tool-row .tool-label').first();
-  const reverseBtn = page.locator('.tool-row .tool-row-reverse').first();
+  const switchTo = name => page.locator('.tool-tip').getByRole('button', { name: `Switch to ${name}` });
   await expect(label).toContainText('Head off');
-  await reverseBtn.click();
+  await label.click();
+  await switchTo('Head on').click();
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
 
   await expect(label).toContainText('Head on');
+  await expect(switchTo('Head off')).toBeVisible();
   expect(asSet(await readVisible(page))).toEqual(new Set(['wing>swing', 'read>bread']));
   expect(page.url()).toContain('head_on');
+});
+
+test('switching direction by keyboard keeps focus on the button', async ({ page }) => {
+  await fixture(page, ['wing', 'swing']);
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'head_off', params: { pattern: '?' } }]));
+  const swap = page.locator('.tool-tip .tool-info-reverse');
+  await page.locator('.tool-row > .tool-label').focus();
+  await page.keyboard.press('Enter');
+  await swap.focus();
+  await page.keyboard.press('Enter');
+  await expect(swap).toHaveText('Switch to Head off');
+  await expect(swap).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.tool-row > .tool-label')).toBeFocused();
+});
+
+test('the card\'s buttons fit on one line for the longest direction name', async ({ page }) => {
+  await fixture(page, ['wing', 'swing']);
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'remove', params: {}, reverse: true }]));
+  await page.locator('.tool-row > .tool-label').click();
+  const tops = await page.locator('.tool-tip .tool-info-actions button').evaluateAll(els => els.map(e => e.offsetTop));
+  expect(tops).toHaveLength(2);
+  expect(tops[0]).toBe(tops[1]);
 });

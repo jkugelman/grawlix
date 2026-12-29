@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp, expectGroups } from './helpers.js';
+import { stubPublisherFetches, gotoApp, expectGroups, toggleInvert } from './helpers.js';
 
 // Fictional words: with real ones the suite would silently pass against the
 // live dictionary instead of the stub.
@@ -75,7 +75,7 @@ test('"not" lists the phrases with no swap to make', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.addCustomWordlist({ name: 'Words', entries: ['may', 'zo'], scores: [50, 30] }));
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'diy' } }]));
   await expect(page.locator('.atom-entry')).toHaveText(['zay mo']);
-  await page.locator('.tool-row .tool-row-invert').first().click();
+  await toggleInvert(page, '.tool-row');
   await expect(page.locator('.atom-entry')).toHaveText(['flutterzy', 'may', 'veez role', 'zo', 'zork', 'zree vole', 'zutterfly']);
 });
 

@@ -33,7 +33,6 @@ async function searchBarBoxes(page) {
       replace: pick('.tool-row-replace .tool-row-param-text input'),
       matchToggle: pick('.tool-row-asides input[type="checkbox"]'),
       matchMenuBtn: pick('.tool-row-asides .choice-arrow'),
-      invert: pick('.tool-row-invert'),
     };
   });
 }
@@ -100,35 +99,22 @@ test.describe('Search bar layout', () => {
     expect(b.label.right).toBeLessThanOrEqual(b.caret.left);
     expect(b.pattern.width).toBeGreaterThanOrEqual(64);
     expect(b.pattern.width).toBeGreaterThanOrEqual(before.pattern.width - (b.label.width - before.label.width) - 1);
-    for (const el of [b.label, b.caret, b.pattern, b.matchToggle, b.matchMenuBtn, b.invert]) {
+    for (const el of [b.label, b.caret, b.pattern, b.matchToggle, b.matchMenuBtn]) {
       expect(el.right).toBeLessThanOrEqual(b.bar.right + 0.5);
     }
   });
 
-  test('at 375px viewport: crowded tool rows keep their trailing controls aligned with the bar\'s', async ({ page }) => {
+  test('at 375px viewport: crowded tool rows keep their Remove buttons aligned and on screen', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 700 });
     await gotoApp(page);
     await page.evaluate(() => window.__grawlixTest.setStack(
       ['phone_search', 'hidden_anagram', 'caesar', 'remove'].map(tool => ({ tool, params: {} }))));
     await page.locator('.tool-row').first().waitFor();
 
-    const edges = await page.evaluate(() => {
-      const right = (el) => el.getBoundingClientRect().right;
-      const bar = document.querySelector('.search-bar');
-      return {
-        barToggle: right(bar.querySelector('.tool-row-invert')),
-        barRemove: right(bar.querySelector('.tool-row-remove-placeholder')),
-        rows: [...document.querySelectorAll('.tool-row')].map(row => ({
-          tool: row.dataset.tool,
-          toggle: right(row.querySelector(':scope > .tool-row-invert, :scope > .tool-row-reverse')),
-          remove: right(row.querySelector(':scope > .tool-row-remove')),
-        })),
-      };
-    });
-
-    for (const row of edges.rows) {
-      expect(Math.abs(row.toggle - edges.barToggle), row.tool).toBeLessThanOrEqual(1);
-      expect(Math.abs(row.remove - edges.barRemove), row.tool).toBeLessThanOrEqual(1);
-    }
+    const rows = await page.locator('.tool-row').evaluateAll(els => els.map(el => ({
+      tool: el.dataset.tool,
+      room: el.getBoundingClientRect().right - el.querySelector(':scope > .tool-row-remove').getBoundingClientRect().right,
+    })));
+    for (const row of rows) expect(Math.abs(row.room - 16), row.tool).toBeLessThanOrEqual(1);
   });
 });

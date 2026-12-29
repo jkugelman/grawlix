@@ -1,124 +1,106 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp, addTool, expectVisible } from './helpers.js';
+import { stubPublisherFetches, gotoApp, addTool, expectVisible, toggleInvert } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await stubPublisherFetches(page);
-});
-
-async function fixture(page) {
+  await gotoApp(page);
   await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
     name: 'InvertTest',
     entries: ['cat', 'cot', 'cut', 'dog', 'level'],
     scores: [60, 55, 50, 45, 40],
   }));
-}
+});
 
-const barBtn = page => page.locator('.search-bar .tool-row-invert');
+const bar       = page => page.locator('.search-bar');
+const barLabel  = page => page.locator('.search-bar > .tool-label');
+const tip       = page => page.locator('.tool-tip');
+const invertBtn = page => tip(page).getByRole('button', { name: 'Invert results' });
 const url = page => new URL(page.url()).search;
 
-test('clicking the search bar button inverts the filter and marks the URL', async ({ page }) => {
-  await gotoApp(page);
-  await fixture(page);
-
+test('the Search bar\'s card inverts the filter and marks the URL, and stays up', async ({ page }) => {
   await page.fill('.search-bar input[data-key="pattern"]', 'c?t');
   await expectVisible(page, ['cat', 'cot', 'cut']);
 
-  await barBtn(page).click();
+  await barLabel(page).click();
+  await expect(invertBtn(page)).toHaveAttribute('aria-pressed', 'false');
+  await invertBtn(page).click();
   await expectVisible(page, ['dog', 'level']);
   expect(url(page)).toContain('not');
-  await expect(barBtn(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(barBtn(page)).toHaveClass(/active/);
-  await expect(page.locator('.search-bar')).toHaveClass(/inverted/);
+  await expect(invertBtn(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar(page)).toHaveClass(/inverted/);
+  await expect(bar(page)).toHaveAttribute('aria-label', 'Search, inverted');
 
-  await barBtn(page).click();
+  await invertBtn(page).click();
   await expectVisible(page, ['cat', 'cot', 'cut']);
   expect(url(page)).not.toContain('not');
-  await expect(barBtn(page)).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.search-bar')).not.toHaveClass(/inverted/);
+  await expect(invertBtn(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(bar(page)).not.toHaveClass(/inverted/);
+  await expect(bar(page)).toHaveAttribute('aria-label', 'Search');
 });
 
 test('a `not` URL boots inverted', async ({ page }) => {
-  await gotoApp(page);
-  await fixture(page);
   await gotoApp(page, '?search=c%3Ft&not');
   await expectVisible(page, ['dog', 'level']);
-  await expect(barBtn(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.search-bar')).toHaveClass(/inverted/);
+  await expect(bar(page)).toHaveClass(/inverted/);
+  await barLabel(page).click();
+  await expect(invertBtn(page)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('a param-less tool row inverts from its button', async ({ page }) => {
-  await gotoApp(page);
-  await fixture(page);
+test('with several rows, the card inverts its own', async ({ page }) => {
+  await addTool(page, 'regex');
   await addTool(page, 'isograms');
   await expectVisible(page, ['cat', 'cot', 'cut', 'dog']);
-
-  await page.locator('.tool-row .tool-row-invert').click();
+  await toggleInvert(page, '.tool-row[data-tool="isograms"]');
   await expectVisible(page, ['level']);
-  await expect(page.locator('.tool-row')).toHaveClass(/inverted/);
+  await expect(page.locator('.inverted')).toHaveCount(1);
+  await expect(page.locator('.tool-row[data-tool="isograms"]')).toHaveClass(/inverted/);
 });
 
-test('the button carries the tooltip; clicking the tool name or icon does not invert', async ({ page }) => {
-  await gotoApp(page);
-  await fixture(page);
-  await addTool(page, 'isograms');
-  await expectVisible(page, ['cat', 'cot', 'cut', 'dog']);
-
-  await page.locator('.tool-row .tool-row-name').click();
-  await page.locator('.tool-row .tool-row-icon').click();
-  await expectVisible(page, ['cat', 'cot', 'cut', 'dog']);
-  await expect(page.locator('.tool-row .tool-row-invert')).not.toHaveClass(/active/);
-  await expect(page.locator('.tool-row .tool-row-invert')).toHaveAttribute('title', 'Exclude matches');
-
-  await page.locator('.tool-row .tool-row-invert').click();
-  await expectVisible(page, ['level']);
-  await expect(page.locator('.tool-row .tool-row-invert')).toHaveClass(/active/);
-  await expect(page.locator('.tool-row .tool-row-invert')).toHaveAttribute('title', 'Exclude matches');
+test('only a filter in the stack offers to invert', async ({ page }) => {
+  await addTool(page, 'remove');
+  await page.locator('.tool-row > .tool-label').click();
+  await expect(tip(page)).toBeVisible();
+  await expect(invertBtn(page)).toHaveCount(0);
+  await page.locator('#tool-bar .tool-bar-favorite[data-tool="regex"]').hover();
+  await expect(tip(page).getByRole('button', { name: 'Add Regex' })).toBeVisible();
+  await expect(invertBtn(page)).toHaveCount(0);
 });
 
 // The mutual exclusion: Search's kind is params-derived, so a replacement makes the
 // row a transform mid-keystroke. The flag has to clear, or the URL keeps a `not` no
 // stage honors and the row shows a mode it isn't in.
-test('typing a replacement clears invert and disables the toggle', async ({ page }) => {
-  await gotoApp(page);
-  await fixture(page);
+test('opening the replace field clears invert and disables the button', async ({ page }) => {
   await page.fill('.search-bar input[data-key="pattern"]', 'c?t');
-  await barBtn(page).click();
+  await toggleInvert(page);
   expect(url(page)).toContain('not');
 
   await page.locator('.search-bar .find-replace-caret').click();
-  await page.fill('.search-bar .tool-row-replace input', 'zzz');
-
-  expect(url(page)).not.toContain('not');
-  await expect(barBtn(page)).toHaveClass(/disabled/);
-  await expect(barBtn(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(barBtn(page)).not.toHaveClass(/active/);
-  await expect(page.locator('.search-bar')).not.toHaveClass(/inverted/);
-});
-
-test('opening the replace field clears invert and disables the toggle before anything is typed', async ({ page }) => {
-  await gotoApp(page);
-  await fixture(page);
-  await page.fill('.search-bar input[data-key="pattern"]', 'c?t');
-  await barBtn(page).click();
-  expect(url(page)).toContain('not');
-
-  await page.locator('.search-bar .find-replace-caret').click();
-
   expect(url(page)).not.toContain('not');
   expect(url(page)).toContain('replace=');
-  await expect(barBtn(page)).toHaveClass(/disabled/);
-  await expect(barBtn(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.locator('.search-bar')).not.toHaveClass(/inverted/);
+  await expect(bar(page)).not.toHaveClass(/inverted/);
+
+  await page.fill('.search-bar .tool-row-replace input', 'zzz');
+  await barLabel(page).click();
+  await expect(invertBtn(page)).toBeDisabled();
+  await expect(invertBtn(page)).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('a disabled toggle ignores clicks', async ({ page }) => {
-  await gotoApp(page);
-  await fixture(page);
+test('the keyboard can open a row\'s card, invert, and get back out', async ({ page }) => {
   await page.fill('.search-bar input[data-key="pattern"]', 'c?t');
-  await page.locator('.search-bar .find-replace-caret').click();
-  await page.fill('.search-bar .tool-row-replace input', 'zzz');
+  await barLabel(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(tip(page).getByRole('button', { name: 'Favorite' })).toBeFocused();
+  await invertBtn(page).focus();
+  await page.keyboard.press('Enter');
+  await expectVisible(page, ['dog', 'level']);
+  await expect(invertBtn(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(tip(page)).toBeHidden();
+  await expect(barLabel(page)).toBeFocused();
 
-  await barBtn(page).click({ force: true });
-  expect(url(page)).not.toContain('not');
-  await expect(barBtn(page)).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Space');
+  await invertBtn(page).focus();
+  await page.keyboard.press('Tab');
+  await expect(tip(page)).toBeHidden();
+  await expect(barLabel(page)).toBeFocused();
 });

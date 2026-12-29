@@ -299,20 +299,20 @@ Because Search, Regex, and Caesar derive `kind` from their params, a row can *le
 `runGroupFilterStage`'s plain contract is *keep the cluster if **any** member matches*; inverted, it drops any cluster the tool touched — De Morgan on the stage.
 Negating per-member instead reads `any(!match)`, which is true of nearly every cluster and would filter nothing while the row looked active.
 **Anagrams** in all-mode followed by an inverted Search for `s*` leaves the anagram families with no member starting with `s`.
-The all-mode row itself can't invert: its kind resolves to `'group'`, so its button greys (`canInvert` in `ui/tool-stack.js`), and inverting the filter chained after it is the cluster-level "not".
+The all-mode row itself can't invert: its kind resolves to `'group'`, so its button is disabled, and inverting the filter chained after it is the cluster-level "not".
 Every survivor is then a non-matcher, so the members carry `matched: true` to opt out of the score-range orphan gate (there is no match left for the range to hide).
 
 Nothing else moves: an inverted filter is still `kind: 'filter'`, so `streamPlan` picks the same flat tier and the worker protocol is untouched.
 `invert` rides the wire in `serializeStack`, which puts it in the prefix-cache key for free (`resultCacheKey` is `JSON.stringify(serialized)`) — omit it there and toggling would silently reuse a stale tile.
 
-**The affordance is a dedicated button, redundantly cued.**
-Invert is a standalone icon button — a `⊘` ban glyph (`#icon-ban`) — in the row's right-side cluster, just left of the remove `✕`; it's a real button (focusable, `aria-pressed`, tooltip), and the tool's label is inert.
-A visible control is the whole point: the mode reads at a glance instead of hiding behind a gesture on the label.
-It stays unobtrusive — faint at rest, red (`#e53935`) when active, hover only shifting the icon color, no border or fill — and that red echoes a **second, redundant cue** on the tool's own icon, where a row-level `.inverted` class draws the same red slash and desaturates the glyph.
+**The button is on the tool's card, and the row shows the state.**
+**Invert results** sits on the card that opens from a row's name ([`design.md`](design.md) § *Tool index & stack*).
+It's used rarely, so it's worth a click to reach in exchange for a label that says what it does; an icon at the row's right edge was both cryptic and easy to miss.
+Every filter-*capable* tool's card has it, the permanent Search bar's included (`c?t` inverted there hides every three-letter c-t word), and it's disabled when params currently make the row a transform (`invertState` in `ui/tool-stack.js`).
+
+An inverted row has to say so with the card closed, or its results look wrong: a row-level `.inverted` class draws a red slash over the tool's own icon and desaturates the glyph, and the row's accessible name gains "inverted".
 (The slash is the icon's `::after` and the grayscale sits on an inner `.tool-row-icon-glyph` span, so the desaturating filter doesn't grey the slash — put both on one element and the red goes grey.)
-The button renders on every filter-*capable* tool, the permanent Search bar included (`c?t` inverted there hides every three-letter c-t word), and greys when params currently make the row a transform; `syncInvertState` flips its `active`/`disabled` state and the row's `.inverted` class in place per keystroke rather than re-rendering, so the search bar keeps focus.
-The permanent Search bar has no remove, so it reserves that column with an invisible `.tool-row-remove-placeholder`, landing every row's invert button on one vertical line — and since a user-added Search/Regex row already carries both an invert button and a real `✕`, that reserved column is no new worst-case width.
-On a tight phone the bar's input floors to `minmax(64px, auto)` so the button stays on-screen, and the invisible placeholder is the first thing to clip.
+`syncInvertState` updates both in place per keystroke rather than re-rendering, so the search bar keeps focus.
 
 ## Inverting a transform's direction
 
@@ -339,9 +339,9 @@ So counts and affixes, cut or grown, fit in **two** tools (Head off ⇄ Head on,
 Back off keeps the plural→singular skip for a wildcard cut but not a literal `s` (the user asked for that character).
 There is no default pattern — an empty Head off is inert, like Search.
 
-**The affordance is a dedicated ⇄ button.**
-A reversible tool's row shows a swap button in the same row slot a filter's invert 🚫 button takes — they never collide, since every reversible tool is a transform and invert is a filter affordance — styled like it and accent-colored when active.
-Clicking toggles direction: the row's name swaps to the reversed pair (Head off ⇄ Head on, Back off ⇄ Back on, Remove string ⇄ Add string) while its icon (🍈, 🍑, ✂️) stays put — the icon marks the tool, the name its direction — and the tooltip names the direction the click would switch to.
+**The ⇄ button is on the tool's card**, beside where a filter has Invert results; no tool has both, since every reversible tool is a transform.
+It names the direction it would switch to (**Switch to Head on**), and the card stays up so a second click switches back.
+The row's name swaps to the reversed pair (Head off ⇄ Head on, Back off ⇄ Back on, Remove string ⇄ Add string) while its icon (🍈, 🍑, ✂️) stays put — the icon marks the tool, the name its direction.
 **URL: two tool names, not a flag.**
 A reversed row encodes under its reverse slug — `?head_on=can`, `?back_on=s`, `?add=x` — so the link reads as the direction on screen, and decode maps that slug back to (tool, reverse); a forward row keeps the base slug (`?head_off=can`).
 The retired pre-rename slugs live on as decode aliases — the count keys `behead`/`curtail`, plus `add_prefix`/`remove_prefix` → `head_off` and `add_suffix`/`remove_suffix` → `back_off`, each with its direction — so links shared before the rename still resolve; the count keys digit-migrate (`?behead=3` → `???`) while the affix values ride through literal (bare integers are literal patterns).

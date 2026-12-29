@@ -222,13 +222,17 @@ From then on the `favoriteTools` localStorage key holds their whole list of slug
 A hover card ([`ui/tool-tip.js`](../site/src/ui/tool-tip.js)) with the tool's description and all its examples, the same ones its index card shows, pops up under the name of any stack row, the Search bar included, and under a favorite on the bar.
 It floats over the page, so nothing moves to make room.
 It's the index's card without the heading, since the name is right above it.
-**Remove** on a row's card takes that row out of the stack, **Add** on a favorite's card adds the tool, and both cards have the **Favorite** star.
-The Search bar's card has only the star, since the bar can't be removed.
+Both cards have the **Favorite** star, and **Add** on a favorite's card adds the tool.
+A row's card has no Remove, which would only repeat the row's ✕ and crowd the buttons onto a second line.
+A filter row's card also has **Invert results** ([`pipeline.md`](pipeline.md) § *Inverting a filter*); a reversible tool's has **⇄ Switch to** its other direction ([`pipeline.md`](pipeline.md) § *Inverting a transform's direction*).
+Both come last, after the star, and a favorite's card and the index leave them out, since they have no row to change.
 Unstarring from a favorite's own card takes the favorite off the bar, and the card goes with it.
 It waits a moment before appearing, then follows the mouse from one favorite to the next without waiting again.
 It stays while the mouse is on the name or the card, with a short grace period for crossing between them.
 A press elsewhere or any key puts it away, and it stays away until the mouse leaves the name.
 On a touch screen a tap on a row's name opens and closes it; a favorite's tap adds the tool, so its explanation is in the index.
+A row's name is a Tab stop: Enter or Space opens the card and moves into its buttons, and Escape, or tabbing past either end, goes back to the name.
+Without that, nothing on the keyboard could invert a row.
 Tabbing to a favorite shows its card too, though its buttons are for the mouse and touch: Enter already adds the tool, and the index has the star.
 A favorite that can't be added right now keeps its plain tooltip saying why.
 

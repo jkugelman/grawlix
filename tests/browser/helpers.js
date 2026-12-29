@@ -5,6 +5,15 @@
 import { expect } from '@playwright/test';
 import { TOOLS } from '../../site/src/engine/tools.js';
 
+// Opens the card on a stack row's name (`.tool-row` or `.search-bar`), presses Invert
+// results, and puts the card away.
+async function toggleInvert(page, row = '.search-bar') {
+  const label = page.locator(`${row} > .tool-label`).first();
+  await label.click();
+  await page.locator('.tool-tip .tool-info-invert').click();
+  await label.click();
+}
+
 // Stub the publisher wordlist fetches so the app boots in CI without touching
 // the real network. Four publisher wordlists fetch on boot:
 //
@@ -236,7 +245,7 @@ async function expectGroups(page, project, expected) {
 function readVisible(page) { return page.evaluate(() => window.__grawlixTest.getVisibleEntries()); }
 function readGroups(page)  { return page.evaluate(() => window.__grawlixTest.getVisibleGroups()); }
 
-export {
+export { toggleInvert,
   awaitSettle,
   stubPublisherFetches,
   gotoApp,
