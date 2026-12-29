@@ -341,6 +341,7 @@ There is no default pattern — an empty Head off is inert, like Search.
 
 **The ⇄ button is on the tool's card**, beside where a filter has Invert results; no tool has both, since every reversible tool is a transform.
 It names the direction it would switch to (**Switch to Head on**), and the card stays up so a second click switches back.
+A switched tool's card explains the direction it's in: `reverseDesc` and `reverseDetails` replace the text, and each example runs the other way, with the added letters marked (`switchedInfo`, [`engine/tool-examples.js`](../site/src/engine/tool-examples.js)).
 The row's name swaps to the reversed pair (Head off ⇄ Head on, Back off ⇄ Back on, Remove string ⇄ Add string) while its icon (🍈, 🍑, ✂️) stays put — the icon marks the tool, the name its direction.
 **URL: two tool names, not a flag.**
 A reversed row encodes under its reverse slug — `?head_on=can`, `?back_on=s`, `?add=x` — so the link reads as the direction on screen, and decode maps that slug back to (tool, reverse); a forward row keeps the base slug (`?head_off=can`).

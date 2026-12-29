@@ -38,6 +38,13 @@ export function parseExample(markup) {
   };
 }
 
+// How a reversible tool explains itself when switched. What it removed is now what it
+// adds, so that takes the search color, as in the results.
+export const switchedInfo = tool => ({
+  ...tool, name: tool.reverseName, reverseName: tool.name, desc: tool.reverseDesc, details: tool.reverseDetails,
+  examples: tool.examples.flatMap(e => e.out.map(o => ({ in: o, out: [e.in.replaceAll('[-:', '[')] }))),
+});
+
 export const exampleArrow = tool => tool.exampleArrow ?? '→';
 
 export function renderExample(markup) {

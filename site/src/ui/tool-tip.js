@@ -2,7 +2,6 @@
 
 // ─── Tool tip ─────────────────────────────────────────────────────────────────
 
-import { TOOLS } from '../engine/tools.js';
 import { positionPopover, onViewportMove, HoverCard } from './components.js';
 import { ToolIndex, buildToolInfoHTML } from './tool-index.js';
 import { ToolStack } from './tool-stack.js';
@@ -31,10 +30,10 @@ export const ToolTip = (() => {
   }
 
   function fill(a) {
-    el.setAttribute('aria-label', TOOLS[slugOf(a)].name);
+    el.setAttribute('aria-label', a.querySelector('.tool-row-name').textContent);
     const idx = rowLabels().indexOf(a);
     el.innerHTML = buildToolInfoHTML(slugOf(a), {
-      add: a.matches(FAVORITE), invert: ToolStack.invertState(idx), reverseTo: ToolStack.reverseTarget(idx),
+      add: a.matches(FAVORITE), invert: ToolStack.invertState(idx), reverse: ToolStack.reverseState(idx),
       descId: 'tool-tip-desc',
     });
     el.style.removeProperty('--popover-room');   // measure it free of the last tip's limit

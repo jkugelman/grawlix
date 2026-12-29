@@ -629,11 +629,10 @@ export const ToolStack = (() => {
     repaintAfterStackChange();
   }
 
-  // What reversing the row would turn it into, or null if it can't be reversed.
-  function reverseTarget(idx) {
+  // Null for a tool that can't be reversed.
+  function reverseState(idx) {
     const row = stack[idx];
-    if (!row?.def.reversible) return null;
-    return row.reversed() ? row.def.name : row.def.reverseName;
+    return row?.def.reversible ? { active: row.reversed() } : null;
   }
 
   function toggleReverse(idx) {
@@ -910,5 +909,5 @@ export const ToolStack = (() => {
     });
   }
 
-  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseTarget, toggleReverse, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
+  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseState, toggleReverse, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
 })();

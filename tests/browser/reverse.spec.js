@@ -59,9 +59,17 @@ test('the card\'s ⇄ button flips Remove string to Add string, keeping the occu
 
   const label = page.locator('.tool-row .tool-label').first();
   const switchTo = name => page.locator('.tool-tip').getByRole('button', { name: `Switch to ${name}` });
+  const tip = page.locator('.tool-tip');
+  const examples = tip.locator('.tool-examples li');
   await expect(label).toContainText('Remove string');
   await label.click();
+  await expect(tip).toContainText('Switch to Add string to go the other way');
+  await expect(examples.first()).toHaveText(/Xbox One\s*→\s*Boone/);
   await switchTo('Add string').click();
+  await expect(tip).toHaveAccessibleName('Add string');
+  await expect(tip).toContainText('Add a string anywhere in an entry. Adds it');
+  await expect(examples.first()).toHaveText(/Boone\s*→\s*Xbox One/);
+  await expect(examples.first().locator('mark')).toHaveText(['X', 'x']);
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
 
   await expect(label).toContainText('Add string');

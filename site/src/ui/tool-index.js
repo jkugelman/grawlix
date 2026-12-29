@@ -5,7 +5,7 @@
 import { esc } from '../core/util.js';
 import { hoverCapable } from '../core/platform.js';
 import { TOOLS, TOOL_CATEGORIES } from '../engine/tools.js';
-import { renderExample, exampleArrow } from '../engine/tool-examples.js';
+import { renderExample, exampleArrow, switchedInfo } from '../engine/tool-examples.js';
 import { findTools } from '../engine/tool-finder.js';
 import { favoriteTools, toggleFavorite } from '../data/favorites.js';
 import { isNewTool } from '../data/new-tools.js';
@@ -55,9 +55,9 @@ function buildReverseButtonHTML(target) {
 }
 
 // `add` offers to add the tool. For a stack row, `invert` is its
-// ToolStack.invertState() and `reverseTo` its ToolStack.reverseTarget().
-export function buildToolInfoHTML(slug, { add, invert, reverseTo, descId }) {
-  const tool = TOOLS[slug];
+// ToolStack.invertState() and `reverse` its ToolStack.reverseState().
+export function buildToolInfoHTML(slug, { add, invert, reverse, descId }) {
+  const tool = reverse?.active ? switchedInfo(TOOLS[slug]) : TOOLS[slug];
   const favorite = favoriteTools().includes(slug);
   return `<p><span id="${descId}">${esc(tool.desc)}.</span> ${tool.details ?? ''}</p>
     ${buildExamplesHTML(tool)}
@@ -65,7 +65,7 @@ export function buildToolInfoHTML(slug, { add, invert, reverseTo, descId }) {
       ${add ? buildAddButtonHTML(slug) : ''}
       <button type="button" class="tool-info-favorite" aria-label="Favorite" aria-pressed="${favorite}"><span class="tool-star" aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="tool-info-label">Favorite</span></button>
       ${invert ? buildInvertButtonHTML(invert) : ''}
-      ${reverseTo ? buildReverseButtonHTML(reverseTo) : ''}
+      ${reverse ? buildReverseButtonHTML(tool.reverseName) : ''}
     </div>`;
 }
 

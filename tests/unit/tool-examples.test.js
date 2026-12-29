@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TOOLS, TOOL_CATEGORIES, DEFAULT_FAVORITES } from '../../site/src/engine/tools.js';
-import { parseExample, renderExample } from '../../site/src/engine/tool-examples.js';
+import { parseExample, renderExample, switchedInfo } from '../../site/src/engine/tool-examples.js';
 import { displayOf, toNorm, projectRangesToDisplay } from '../../site/src/engine/norm.js';
 import { renderHighlightedText } from '../../site/src/engine/search.js';
 import { rowAtoms } from '../../site/src/engine/executor.js';
@@ -94,6 +94,21 @@ for (const [tool, def] of Object.entries(TOOLS)) {
         const { has, results } = await finds(tool, example, out);
         assert.ok(has, `${example.in ?? ''} → ${out}\nthe tool shows: ${JSON.stringify(results)}`);
       }
+    }
+  });
+}
+
+for (const [tool, def] of Object.entries(TOOLS).filter(([, d]) => d.reversible)) {
+  test(`${tool}: finds its examples when switched, highlighted as shown`, async () => {
+    const info = switchedInfo(def);
+    assert.ok(info.desc && info.details.includes(`Switch to ${def.name}`), 'switched text');
+    assert.ok(def.details.includes(`Switch to ${def.reverseName}`), 'text');
+    for (const { in: input, out: [out] } of info.examples) {
+      const params = { pattern: marked(out)[0] };
+      const { rows } = await run([...texts(input), ...texts(out)], [{ tool, params, reverse: true }]);
+      const results = rows.map(r => shown(tool, r));
+      assert.ok(results.some(([a, b]) => a === renderExample(input) && b === renderExample(out)),
+        `${input} → ${out}\nthe tool shows: ${JSON.stringify(results)}`);
     }
   });
 }
