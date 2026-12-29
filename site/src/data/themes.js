@@ -1,7 +1,7 @@
 'use strict';
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
-// Stored as { current, themes: [{ id, name, notes, query, starring, hideDown, view, starred, rev }] },
+// Stored as { current, themes: [{ id, name, notes, query, starring, hidden, view, starred, rev }] },
 // with each one's rated rows apart (ratings.js). Every change starts from what's stored,
 // not from what this tab last read, so two tabs don't undo each other.
 
@@ -21,6 +21,18 @@ export function configureThemes({ onSaveFailed }) { _onSaveFailed = onSaveFailed
 // too, and `tag` null is any.
 const VIEW = { sort: 'length', group: '', min: 1, tag: null };
 
+// The ratings left out of the results: each of `levels`, and everything from `below` down,
+// so that hiding thumbs down covers ones lower than any given yet. Other new levels show.
+const HIDE_NONE = { levels: [], below: null };
+const HIDE_DOWN = { levels: [], below: -1 };
+
+// Null is a list from the prototypes that hid what they rated down; see settleOld.
+function hiddenOf({ hidden, hideDown, hide, showHidden }) {
+  if (hidden !== undefined) return hidden;
+  if (typeof hideDown === 'boolean') return hideDown ? HIDE_DOWN : HIDE_NONE;
+  return (Array.isArray(hide) ? !hide.includes(0) : !!showHidden) ? HIDE_NONE : null;
+}
+
 const text = v => (typeof v === 'string' ? v : '');
 
 function read() {
@@ -33,8 +45,7 @@ function read() {
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
       // The stand-in is only ever alone.
       starring: stored.length > 1 || (t.starring ?? !!(rows?.length || t.name || t.notes)),
-      // Null is a list from the prototypes that hid what they rated down; see settleOld.
-      hideDown: t.hideDown !== undefined ? t.hideDown : (Array.isArray(t.hide) ? !t.hide.includes(0) : !!t.showHidden) ? false : null,
+      hidden: hiddenOf(t),
       view: { ...VIEW, ...t.view }, starred: t.starred ?? 0, rev: t.rev ?? null,
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
     };
@@ -44,7 +55,7 @@ function read() {
   return { themes, current: (themes.find(t => t.id === raw?.current) ?? themes[0]).id };
 }
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: false, hideDown: false, view: VIEW, starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: false, hidden: HIDE_NONE, view: VIEW, starred: 0, rev: null });
 
 // Which one is open belongs to the browser tab, like the URL. The stored `current` is the
 // last one opened anywhere, for a new visit to start from.
@@ -79,8 +90,8 @@ function openRatings() {
 
 // Hiding is a filter now, off to begin with. A list that's hiding some keeps it on.
 function settleOld(id, list) {
-  if (currentTheme().hideDown !== null) return;
-  list.ready.then(() => updateTheme(id, { hideDown: countDown(list) > 0 }), () => {});
+  if (currentTheme().hidden !== null) return;
+  list.ready.then(() => updateTheme(id, { hidden: countDown(list) > 0 ? HIDE_DOWN : HIDE_NONE }), () => {});
 }
 
 function ratingsFor({ id, rows }) {
@@ -160,20 +171,53 @@ export const updateTheme = (id, fields) => change(data => {
   if (theme) Object.assign(theme, fields);
 });
 
-export const hidesDown = () => currentTheme().hideDown ?? true;
-export const isHidden = stars => stars < 0 && hidesDown();
+const hiddenNow = () => currentTheme().hidden ?? HIDE_DOWN;
+const hides = ({ levels, below }, stars) => levels.includes(stars) || (below !== null && stars <= below);
+export const isHidden = stars => hides(hiddenNow(), stars);
+export const hidesDown = () => hiddenNow().below === -1;
 
-// The keys the worker needs to leave out the rows rated down, one a line.
+const setHidden = hidden => updateTheme(currentTheme().id, { hidden });
+export const setHidesDown = on => setHidden({ levels: hiddenNow().levels.filter(n => n >= 0), below: on ? -1 : null });
+
+export function levelCounts() {
+  const { rated, bare } = openRatings();
+  const counts = new Map();
+  const add = n => { if (n) counts.set(n, (counts.get(n) ?? 0) + 1); };
+  for (const row of rated.values()) add(row.stars);
+  for (const n of bare.values()) add(n);
+  return counts;
+}
+
+export const ratingLevels = () => [...new Set([1, 0, -1, ...levelCounts().keys()])].sort((a, b) => b - a);
+
+export function showLevel(level, on) {
+  const listed = ratingLevels(), was = hiddenNow();
+  const hide = new Set([...listed.filter(n => hides(was, n)), ...was.levels]);
+  if (on) hide.delete(level); else hide.add(level);
+  let below = null;
+  for (const n of listed.reverse()) { if (n >= 0 || !hide.has(n)) break; below = n; }
+  setHidden({ levels: [...hide].filter(n => below === null || n > below), below });
+}
+
+export const showAllLevels = on => setHidden(on ? HIDE_NONE : { levels: ratingLevels().filter(n => n >= 0), below: -1 });
+
+// For the worker: '-' and the rows to leave out, or '+' and the only ones to show, one key
+// a line. Empty leaves none out.
 export function ratingFilter() {
   return _filter ??= findRatingFilter();
 }
 
 function findRatingFilter() {
-  if (!currentTheme().starring || !hidesDown()) return '';
+  if (!currentTheme().starring) return '';
+  const hidden = hiddenNow();
   const { rated, bare } = openRatings();
-  const keys = [...bare.keys()];
-  for (const [key, row] of rated) if (row.stars < 0) keys.push(key);
-  return keys.join('\n');
+  // Unrated rows aren't stored, so hiding them takes listing the others.
+  const only = hides(hidden, 0);
+  const keys = [];
+  const add = (key, stars) => { if (stars && hides(hidden, stars) !== only) keys.push(key); };
+  for (const [key, stars] of bare) add(key, stars);
+  for (const [key, row] of rated) add(key, row.stars);
+  return only || keys.length ? (only ? '+' : '-') + keys.join('\n') : '';
 }
 
 function countDown({ rated, bare }) {
@@ -182,6 +226,7 @@ function countDown({ rated, bare }) {
   return n;
 }
 export const downCount = () => countDown(openRatings());
+export const hiddenCount = () => [...levelCounts()].reduce((sum, [n, count]) => sum + (isHidden(n) ? count : 0), 0);
 
 export function tagCounts() {
   const counts = new Map();

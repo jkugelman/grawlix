@@ -1,13 +1,17 @@
 'use strict';
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
-// The thumbs up and down on a result, and the filter that hides what's rated down. A rating
+// The thumbs up and down on a result, and the filter that picks which ratings show. A rating
 // goes up and down a step at a time with no end either way, and 0 is unrated.
 
 import { pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
-import { starsOf, rate, currentTheme, updateTheme, hidesDown, downCount } from '../data/themes.js';
+import {
+  starsOf, rate, isHidden, levelCounts, ratingLevels, showLevel, showAllLevels,
+} from '../data/themes.js';
 import { announce } from './announce.js';
+import { toggleMenu, buildMenuCaretHTML } from './components.js';
+import { keepFocus } from './focus.js';
 import { RatePopup } from './rate-popup.js';
 import { Sidebar } from './sidebar.js';
 import { showUndoToast } from './toasts.js';
@@ -64,8 +68,9 @@ export function clickRate(btn, row, target) {
   const by = btn.classList.contains('rate-up') ? 1 : -1;
   rateRows([row], by);
   if (!stars && by > 0) fly(btn);
-  if (stars + by > 0 && by > 0) RatePopup.open([row], btn);
-  else if (!RatePopup.isFor(row) || (by < 0 && hidesDown() && stars + by < 0)) RatePopup.close();
+  const gone = isHidden(stars + by);
+  if (stars + by > 0 && by > 0 && !gone) RatePopup.open([row], btn);
+  else if (gone || !RatePopup.isFor(row)) RatePopup.close();
 }
 
 // Shows where a new like went.
@@ -93,21 +98,63 @@ function fly(from) {
 // ── The filter ──
 
 // It's with the other filters, and goes with the open list.
-export function buildDownFilterHTML() {
-  return `<label class="stat range-filter down-filter" title="Leave out what you’ve rated down"><span class="stat-label">Hide</span>`
-    + `<span><input type="checkbox"${hidesDown() ? ' checked' : ''}> 👎 <span class="down-count">${downCountText()}</span></span></label>`;
-}
-const downCountText = () => (downCount() ? downCount().toLocaleString() : '');
-
-export function syncDownFilter() {
-  const label = document.querySelector('#stats .down-filter');
-  if (!label) return;
-  label.querySelector('input').checked = hidesDown();
-  label.querySelector('.down-count').textContent = downCountText();
+export function buildLevelFilterHTML() {
+  return `<div class="stat range-filter level-filter"><span class="stat-label">Thumbs</span>`
+    + `<button type="button" class="level-btn${anyHidden() ? ' on' : ''}" aria-haspopup="menu" aria-expanded="false" title="Pick which ratings to show">${levelBtnHTML()}</button></div>`;
 }
 
-export const setHidesDown = on => updateTheme(currentTheme().id, { hideDown: on });
+const anyHidden = () => ratingLevels().some(isHidden);
+const levelBtnHTML = () => `<span>${levelSummary()}</span>${buildMenuCaretHTML()}`;
+const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
+
+function levelSummary() {
+  const levels = ratingLevels(), shown = levels.filter(n => !isHidden(n));
+  const min = shown.at(-1);
+  if (shown.length === levels.length) return 'All';
+  if (!shown.length) return 'None';
+  if (min > 0 && shown.length === levels.filter(n => n >= min).length) return `👍 ${min}+`;
+  if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return 'No 👎';
+  if (shown.length === 1) return levelName(min);
+  return `${shown.length} of ${levels.length}`;
+}
+
+let levelMenu;
+
+function renderLevelMenu() {
+  const counts = levelCounts();
+  const item = (key, on, label, count) =>
+    `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${key}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
+  keepFocus(levelMenu, () => {
+    levelMenu.innerHTML = item('all', !anyHidden(), 'All') + ratingLevels().map(n => item(n, !isHidden(n), levelName(n), counts.get(n))).join('');
+  });
+}
+
+function onLevelMenu(e) {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const { key } = btn.dataset, on = btn.getAttribute('aria-checked') !== 'true';
+  if (key === 'all') showAllLevels(on);
+  else showLevel(Number(key), on);
+}
+
+export function syncLevelFilter() {
+  const btn = document.querySelector('#stats .level-btn');
+  if (btn) { btn.innerHTML = levelBtnHTML(); btn.classList.toggle('on', anyHidden()); }
+  if (levelMenu?.matches(':popover-open')) renderLevelMenu();
+}
 
 export function mountRatings() {
-  document.addEventListener('change', e => { if (e.target.closest?.('.down-filter')) setHidesDown(e.target.checked); });
+  levelMenu = document.createElement('div');
+  levelMenu.className = 'split-btn-menu choice-menu level-menu';
+  levelMenu.setAttribute('popover', 'manual');
+  levelMenu.setAttribute('role', 'menu');
+  levelMenu.setAttribute('aria-label', 'Ratings to show');
+  levelMenu.addEventListener('click', onLevelMenu);
+  document.body.append(levelMenu);
+  document.addEventListener('click', e => {
+    const btn = e.target.closest?.('.level-btn');
+    if (!btn) return;
+    renderLevelMenu();
+    toggleMenu(levelMenu, btn, { align: 'left', offset: 4, stayOpen: true });
+  });
 }

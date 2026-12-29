@@ -643,8 +643,14 @@ mark.find-hit:last-child,
 .selecting #notify-stack { bottom: 88px; }
 
 html:not(.starring) { --row-gutter: 16px; }
-html:not(.starring) :is(.rate, .down-filter) { display: none; }
-.down-filter > :last-child { display: flex; align-items: center; gap: 5px; height: 24px; }
+html:not(.starring) :is(.rate, .level-filter) { display: none; }
+.level-btn { gap: 6px; height: 26px; padding: 0 8px; }
+.level-btn.on { border-color: var(--accent); color: var(--accent); }
+.level-btn .more-menu-caret { width: 8px; height: 5px; }
+.level-menu { min-width: 170px; }
+.level-menu button > small { margin-left: auto; padding-left: 14px; color: var(--muted); }
+.level-menu button { height: 28px; padding-block: 0; }
+.level-menu .rate-face small { margin-left: 2px; padding: 0; color: inherit; line-height: 1; }
 html:not(.starring) .group-chains { gap: 18px; }
 html:not(.starring) .group-chain { grid-template-columns: max-content max-content; }
 #likes-fab { position: fixed; left: 24px; bottom: 24px; z-index: 72; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 12px; border: none; border-radius: 22px; background: var(--accent); color: white; box-shadow: 0 4px 14px rgba(0,0,0,0.32); }

@@ -14,11 +14,11 @@ import {
 } from '../engine/theme-rows.js';
 import { state, configSummary$ } from '../data/state.js';
 import {
-  themes$, themeQuery$, startedThemes, currentTheme, deleteTheme, updateTheme, starsOf, viewRows, downCount, hidesDown, tagCounts, ratingFilter,
+  themes$, themeQuery$, startedThemes, currentTheme, deleteTheme, updateTheme, starsOf, viewRows, downCount, hiddenCount, hidesDown, setHidesDown, tagCounts, ratingFilter,
 } from '../data/themes.js';
 import { buildScoreCellHTML } from '../model/score-display.js';
 import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
-import { buildFaceHTML, rateRows, setHidesDown, syncDownFilter } from './rating.js';
+import { buildFaceHTML, rateRows, syncLevelFilter } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { EntryPanel } from './entry-panel.js';
@@ -155,7 +155,7 @@ export const Sidebar = (() => {
   // whether results are being left out.
   function renderButton() {
     const { starring, starred } = currentTheme();
-    const hidden = starring && hidesDown() ? downCount() : 0;
+    const hidden = starring ? hiddenCount() : 0;
     button.innerHTML = buildFaceHTML(1)
       + (hidden ? `<span class="likes-fab-status">${hidden.toLocaleString()} hidden</span>` : '')
       + (starred ? `<span class="likes-fab-badge">${starred.toLocaleString()}</span>` : '');
@@ -416,7 +416,7 @@ export const Sidebar = (() => {
     effect(() => {
       themes$.get();
       render();
-      syncDownFilter();
+      syncLevelFilter();
       getEntriesScroller()?.refreshRatings();
       GroupMorePopover.refreshRatings();
       RatePopup.refresh();

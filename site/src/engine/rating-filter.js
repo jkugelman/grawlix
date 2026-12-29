@@ -8,11 +8,12 @@ import { chainThemeRow, tupleThemeRow, entryRowKey, themeRowKey } from './theme-
 import { displayOf } from './norm.js';
 import { setRowFilter } from './range.js';
 
-// One key a line, or empty for none.
+// `keys` as ratingFilter (data/themes.js) writes it.
 export function configureRatingFilter({ keys }) {
   if (!keys) { setRowFilter(null); return; }
-  const set = new Set(keys.split('\n'));
-  const okKey = key => !set.has(key);
+  const only = keys[0] === '+';
+  const set = new Set(keys.slice(1).split('\n'));
+  const okKey = key => set.has(key) === only;
   const ok = row => okKey(themeRowKey(row));
   setRowFilter({
     chain: chain => (chain.atoms ? ok(chainThemeRow(chain)) : okKey(entryRowKey(displayOf(chain)))),

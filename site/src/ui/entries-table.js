@@ -29,7 +29,7 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { currentTheme, hidesDown, isHidden, ratingFilter, rowOf, starsOf } from '../data/themes.js';
+import { currentTheme, isHidden, ratingFilter, rowOf, starsOf } from '../data/themes.js';
 import { buildRateHTML, paintRate, clickRate, rateRows } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
@@ -418,10 +418,11 @@ export class EntriesScroller extends BaseVirtualScroller {
     const rows = this._targets();
     if (!rows.length) return;
     // The cursor keeps its place and lets go of its row, so it lands on the next one.
-    if (by < 0 && (rows.length > 1 ? hidesDown() : isHidden(starsOf(rows[0]) + by))) { this._selection.clear(); this._cursor = this._anchor = null; }
-    const opens = by > 0 && rows.length === 1 && !isMobile();
+    const gone = isHidden(rows.length > 1 ? by : starsOf(rows[0]) + by);
+    if (gone) { this._selection.clear(); this._cursor = this._anchor = null; }
+    const opens = by > 0 && rows.length === 1 && !gone && !isMobile();
     rateRows(rows, by);
-    if (opens) RatePopup.open(rows, this._cursorButton()); else if (rows.length > 1 || !RatePopup.isFor(rows[0])) RatePopup.close();
+    if (opens) RatePopup.open(rows, this._cursorButton()); else if (gone || rows.length > 1 || !RatePopup.isFor(rows[0])) RatePopup.close();
     SelectionBar.refresh();
   }
 
@@ -1810,7 +1811,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     el.dataset.key = key;
     const switchBtn = `<button type="button" class="entries-footer-btn">Switch to ${MERGED_NAME}</button>`;
     el.innerHTML =
-      (empty ? `<p>No matches.${rated ? ' Some may be hidden because you rated them 👎.' : ''}</p>` : '')
+      (empty ? `<p>No matches.${rated ? ' Some may be hidden by the Thumbs filter.' : ''}</p>` : '')
       + (scoped ? `<p>Expecting more? ${switchBtn}</p>` : '');
     if (scoped) el.querySelector('.entries-footer-btn').onclick = () => setScope(MERGED_ID);
 
