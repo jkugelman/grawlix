@@ -20,7 +20,7 @@ import { GroupMorePopover } from './group-more-popover.js';
 import { getEntriesScroller, refreshStatsBarOverflow, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
 import { showUndoToast } from './toasts.js';
-import { NOTES_ICON, ThemeHelp, buildBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
+import { NOTES_ICON, THEMES_HEADING, ThemeHelp, buildBulbHTML, buildHelpBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
 
 let _open, _create;
 export function configureThemeBar({ open, create }) {
@@ -112,12 +112,13 @@ export const ThemeBar = (() => {
     ThemeHelp.endIntro();
     panelKind = kind;
     panelFor = theme.id;
-    const title = { start: allThemes().length ? 'New theme' : 'Start a theme', rename: 'Rename theme', notes: 'Notes' }[kind];
+    const title = { start: allThemes().length ? 'New theme' : THEMES_HEADING, rename: 'Rename theme', notes: 'Notes' }[kind];
     const nameHTML = (value, action, placeholder) => `<div class="theme-panel-row">
       <input type="text" class="theme-panel-title" aria-label="Theme title" placeholder="${esc(placeholder)}" value="${esc(value)}" autocomplete="off" spellcheck="false">
       <button type="submit" class="primary">${action}</button></div>`;
+    panel.classList.toggle('starting', kind === 'start');
     panel.setAttribute('aria-label', title);
-    panel.innerHTML = `<div class="theme-panel-head"><h2>${kind === 'notes' ? NOTES_ICON : ''}${title}</h2><button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
+    panel.innerHTML = `<div class="theme-panel-head"><h2>${{ start: buildHelpBulbHTML(), notes: NOTES_ICON }[kind] ?? ''}${title}</h2><button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
       + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start', nextThemeName()),
         rename: () => nameHTML(theme.name, 'Rename', theme.name),
         notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, clue ideas, a revealer…">${esc(theme.notes)}</textarea>`,
@@ -189,7 +190,7 @@ export const ThemeBar = (() => {
     panel = document.getElementById('theme-panel');
     menu = document.querySelector('.theme-menu');
 
-    ThemeHelp.mount({ toggle, start: () => openPanel('start') });
+    ThemeHelp.mount({ panelOpen: () => !!panelKind });
 
     button.addEventListener('click', toggle);
     bar.addEventListener('click', e => {

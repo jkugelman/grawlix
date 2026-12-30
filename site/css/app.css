@@ -768,6 +768,11 @@ html:not(.starring) #theme-panel { --panel-bottom: 78px; }
 #theme-panel:focus { outline: none; }
 #theme-panel > * { flex: none; }
 #theme-panel > .theme-intro { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+#theme-panel.starting { gap: 0; padding: 16px 18px; box-shadow: var(--shadow); line-height: 1.45; }
+.starting .theme-panel-head { margin-bottom: 11px; }
+.starting .theme-panel-head h2 { gap: 9px; font-size: 16px; }
+.starting .theme-panel-row { margin-top: 15px; }
+@media (min-width: 760px) { #theme-panel.starting { left: 24px; width: 360px; } }
 .theme-panel-head { display: flex; align-items: center; justify-content: space-between; }
 .theme-panel-head h2 { display: flex; align-items: center; gap: 7px; font-size: 15px; }
 .theme-panel-close { width: 28px; height: 28px; padding: 0; border: none; background: none; color: var(--muted); }

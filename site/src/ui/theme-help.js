@@ -21,7 +21,9 @@ export const themeListHTML = () => listHTML([
   ['🏷️', 'Tag entries', 'Sort them into groups of your own.'],
   [NOTES_ICON, 'Write notes', 'For puns, clue ideas, a revealer.'],
 ]);
-const themesHTML = () => `<h3><span class="help-bulb">${buildBulbHTML()}</span>Keep track of your theme ideas</h3>${themeListHTML()}`;
+export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
+export const THEMES_HEADING = 'Keep track of your theme ideas';
+const themesHTML = () => `<h3>${buildHelpBulbHTML()}${THEMES_HEADING}</h3>${themeListHTML()}`;
 
 const CARDS = {
   themes: () => themesHTML(),
@@ -42,13 +44,11 @@ const CARDS = {
 function buttonCardHTML() {
   const theme = currentTheme();
   if (theme.starring) {
-    return `<h3><span class="help-bulb">${buildBulbHTML()}</span>${esc(theme.name)} is on</h3>
+    return `<h3>${buildHelpBulbHTML()}${esc(theme.name)} is on</h3>
       <p>Click to turn it off and go back to your other search. Your ratings, tags and notes are saved.</p>`;
   }
   const last = lastTheme();
-  return `${themesHTML()}<div class="help-foot">${last
-    ? `<button type="button" class="primary" data-do="toggle">Turn on ${esc(last.name)}</button><button type="button" data-do="start">New theme</button>`
-    : '<button type="button" class="primary" data-do="start">Start a theme</button>'}</div>`;
+  return themesHTML() + (last ? `<p class="help-keys">Click to turn on <b>${esc(last.name)}</b>.</p>` : '');
 }
 
 export const ThemeHelp = (() => {
@@ -64,7 +64,7 @@ export const ThemeHelp = (() => {
     const el = document.createElement('div');
     el.className = 'theme-help';
     return new HoverCard(el, {
-      selector, showDelay, hideDelay: 300,
+      selector, showDelay,
       fill: a => {
         const html = fill(a);
         if (!html) return false;
@@ -80,6 +80,7 @@ export const ThemeHelp = (() => {
 
   function endIntro() {
     balloon.hidden = true;
+    tip.hide();
     endThemesIntro();
   }
 
@@ -89,25 +90,16 @@ export const ThemeHelp = (() => {
     rowTip.refresh();
   }
 
-  function mount({ toggle, start }) {
-    const act = action => {
-      tip.hide();
-      if (action === 'toggle') toggle();
-      else if (action === 'start') start();
-      else if (action === 'close') closeMenus();
-    };
-    const onAction = e => { const action = e.target.closest('[data-do]')?.dataset.do; if (action) act(action); };
-
+  function mount({ panelOpen }) {
     card = document.createElement('div');
     card.className = 'theme-help theme-help-card';
     card.setAttribute('popover', 'manual');
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-label', 'About themes');
-    card.addEventListener('click', onAction);
+    card.addEventListener('click', e => { if (e.target.closest('[data-do="close"]')) closeMenus(); });
     document.body.append(card);
 
-    tip = newTip('#themes-fab', 400, buttonCardHTML);
-    tip.el.addEventListener('click', onAction);
+    tip = newTip('#themes-fab', 400, () => !panelOpen() && buttonCardHTML());
     rowTip = newTip('.rate button', 900, a => Date.now() - lastRated > 15000 && CARDS[a.matches('.rate-tag') ? 'tag' : 'rate']());
 
     document.body.insertAdjacentHTML('beforeend', `<div id="theme-balloon" role="status" hidden>
@@ -118,9 +110,8 @@ export const ThemeHelp = (() => {
     balloon.querySelector('button').addEventListener('click', endIntro);
 
     document.addEventListener('pointerdown', e => {
-      if (tip.el.contains(e.target)) return;
       if (e.target.closest('.rate')) lastRated = Date.now();
-      tip.hide();
+      if (!e.target.closest('#themes-fab')) tip.hide();
       rowTip.hide();
     }, true);
     window.addEventListener('scroll', () => rowTip.hide(), { capture: true, passive: true });
