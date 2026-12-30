@@ -255,3 +255,29 @@ test('clicking the logo clears the pipeline, the sort and the URL without reload
   expect(await page.evaluate(() => [location.search, AppView.sortKey, AppView.sortDir, window.__neverReloaded]))
     .toEqual(['', 'entry', 'asc', true]);
 });
+
+test('clicking the logo puts the match mode back to an unchecked Whole entry', async ({ page }) => {
+  await gotoApp(page);
+  const bar = page.locator('.search-bar');
+  const box = bar.locator('.tool-row-match input[type="checkbox"]');
+  const pickSpans = async () => {
+    await bar.locator('.choice-arrow').click();
+    await page.locator('.choice-menu button[data-value="span"]').click();
+    await expect(box).toBeChecked();
+    await expect(bar.locator('.choice-label')).toHaveText('Spans words');
+  };
+  const expectReset = async () => {
+    await expect(bar.locator('.choice-label')).toHaveText('Whole entry');
+    await expect(box).not.toBeChecked();
+  };
+
+  await pickSpans();
+  await page.locator('.header-logo-link').click();
+  await expectReset();
+
+  await pickSpans();
+  await box.uncheck();
+  await expect.poll(() => page.evaluate(() => location.search)).toBe('');
+  await page.locator('.header-logo-link').click();
+  await expectReset();
+});

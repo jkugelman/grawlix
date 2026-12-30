@@ -66,6 +66,7 @@ The header gear opens the **Settings** dialog (`ui/dialogs/settings.js`), one ro
 **The wordmark is the start-over button.**
 It's a real `<a>` pointing at the bare URL — the affordance every site trains you to expect — but a plain click doesn't reload.
 `resetView` clears the query string, re-runs `Router.applyURL()` over the now-bare URL, re-renders the panel, and scrolls to the top: the same end state a reload reaches, without re-reading IndexedDB and rebuilding the worker's corpus.
+It does all this even when the URL is already bare, because the Search bar holds state the URL leaves out: an unchecked match mode keeps showing the last mode picked, and a reset puts it back to **Whole entry**.
 Re-applying the empty URL rather than hand-clearing the stack and sort keeps one definition of "default state" — the boot path's.
 Only URL state resets; scope and score filter are localStorage, so they survive exactly as they would across a reload (§ *Out of scope for the URL*).
 The `href` stays real so ⌘-click and middle-click still open a clean app, and modified clicks are passed through untouched.

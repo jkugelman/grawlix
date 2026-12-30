@@ -39,7 +39,7 @@ export function syncHelp() {
 function resetView() {
   closeMenus();
   if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (!location.search) return;   // every resettable bit round-trips the URL, so a bare one is already reset
+  // Runs on a bare URL too: an unchecked match mode still shows its last pick.
   history.replaceState(history.state, '', location.pathname);
   Router.applyURL();
   renderMergedDetail();
