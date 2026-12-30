@@ -636,6 +636,9 @@ Each row pairs a letter string with a symbol that replaces it — `TOOL` → `�
 The string box takes plain letters, matched as everywhere else in Grawlix (case, spaces, and accents ignored), so `A-B` and `AB` find each other.
 The symbol box pops up a grid of circled letters, circled digits, and ASCII symbols, or takes any typed text.
 The last pair row's `+` adds a pair and each row's `×` drops one; all pairs apply at once, so an entry matching several gets every substitution in one output.
+Two stacked Rebus tools keep only entries matching both, which is rarely what's wanted, and the `+` is easy to miss.
+So adding Rebus right below a Rebus adds a pair to that one instead, and a toast offers **Use a separate Rebus**, which moves the new pair, along with anything typed in it, into its own tool (`addPairInstead`, [`ui/tool-stack.js`](../site/src/ui/tool-stack.js)).
+Links holding two Rebus tools open as they are.
 A row shows only the squeezed form, at the input entry's score, and needn't be a real entry.
 The pair-list widget and the synthetic-output wiring are in § *The Rebus pair list*.
 

@@ -38,7 +38,7 @@
 // string or `[string, score]` for a tool-synthesized entry not in the wordlist.
 
 import { esc } from '../core/util.js';
-import { showToast } from './toasts.js';
+import { showToast, showActionToast } from './toasts.js';
 import { announce } from './announce.js';
 import { keepFocus } from './focus.js';
 import {
@@ -544,13 +544,50 @@ export const ToolStack = (() => {
     if (!TOOLS[toolKey]) return;
     if (!canAdd(toolKey)) return;
     const idx = stack.length - 1;            // insert just above the Search bar
-    const row = makeToolRow(toolKey);
+    const above = stack[idx - 1];
+    if (above?.tool === toolKey && takesPairs(above.def)) { addPairInstead(idx - 1); return; }
+    insertRow(idx, makeToolRow(toolKey));
+  }
+
+  function insertRow(idx, row) {
     stack.splice(idx, 0, row);
     for (const asset of toolAssets(row.def, row.params)) preloadWorkerAsset(asset);
     rerenderRows();
     focusRowInput(idx);
     flashRow(idx);
     repaintAfterStackChange();
+  }
+
+  const takesPairs = def => def.params.some(p => p.repeat);
+
+  function addPair(idx) {
+    const row = stack[idx];
+    if (!row) return;
+    (row.params.string ||= ['']).push('');
+    (row.params.symbol ||= ['']).push('');
+    rerenderRows();
+    rowEls()[idx]?.querySelector('.rebus-pair:last-child input[data-key="string"]')?.focus();
+    repaintAfterStackChange();
+  }
+
+  // A second Rebus keeps only entries holding both strings, which is rarely what's wanted.
+  function addPairInstead(idx) {
+    const row = stack[idx];
+    addPair(idx);
+    flashRow(idx);
+    const pair = row.params.string.length - 1;
+    const name = esc(row.name());
+    showActionToast(`Added a row to your ${name}.`, `Use a separate ${name}`,
+      () => splitPairs(row, pair));
+  }
+
+  // By the time the toast is clicked the pair may be filled in or gone, or the row may be.
+  function splitPairs(row, from) {
+    const at = stack.indexOf(row);
+    if (at < 0) { insertRow(stack.length - 1, makeToolRow(row.tool)); return; }
+    const string = row.params.string.splice(from);
+    const symbol = row.params.symbol.splice(from);
+    insertRow(at + 1, makeToolRow(row.tool, string.length ? { string, symbol } : undefined));
   }
 
   function moveQueryTo(token, toolKey, params) {
@@ -711,17 +748,9 @@ export const ToolStack = (() => {
         removeAt(parseInt(removeBtn.dataset.remove, 10));
         return;
       }
-      const addPair = e.target.closest('.rebus-pair-add[data-row]');
-      if (addPair) {
-        const idx = parseInt(addPair.dataset.row, 10);
-        const row = stack[idx];
-        if (row) {
-          (row.params.string ||= ['']).push('');
-          (row.params.symbol ||= ['']).push('');
-          rerenderRows();
-          stackEl()?.querySelectorAll('.tool-row')[idx]?.querySelector('.rebus-pair:last-child input[data-key="string"]')?.focus();
-          bumpPipelineVersion(); _navigate();
-        }
+      const addPairBtn = e.target.closest('.rebus-pair-add[data-row]');
+      if (addPairBtn) {
+        addPair(parseInt(addPairBtn.dataset.row, 10));
         return;
       }
       const removePair = e.target.closest('.rebus-pair-remove[data-row]');

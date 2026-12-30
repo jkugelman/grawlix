@@ -58,6 +58,41 @@ test('add/remove pairs — + rides the last pair, × every pair once there are t
   await expect(pairs.first().locator('.rebus-pair-add')).toHaveCount(1);
 });
 
+test('adding a second Rebus adds a pair to the first', async ({ page }) => {
+  await gotoApp(page);
+  await addRebusFixture(page);
+  await addTool(page, 'rebus');
+  const strings = rebusRow(page).locator('input[data-key="string"]');
+  const symbols = rebusRow(page).locator('input[data-key="symbol"]');
+  await strings.fill('tool');
+  await symbols.fill('Ⓣ');
+  await addTool(page, 'rebus');
+  await expect(rebusRow(page)).toHaveCount(1);
+  await expect(strings).toHaveCount(2);
+  await expect(strings.last()).toBeFocused();
+  await strings.last().fill('star');
+  await symbols.last().fill('★');
+  await expectVisible(page, ['barsⓉ', 'co★']);
+});
+
+test('the toast moves the new pair, with what was typed, to a separate Rebus', async ({ page }) => {
+  await gotoApp(page);
+  await addRebusFixture(page);
+  await addTool(page, 'rebus');
+  const rows = rebusRow(page);
+  await rows.locator('input[data-key="string"]').fill('tool');
+  await rows.locator('input[data-key="symbol"]').fill('Ⓣ');
+  await addTool(page, 'rebus');
+  await rows.locator('input[data-key="string"]').last().fill('bar');
+  await rows.locator('input[data-key="symbol"]').last().fill('Ⓑ');
+  await page.getByRole('button', { name: 'Use a separate Rebus' }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator('.rebus-pair')).toHaveCount(2);
+  await expect(rows.last().locator('input[data-key="string"]')).toBeFocused();
+  await expect(rows.last().locator('input[data-key="string"]')).toHaveValue('bar');
+  await expectVisible(page, ['ⒷsⓉ']);
+});
+
 test('removing the first pair keeps the second', async ({ page }) => {
   await gotoApp(page);
   await addRebusFixture(page);
