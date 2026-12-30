@@ -14,6 +14,7 @@ import { toggleMenu, buildMenuCaretHTML } from './components.js';
 import { keepFocus } from './focus.js';
 import { RatePopup } from './rate-popup.js';
 import { ThemeBar } from './theme-bar.js';
+import { buildHelpButtonHTML } from './theme-help.js';
 import { showUndoToast } from './toasts.js';
 
 // One either way is the bare icon, and more add the number.
@@ -102,7 +103,7 @@ function fly(from) {
 
 // It's with the other filters, and goes with the open list.
 export function buildLevelFilterHTML() {
-  return `<div class="stat range-filter level-filter"><span class="stat-label">Ratings</span>`
+  return `<div class="stat range-filter level-filter"><span class="stat-label">Ratings${buildHelpButtonHTML('filter', 'About the Ratings filter')}</span>`
     + `<button type="button" class="level-btn" aria-haspopup="menu" aria-expanded="false" title="Pick which ratings to show">${levelBtnHTML()}</button></div>`;
 }
 
