@@ -19,7 +19,7 @@ import { SelectionBar } from './selection-bar.js';
 import { GroupMorePopover } from './group-more-popover.js';
 import { getEntriesScroller, refreshStatsBarOverflow, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
-import { showUndoToast } from './toasts.js';
+import { showToast, showUndoToast } from './toasts.js';
 import { NOTES_ICON, THEMES_HEADING, ThemeHelp, buildBulbHTML, buildHelpBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
 
 let _open, _create;
@@ -35,6 +35,7 @@ export const ThemeBar = (() => {
   let stopFollowing = null;
   let closing = null;     // the shrinking animation, while it runs
   let mounted = false;
+  let endOffToast = null;
 
   // ── Rendering ──
 
@@ -49,6 +50,8 @@ export const ThemeBar = (() => {
       + (total && !starring ? `<span class="themes-fab-badge">${total}</span>` : '');
 
     if (starring) {
+      endOffToast?.();
+      endOffToast = null;
       bar.querySelector('.theme-bar-name').textContent = theme.name;
       const count = bar.querySelector('.theme-bar-count');
       count.inert = filterPlace$.peek() === 'top';
@@ -164,7 +167,13 @@ export const ThemeBar = (() => {
 
   function toggle() {
     const last = lastTheme();
-    if (currentTheme().starring) { closePanel(); _open(''); moveFocus(button); }
+    const { starring, name } = currentTheme();
+    if (starring) {
+      closePanel();
+      _open('');
+      moveFocus(button);
+      endOffToast = showToast(`${esc(name)} is off. Click the bulb to bring it back.`);
+    }
     else if (last) { _open(last.id); moveFocus(button); }
     else togglePanel('start');
   }

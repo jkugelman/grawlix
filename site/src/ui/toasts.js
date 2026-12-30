@@ -74,6 +74,7 @@ export function showToast(msg) {
   el.className = 'toast';
   el.innerHTML = msg;
   _mountToast(el, 5000);
+  return () => _dismissToast(el);
 }
 // onExpire fires only on a timer/non-action dismissal, never when the action is
 // taken — so "Details" hands the diff to the dialog without also freeing it (a
