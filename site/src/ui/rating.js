@@ -27,10 +27,9 @@ export function buildFaceHTML(stars) {
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
 export function buildRateHTML({ inListbox = false, tag = true } = {}) {
   const tab = inListbox ? ' tabindex="-1"' : '';
-  const key = k => (inListbox ? ` (${k})` : '');
-  return `<span class="rate"><button type="button" class="rate-down"${tab} title="Thumbs down${key('D')}"></button>`
-    + `<button type="button" class="rate-up"${tab} title="Thumbs up${key('L')}"></button>`
-    + (tag ? `<button type="button" class="rate-tag"${tab} title="Tag${key('T')}">🏷️</button>` : '') + '</span>';
+  return `<span class="rate"><button type="button" class="rate-down"${tab}></button>`
+    + `<button type="button" class="rate-up"${tab}></button>`
+    + (tag ? `<button type="button" class="rate-tag"${tab}>🏷️</button>` : '') + '</span>';
 }
 
 export function paintRate(el, row) {

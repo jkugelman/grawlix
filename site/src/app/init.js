@@ -8,9 +8,10 @@ import { parseRanges } from '../engine/range.js';
 import { TOOLS } from '../engine/tools.js';
 import { pendingNewTools, markToolsRevealed } from '../data/new-tools.js';
 import { NewToolsReveal } from '../ui/new-tools-reveal.js';
+import { ThemeHelp } from '../ui/theme-help.js';
 import { sources$, state, wrapWordlist, newDbKey, getEditsWordlist } from '../data/state.js';
-import { tidyRatings } from '../data/themes.js';
-import { lsLoad, lsSave, Storage, requestPersistentStorage, resetAllDataAndReload } from '../data/storage.js';
+import { tidyRatings, scheduleThemesIntro, selectTheme } from '../data/themes.js';
+import { lsLoad, lsSave, lsDel, Storage, requestPersistentStorage, resetAllDataAndReload } from '../data/storage.js';
 import { idbGet, idbGetAllKeys, openDB } from '../core/idb.js';
 import { SCHEMA_VERSION, canMigrate, migrateLocalStorage, migrateIdbRecords, remapStoredUrls } from '../data/migrations.js';
 import { defaultScoreRange } from '../data/serialize.js';
@@ -128,6 +129,9 @@ export async function init() {
   ensureScoring();
   AppView.restoreScoreRange(restoreScoreRange());
 
+  // Temporary, for previewing the themes balloon: ?balloon brings it back. Remove before merging.
+  const replayBalloon = new URLSearchParams(location.search).has('balloon');
+  if (replayBalloon) { history.replaceState(history.state, '', location.pathname); selectTheme(''); }
   Router.restoreTheme();
   tidyRatings().catch(err => console.error('tidying ratings failed', err));
   Router.applyURL();
@@ -179,6 +183,9 @@ export async function init() {
   const { granted, prompt } = await partitionSyncPermissions();
   const isReturning = !!lsLoad('returningVisitor');
   lsSave('returningVisitor', '1');
+  if (replayBalloon) lsDel('themesIntro');
+  scheduleThemesIntro(isReturning);
+  ThemeHelp.introduce();
   const newToolSlugs = pendingNewTools(isReturning);
   const revealNewTools = () => {
     if (!newToolSlugs.length) return;

@@ -118,6 +118,13 @@ function change(edit) {
   return saved;
 }
 
+const INTRO_KEY = 'themesIntro';
+export const themesIntroDue = () => lsLoad(INTRO_KEY) === 'due';
+export const endThemesIntro = () => { if (lsLoad(INTRO_KEY) !== 'done') lsSave(INTRO_KEY, 'done'); };
+export function scheduleThemesIntro(isReturning) {
+  if (lsLoad(INTRO_KEY) === null) lsSave(INTRO_KEY, isReturning ? 'due' : 'done');
+}
+
 export const allThemes = () => held().themes;
 export const currentTheme = () => held().themes.find(t => t.id === (tabLoad(OPEN_KEY) ?? held().current)) ?? plain();
 export const lastTheme = () => allThemes().find(t => t.id === held().last) ?? allThemes()[0];

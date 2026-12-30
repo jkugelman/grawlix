@@ -5,9 +5,8 @@
 // from a ? button, which is the only way in on a touch screen.
 
 import { esc } from '../core/util.js';
-import { currentTheme, lastTheme } from '../data/themes.js';
+import { currentTheme, lastTheme, themesIntroDue, endThemesIntro } from '../data/themes.js';
 import { HoverCard, closeMenus, positionPopover, toggleMenu } from './components.js';
-import { look } from './theme-look.js';
 
 const BULB = 'M15 14c.2-1 .7-1.700 1.500-2.500 1-.9 1.500-2.200 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500z';
 export const buildBulbHTML = () => `<svg class="bulb" viewBox="0 0 24 24" aria-hidden="true"><path class="bulb-glass" d="${BULB}"/><path d="M9 18h6M10 21.500h4"/><path class="bulb-rays" d="M12 .2v.1M3.400 3.400l-.6-.6M20.600 3.400l.6-.6M2.300 9.500h-1M22.700 9.500h-1"/></svg>`;
@@ -54,7 +53,6 @@ function buttonCardHTML() {
 export const ThemeHelp = (() => {
   let card, tip, rowTip, balloon;
   let lastRated = 0;
-  let balloonOff = false;
 
   function open(kind, trigger) {
     card.innerHTML = `${CARDS[kind]()}<div class="help-foot"><button type="button" class="primary" data-do="close">Got it</button></div>`;
@@ -67,7 +65,7 @@ export const ThemeHelp = (() => {
     return new HoverCard(el, {
       selector, showDelay, hideDelay: 300,
       fill: a => {
-        const html = look().help.includes('tips') && fill(a);
+        const html = fill(a);
         if (!html) return false;
         el.innerHTML = html;
       },
@@ -75,8 +73,17 @@ export const ThemeHelp = (() => {
     });
   }
 
+  function introduce() {
+    if (themesIntroDue() && !currentTheme().starring) balloon.hidden = false;
+  }
+
+  function endIntro() {
+    balloon.hidden = true;
+    endThemesIntro();
+  }
+
   function refresh() {
-    balloon.hidden = balloonOff || !look().help.includes('balloon') || currentTheme().starring;
+    if (currentTheme().starring) endIntro();
     tip.hide();
     rowTip.refresh();
   }
@@ -103,23 +110,12 @@ export const ThemeHelp = (() => {
     rowTip = newTip('.rate button', 900, a => Date.now() - lastRated > 15000 && CARDS[a.matches('.rate-tag') ? 'tag' : 'rate']());
 
     document.body.insertAdjacentHTML('beforeend', `<div id="theme-balloon" role="status" hidden>
-      <button type="button" class="dialog-close-btn" data-do="later" aria-label="Dismiss">✕</button>
+      <button type="button" class="dialog-close-btn" aria-label="Dismiss">✕</button>
       <h3>Themes <span class="tool-new">New</span></h3>
-      <p>Working on a puzzle theme? Rate and tag your results as you go.</p>
-      <button type="button" class="primary" data-do="how">Show me how</button></div>`);
+      <p>Working on a puzzle theme? Rate and tag your results as you go.</p></div>`);
     balloon = document.getElementById('theme-balloon');
-    balloon.addEventListener('click', e => {
-      const action = e.target.closest('[data-do]')?.dataset.do;
-      if (!action) return;
-      balloonOff = true;
-      refresh();
-      if (action === 'how') setTimeout(() => open('themes', document.getElementById('themes-fab')));
-    });
+    balloon.querySelector('button').addEventListener('click', endIntro);
 
-    document.addEventListener('pointerover', e => {
-      const el = e.target.closest('#themes-fab, .rate button');
-      if (el?.title && look().help.includes('tips')) el.removeAttribute('title');
-    }, true);
     document.addEventListener('pointerdown', e => {
       if (tip.el.contains(e.target)) return;
       if (e.target.closest('.rate')) lastRated = Date.now();
@@ -134,5 +130,5 @@ export const ThemeHelp = (() => {
     });
   }
 
-  return { mount, open, refresh, resetBalloon: () => { balloonOff = false; } };
+  return { mount, refresh, introduce, endIntro };
 })();

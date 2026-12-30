@@ -19,7 +19,6 @@ import { GroupMorePopover } from './group-more-popover.js';
 import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
 import { showUndoToast } from './toasts.js';
-import { look, look$, mountThemeLook } from './theme-look.js';
 import { NOTES_ICON, ThemeHelp, buildBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
 
 let _open, _create;
@@ -45,9 +44,8 @@ export const ThemeBar = (() => {
     if (panelKind && panelFor !== theme.id) closePanel();
 
     const total = allThemes().length;
-    button.innerHTML = `${buildBulbHTML()}`
+    button.innerHTML = buildBulbHTML()
       + (total && !starring ? `<span class="themes-fab-badge">${total}</span>` : '');
-    button.title = starring ? 'Turn this theme off (Alt-B)' : 'Themes (Alt-B)';
 
     if (starring) {
       bar.querySelector('.theme-bar-name').textContent = theme.name;
@@ -55,7 +53,6 @@ export const ThemeBar = (() => {
       count.innerHTML = `${buildFaceHTML(1)} ${theme.starred.toLocaleString()}`;
       count.title = `${theme.starred.toLocaleString()} rated thumbs up`;
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
-      bar.querySelector('.help-mark').hidden = !look().help.includes('marks');
     }
     if (bar.inert === starring) swap(starring);
     ThemeHelp.refresh();
@@ -111,6 +108,7 @@ export const ThemeBar = (() => {
 
   function openPanel(kind) {
     const theme = currentTheme();
+    ThemeHelp.endIntro();
     panelKind = kind;
     panelFor = theme.id;
     const title = { start: allThemes().length ? 'New theme' : 'Start a theme', rename: 'Rename theme', notes: 'Notes' }[kind];
@@ -184,7 +182,6 @@ export const ThemeBar = (() => {
       </div>
       <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
-    mountThemeLook();
     button = document.getElementById('themes-fab');
     bar = document.getElementById('theme-bar');
     panel = document.getElementById('theme-panel');
@@ -220,7 +217,6 @@ export const ThemeBar = (() => {
       filteredBy = { id, keys };
     });
     effect(() => { themeQuery$.get(); render(); });
-    effect(() => { if (!look$.get().help.includes('balloon')) ThemeHelp.resetBalloon(); render(); });
     mounted = true;
   }
 
