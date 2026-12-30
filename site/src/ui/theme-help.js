@@ -113,7 +113,7 @@ export const ThemeHelp = (() => {
     document.body.insertAdjacentHTML('beforeend', `<div id="theme-balloon" role="status" hidden>
       <button type="button" class="dialog-close-btn" aria-label="Dismiss">✕</button>
       <h3>Themes <span class="tool-new">New</span></h3>
-      <p>Rate and tag your favorite entries as you go.</p></div>`);
+      <p>Working on a puzzle theme? Rate and tag your favorite entries as you go.</p></div>`);
     balloon = document.getElementById('theme-balloon');
     balloon.querySelector('button').addEventListener('click', endIntro);
 
