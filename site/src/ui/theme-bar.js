@@ -124,14 +124,14 @@ export const ThemeBar = (() => {
     panelFor = theme.id;
     const title = { start: first ? 'Start a theme' : 'New theme', rename: 'Rename theme', notes: 'Notes' }[kind];
     const nameHTML = (value, action) => `<div class="theme-panel-row">
-      <input type="text" class="theme-panel-name" aria-label="Name" placeholder="Name (you can add one later)" value="${esc(value)}" autocomplete="off" spellcheck="false">
+      <input type="text" data-1p-ignore class="theme-panel-name" aria-label="Name" placeholder="Name (you can add one later)" value="${esc(value)}" autocomplete="off" spellcheck="false">
       <button type="submit" class="primary">${action}</button></div>`;
     panel.setAttribute('aria-label', title);
     panel.innerHTML = `<div class="theme-panel-head"><h2>${title}</h2>${what ? '<button type="button" class="theme-what" aria-expanded="false">What is this?</button>' : ''}<button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
       + (what ? `<div class="theme-intro" hidden>${themeListHTML()}</div>` : '')
       + { start: () => (what ? '' : (first ? `<div class="theme-intro">${themeListHTML()}</div>` : '')) + nameHTML('', 'Start'),
         rename: () => nameHTML(theme.name, 'Rename'),
-        notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, clue ideas, a revealer…">${esc(theme.notes)}</textarea>`,
+        notes: () => `<textarea class="theme-notes" data-1p-ignore rows="5" aria-label="Notes" placeholder="Puns, clue ideas, a revealer…">${esc(theme.notes)}</textarea>`,
       }[kind]();
     panel.hidden = false;
     bar.querySelector('.theme-bar-notes').setAttribute('aria-expanded', String(kind === 'notes'));
