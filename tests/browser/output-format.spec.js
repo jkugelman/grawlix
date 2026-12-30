@@ -272,10 +272,15 @@ test.describe('stats-bar Share control and download menu', () => {
 
   test('Copy buttons write their own field to the clipboard', async ({ page }) => {
     await gotoApp(page);
-    // Stub writeText: reading the real clipboard needs a permission webkit won't grant, so it flakes in the full matrix.
+    await page.evaluate(() => window.__grawlixTest.addCustomWordlist({ name: 'Copy', entries: ['BLUE JAY'], scores: [50] }));
+    // Stub the writes: reading the real clipboard needs a permission webkit won't grant, so it flakes in the full matrix.
     await page.evaluate(() => {
       window.__copied = [];
       navigator.clipboard.writeText = t => { window.__copied.push(t); return Promise.resolve(); };
+      navigator.clipboard.write = async ([item]) => {
+        const read = async type => (await item.getType(type)).text();
+        window.__copied.push({ text: await read('text/plain'), html: await read('text/html') });
+      };
     });
     await page.locator('#stats .stats-bar-controls .more-menu-labeled', { hasText: 'Share' }).click();
     const pop = page.locator('.copy-popover.open');
@@ -290,6 +295,8 @@ test.describe('stats-bar Share control and download menu', () => {
     const copied = await page.evaluate(() => window.__copied);
     expect(copied[0]).toBe(page.url());
     expect(copied[1]).toMatch(/^\[Grawlix\]\(http/);
-    expect(copied[2]).not.toMatch(/^\[/);   // results body carries no link header
+    expect(copied[2].text).toMatch(/^ ?\d+ /);   // results body carries no link header
+    expect(copied[2].text).toContain('BLUE JAY');
+    expect(copied[2].html).toMatch(/^<table>.*<td>7<\/td><td>BLUE JAY<\/td>.*<\/table>$/);
   });
 });

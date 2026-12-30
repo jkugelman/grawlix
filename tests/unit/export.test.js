@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  csvCell, exportFilenameSegment, exportFilename, flatCopyLines, buildCopyResults,
+  csvCell, exportFilenameSegment, exportFilename, flatCopyLines, buildCopyResults, buildCopyTableHTML,
   chainContentEntries, buildWordlistText, buildTupleCSV, exportCountPhrase,
 } from '../../site/src/app/export.js';
 
@@ -286,6 +286,29 @@ test('flatCopyLines: a corpus-sized result formats without a call-arity RangeErr
 test('buildCopyResults: a corpus-sized flat result joins without a call-arity RangeError', () => {
   const text = buildCopyResults(manyChains(), false);
   assert.equal(text.split('\n').length, CORPUS_SCALE);
+});
+
+// ─── buildCopyTableHTML — the spreadsheet half of a results copy ─────────────
+
+test('buildCopyTableHTML: each atom is a length cell then an entry cell, without the glyph', () => {
+  assert.equal(
+    buildCopyTableHTML([chain(atom('cat'), atom('cats', { glyph: '→' })), chain(atom('ox'))], false),
+    '<table><tr><td>3</td><td>CAT</td><td>4</td><td>CATS</td></tr><tr><td>2</td><td>OX</td></tr></table>');
+});
+
+test('buildCopyTableHTML: a group is one row', () => {
+  assert.equal(
+    buildCopyTableHTML([group(chain(atom('cat')), chain(atom('act')))], true),
+    '<table><tr><td>3</td><td>CAT</td><td>3</td><td>ACT</td></tr></table>');
+});
+
+test('buildCopyTableHTML: escapes markup, and marks entries a spreadsheet would convert as text', () => {
+  const html = buildCopyTableHTML([
+    chain(atom('rb', { display: 'R&B' })), chain(atom('911', { display: '9/11' })), chain(atom('d', { display: '=D' })),
+  ], false);
+  assert.match(html, /<td>R&amp;B<\/td>/);
+  assert.match(html, /<td style='mso-number-format:"\\@"'>9\/11<\/td>/);
+  assert.match(html, /<td style='mso-number-format:"\\@"'>=D<\/td>/);
 });
 
 // ─── exportCountPhrase — toast count by tier ─────────────────────────────────

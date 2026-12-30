@@ -3,7 +3,7 @@
 // ─── Export ────────────────────────────────────────────────────────────────────
 // See docs/design.md § Entries-table export.
 
-import { pluralize } from '../core/util.js';
+import { esc, pluralize } from '../core/util.js';
 import { displayOf } from '../engine/norm.js';
 import { parseRanges } from '../engine/range.js';
 import { isReplacing } from '../engine/tools/shared.js';
@@ -137,14 +137,16 @@ export function exportFilename(stack, ext) {
 
 // ── Copy ──
 
+function copyPieces(chain) {
+  return Array.from(contentAtoms(chain), ({ glyph, wlEntry }) => ({
+    glyph: glyph || '',
+    len: String(wlEntry.norm.length),
+    entry: displayOf(wlEntry).toUpperCase(),
+  }));
+}
+
 function chainCopyText(chain) {
-  const parts = [];
-  for (const atom of contentAtoms(chain)) {
-    const wlE = atom.wlEntry;
-    const piece = `${wlE.norm.length} ${displayOf(wlE).toUpperCase()}`;
-    parts.push(atom.glyph ? `${atom.glyph} ${piece}` : piece);
-  }
-  return parts.join(' ');
+  return copyPieces(chain).map(({ glyph, len, entry }) => `${glyph && glyph + ' '}${len} ${entry}`).join(' ');
 }
 
 function flagLabel(row, p) {
@@ -200,14 +202,7 @@ export function buildCopyResults(rows, grouped) {
 }
 
 export function flatCopyLines(chains) {
-  const piecesPerChain = chains.map(chain => {
-    const pieces = [];
-    for (const atom of contentAtoms(chain)) {
-      const wlE = atom.wlEntry;
-      pieces.push({ glyph: atom.glyph || '', len: String(wlE.norm.length), entry: displayOf(wlE).toUpperCase() });
-    }
-    return pieces;
-  });
+  const piecesPerChain = chains.map(copyPieces);
 
   // The whole result reaches here, and spreading it into Math.max past ~125k args
   // is a RangeError, not a slow path.
@@ -228,6 +223,31 @@ export function flatCopyLines(chains) {
     const piece = `${lenStr} ${entry}`;
     return p.glyph ? `${p.glyph} ${piece}` : piece;
   }).join(' '));
+}
+
+// Spreadsheets turn 9/11 into a date, 007 into 7 and =) into a formula unless the
+// cell is marked as text. Only entries at risk carry the mark: it's longer than they are.
+function entryCellHTML(entry) {
+  const attr = /^[=+\-@]|\d/.test(entry) ? ` style='mso-number-format:"\\@"'` : '';
+  return `<td${attr}>${esc(entry)}</td>`;
+}
+
+// Same rows and order as buildCopyResults, one cell per length and entry.
+export function buildCopyTableHTML(rows, grouped) {
+  const rowHTML = chains => {
+    const cells = chains.flatMap(copyPieces).map(({ len, entry }) => `<td>${len}</td>${entryCellHTML(entry)}`);
+    return `<tr>${cells.join('')}</tr>`;
+  };
+  return `<table>${rows.map(row => rowHTML(grouped ? row.chains : [row])).join('')}</table>`;
+}
+
+async function writeClipboard(text, html) {
+  if (!html || typeof ClipboardItem === 'undefined') return navigator.clipboard.writeText(text);
+  const blob = (type, data) => new Blob([data], { type });
+  return navigator.clipboard.write([new ClipboardItem({
+    'text/plain': blob('text/plain', text),
+    'text/html': blob('text/html', html),
+  })]);
 }
 
 // ── Copy popover ──
@@ -298,17 +318,19 @@ export const openCopyPopover = (() => {
     const btn = e.target.closest('.copy-row-btn');
     if (!btn) return;
     const kind = btn.dataset.copy;
-    let text, toast;
+    let text, html, toast;
     if (kind === 'results') {
       const scroller = getEntriesScroller();
       const rows = scroller ? await rowsToExport(scroller) : [];
       if (!rows) return;
-      text = buildCopyResults(rows, scroller ? isMultiLaneTier(scroller.sortTier) : false);
+      const grouped = scroller ? isMultiLaneTier(scroller.sortTier) : false;
+      text = buildCopyResults(rows, grouped);
+      html = buildCopyTableHTML(rows, grouped);
       toast = `Copied ${exportCountPhrase(rows, scroller?.sortTier)}`;
     } else if (kind === 'mdlink') { text = fieldEl(kind).value; toast = 'Markdown link copied'; }
     else                         { text = fieldEl(kind).value; toast = 'Link copied'; }
     try {
-      await navigator.clipboard.writeText(text);
+      await writeClipboard(text, html);
     } catch (err) {
       showToast('Copy failed — clipboard permission denied');
       return;

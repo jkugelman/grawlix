@@ -1020,6 +1020,11 @@ The two link targets each pair a read-only field with a **Copy** button; the **R
 - **Results** — the entry list *alone*, no link or description line, under a plain **Results** label.
   One row per line, chains rendered inline with their glyphs (`RELEARNING → ELEARNING → LEARNING → EARNING`); semordnilap mirror pairs use `↔` per `unify`; grouped pipelines render one line per group as `chain1, chain2, …` with no `group_key:` prefix (the key isn't shown on the group rows the user is looking at either; CSV/JSON carry it when an exporter needs it).
   Sort follows the current table sort, no dedup (glyph chains are visibly distinct, so two journeys to the same tail are two distinct lines).
+  The copy also carries an HTML table (`buildCopyTableHTML`), so a paste into a spreadsheet lands in columns while a text editor or Discord gets the plain lines.
+  Same rows, same order, length before entry: the two formats shouldn't disagree about column order, and length-first is the Discord convention.
+  Glyphs are left out of the table, where they'd be a column of arrows.
+  An entry with a digit or a leading formula character is marked as text (`mso-number-format`), or `9/11` would become a date.
+  The cost is that rich-text apps (Google Docs, Word, Gmail) take the table too; pasting without formatting gets the lines.
 
 **Splitting the link out dissolves the format question.**
 The markdown-ness only ever lived in that link line; once the link is its own field, the results are always the plain list, so there's no markdown-vs-plain mode to choose, toggle, or persist.
