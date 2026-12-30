@@ -174,13 +174,13 @@ export const RatePopup = (() => {
         </span>
         <button type="button" class="rate-close" aria-label="Close" title="Close">✕</button>
       </div>
-      <div class="rate-tags"><span class="rate-tags-on"></span><input type="text" data-1p-ignore class="rate-tag-input" aria-label="Add a tag" placeholder="Add a tag" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+      <div class="rate-tags"><span class="rate-tags-on"></span><input type="text" class="rate-tag-input" aria-label="Add a tag" placeholder="Add a tag" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
       <div class="rate-tags-more"></div>
       <div class="rate-foot">
-        <input type="text" data-1p-ignore class="rate-note" aria-label="Note" placeholder="Note, or a clue idea" autocomplete="off" enterkeyhint="done">
+        <input type="text" class="rate-note" aria-label="Note" placeholder="Note, or a clue idea" autocomplete="off" enterkeyhint="done">
         <button type="button" class="rate-add-to" aria-haspopup="menu" aria-expanded="false">Add to theme… ${buildMenuCaretHTML()}</button>
       </div>
-      <form class="rate-new-list" hidden><input type="text" data-1p-ignore aria-label="New theme’s name" placeholder="New theme’s name" autocomplete="off"><button type="submit">Add</button></form>`;
+      <form class="rate-new-list" hidden><input type="text" aria-label="New theme’s title" placeholder="New theme’s title" autocomplete="off"><button type="submit">Add</button></form>`;
     document.body.append(el);
     tagInput = el.querySelector('.rate-tag-input');
     noteInput = el.querySelector('.rate-note');

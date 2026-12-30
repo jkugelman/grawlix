@@ -776,7 +776,7 @@ html:not(.starring) #theme-panel { bottom: 78px; }
 .theme-panel-head h2 { font-size: 15px; }
 .theme-panel-close { width: 28px; height: 28px; padding: 0; border: none; background: none; color: var(--muted); }
 .theme-panel-row { display: flex; gap: 8px; }
-.theme-panel-name { flex: 1; min-width: 0; padding: 7px 9px; }
+.theme-panel-title { flex: 1; min-width: 0; padding: 7px 9px; }
 .theme-notes { min-height: 110px; max-height: 50dvh; padding: 8px 10px; resize: none; field-sizing: content; line-height: 1.4; }
 
 @media (max-width: 759px) {
@@ -788,7 +788,7 @@ html:not(.starring) #theme-panel { bottom: 78px; }
   html.rate-popup-open #notify-stack { bottom: calc(182px + var(--theme-bar-h)); }
   .rate-stepper button, .rate-close { width: 40px; height: 36px; }
   .rate-popup-open .tag { padding: 5px 11px; border-radius: 15px; }
-  :is(.theme-notes, .theme-panel-name, #rate-popup input) { font-size: 16px; }   /* or iOS zooms in on focus */
+  :is(.theme-notes, .theme-panel-title, #rate-popup input) { font-size: 16px; }   /* or iOS zooms in on focus */
 }
 
 /* ─── Find bar ──────────────────────────────────────────────────────────────── */
