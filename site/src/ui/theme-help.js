@@ -102,9 +102,11 @@ export const ThemeHelp = (() => {
     tip.el.addEventListener('click', onAction);
     rowTip = newTip('.rate button', 900, a => Date.now() - lastRated > 15000 && CARDS[a.matches('.rate-tag') ? 'tag' : 'rate']());
 
-    document.body.insertAdjacentHTML('beforeend', `<div id="theme-balloon" role="status" hidden><b>New: themes</b>
+    document.body.insertAdjacentHTML('beforeend', `<div id="theme-balloon" role="status" hidden>
+      <button type="button" class="dialog-close-btn" data-do="later" aria-label="Dismiss">✕</button>
+      <h3>Themes <span class="tool-new">New</span></h3>
       <p>Working on a puzzle theme? Rate and tag your results as you go.</p>
-      <button type="button" class="primary" data-do="how">Show me how</button> <button type="button" data-do="later">Not now</button></div>`);
+      <button type="button" class="primary" data-do="how">Show me how</button></div>`);
     balloon = document.getElementById('theme-balloon');
     balloon.addEventListener('click', e => {
       const action = e.target.closest('[data-do]')?.dataset.do;

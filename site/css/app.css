@@ -739,9 +739,8 @@ body { padding-bottom: var(--theme-bar-h); }
 
 #theme-balloon { position: fixed; left: 20px; bottom: 84px; z-index: 73; width: min(290px, calc(100vw - 40px)); padding: 15px 16px; border: 1px solid var(--border3); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 1.4; }
 #theme-balloon::after { content: ""; position: absolute; left: 18px; bottom: -8px; width: 14px; height: 14px; transform: rotate(45deg); border: solid var(--border3); border-width: 0 1px 1px 0; background: var(--bg); }
-#theme-balloon b { font-size: 16px; }
+#theme-balloon h3 { display: flex; align-items: center; gap: 7px; font-size: 16px; }
 #theme-balloon p { margin: 4px 0 12px; }
-#theme-balloon button:not(.primary) { border: none; background: none; color: inherit; }
 
 
 #look-open { position: fixed; right: 0; top: 45%; z-index: 70; padding: 8px; border: 1px dashed var(--muted); border-right: none; border-radius: 6px 0 0 6px; background: var(--bg); color: var(--text); font-size: 12px; }
