@@ -278,16 +278,14 @@ export function rate(rows, by) {
   });
 }
 
-// Writing on a row keeps it, so one that isn't rated gets a like.
-const written = was => (was ? { ...was } : { stars: 1 });
-export const setNote = (row, note) => editRows([row], was => ({ ...written(was), note }));
+export const setNote = (row, note) => editRows([row], was => ({ stars: 0, ...was, note }));
 
 export function tagRows(rows, name, on = true) {
   // However it's typed, a tag already in use keeps its spelling.
   const tag = [...tagCounts().keys()].find(t => t.toLowerCase() === name.toLowerCase()) ?? name;
   return editRows(rows, was => {
     const tags = (was?.tags ?? []).filter(t => t !== tag);
-    if (on) return { ...written(was), tags: was?.tags?.includes(tag) ? was.tags : [...tags, tag] };
+    if (on) return { stars: 0, ...was, tags: was?.tags?.includes(tag) ? was.tags : [...tags, tag] };
     return was && { ...was, tags };
   });
 }
