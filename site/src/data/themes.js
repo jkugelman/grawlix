@@ -20,15 +20,11 @@ export function configureThemes({ onSaveFailed }) { _onSaveFailed = onSaveFailed
 
 // The ratings left out of the results: each of `levels`, and everything from `below` down,
 // so that hiding thumbs down covers ones lower than any given yet. Other new levels show.
-const HIDE_NONE = { levels: [], below: null };
 const HIDE_DOWN = { levels: [], below: -1 };
 
-// Null is a list from the prototypes that hid what they rated down; see settleOld.
-function hiddenOf({ hidden, hideDown, hide, showHidden }) {
-  if (hidden !== undefined) return hidden;
-  if (typeof hideDown === 'boolean') return hideDown ? HIDE_DOWN : HIDE_NONE;
-  return (Array.isArray(hide) ? !hide.includes(0) : !!showHidden) ? HIDE_NONE : null;
-}
+// Null until it's changed. Hiding nothing only counts as a change if it's marked `chosen`:
+// themes used to start out that way.
+const hiddenOf = ({ hidden }) => (hidden?.chosen || hidden?.levels.length || (hidden?.below ?? null) !== null ? hidden : null);
 
 const text = v => (typeof v === 'string' ? v : '');
 
@@ -51,7 +47,7 @@ function read() {
   return { themes, current: idOf(raw?.current), last: idOf(raw?.last ?? raw?.current) };
 }
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, hidden: HIDE_NONE, starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, hidden: null, starred: 0, rev: null });
 
 // Which one is open belongs to the browser tab, like the URL, and so do the tools up in plain
 // Grawlix. The stored `current` is for a new visit to start from.
@@ -83,14 +79,8 @@ function changed() {
 
 function openRatings() {
   const theme = currentTheme();
-  if (_ratings?.id !== theme.id) { _ratingsRev = theme.rev; _ratings = ratingsFor(theme); settleOld(theme.id, _ratings); }
+  if (_ratings?.id !== theme.id) { _ratingsRev = theme.rev; _ratings = ratingsFor(theme); }
   return _ratings;
-}
-
-// Hiding is a filter now, off to begin with. A list that's hiding some keeps it on.
-function settleOld(id, list) {
-  if (currentTheme().hidden !== null) return;
-  list.ready.then(() => updateTheme(id, { hidden: countDown(list) > 0 ? HIDE_DOWN : HIDE_NONE }), () => {});
 }
 
 function ratingsFor({ id, rows }) {
@@ -182,7 +172,7 @@ const hiddenNow = () => currentTheme().hidden ?? HIDE_DOWN;
 const hides = ({ levels, below }, stars) => levels.includes(stars) || (below !== null && stars <= below);
 export const isHidden = stars => hides(hiddenNow(), stars);
 
-const setHidden = hidden => updateTheme(currentTheme().id, { hidden });
+const setHidden = hidden => updateTheme(currentTheme().id, { hidden: { ...hidden, chosen: true } });
 
 export function levelCounts() {
   const { rated, bare } = openRatings();
@@ -222,12 +212,6 @@ function findRatingFilter() {
   for (const [key, stars] of bare) add(key, stars);
   for (const [key, row] of rated) add(key, row.stars);
   return only || keys.length ? (only ? '+' : '-') + keys.join('\n') : '';
-}
-
-function countDown({ rated, bare }) {
-  let n = bare.size;
-  for (const row of rated.values()) if (row.stars < 0) n++;
-  return n;
 }
 
 export function tagCounts() {

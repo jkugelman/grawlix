@@ -4,7 +4,7 @@
 // The thumbs up and down on a result, and the filter that picks which ratings show. A rating
 // goes up and down a step at a time with no end either way, and 0 is unrated.
 
-import { pluralize } from '../core/util.js';
+import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
   starsOf, rate, isHidden, levelCounts, ratingLevels, showLevel,
@@ -54,12 +54,12 @@ export function offerUndo(msg, undo) {
   dismissLast = showUndoToast(msg, undo);
 }
 
-// Rating one is as easily put back with the other thumb. Several takes an Undo.
 export async function rateRows(rows, by) {
   const fresh = rows.filter(row => !starsOf(row)).length;
   const undo = await rate(rows, by);
   if (!undo) return;
   if (rows.length > 1) offerUndo(`${by > 0 ? '👍' : '👎'} ${pluralize(fresh || rows.length, 'result', 'results')}`, undo);
+  else if (isHidden(starsOf(rows[0]))) offerUndo(`${by > 0 ? '👍' : '👎'} <b>${esc(themeRowLabel(rows[0]))}</b> is hidden`, undo);
   else announce('rating', `${themeRowLabel(rows[0])}, ${starsOf(rows[0]) || 'not rated'}`);
 }
 
