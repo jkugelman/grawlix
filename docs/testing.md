@@ -6,7 +6,7 @@ A **`node:test` unit tier** ([`tests/unit/`](../tests/unit/)) covers pure logic 
 
 End-to-end smoke is the right shape for this vanilla-JS app: subtle cross-feature breakage like "editing a score in My Edits patches the merged cache wrong" is exactly what it catches.
 Targeted tests at the seams beat comprehensive coverage.
-CI gates the deploy, not the merge: it runs on push to `next` or `main` (when `site/`, `tests/`, `scripts/`, or the package/Playwright/workflow config changes), and `deploy` runs only on `main` and needs `test`.
+CI gates the deploy, not the merge: it runs on push to any branch (when `site/`, `tests/`, `scripts/`, or the package/Playwright/workflow config changes), and `deploy` runs only on `main` and needs `test`.
 
 ## What earns a test
 
@@ -152,7 +152,7 @@ See *Per-tool specs* below.
 ## Out of scope
 
 - **PR gating / branch protection.**
-  CI runs after a push to `next` or `main`, so a failure blocks the Pages deploy but never a merge.
+  CI runs after a push, so a failure blocks the Pages deploy but never a merge.
 - **Coverage metrics.**
   Smoke is the target, not comprehensive coverage.
   A coverage number would invite chasing it rather than chasing the bugs.
@@ -480,14 +480,15 @@ When you add an interaction that accumulates state across runs, or one that land
 
 ## CI
 
-GitHub Actions runs the suite on push to `next`, where finished work collects, and to `main` — no PR gating.
+GitHub Actions runs the suite on push to any branch — no PR gating.
 Only a run on `main` deploys; the deploy job is skipped everywhere else, including a manual run from another branch.
 CI first builds the bundled production artifact (`npm run build` → `dist/`, where esbuild bundles the module graph and minifies) and runs the suite against *that*, not the `site/` source — so a bundling- or minification-induced break fails the build before it can deploy.
 The deploy job ships the exact `dist/` artifact the tests ran against.
-A push to `main` whose exact commit already passed, normally on `next`, skips the build and the tests and deploys that run's `dist/`, in about a minute.
+A push whose exact commit already passed on another branch skips the build and the tests and reuses that run's `dist/`, so fast-forwarding `next` or `main` to a tested commit takes about a minute.
 Without a passing run, or once its artifact has expired (90 days), everything runs as usual; so does a manual run, which is the way to force a fresh build.
-On `next`, a test that passes only on a retry fails the run (`failOnFlakyTests` in [`playwright.config.js`](../playwright.config.js)).
+On every branch but `main`, a test that passes only on a retry fails the run (`failOnFlakyTests` in [`playwright.config.js`](../playwright.config.js)).
 On `main` it doesn't, so a flake can't block a deploy.
+A newer push to a branch cancels that branch's older run and no other's; runs on different branches share the account's 20 concurrent jobs, and the rest wait in the queue.
 Failed runs upload traces and screenshots as artifacts; download from the run page to inspect.
 To find a commit's runs, pass `gh` the full SHA: `gh run list --commit "$(git rev-parse <sha>)"`.
 One push can start several workflows, so pick the run by its `workflowName`.

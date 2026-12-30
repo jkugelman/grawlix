@@ -16,7 +16,7 @@ For real verification, syntax-check changed JS modules with `node --check <file>
 Two test tiers: the Playwright browser suite ([`tests/browser/`](tests/browser/), `npm run test:browser`) covers user-visible behavior; a `node:test` unit tier ([`tests/unit/`](tests/unit/), `npm run test:unit`) covers pure logic by importing the engine/data modules directly.
 `npm test` is the everyday gate: unit tier, then **chromium only** against the bundled `dist` (~1 min).
 `npm run test:all` adds firefox and webkit (~4 min); run it before a push that touches storage, the File System Access API, workers, or rendering geometry.
-CI runs all three engines on every push to `next` or `main` touching site, tests, or config, except that `main` skips a commit that already passed and deploys its tested build.
+CI runs all three engines on every push to any branch touching site, tests, or config, except that a commit that already passed on another branch isn't tested again.
 Only `main` deploys, and only a build that passed, so an engine-specific break blocks the release.
 See [`docs/testing.md`](docs/testing.md) for what's covered and what isn't.
 **The full browser matrix must run against the bundled `dist`, not the raw `site/`** — `npm test`, `npm run test:all`, and `npm run test:dist` all build first; `npm run test:browser` runs against the unbundled `site/`, which flakes on webkit under the cold-load module waterfall, so use it only for single-browser chromium iteration.
@@ -31,7 +31,7 @@ A bare `npx playwright test` bypasses the lock; the `npm run test:browser -- …
 - `npm ci` and `npm run test:unit` work as they are.
 - Browser tests need the browsers this Playwright version expects, and WebKit's system libraries: `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD= npx playwright install --with-deps` (under a minute).
   The Chromium that comes with the machine is the wrong version.
-- Run the specs for what you changed, in all three engines if it's engine-shaped, then merge to `next` and let CI run the full matrix.
+- Run the specs for what you changed, in all three engines if it's engine-shaped, then push your branch and let CI run the full matrix.
   CI takes about 6 minutes; chromium alone takes about 8 on a cloud machine.
   Check that CI's run passed before calling the work done.
 - Wordlists to test with are public, at the URLs in `site/src/core/constants.js` (codeberg.org is blocked, but Nediger's GitHub repo has a copy).

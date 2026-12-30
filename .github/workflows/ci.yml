@@ -2,7 +2,7 @@ name: Test and deploy
 
 on:
   push:
-    branches: [main, next]
+    branches: ['**']
     paths:
       - 'site/**'
       - 'tests/**'
@@ -18,12 +18,12 @@ permissions:
   contents: read
 
 jobs:
-  # Fast-forwarding main to a commit that already passed on next would only
-  # repeat the same tests, so deploy the build they ran against. If there isn't
-  # one, or anything here fails, build and test run as usual. A manual run
-  # always does the full build and test.
+  # Fast-forwarding next or main to a commit that already passed on another
+  # branch would only repeat the same tests, so reuse the build they ran against.
+  # If there isn't one, or anything here fails, build and test run as usual. A
+  # manual run always does the full build and test.
   reuse:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -67,17 +67,18 @@ jobs:
 
   build:
     needs: reuse
-    # `reuse` is skipped off main, and a skipped job skips everything downstream
-    # that lacks a status check like !cancelled().
+    # `reuse` is skipped on a manual run, and a skipped job skips everything
+    # downstream that lacks a status check like !cancelled().
     if: ${{ !cancelled() && needs.reuse.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Supersede an in-flight run when a newer commit lands: the 18-job test
-    # matrix would otherwise contend with the older run's for the account-wide
-    # 20-concurrent-job ceiling and both would crawl. Scoped to build/test
-    # rather than the whole workflow so a cancel can never interrupt a Pages
-    # deployment — a cancelled test job leaves `deploy` skipped (needs: test),
-    # never killed mid-flight.
+    # Supersede a branch's in-flight run when a newer commit lands on it: the
+    # 18-job test matrix would otherwise contend with the older run's for the
+    # account-wide 20-concurrent-job ceiling and both would crawl. Runs on
+    # different branches do share that ceiling, and the excess jobs queue. Scoped
+    # to build/test rather than the whole workflow so a cancel can never interrupt
+    # a Pages deployment — a cancelled test job leaves `deploy` skipped (needs:
+    # test), never killed mid-flight.
     concurrency:
       group: ci-build-${{ github.ref }}
       cancel-in-progress: true
@@ -238,8 +239,7 @@ jobs:
           retention-days: 14
 
   deploy:
-    # `next` holds unreviewed work, and workflow_dispatch can run from
-    # any branch; only main may reach the live site.
+    # Every branch runs this workflow; only main may reach the live site.
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' &&
       (needs.reuse.outputs.reused == 'true' || needs.test.result == 'success') }}
