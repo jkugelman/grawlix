@@ -648,13 +648,27 @@ mark.find-hit:last-child,
 .selecting #notify-stack { bottom: calc(80px + var(--theme-bar-h)); }
 
 html:not(.starring) { --row-gutter: 16px; }
-html:not(.starring) :is(.rate, .level-filter) { display: none; }
-.level-btn { gap: 6px; height: 26px; padding: 0 8px; }
-.level-btn .more-menu-caret { width: 8px; height: 5px; }
-.level-menu { min-width: 170px; }
-.level-menu button > small { margin-left: auto; padding-left: 14px; color: var(--muted); }
-.level-menu button { height: 28px; padding-block: 0; }
-.level-menu .rate-face small { margin-left: 2px; padding: 0; color: inherit; line-height: 1; }
+html:not(.starring) :is(.rate, .theme-filter) { display: none; }
+.theme-filter-btn { gap: 6px; height: 26px; padding: 0 8px; }
+.theme-filter-btn .more-menu-caret { width: 8px; height: 5px; }
+.theme-filter-now { display: flex; align-items: center; gap: 8px; }
+.theme-filter-tags { display: flex; align-items: center; gap: 4px; }
+.theme-filter-tags > span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 759px) {
+  .theme-filter-now { gap: 3px; }
+  .theme-filter-tags > span { max-width: 58px; }
+  .both > .theme-filter-tags > span { display: none; }
+}
+.theme-filter-menu { min-width: 190px; max-width: min(320px, calc(100vw - 16px)); }
+.theme-filter-menu .split-btn-menu-header { display: flex; align-items: center; }
+.theme-filter-menu .split-btn-menu-header:not(:first-child) { margin-top: 8px; }
+.theme-filter-menu .split-btn-menu-header button { width: auto; height: 20px; margin: -2px -6px -2px auto; padding: 0 6px; color: var(--accent); font-size: 12px; font-weight: 400; }
+.theme-filter-menu .split-btn-menu-header button::before { content: none; }
+.theme-filter-menu p { box-sizing: border-box; width: 0; min-width: 100%; padding: 2px 13px 6px; color: var(--muted); white-space: normal; }
+.theme-filter-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.theme-filter-menu button > small { margin-left: auto; padding-left: 14px; color: var(--muted); }
+.theme-filter-menu button { height: 28px; padding-block: 0; }
+.theme-filter-menu .rate-face small { margin-left: 2px; padding: 0; color: inherit; line-height: 1; }
 html:not(.starring) .group-chains { gap: 18px; }
 html:not(.starring) .group-chain { grid-template-columns: max-content max-content; }
 /* ─── Theme bar ───────────────────────────────────────────────────────────── */

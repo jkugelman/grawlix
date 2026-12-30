@@ -38,7 +38,7 @@ function read() {
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
       // The prototypes stored a stand-in for plain Grawlix, always alone, which isn't kept.
       starring: stored.length > 1 || (t.starring ?? !!(rows?.length || t.name || t.notes)),
-      hidden: hiddenOf(t),
+      hidden: hiddenOf(t), hiddenTags: Array.isArray(t.hiddenTags) ? t.hiddenTags.filter(tag => typeof tag === 'string') : [],
       starred: t.starred ?? 0, rev: t.rev ?? null,
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
     };
@@ -51,7 +51,7 @@ function read() {
 export const nextThemeName = (themes = allThemes()) =>
   `Theme ${1 + Math.max(0, ...themes.map(t => Number(/^theme (\d{1,9})$/i.exec(t.name.trim())?.[1] ?? 0)))}`;
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, hidden: null, starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, hidden: null, hiddenTags: [], starred: 0, rev: null });
 
 // Which one is open belongs to the browser tab, like the URL, and so do the tools up in plain
 // Grawlix. The stored `current` is for a new visit to start from.
@@ -214,14 +214,15 @@ export function ratingFilter() {
 
 function findRatingFilter() {
   if (!currentTheme().starring) return '';
-  const hidden = hiddenNow();
   const { rated, bare } = openRatings();
-  // Unrated rows aren't stored, so hiding them takes listing the others.
-  const only = hides(hidden, 0);
+  const hidden = hiddenNow(), hiddenTags = new Set(tagChoices().filter(c => !c.shown).map(c => c.tag));
+  const hidesRow = (stars, tags = []) => hides(hidden, stars) || (tags.length ? tags.every(t => hiddenTags.has(t)) : hiddenTags.has(UNTAGGED));
+  // Rows with no rating or tags aren't stored, so hiding them takes listing the others.
+  const only = hidesRow(0);
   const keys = [];
-  const add = (key, stars) => { if (stars && hides(hidden, stars) !== only) keys.push(key); };
+  const add = (key, stars, tags) => { if (hidesRow(stars, tags) !== only) keys.push(key); };
   for (const [key, stars] of bare) add(key, stars);
-  for (const [key, row] of rated) add(key, row.stars);
+  for (const [key, row] of rated) add(key, row.stars, row.tags);
   return only || keys.length ? (only ? '+' : '-') + keys.join('\n') : '';
 }
 
@@ -229,6 +230,20 @@ export function tagCounts() {
   const counts = new Map();
   for (const { tags } of openRatings().rated.values()) for (const tag of tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   return counts;
+}
+
+export const UNTAGGED = '';
+export function tagChoices() {
+  const counts = tagCounts(), { hiddenTags } = currentTheme();
+  if (!counts.size) return [];
+  const tags = [...counts.keys()].sort((a, b) => a.localeCompare(b));
+  return [...tags, UNTAGGED].map(tag => ({ tag, count: counts.get(tag) ?? 0, shown: !hiddenTags.includes(tag) }));
+}
+
+export function showTags(tags, on) {
+  const hide = new Set(tagChoices().filter(c => !c.shown).map(c => c.tag));
+  for (const tag of tags) if (on) hide.delete(tag); else hide.add(tag);
+  updateTheme(currentTheme().id, { hiddenTags: [...hide] });
 }
 
 // ── Rating ──

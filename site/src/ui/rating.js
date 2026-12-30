@@ -1,13 +1,13 @@
 'use strict';
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
-// The thumbs up and down on a result, and the filter that picks which ratings show. A rating
+// The thumbs up and down on a result, and the filter that picks which ratings and tags show. A rating
 // goes up and down a step at a time with no end either way, and 0 is unrated.
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
-  starsOf, rate, isHidden, levelCounts, ratingLevels, showLevel,
+  starsOf, rate, isHidden, levelCounts, ratingLevels, showLevel, UNTAGGED, tagChoices, showTags,
 } from '../data/themes.js';
 import { announce } from './announce.js';
 import { toggleMenu, buildMenuCaretHTML } from './components.js';
@@ -100,61 +100,88 @@ function fly(from) {
 
 // ── The filter ──
 
-// It's with the other filters, and goes with the open list.
-export function buildLevelFilterHTML() {
-  return `<div class="stat range-filter level-filter"><span class="stat-label">Ratings${buildHelpButtonHTML('filter', 'About the Ratings filter')}</span>`
-    + `<button type="button" class="level-btn" aria-haspopup="menu" aria-expanded="false" title="Pick which ratings to show">${levelBtnHTML()}</button></div>`;
+export function buildThemeFilterHTML() {
+  return `<div class="stat range-filter theme-filter"><span class="stat-label">Theme${buildHelpButtonHTML('filter', 'About the Theme filter')}</span>`
+    + `<button type="button" class="theme-filter-btn" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(filterLabel())}">${filterBtnHTML()}</button></div>`;
 }
 
-const levelBtnHTML = () => `<span>${levelSummary()}</span>${buildMenuCaretHTML()}`;
 const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
+const tagName = tag => (tag === UNTAGGED ? 'Untagged' : tag);
 
 function levelSummary() {
   const levels = ratingLevels(), shown = levels.filter(n => !isHidden(n));
   const min = shown.at(-1);
-  if (shown.length === levels.length) return 'All';
-  if (!shown.length) return 'None';
+  if (shown.length === levels.length) return null;
+  if (!shown.length) return 'No ratings';
   if (min > 0 && shown.length === levels.filter(n => n >= min).length) return `👍 ${min}+`;
   if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return 'Hide 👎';
   if (shown.length === 1) return levelName(min);
   return `${shown.length} of ${levels.length}`;
 }
 
-let levelMenu;
+function tagSummary() {
+  const choices = tagChoices(), shown = choices.filter(c => c.shown);
+  if (shown.length === choices.length) return null;
+  if (!shown.length) return 'No tags';
+  if (shown.length === 1) return tagName(shown[0].tag);
+  if (shown.length === choices.length - 1 && !choices.at(-1).shown) return 'Tagged';
+  return `${shown.length} of ${choices.length}`;
+}
 
-function renderLevelMenu() {
-  const counts = levelCounts();
+function filterBtnHTML() {
+  const levels = levelSummary(), tags = tagSummary();
+  return `<span class="theme-filter-now${levels && tags ? ' both' : ''}">${levels ? `<span>${levels}</span>` : ''}`
+    + `${tags ? `<span class="theme-filter-tags">🏷️<span>${esc(tags)}</span></span>` : ''}${levels || tags ? '' : 'All'}</span>${buildMenuCaretHTML()}`;
+}
+
+function filterLabel() {
+  const levels = ratingLevels().filter(isHidden).map(n => (n ? `thumbs ${n > 0 ? 'up' : 'down'}${Math.abs(n) > 1 ? ` ${Math.abs(n)}` : ''}` : 'unrated'));
+  const hidden = [...levels, ...tagChoices().filter(c => !c.shown).map(c => (c.tag === UNTAGGED ? 'untagged' : `tag ${c.tag}`))];
+  return `Theme filter: ${hidden.length ? `hiding ${hidden.join(', ')}` : 'showing all'}`;
+}
+
+let filterMenu;
+
+function renderFilterMenu() {
+  const counts = levelCounts(), tags = tagChoices(), allTags = tags.every(c => c.shown);
   const item = (key, on, label, count) =>
-    `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${key}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
-  keepFocus(levelMenu, () => {
-    levelMenu.innerHTML = ratingLevels().map(n => item(n, !isHidden(n), levelName(n), counts.get(n))).join('');
+    `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${esc(key)}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
+  keepFocus(filterMenu, () => {
+    filterMenu.innerHTML = '<div class="split-btn-menu-header">Ratings</div>'
+      + ratingLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), counts.get(n))).join('')
+      + `<div class="split-btn-menu-header">Tags${tags.length ? `<button type="button" role="menuitem" data-key="all-tags">${allTags ? 'Uncheck all' : 'Check all'}</button>` : ''}</div>`
+      + (tags.map(c => item(`tag:${c.tag}`, c.shown, `<span class="theme-filter-tag">${esc(tagName(c.tag))}</span>`, c.count)).join('')
+        || '<p>None yet. Click 🏷️ beside a result to add one.</p>');
   });
 }
 
-function onLevelMenu(e) {
+function onFilterMenu(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
-  showLevel(Number(btn.dataset.key), btn.getAttribute('aria-checked') !== 'true');
+  const { key } = btn.dataset, on = btn.getAttribute('aria-checked') !== 'true';
+  if (key === 'all-tags') { const tags = tagChoices(); showTags(tags.map(c => c.tag), !tags.every(c => c.shown)); }
+  else if (key.startsWith('tag:')) showTags([key.slice(4)], on);
+  else showLevel(Number(key.slice(6)), on);
 }
 
-export function syncLevelFilter() {
-  const btn = document.querySelector('#stats .level-btn');
-  if (btn) btn.innerHTML = levelBtnHTML();
-  if (levelMenu?.matches(':popover-open')) renderLevelMenu();
+export function syncThemeFilter() {
+  const btn = document.querySelector('#stats .theme-filter-btn');
+  if (btn) { btn.innerHTML = filterBtnHTML(); btn.setAttribute('aria-label', filterLabel()); }
+  if (filterMenu?.matches(':popover-open')) renderFilterMenu();
 }
 
 export function mountRatings() {
-  levelMenu = document.createElement('div');
-  levelMenu.className = 'split-btn-menu choice-menu level-menu';
-  levelMenu.setAttribute('popover', 'manual');
-  levelMenu.setAttribute('role', 'menu');
-  levelMenu.setAttribute('aria-label', 'Ratings to show');
-  levelMenu.addEventListener('click', onLevelMenu);
-  document.body.append(levelMenu);
+  filterMenu = document.createElement('div');
+  filterMenu.className = 'split-btn-menu choice-menu theme-filter-menu';
+  filterMenu.setAttribute('popover', 'manual');
+  filterMenu.setAttribute('role', 'menu');
+  filterMenu.setAttribute('aria-label', 'Ratings and tags to show');
+  filterMenu.addEventListener('click', onFilterMenu);
+  document.body.append(filterMenu);
   document.addEventListener('click', e => {
-    const btn = e.target.closest?.('.level-btn');
+    const btn = e.target.closest?.('.theme-filter-btn');
     if (!btn) return;
-    renderLevelMenu();
-    toggleMenu(levelMenu, btn, { align: 'left', offset: 4, stayOpen: true });
+    renderFilterMenu();
+    toggleMenu(filterMenu, btn, { align: 'left', offset: 4, stayOpen: true });
   });
 }

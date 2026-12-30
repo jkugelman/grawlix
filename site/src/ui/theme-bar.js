@@ -12,7 +12,7 @@ import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, ratingFilter, nextThemeName,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, onViewportMove } from './components.js';
-import { buildFaceHTML, syncLevelFilter } from './rating.js';
+import { buildFaceHTML, syncThemeFilter } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { GroupMorePopover } from './group-more-popover.js';
@@ -206,7 +206,7 @@ export const ThemeBar = (() => {
     effect(() => {
       themes$.get();
       render();
-      syncLevelFilter();
+      syncThemeFilter();
       getEntriesScroller()?.refreshRatings();
       GroupMorePopover.refreshRatings();
       RatePopup.refresh();

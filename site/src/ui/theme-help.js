@@ -27,14 +27,15 @@ const CARDS = {
   themes: () => themesHTML(),
   rate: () => `<h3>Rate it for this theme</h3>${listHTML([
     ['👍', 'Thumbs up keeps it', 'Click again for 👍 2, 👍 3 and so on.'],
-    ['👎', 'Thumbs down hides it', 'Changed your mind? Show 👎 in the Ratings filter.'],
+    ['👎', 'Thumbs down hides it', 'Changed your mind? Show 👎 in the Theme filter.'],
   ])}<p class="help-keys">Keys: <kbd>L</kbd> up <kbd>D</kbd> down</p>`,
   tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own. One result can have several tags.</p>
     <p><span class="tag on">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>
     <p class="help-keys">Key: <kbd>T</kbd></p>`,
-  filter: () => `<h3>Filter by rating</h3>${listHTML([
-    ['👍', 'Pick what shows', 'Only your favorites, or only what you haven’t rated yet.'],
-    ['👎', 'Hidden to start with', 'So a thumbs down clears it out of the way.'],
+  filter: () => `<h3>Pick what shows</h3>${listHTML([
+    ['👍', 'By rating', 'Only your favorites, or only what you haven’t rated yet.'],
+    ['🏷️', 'By tag', 'Only one group, or only what you haven’t tagged yet.'],
+    ['👎', 'Thumbs down starts out hidden', 'So rating something down clears it out of the way.'],
   ])}`,
 };
 
