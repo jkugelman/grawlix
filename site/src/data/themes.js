@@ -48,12 +48,8 @@ function read() {
   return { themes, current: idOf(raw?.current), last: idOf(raw?.last ?? raw?.current) };
 }
 
-export function nextThemeName(themes = allThemes()) {
-  const taken = new Set(themes.map(t => t.name.trim().toLowerCase()));
-  let n = 1;
-  while (taken.has(`theme ${n}`)) n++;
-  return `Theme ${n}`;
-}
+export const nextThemeName = (themes = allThemes()) =>
+  `Theme ${1 + Math.max(0, ...themes.map(t => Number(/^theme (\d{1,9})$/i.exec(t.name.trim())?.[1] ?? 0)))}`;
 
 const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, hidden: null, starred: 0, rev: null });
 
