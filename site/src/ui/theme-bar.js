@@ -7,10 +7,11 @@
 
 import { esc } from '../core/util.js';
 import { effect } from '../core/signals.js';
+import { isMobile } from '../core/platform.js';
 import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, ratingFilter,
 } from '../data/themes.js';
-import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML } from './components.js';
+import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, onViewportMove } from './components.js';
 import { buildFaceHTML, syncLevelFilter } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
@@ -40,6 +41,7 @@ export const ThemeBar = (() => {
   let panelKind = null;   // 'start', 'rename' or 'notes'
   let panelFor = null;    // the open theme's id when the panel came up
   let filteredBy = null;
+  let stopFollowing = null;
   let closing = null;     // the shrinking animation, while it runs
   let mounted = false;
 
@@ -118,26 +120,31 @@ export const ThemeBar = (() => {
 
   function openPanel(kind) {
     const theme = currentTheme();
-    const first = !allThemes().length;
-    const what = kind === 'start' && look().help.includes('what');
     panelKind = kind;
     panelFor = theme.id;
-    const title = { start: first ? 'Start a theme' : 'New theme', rename: 'Rename theme', notes: 'Notes' }[kind];
+    const title = { start: allThemes().length ? 'New theme' : 'Start a theme', rename: 'Rename theme', notes: 'Notes' }[kind];
     const nameHTML = (value, action) => `<div class="theme-panel-row">
       <input type="text" class="theme-panel-title" aria-label="Theme title" placeholder="Theme title (optional)" value="${esc(value)}" autocomplete="off" spellcheck="false">
       <button type="submit" class="primary">${action}</button></div>`;
     panel.setAttribute('aria-label', title);
-    panel.innerHTML = `<div class="theme-panel-head"><h2>${title}</h2>${what ? '<button type="button" class="theme-what" aria-expanded="false">What is this?</button>' : ''}<button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
-      + (what ? `<div class="theme-intro" hidden>${themeListHTML()}</div>` : '')
-      + { start: () => (what ? '' : (first ? `<div class="theme-intro">${themeListHTML()}</div>` : '')) + nameHTML('', 'Start'),
+    panel.innerHTML = `<div class="theme-panel-head"><h2>${title}</h2><button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
+      + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start'),
         rename: () => nameHTML(theme.name, 'Rename'),
         notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, clue ideas, a revealer…">${esc(theme.notes)}</textarea>`,
       }[kind]();
     panel.hidden = false;
     bar.querySelector('.theme-bar-notes').setAttribute('aria-expanded', String(kind === 'notes'));
     const field = panel.querySelector('input, textarea');
-    field.focus();
+    stopFollowing?.();
+    stopFollowing = onViewportMove(panel, clearKeyboard);
+    clearKeyboard();
+    (kind === 'start' && isMobile() ? panel : field).focus();
     if (kind === 'rename') field.select();
+  }
+
+  function clearKeyboard() {
+    const { height, offsetTop, scale } = window.visualViewport;
+    panel.style.setProperty('--keyboard', `${scale === 1 ? Math.max(0, innerHeight - height - offsetTop) : 0}px`);
   }
 
   function closePanel() {
@@ -146,6 +153,7 @@ export const ThemeBar = (() => {
     const back = panelKind === 'notes' ? '.theme-bar-notes' : '.theme-bar-pick';
     panelKind = panelFor = null;
     panel.hidden = true;
+    stopFollowing?.();
     bar.querySelector('.theme-bar-notes').setAttribute('aria-expanded', 'false');
     if (hadFocus) moveFocus(bar.inert ? button : [bar.querySelector(back), bar.querySelector('.theme-bar-pick')].find(el => !el.hidden));
   }
@@ -183,7 +191,7 @@ export const ThemeBar = (() => {
           ${buildHelpButtonHTML('themes', 'What are themes?')}
         </section>
       </div>
-      <form id="theme-panel" role="dialog" hidden></form>
+      <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
     mountThemeLook();
     button = document.getElementById('themes-fab');
@@ -200,14 +208,7 @@ export const ThemeBar = (() => {
     bar.querySelector('.theme-bar-notes').addEventListener('click', () => togglePanel('notes'));
     menu.addEventListener('click', onMenuPick);
     panel.addEventListener('submit', onSubmit);
-    panel.addEventListener('click', e => { 
-      if (e.target.closest('.theme-panel-close')) closePanel();
-      const what = e.target.closest('.theme-what');
-      if (!what) return;
-      const intro = panel.querySelector('.theme-intro');
-      intro.hidden = !intro.hidden;
-      what.setAttribute('aria-expanded', String(!intro.hidden));
-    });
+    panel.addEventListener('click', e => { if (e.target.closest('.theme-panel-close')) closePanel(); });
     panel.addEventListener('input', e => { if (panelKind === 'notes') updateTheme(panelFor, { notes: e.target.value }); });
     panel.addEventListener('keydown', e => {
       e.stopPropagation();

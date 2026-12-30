@@ -17,9 +17,9 @@ export const NOTES_ICON = '<svg class="note-icon" viewBox="0 0 24 24" aria-hidde
 const listHTML = items => `<ul class="help-list">${items.map(([icon, title, body]) => `<li><span>${icon}</span><div><b>${title}</b><br>${body}</div></li>`).join('')}</ul>`;
 
 export const themeListHTML = () => listHTML([
-  ['👍', 'Keep the good ones', 'Click again to rate one even higher.'],
+  ['👍', 'Mark your favorite entries', 'Click again to rate one even higher.'],
   ['👎', 'Hide the rest', 'They stay out of your way in this theme.'],
-  ['🏷️', 'Tag them', 'Sort results into groups of your own.'],
+  ['🏷️', 'Tag entries', 'Sort them into groups of your own.'],
   [NOTES_ICON, 'Write notes', 'For puns, clue ideas, a revealer.'],
 ]);
 const themesHTML = () => `<h3><span class="help-bulb">${buildBulbHTML()}</span>Keep track of your theme ideas</h3>${themeListHTML()}`;
