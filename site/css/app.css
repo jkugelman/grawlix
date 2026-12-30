@@ -676,6 +676,17 @@ body { padding-bottom: var(--theme-bar-h); }
 .theme-bar-count { flex: none; display: flex; align-items: center; gap: 5px; font-weight: 600; }
 .theme-bar-notes.has-notes::after { content: ""; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--star-on-accent); }
 #theme-bar .theme-bar-close { margin-left: auto; font-size: 16px; }
+html.theme-pill.starring { --theme-bar-h: 64px; }   /* what it takes up, gap and all */
+.theme-pill #themes-fab { justify-content: center; width: 44px; padding: 0; }
+.theme-pill .themes-fab-label { display: none; }
+.theme-pill #theme-bar { left: 24px; right: auto; bottom: 24px; width: calc(100% - 108px); height: 44px; padding: 0 8px; border-radius: 22px; background: var(--theme-blue); box-shadow: 0 4px 14px rgba(0,0,0,0.32); overflow: hidden; }
+.theme-pill #theme-bar button { border-radius: 16px; }
+html.theme-pill #add-fab { display: block; visibility: visible; bottom: 24px; }
+@media (max-width: 759px) {
+  .theme-pill .theme-bar-kind { display: none; }
+  .theme-pill #theme-bar { gap: 2px; padding: 0 4px; }
+}
+#look-swap { position: fixed; right: 0; top: 45%; z-index: 90; padding: 6px 8px; border: 1px dashed var(--muted); border-right: none; border-radius: 6px 0 0 6px; background: var(--bg); color: var(--muted); font-size: 12px; }
 .theme-menu { min-width: 200px; max-width: min(360px, calc(100vw - 16px)); max-height: 60dvh; }
 .theme-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .theme-menu small { padding-left: 14px; color: var(--muted); }

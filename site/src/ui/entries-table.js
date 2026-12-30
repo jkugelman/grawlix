@@ -224,7 +224,7 @@ const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on
   + (kept?.note ? `<span class="row-note">${esc(kept.note)}</span>` : '');
 
 // The theme bar covers the bottom of the window.
-const viewBottom = () => window.innerHeight - (document.getElementById('theme-bar')?.offsetHeight ?? 0);
+const viewBottom = () => (currentTheme().starring ? document.getElementById('theme-bar').getBoundingClientRect().top : window.innerHeight);
 
 export class EntriesScroller extends BaseVirtualScroller {
   constructor(host) {

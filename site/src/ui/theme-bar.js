@@ -7,6 +7,7 @@
 
 import { esc } from '../core/util.js';
 import { effect } from '../core/signals.js';
+import { lsLoad, lsSave } from '../data/storage.js';
 import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, ratingFilter,
 } from '../data/themes.js';
@@ -46,14 +47,18 @@ export const ThemeBar = (() => {
   let panelKind = null;   // 'start', 'rename' or 'notes'
   let panelFor = null;    // the open theme's id when the panel came up
   let filteredBy = null;
+  let closing = null;     // the shrinking animation, while it runs
+
+  let mounted = false;
+  const pill = () => document.documentElement.classList.contains('theme-pill');
+  const setPill = on => document.documentElement.classList.toggle('theme-pill', on);
 
   // ── Rendering ──
 
   function render() {
     const theme = currentTheme();
     document.documentElement.classList.toggle('starring', theme.starring);
-    button.hidden = theme.starring;
-    bar.hidden = !theme.starring;
+    if (button.hidden !== theme.starring) swap(theme.starring);
     if (panelKind && panelFor !== theme.id) closePanel();
     if (!theme.starring) return;
     bar.querySelector('.theme-bar-name').textContent = themeLabel(theme);
@@ -63,7 +68,26 @@ export const ThemeBar = (() => {
     bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
   }
 
-  const likeTarget = () => (bar.hidden ? null : bar.querySelector('.theme-bar-count'));
+  function swap(open) {
+    closing?.cancel();
+    closing = null;
+    button.hidden = open;
+    const animated = pill() && mounted && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    bar.inert = !open;
+    if (!animated) { bar.hidden = !open; return; }
+    bar.hidden = false;
+    const { width, backgroundColor } = getComputedStyle(bar);
+    const small = { width: '44px', backgroundColor: getComputedStyle(button).backgroundColor };
+    const frames = [small, { width, backgroundColor }], fades = [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }];
+    const timing = { duration: 320, easing: 'cubic-bezier(0.3, 0, 0.1, 1)', direction: open ? 'normal' : 'reverse' };
+    for (const child of bar.children) child.animate(fades, { ...timing, easing: 'linear' });
+    const run = bar.animate(frames, timing);
+    if (open) return;
+    closing = run;
+    run.onfinish = () => { closing = null; bar.hidden = true; };
+  }
+
+  const likeTarget = () => (!currentTheme().starring ? null : bar.querySelector('.theme-bar-count'));
 
   // ── The menu ──
 
@@ -125,7 +149,7 @@ export const ThemeBar = (() => {
     panelKind = panelFor = null;
     panel.hidden = true;
     bar.querySelector('.theme-bar-notes').setAttribute('aria-expanded', 'false');
-    if (hadFocus) moveFocus(bar.hidden ? button : bar.querySelector(back));
+    if (hadFocus) moveFocus(bar.inert ? button : bar.querySelector(back));
   }
 
   const togglePanel = kind => (panelKind === kind ? closePanel() : openPanel(kind));
@@ -150,15 +174,18 @@ export const ThemeBar = (() => {
 
   function mount() {
     document.body.insertAdjacentHTML('beforeend', `
-      <button type="button" id="themes-fab" title="Themes (Alt-B)">${buildFaceHTML(1)} Themes</button>
+      <button type="button" id="themes-fab" aria-label="Themes" title="Themes (Alt-B)">${buildFaceHTML(1)}<span class="themes-fab-label">Themes</span></button>
       <section id="theme-bar" aria-label="Open theme" hidden>
-        <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">Theme: <b class="theme-bar-name"></b> ${buildMenuCaretHTML()}</button>
+        <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete"><span class="theme-bar-kind">Theme:</span> <b class="theme-bar-name"></b> ${buildMenuCaretHTML()}</button>
         <span class="theme-bar-count"></span>
         <button type="button" class="theme-bar-notes" aria-expanded="false">Notes</button>
         <button type="button" class="theme-bar-close" aria-label="Close the theme" title="Close the theme (Alt-B)">✕</button>
       </section>
       <form id="theme-panel" role="dialog" hidden></form>
-      <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
+      <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>
+      <button type="button" id="look-swap" title="Swap between the widening button and the full-width bar">⇄ Swap look</button>`);
+    setPill(lsLoad('themePill') !== '0');
+    document.getElementById('look-swap').addEventListener('click', () => { setPill(!pill()); lsSave('themePill', pill() ? '1' : '0'); });
     button = document.getElementById('themes-fab');
     bar = document.getElementById('theme-bar');
     panel = document.getElementById('theme-panel');
@@ -191,6 +218,7 @@ export const ThemeBar = (() => {
       filteredBy = { id, keys };
     });
     effect(() => { themeQuery$.get(); render(); });
+    mounted = true;
   }
 
   return { mount, toggle, likeTarget };
