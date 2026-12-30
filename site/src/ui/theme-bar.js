@@ -127,7 +127,7 @@ export const ThemeBar = (() => {
       <input type="text" class="theme-panel-title" aria-label="Theme title" placeholder="Theme title (optional)" value="${esc(value)}" autocomplete="off" spellcheck="false">
       <button type="submit" class="primary">${action}</button></div>`;
     panel.setAttribute('aria-label', title);
-    panel.innerHTML = `<div class="theme-panel-head"><h2>${title}</h2><button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
+    panel.innerHTML = `<div class="theme-panel-head"><h2>${kind === 'notes' ? NOTES_ICON : ''}${title}</h2><button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
       + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start'),
         rename: () => nameHTML(theme.name, 'Rename'),
         notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, clue ideas, a revealer…">${esc(theme.notes)}</textarea>`,
