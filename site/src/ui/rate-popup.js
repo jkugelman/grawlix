@@ -8,12 +8,11 @@
 import { esc, pluralize } from '../core/util.js';
 import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
 import {
-  rowOf, starsOf, isHidden, tagCounts, tagRows, setNote, currentTheme, allThemes, addToTheme, addToNewTheme,
+  rowOf, starsOf, isHidden, tagCounts, tagRows, setNote, currentTheme, allThemes, addToTheme, addToNewTheme, nextThemeName,
 } from '../data/themes.js';
 import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
 import { moveFocus } from './focus.js';
 import { buildFaceHTML, offerUndo, rateRows } from './rating.js';
-import { themeLabel } from './theme-bar.js';
 import { showToast } from './toasts.js';
 
 const LINGER_MS = 8000;
@@ -82,12 +81,12 @@ export const RatePopup = (() => {
     const others = allThemes().filter(t => t.id !== currentTheme().id);
     toggleChoiceMenu(trigger, {
       flip: true,
-      choices: [...others.map(t => ({ value: t.id, label: themeLabel(t) })), { value: '', label: '＋ New theme…' }],
+      choices: [...others.map(t => ({ value: t.id, label: t.name })), { value: '', label: '＋ New theme…' }],
       onPick: async id => {
         if (!id) { showNewList(true); return; }
         const row = rows[0], theme = others.find(t => t.id === id);
         const added = await addToTheme(id, row);
-        showToast(`${esc(themeRowLabel(row))} ${added ? 'added to' : 'is already in'} ${esc(themeLabel(theme))}`);
+        showToast(`${esc(themeRowLabel(row))} ${added ? 'added to' : 'is already in'} ${esc(theme.name)}`);
       },
     });
   }
@@ -95,14 +94,13 @@ export const RatePopup = (() => {
   function showNewList(on) {
     const form = el.querySelector('.rate-new-list');
     form.hidden = !on;
-    if (on) { form.elements[0].value = ''; form.elements[0].focus(); }
+    if (on) { form.elements[0].value = ''; form.elements[0].placeholder = nextThemeName(); form.elements[0].focus(); }
     place();
   }
 
   function createList(e) {
     e.preventDefault();
-    const name = e.target.elements[0].value.trim();
-    if (!name) return;
+    const name = e.target.elements[0].value.trim() || nextThemeName();
     addToNewTheme(name, rows[0]);
     showNewList(false);
     showToast(`${esc(themeRowLabel(rows[0]))} added to ${esc(name)}`);
@@ -180,7 +178,7 @@ export const RatePopup = (() => {
         <input type="text" class="rate-note" aria-label="Note" placeholder="Note, or a clue idea" autocomplete="off" enterkeyhint="done">
         <button type="button" class="rate-add-to" aria-haspopup="menu" aria-expanded="false">Add to theme… ${buildMenuCaretHTML()}</button>
       </div>
-      <form class="rate-new-list" hidden><input type="text" aria-label="New theme’s title" placeholder="New theme’s title" autocomplete="off"><button type="submit">Add</button></form>`;
+      <form class="rate-new-list" hidden><input type="text" aria-label="New theme’s title" autocomplete="off"><button type="submit">Add</button></form>`;
     document.body.append(el);
     tagInput = el.querySelector('.rate-tag-input');
     noteInput = el.querySelector('.rate-note');

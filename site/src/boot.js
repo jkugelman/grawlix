@@ -33,7 +33,6 @@ import { ThemeBar, configureThemeBar } from './ui/theme-bar.js';
 import { RatePopup } from './ui/rate-popup.js';
 import { mountRatings } from './ui/rating.js';
 import { SelectionBar } from './ui/selection-bar.js';
-import { decodeRows } from './app/url-codec.js';
 import { EntryPeek } from './ui/entry-peek.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
 import { mountHistogramPointer, onHistogramPointerDown } from './ui/histogram-view.js';
@@ -241,7 +240,6 @@ export function boot({ workerURL, siteRoot }) {
   ManagePanel.mount();
   ToolIndex.mount();
   configureThemeBar({
-    describe: query => decodeRows(new URLSearchParams(query)).rows,
     open: id => Router.openTheme(id),
     create: (query, name) => Router.newTheme(query, name),
   });

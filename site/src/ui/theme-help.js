@@ -39,15 +39,15 @@ const CARDS = {
   ])}`,
 };
 
-function buttonCardHTML(label) {
+function buttonCardHTML() {
   const theme = currentTheme();
   if (theme.starring) {
-    return `<h3><span class="help-bulb">${buildBulbHTML()}</span>${esc(label(theme))} is on</h3>
+    return `<h3><span class="help-bulb">${buildBulbHTML()}</span>${esc(theme.name)} is on</h3>
       <p>Click to turn it off and go back to your other search. Your ratings, tags and notes are saved.</p>`;
   }
   const last = lastTheme();
   return `${themesHTML()}<div class="help-foot">${last
-    ? `<button type="button" class="primary" data-do="toggle">Turn on ${esc(label(last))}</button><button type="button" data-do="start">New theme</button>`
+    ? `<button type="button" class="primary" data-do="toggle">Turn on ${esc(last.name)}</button><button type="button" data-do="start">New theme</button>`
     : '<button type="button" class="primary" data-do="start">Start a theme</button>'}</div>`;
 }
 
@@ -81,7 +81,7 @@ export const ThemeHelp = (() => {
     rowTip.refresh();
   }
 
-  function mount({ label, toggle, start }) {
+  function mount({ toggle, start }) {
     const act = action => {
       tip.hide();
       if (action === 'toggle') toggle();
@@ -99,7 +99,7 @@ export const ThemeHelp = (() => {
     card.addEventListener('click', onAction);
     document.body.append(card);
 
-    tip = newTip('#themes-fab', 400, () => buttonCardHTML(label));
+    tip = newTip('#themes-fab', 400, buttonCardHTML);
     tip.el.addEventListener('click', onAction);
     rowTip = newTip('.rate button', 900, a => Date.now() - lastRated > 15000 && CARDS[a.matches('.rate-tag') ? 'tag' : 'rate']());
 

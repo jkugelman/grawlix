@@ -43,8 +43,16 @@ function read() {
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
     };
   }).filter(t => t.starring);
+  for (const t of themes) t.name = t.name.trim() || nextThemeName(themes);
   const idOf = id => (themes.some(t => t.id === id) ? id : '');
   return { themes, current: idOf(raw?.current), last: idOf(raw?.last ?? raw?.current) };
+}
+
+export function nextThemeName(themes = allThemes()) {
+  const taken = new Set(themes.map(t => t.name.trim().toLowerCase()));
+  let n = 1;
+  while (taken.has(`theme ${n}`)) n++;
+  return `Theme ${n}`;
 }
 
 const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, hidden: null, starred: 0, rev: null });
@@ -139,7 +147,7 @@ export function saveThemeQuery(query) {
 }
 
 export const createTheme = (query = '', name = '') => {
-  const theme = { ...blankTheme(newDbKey()), query, name };
+  const theme = { ...blankTheme(newDbKey()), query, name: name || nextThemeName() };
   setOpenId(theme.id);
   return change(data => {
     data.themes.push(theme);

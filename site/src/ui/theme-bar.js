@@ -9,7 +9,7 @@ import { esc } from '../core/util.js';
 import { effect } from '../core/signals.js';
 import { isMobile } from '../core/platform.js';
 import {
-  themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, ratingFilter,
+  themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, ratingFilter, nextThemeName,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, onViewportMove } from './components.js';
 import { buildFaceHTML, syncLevelFilter } from './rating.js';
@@ -22,19 +22,10 @@ import { showUndoToast } from './toasts.js';
 import { look, look$, mountThemeLook } from './theme-look.js';
 import { NOTES_ICON, ThemeHelp, buildBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
 
-let _describe, _open, _create;
-export function configureThemeBar({ describe, open, create }) {
-  _describe = describe; _open = open; _create = create;
+let _open, _create;
+export function configureThemeBar({ open, create }) {
+  _open = open; _create = create;
 }
-
-// Until it's named, one goes by its tools.
-export function themeLabel(theme) {
-  if (theme.name.trim()) return theme.name.trim();
-  const rows = _describe(theme.query).map(row => ({ name: row.name(), input: [row.params[row.def.params[0]?.key]].flat()[0] }));
-  const tools = rows.filter((r, i) => r.input || i < rows.length - 1);
-  return tools.map(t => (typeof t.input === 'string' && t.input ? `${t.name} ${t.input}` : t.name)).join(', ') || 'Untitled';
-}
-
 
 export const ThemeBar = (() => {
   let bar, button, menu, panel;
@@ -59,7 +50,7 @@ export const ThemeBar = (() => {
     button.title = starring ? 'Turn this theme off (Alt-B)' : 'Themes (Alt-B)';
 
     if (starring) {
-      bar.querySelector('.theme-bar-name').textContent = themeLabel(theme);
+      bar.querySelector('.theme-bar-name').textContent = theme.name;
       const count = bar.querySelector('.theme-bar-count');
       count.innerHTML = `${buildFaceHTML(1)} ${theme.starred.toLocaleString()}`;
       count.title = `${theme.starred.toLocaleString()} rated thumbs up`;
@@ -93,7 +84,7 @@ export const ThemeBar = (() => {
     const { id } = currentTheme();
     const item = (action, label) => `<button type="button" role="menuitem" data-do="${action}">${label}</button>`;
     menu.innerHTML = allThemes().map(t => `<button type="button" role="menuitemradio" aria-checked="${t.id === id}" data-id="${esc(t.id)}">`
-      + `<span class="theme-menu-name">${esc(themeLabel(t))}</span>${t.starred ? `<small>${t.starred.toLocaleString()} 👍</small>` : ''}</button>`).join('')
+      + `<span class="theme-menu-name">${esc(t.name)}</span>${t.starred ? `<small>${t.starred.toLocaleString()} 👍</small>` : ''}</button>`).join('')
       + `<div class="theme-menu-line" role="separator"></div>`
       + item('start', 'New theme…')
       + item('rename', 'Rename…') + item('remove', `${buildTrashIconHTML()}Delete`);
@@ -108,7 +99,7 @@ export const ThemeBar = (() => {
   }
 
   function remove() {
-    const theme = currentTheme(), label = themeLabel(theme);
+    const theme = currentTheme(), label = theme.name;
     const restore = deleteTheme(theme.id);
     if (!restore) return;
     _open('');
@@ -123,13 +114,13 @@ export const ThemeBar = (() => {
     panelKind = kind;
     panelFor = theme.id;
     const title = { start: allThemes().length ? 'New theme' : 'Start a theme', rename: 'Rename theme', notes: 'Notes' }[kind];
-    const nameHTML = (value, action) => `<div class="theme-panel-row">
-      <input type="text" class="theme-panel-title" aria-label="Theme title" placeholder="Theme title (optional)" value="${esc(value)}" autocomplete="off" spellcheck="false">
+    const nameHTML = (value, action, placeholder) => `<div class="theme-panel-row">
+      <input type="text" class="theme-panel-title" aria-label="Theme title" placeholder="${esc(placeholder)}" value="${esc(value)}" autocomplete="off" spellcheck="false">
       <button type="submit" class="primary">${action}</button></div>`;
     panel.setAttribute('aria-label', title);
     panel.innerHTML = `<div class="theme-panel-head"><h2>${kind === 'notes' ? NOTES_ICON : ''}${title}</h2><button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
-      + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start'),
-        rename: () => nameHTML(theme.name, 'Rename'),
+      + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start', nextThemeName()),
+        rename: () => nameHTML(theme.name, 'Rename', theme.name),
         notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, clue ideas, a revealer…">${esc(theme.notes)}</textarea>`,
       }[kind]();
     panel.hidden = false;
@@ -164,7 +155,7 @@ export const ThemeBar = (() => {
     e.preventDefault();
     const name = panel.querySelector('.theme-panel-title')?.value.trim();
     const kind = panelKind;
-    if (kind === 'rename') updateTheme(panelFor, { name });
+    if (kind === 'rename' && name) updateTheme(panelFor, { name });
     closePanel();
     if (kind === 'start') _create(currentTheme().query, name);
   }
@@ -199,7 +190,7 @@ export const ThemeBar = (() => {
     panel = document.getElementById('theme-panel');
     menu = document.querySelector('.theme-menu');
 
-    ThemeHelp.mount({ label: themeLabel, toggle, start: () => openPanel('start') });
+    ThemeHelp.mount({ toggle, start: () => openPanel('start') });
 
     button.addEventListener('click', toggle);
     bar.addEventListener('click', e => {
