@@ -93,6 +93,21 @@ test('the toast moves the new pair, with what was typed, to a separate Rebus', a
   await expectVisible(page, ['ⒷsⓉ']);
 });
 
+test('on a phone, every pair lines up', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await gotoApp(page);
+  await addTool(page, 'rebus');
+  const row = rebusRow(page);
+  await row.locator('.rebus-pair-add').click();
+  for (const part of ['input[data-key="string"]', 'input[data-key="symbol"]', '.rebus-pair-remove']) {
+    const [first, last] = await row.locator(part).evaluateAll(els => els.map(e => {
+      const { left, width } = e.getBoundingClientRect();
+      return { left, width };
+    }));
+    expect(last, part).toEqual(first);
+  }
+});
+
 test('removing the first pair keeps the second', async ({ page }) => {
   await gotoApp(page);
   await addRebusFixture(page);

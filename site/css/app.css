@@ -1566,11 +1566,12 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 
 /* Rebus pair list */
 .tool-row > .rebus-pairs { margin-left: 12px; }
-.rebus-pairs { display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
-.rebus-pair { display: flex; align-items: center; gap: 6px; }
-.rebus-pair .clearable-input { flex: 0 1 120px; }
-.rebus-arrow { color: var(--muted); flex: 0 0 auto; }
-.rebus-pair-add, .rebus-pair-remove { background: none; border: none; color: var(--faint); cursor: pointer; padding: 4px; border-radius: 4px; line-height: 1; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.rebus-pairs { display: grid; grid-template-columns: minmax(0, 120px) auto minmax(0, 68px) auto auto; gap: 6px; padding: 2px 0; }
+.rebus-pair { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
+/* No ✕ in an empty box, so the placeholder gets its room. */
+.rebus-pair input:placeholder-shown { padding-right: 8px; }
+.rebus-arrow { color: var(--muted); }
+.rebus-pair-add, .rebus-pair-remove { background: none; border: none; color: var(--faint); cursor: pointer; padding: 4px; border-radius: 4px; line-height: 1; display: flex; align-items: center; justify-content: center; }
 .rebus-pair-add { padding: 2px; }
 .rebus-pair-add:hover, .rebus-pair-remove:hover { color: var(--text); background: var(--hover); }
 
