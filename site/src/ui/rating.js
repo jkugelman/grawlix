@@ -115,7 +115,7 @@ function levelSummary() {
   if (shown.length === levels.length) return 'All';
   if (!shown.length) return 'None';
   if (min > 0 && shown.length === levels.filter(n => n >= min).length) return `👍 ${min}+`;
-  if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return 'No 👎';
+  if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return 'Hide 👎';
   if (shown.length === 1) return levelName(min);
   return `${shown.length} of ${levels.length}`;
 }
