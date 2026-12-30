@@ -103,10 +103,9 @@ function fly(from) {
 // It's with the other filters, and goes with the open list.
 export function buildLevelFilterHTML() {
   return `<div class="stat range-filter level-filter"><span class="stat-label">Ratings</span>`
-    + `<button type="button" class="level-btn${anyHidden() ? ' on' : ''}" aria-haspopup="menu" aria-expanded="false" title="Pick which ratings to show">${levelBtnHTML()}</button></div>`;
+    + `<button type="button" class="level-btn" aria-haspopup="menu" aria-expanded="false" title="Pick which ratings to show">${levelBtnHTML()}</button></div>`;
 }
 
-const anyHidden = () => ratingLevels().some(isHidden);
 const levelBtnHTML = () => `<span>${levelSummary()}</span>${buildMenuCaretHTML()}`;
 const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
 
@@ -140,7 +139,7 @@ function onLevelMenu(e) {
 
 export function syncLevelFilter() {
   const btn = document.querySelector('#stats .level-btn');
-  if (btn) { btn.innerHTML = levelBtnHTML(); btn.classList.toggle('on', anyHidden()); }
+  if (btn) btn.innerHTML = levelBtnHTML();
   if (levelMenu?.matches(':popover-open')) renderLevelMenu();
 }
 

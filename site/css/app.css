@@ -650,7 +650,6 @@ mark.find-hit:last-child,
 html:not(.starring) { --row-gutter: 16px; }
 html:not(.starring) :is(.rate, .level-filter) { display: none; }
 .level-btn { gap: 6px; height: 26px; padding: 0 8px; }
-.level-btn.on { border-color: var(--accent); color: var(--accent); }
 .level-btn .more-menu-caret { width: 8px; height: 5px; }
 .level-menu { min-width: 170px; }
 .level-menu button > small { margin-left: auto; padding-left: 14px; color: var(--muted); }
