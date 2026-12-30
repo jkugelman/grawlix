@@ -10,15 +10,13 @@ import { lsLoad, lsSave } from '../data/storage.js';
 const KEY = 'themeLook';
 
 const OPTIONS = [
-  ['face', 'Light bulb with no theme on', [['purple', 'A2 Purple'], ['yellow', 'A5 Yellow'], ['word', 'A6 With “Themes”']]],
-  ['badge', 'Number of themes', [['yellow', 'A3 Yellow'], ['quiet', 'A4 White']]],
-  ['color', 'Color', [['blue', 'C1 Blue'], ['gradient', 'C2 Gradient'], ['yellow', 'C6 Yellow'], ['white', 'C8 White'], ['teal', 'C9 Teal']]],
+  ['color', 'Color', [['blue', 'C1 Blue'], ['yellow', 'C6 Yellow'], ['purple', 'C11 Purple']]],
   ['glow', 'Extra attention, any mix', [['border', 'C3 Gold border'], ['halo', 'C4 Halo'], ['lit', 'C5 Lit bulb'], ['shine', 'C7 Moving shine'], ['frame', 'C10 Line around window']]],
   ['help', 'Help, any mix', [['tips', 'E1–E3 Rich tooltips'], ['marks', 'E5 ? buttons'], ['balloon', 'E6 Balloon']]],
 ];
 
 const PICKS = {
-  badge: 'yellow', face: 'purple', color: 'blue', glow: ['border', 'halo', 'lit'], help: ['tips', 'marks'],
+  color: 'blue', glow: ['border', 'halo', 'lit'], help: ['tips', 'marks'],
 };
 const has = (set, key, value) => [set[key]].flat().includes(value);
 
@@ -36,7 +34,12 @@ function apply(next) {
 }
 
 function load() {
-  try { return { ...PICKS, ...JSON.parse(lsLoad(KEY)) }; } catch { return PICKS; }
+  let saved = null;
+  try { saved = JSON.parse(lsLoad(KEY)); } catch { /* my picks */ }
+  return Object.fromEntries(OPTIONS.map(([key, , choices]) => {
+    const known = [saved?.[key] ?? PICKS[key]].flat().filter(v => choices.some(([value]) => value === v));
+    return [key, Array.isArray(PICKS[key]) ? known : known[0] ?? PICKS[key]];
+  }));
 }
 
 export function mountThemeLook() {

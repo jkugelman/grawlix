@@ -45,7 +45,7 @@ export const ThemeBar = (() => {
     if (panelKind && panelFor !== theme.id) closePanel();
 
     const total = allThemes().length;
-    button.innerHTML = `${buildBulbHTML()}<span class="themes-fab-label">Themes</span>`
+    button.innerHTML = `${buildBulbHTML()}`
       + (total && !starring ? `<span class="themes-fab-badge">${total}</span>` : '');
     button.title = starring ? 'Turn this theme off (Alt-B)' : 'Themes (Alt-B)';
 
