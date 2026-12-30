@@ -20,7 +20,7 @@ export const themeListHTML = () => listHTML([
   ['👎', 'Hide the rest', 'They stay out of your way in this theme.'],
   ['🏷️', 'Tag entries', 'Sort them into groups of your own.'],
   [NOTES_ICON, 'Write notes', 'For puns, clue ideas, a revealer.'],
-  ['💡', 'Switch it off and on', 'Click the bulb. Your ratings and tags are saved.'],
+  ['💡', 'Switch it off and on', 'Click the bulb. Ratings and tags are saved.'],
 ]);
 export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
 export const THEMES_HEADING = 'Keep track of your theme ideas';
