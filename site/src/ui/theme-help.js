@@ -57,7 +57,7 @@ export const ThemeHelp = (() => {
   let balloonOff = false;
 
   function open(kind, trigger) {
-    card.innerHTML = `${CARDS[kind]()}<div class="help-foot"><button type="button" class="primary" data-do="close">Got it</button><button type="button" data-do="help">Open Help</button></div>`;
+    card.innerHTML = `${CARDS[kind]()}<div class="help-foot"><button type="button" class="primary" data-do="close">Got it</button></div>`;
     toggleMenu(card, trigger, { align: 'left', offset: 10, flip: true, stayOpen: true });
   }
 
@@ -87,7 +87,6 @@ export const ThemeHelp = (() => {
       if (action === 'toggle') toggle();
       else if (action === 'start') start();
       else if (action === 'close') closeMenus();
-      else if (action === 'help') { closeMenus(); location.hash = '/help'; }
     };
     const onAction = e => { const action = e.target.closest('[data-do]')?.dataset.do; if (action) act(action); };
 
