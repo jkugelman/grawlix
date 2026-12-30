@@ -660,7 +660,6 @@ html:not(.starring) .group-chain { grid-template-columns: max-content max-conten
 /* ─── Theme bar ───────────────────────────────────────────────────────────── */
 html { --theme-bar-h: 0px; }
 html:is(.starring, .theme-paused) { --theme-bar-h: 64px; }   /* what the bubble takes up, gap and all */
-html.starring[data-look-bubble="lines"] { --theme-bar-h: 72px; }
 body { padding-bottom: var(--theme-bar-h); }
 :is(#theme-panel, .theme-intro, #theme-balloon, #look-open, #look-panel)[hidden], #theme-bar[hidden], #theme-bar [hidden] { display: none; }
 #theme-dock {
@@ -695,24 +694,20 @@ html[data-look-badge="quiet"] .themes-fab-badge { background: white; color: #544
 #theme-bar button { flex: none; display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px; border: none; border-radius: 16px; background: none; color: inherit; font-size: 14px; }
 #theme-bar button:is(:hover, [aria-expanded="true"]):not(:disabled) { background: var(--dim); }
 #theme-bar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-#theme-bar svg:not(.more-menu-caret) { width: 16px; height: 16px; fill: currentColor; }
+#theme-bar svg:not(.more-menu-caret, .note-icon) { width: 16px; height: 16px; fill: currentColor; }
 #theme-bar .theme-bar-pick { flex: 0 1 auto; min-width: 0; }
 .theme-bar-line { min-width: 0; display: flex; align-items: center; gap: 6px; }
 .theme-bar-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .theme-bar-line .more-menu-caret { flex: none; width: 8px; height: 5px; }
 .theme-bar-count { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 6px; font-weight: 600; }
 .theme-bar-count .rate-icon { font-size: 16px; line-height: 1; width: auto; }
+@media (min-width: 760px) { .theme-bar-notes .note-icon { display: none; } }
+#theme-bar .note-icon { width: 19px; height: 19px; }
 .theme-bar-notes.has-notes::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 #theme-bar .theme-bar-switch span { position: relative; width: 36px; height: 20px; border-radius: 10px; background: var(--gold); }
 #theme-bar .theme-bar-switch span::after { content: ""; position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%; background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.4); }
 #theme-bar .help-mark { justify-content: center; width: 20px; height: 20px; margin: 0 6px; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 700; }
-[data-look-bubble="small"] #theme-bar { cursor: pointer; }
-[data-look-bubble="small"] .theme-bar-count { padding-left: 0; }
 
-.starring[data-look-bubble="lines"] #theme-bar { height: 56px; padding: 0 10px; border-radius: 28px; }
-.starring[data-look-bubble="lines"] #theme-bar .theme-bar-pick { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; height: 48px; }
-.theme-bar-kind { font-size: 12px; }
-[data-look-bubble="lines"] .theme-bar-line { max-width: 100%; }
 
 [data-look-bubble="joined"] #theme-bar { max-width: min(660px, calc(100vw - 108px)); margin-left: -52px; padding-left: 48px; background: linear-gradient(var(--dim), var(--dim)), var(--face); }
 
@@ -726,8 +721,12 @@ html[data-look-badge="quiet"] .themes-fab-badge { background: white; color: #544
 @media (max-width: 759px) {
   #theme-bar { gap: 0; padding: 0 3px; }
   #theme-bar button { padding: 0 8px; }
-  #theme-bar .help-mark { margin: 0 8px 0 4px; }
-  .theme-bar-paused { display: none; }
+  #theme-bar .help-mark { margin: 0 6px 0 4px; }
+  #theme-bar { max-width: calc(100vw - 76px); }
+  [data-look-bubble="joined"] #theme-bar { max-width: calc(100vw - 24px); }
+  #theme-dock { left: 12px; }
+  #add-fab { bottom: calc(24px + var(--theme-bar-h)); }
+  .theme-bar-notes span, .theme-bar-paused { display: none; }
 }
 
 .stat-label .help-mark { display: none; vertical-align: 1px; width: 14px; height: 14px; margin: -2px 0 -2px 4px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none; color: var(--accent); font-size: 9px; font-weight: 700; letter-spacing: 0; position: relative; }

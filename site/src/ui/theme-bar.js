@@ -7,7 +7,6 @@
 
 import { esc } from '../core/util.js';
 import { effect } from '../core/signals.js';
-import { isMobile } from '../core/platform.js';
 import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, ratingFilter,
 } from '../data/themes.js';
@@ -20,7 +19,7 @@ import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
 import { showUndoToast } from './toasts.js';
 import { look, look$, mountThemeLook } from './theme-look.js';
-import { ThemeHelp, buildBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
+import { NOTES_ICON, ThemeHelp, buildBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
 
 let _describe, _open, _create;
 export function configureThemeBar({ describe, open, create }) {
@@ -51,7 +50,7 @@ export const ThemeBar = (() => {
   const paused = () => (look().off === 'stay' && !currentTheme().starring ? lastTheme() : undefined);
 
   function render() {
-    const theme = currentTheme(), { icon, badge, bubble, off, help } = look();
+    const theme = currentTheme(), { icon, badge, off, help } = look();
     const { starring } = theme, waiting = paused();
     const root = document.documentElement;
     root.classList.toggle('starring', starring);
@@ -65,22 +64,19 @@ export const ThemeBar = (() => {
 
     const shown = waiting ?? (starring ? theme : null);
     if (shown) {
-      const small = bubble === 'small';
       const show = (selector, on) => { bar.querySelector(selector).hidden = !on; };
       bar.querySelector('.theme-bar-name').textContent = themeLabel(shown);
-      show('.theme-bar-kind', starring && bubble === 'lines');
       show('.theme-bar-paused', waiting);
-      show('.theme-bar-pick .more-menu-caret', !small);
       const count = bar.querySelector('.theme-bar-count');
       count.innerHTML = `${buildFaceHTML(1)} ${shown.starred.toLocaleString()}`;
       count.title = `${shown.starred.toLocaleString()} rated thumbs up`;
       count.hidden = !!waiting;
-      show('.theme-bar-notes', starring && (bubble === 'full' || bubble === 'joined') && !isMobile());
+      show('.theme-bar-notes', starring);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!shown.notes.trim());
-      show('.theme-bar-pause', starring && !small && (off === 'pause' || off === 'stay'));
-      show('.theme-bar-switch', starring && !small && off === 'switch');
+      show('.theme-bar-pause', starring && (off === 'pause' || off === 'stay'));
+      show('.theme-bar-switch', starring && off === 'switch');
       show('.theme-bar-resume', waiting);
-      show('.help-mark', starring && !small && help.includes('marks'));
+      show('.help-mark', starring && help.includes('marks'));
     }
     if (bar.inert !== !shown) swap(!!shown);
     ThemeHelp.refresh();
@@ -108,13 +104,12 @@ export const ThemeBar = (() => {
   function toggleThemeMenu(trigger) {
     const theme = currentTheme(), { id, starring } = theme;
     const item = (action, label) => `<button type="button" role="menuitem" data-do="${action}">${label}</button>`;
-    const none = `<button type="button" role="menuitemradio" aria-checked="${!starring}" data-id="">No theme</button>`;
+    const none = look().off !== 'menu' ? '' : `<button type="button" role="menuitemradio" aria-checked="${!starring}" data-id="">No theme</button>`;
     menu.innerHTML = none + allThemes().map(t => `<button type="button" role="menuitemradio" aria-checked="${t.id === id}" data-id="${esc(t.id)}">`
       + `<span class="theme-menu-name">${esc(themeLabel(t))}</span>${t.starred ? `<small>${t.starred.toLocaleString()} 👍</small>` : ''}</button>`).join('')
       + `<div class="theme-menu-line" role="separator"></div>`
-      + (starring ? item('notes', 'Notes…') : '') + item('start', 'New theme…')
-      + (starring ? item('rename', 'Rename…') + item('remove', `${buildTrashIconHTML()}Delete`) : '')
-      + (look().help.includes('marks') ? item('about', 'What is this?') : '');
+      + item('start', 'New theme…')
+      + (starring ? item('rename', 'Rename…') + item('remove', `${buildTrashIconHTML()}Delete`) : '');
     toggleMenu(menu, trigger, { align: 'left', offset: 6, flip: true });
   }
 
@@ -122,7 +117,6 @@ export const ThemeBar = (() => {
     const { id, do: action } = e.target.closest('button')?.dataset ?? {};
     if (id !== undefined && id !== currentTheme().id) _open(id);
     else if (action === 'remove') remove();
-    else if (action === 'about') setTimeout(() => ThemeHelp.open('themes', button));
     else if (action) openPanel(action);
   }
 
@@ -202,11 +196,10 @@ export const ThemeBar = (() => {
         <button type="button" id="themes-fab" aria-label="Themes"></button>
         <section id="theme-bar" aria-label="Open theme" hidden inert>
           <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">
-            <small class="theme-bar-kind">Rating results for</small>
             <span class="theme-bar-line"><b class="theme-bar-name"></b><span class="theme-bar-paused">is paused</span>${buildMenuCaretHTML()}</span>
           </button>
           <span class="theme-bar-count"></span>
-          <button type="button" class="theme-bar-notes" aria-expanded="false">Notes</button>
+          <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes" title="Notes">${NOTES_ICON}<span>Notes</span></button>
           <button type="button" class="theme-bar-pause" aria-label="Pause this theme" title="Pause this theme (Alt-B)">${PAUSE}</button>
           <button type="button" class="theme-bar-switch" role="switch" aria-checked="true" aria-label="Theme on" title="Turn this theme off (Alt-B)"><span></span></button>
           <button type="button" class="theme-bar-resume" title="Turn it back on (Alt-B)">${PLAY}Resume</button>
@@ -226,8 +219,7 @@ export const ThemeBar = (() => {
     button.addEventListener('click', onButton);
     for (const name of ['pause', 'switch', 'resume']) bar.querySelector(`.theme-bar-${name}`).addEventListener('click', toggle);
     bar.addEventListener('click', e => {
-      if (look().bubble === 'small' && !e.target.closest('.theme-bar-resume')) toggleThemeMenu(bar);
-      else if (e.target.closest('.theme-bar-pick')) toggleThemeMenu(bar.querySelector('.theme-bar-pick'));
+      if (e.target.closest('.theme-bar-pick')) toggleThemeMenu(bar.querySelector('.theme-bar-pick'));
     });
     bar.querySelector('.theme-bar-notes').addEventListener('click', () => togglePanel('notes'));
     menu.addEventListener('click', onMenuPick);

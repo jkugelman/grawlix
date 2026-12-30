@@ -10,7 +10,7 @@ import { lsLoad, lsSave } from '../data/storage.js';
 const KEY = 'themeLook';
 
 const OPTIONS = [
-  ['bubble', 'Bubble', [['small', 'B3 Name and count'], ['full', 'B1 With controls'], ['joined', 'B2 Joined'], ['lines', 'B5 Two lines']]],
+  ['bubble', 'Bubble', [['full', 'B1 Beside the button'], ['joined', 'B2 Joined to it']]],
   ['color', 'Color', [['blue', 'C1 Blue'], ['gradient', 'C2 Gradient'], ['yellow', 'C6 Yellow'], ['white', 'C8 White'], ['teal', 'C9 Teal']]],
   ['glow', 'Extra attention, any mix', [['border', 'C3 Gold border'], ['halo', 'C4 Halo'], ['lit', 'C5 Lit bulb'], ['shine', 'C7 Moving shine'], ['frame', 'C10 Line around window']]],
   ['off', 'Turning a theme off', [['bulb', 'D4 Click the bulb'], ['menu', 'D3 Pick “No theme”'], ['pause', 'D1 Pause'], ['stay', 'D2 Pause, bubble stays'], ['switch', 'D6 Switch']]],
@@ -21,7 +21,7 @@ const OPTIONS = [
 ];
 
 const PICKS = {
-  icon: 'bulb', badge: 'yellow', face: 'purple', bubble: 'small', color: 'blue', glow: ['border', 'halo', 'lit'], off: 'bulb', help: ['tips', 'what', 'marks'],
+  icon: 'bulb', badge: 'yellow', face: 'purple', bubble: 'full', color: 'blue', glow: ['border', 'halo', 'lit'], off: 'bulb', help: ['tips', 'what', 'marks'],
 };
 const has = (set, key, value) => [set[key]].flat().includes(value);
 
@@ -39,7 +39,11 @@ function apply(next) {
 }
 
 function load() {
-  try { return { ...PICKS, ...JSON.parse(lsLoad(KEY)) }; } catch { return PICKS; }
+  try {
+    const saved = { ...PICKS, ...JSON.parse(lsLoad(KEY)) };
+    if (!OPTIONS[0][2].some(([value]) => value === saved.bubble)) saved.bubble = PICKS.bubble;
+    return saved;
+  } catch { return PICKS; }
 }
 
 export function mountThemeLook() {
