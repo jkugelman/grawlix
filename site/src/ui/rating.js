@@ -24,23 +24,25 @@ export function buildFaceHTML(stars) {
 }
 
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
-export function buildRateHTML({ inListbox = false } = {}) {
+export function buildRateHTML({ inListbox = false, tag = true } = {}) {
   const tab = inListbox ? ' tabindex="-1"' : '';
   const key = k => (inListbox ? ` (${k})` : '');
   return `<span class="rate"><button type="button" class="rate-down"${tab} title="Thumbs down${key('D')}"></button>`
-    + `<button type="button" class="rate-up"${tab} title="Thumbs up${key('L')}"></button></span>`;
+    + `<button type="button" class="rate-up"${tab} title="Thumbs up${key('L')}"></button>`
+    + (tag ? `<button type="button" class="rate-tag"${tab} title="Tag${key('T')}">🏷️</button>` : '') + '</span>';
 }
 
 export function paintRate(el, row) {
   const stars = starsOf(row);
   const label = themeRowLabel(row);
-  const [down, up] = el.children;
+  const [down, up, tag] = el.children;
   up.innerHTML = buildFaceHTML(Math.max(stars, 0));
   down.innerHTML = stars < 0 ? buildFaceHTML(stars) : OFF_DOWN;
   up.setAttribute('aria-pressed', String(stars > 0));
   down.setAttribute('aria-pressed', String(stars < 0));
   up.setAttribute('aria-label', `Thumbs up, ${label}${stars > 0 ? `, ${stars}` : ''}`);
   down.setAttribute('aria-label', `Thumbs down, ${label}${stars < 0 ? `, ${-stars}` : ''}`);
+  tag?.setAttribute('aria-label', `Tag ${label}`);
   return stars;
 }
 const OFF_DOWN = '<span class="rate-face rate-off"><span class="rate-icon">👎</span></span>';
@@ -64,6 +66,7 @@ export async function rateRows(rows, by) {
 // The thumbs always rate, so the number on one is what opens the popup by itself.
 export function clickRate(btn, row, target) {
   const stars = starsOf(row);
+  if (btn.matches('.rate-tag')) { RatePopup.open([row], btn, { focusTags: true }); return; }
   if (target.closest('small')) { RatePopup.open([row], btn); return; }
   const by = btn.classList.contains('rate-up') ? 1 : -1;
   rateRows([row], by);

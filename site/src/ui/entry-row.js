@@ -139,5 +139,5 @@ export function buildGroupChainHTML(chain, ci, memberFind = null, { rate = true 
       : `<span class="atom-score${noedit}">${buildScoreCellHTML(wlEntry)}</span>`;
     html.push(`<span class="atom" data-atom="${ai}">${entryCell}${scoreCell}</span>`);
   }
-  return `<div class="group-chain" data-chain="${ci}">${html.join('')}${rate ? buildRateHTML() : ''}</div>`;
+  return `<div class="group-chain" data-chain="${ci}">${html.join('')}${rate ? buildRateHTML({ tag: false }) : ''}</div>`;
 }
