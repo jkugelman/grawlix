@@ -12,14 +12,13 @@ const KEY = 'themeLook';
 const OPTIONS = [
   ['face', 'Light bulb with no theme on', [['purple', 'A2 Purple'], ['yellow', 'A5 Yellow'], ['word', 'A6 With “Themes”']]],
   ['badge', 'Number of themes', [['yellow', 'A3 Yellow'], ['quiet', 'A4 White']]],
-  ['bubble', 'Bubble', [['full', 'B1 Beside the button'], ['joined', 'B2 Joined to it']]],
   ['color', 'Color', [['blue', 'C1 Blue'], ['gradient', 'C2 Gradient'], ['yellow', 'C6 Yellow'], ['white', 'C8 White'], ['teal', 'C9 Teal']]],
   ['glow', 'Extra attention, any mix', [['border', 'C3 Gold border'], ['halo', 'C4 Halo'], ['lit', 'C5 Lit bulb'], ['shine', 'C7 Moving shine'], ['frame', 'C10 Line around window']]],
   ['help', 'Help, any mix', [['tips', 'E1–E3 Rich tooltips'], ['what', 'E4 “What is this?”'], ['marks', 'E5 ? buttons'], ['balloon', 'E6 Balloon']]],
 ];
 
 const PICKS = {
-  badge: 'yellow', face: 'purple', bubble: 'full', color: 'blue', glow: ['border', 'halo', 'lit'], help: ['tips', 'what', 'marks'],
+  badge: 'yellow', face: 'purple', color: 'blue', glow: ['border', 'halo', 'lit'], help: ['tips', 'what', 'marks'],
 };
 const has = (set, key, value) => [set[key]].flat().includes(value);
 
@@ -37,11 +36,7 @@ function apply(next) {
 }
 
 function load() {
-  try {
-    const saved = { ...PICKS, ...JSON.parse(lsLoad(KEY)) };
-    if (!OPTIONS.find(([key]) => key === 'bubble')[2].some(([value]) => value === saved.bubble)) saved.bubble = PICKS.bubble;
-    return saved;
-  } catch { return PICKS; }
+  try { return { ...PICKS, ...JSON.parse(lsLoad(KEY)) }; } catch { return PICKS; }
 }
 
 export function mountThemeLook() {
