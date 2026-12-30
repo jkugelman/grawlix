@@ -772,11 +772,8 @@ html[data-look-badge="quiet"] .themes-fab-badge { background: white; color: #544
 .look-group { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 .look-group > span { width: 100%; color: var(--muted); font-size: 12px; }
 .look-group button { padding: 5px 8px; font-size: 12px; }
-#look-panel:not(.show-weak) .look-weak { display: none; }
-.look-weak:not(.look-group) { border-style: dashed; }
 .look-group b { color: #c98a00; }
 .look-group [aria-pressed="true"] b { color: #ffd54f; }
-.look-more { margin-top: 14px; padding: 4px 0; border: none; background: none; color: var(--accent); text-decoration: underline; }
 .look-group button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: white; }
 
 .theme-menu { min-width: 200px; max-width: min(360px, calc(100vw - 16px)); max-height: 60dvh; }
