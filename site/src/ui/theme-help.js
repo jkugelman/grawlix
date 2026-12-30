@@ -27,7 +27,7 @@ const CARDS = {
   themes: () => themesHTML(),
   rate: () => `<h3>Rate it for this theme</h3>${listHTML([
     ['👍', 'Thumbs up keeps it', 'Click again for 👍 2, 👍 3 and so on.'],
-    ['👎', 'Thumbs down hides it', 'Changed your mind? Show 👎 in the Theme filter.'],
+    ['👎', 'Thumbs down hides it', 'Changed your mind? Show 👎 in the theme’s filter.'],
   ])}<p class="help-keys">Keys: <kbd>L</kbd> up <kbd>D</kbd> down</p>`,
   tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own. One result can have several tags.</p>
     <p><span class="tag on">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>

@@ -15,6 +15,7 @@ import { keepFocus } from './focus.js';
 import { RatePopup } from './rate-popup.js';
 import { ThemeBar } from './theme-bar.js';
 import { buildHelpButtonHTML } from './theme-help.js';
+import { refreshStatsBarOverflow } from './rendering.js';
 import { showUndoToast } from './toasts.js';
 
 // One either way is the bare icon, and more add the number.
@@ -108,13 +109,14 @@ export function buildThemeFilterHTML() {
 const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
 const tagName = tag => (tag === UNTAGGED ? 'Untagged' : tag);
 
+const HIDE_DOWN_LABEL = 'Hide 👎';
 function levelSummary() {
   const levels = ratingLevels(), shown = levels.filter(n => !isHidden(n));
   const min = shown.at(-1);
   if (shown.length === levels.length) return null;
   if (!shown.length) return 'No ratings';
   if (min > 0 && shown.length === levels.filter(n => n >= min).length) return `👍 ${min}+`;
-  if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return 'Hide 👎';
+  if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return HIDE_DOWN_LABEL;
   if (shown.length === 1) return levelName(min);
   return `${shown.length} of ${levels.length}`;
 }
@@ -133,6 +135,15 @@ function filterBtnHTML() {
   return `<span class="theme-filter-now${levels && tags ? ' both' : ''}">${levels ? `<span>${levels}</span>` : ''}`
     + `${tags ? `<span class="theme-filter-tags">🏷️<span>${esc(tags)}</span></span>` : ''}${levels || tags ? '' : 'All'}</span>${buildMenuCaretHTML()}`;
 }
+
+export function paintCountButton(btn, count) {
+  const levels = levelSummary(), tags = tagSummary();
+  const own = levels && levels !== HIDE_DOWN_LABEL ? levels : '';
+  btn.innerHTML = `${buildFaceHTML(1)} ${count.toLocaleString()}`
+    + (own || tags ? `<span class="theme-bar-filter">${FUNNEL}<span>${own}${tags ? ` 🏷️ ${esc(tags)}` : ''}</span></span>` : '') + buildMenuCaretHTML();
+  btn.setAttribute('aria-label', `${count.toLocaleString()} rated thumbs up. ${filterLabel()}`);
+}
+const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 9v7l-4-2.500V13z"/></svg>';
 
 function filterLabel() {
   const levels = ratingLevels().filter(isHidden).map(n => (n ? `thumbs ${n > 0 ? 'up' : 'down'}${Math.abs(n) > 1 ? ` ${Math.abs(n)}` : ''}` : 'unrated'));
@@ -166,7 +177,12 @@ function onFilterMenu(e) {
 
 export function syncThemeFilter() {
   const btn = document.querySelector('#stats .theme-filter-btn');
-  if (btn) { btn.innerHTML = filterBtnHTML(); btn.setAttribute('aria-label', filterLabel()); }
+  const label = filterLabel();
+  if (btn && btn.getAttribute('aria-label') !== label) {
+    btn.innerHTML = filterBtnHTML();
+    btn.setAttribute('aria-label', label);
+    refreshStatsBarOverflow();
+  }
   if (filterMenu?.matches(':popover-open')) renderFilterMenu();
 }
 
@@ -179,9 +195,9 @@ export function mountRatings() {
   filterMenu.addEventListener('click', onFilterMenu);
   document.body.append(filterMenu);
   document.addEventListener('click', e => {
-    const btn = e.target.closest?.('.theme-filter-btn');
+    const btn = e.target.closest?.('.theme-filter-btn, .theme-bar-count');
     if (!btn) return;
     renderFilterMenu();
-    toggleMenu(filterMenu, btn, { align: 'left', offset: 4, stayOpen: true });
+    toggleMenu(filterMenu, btn, { align: 'left', offset: 4, flip: true, stayOpen: true });
   });
 }

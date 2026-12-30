@@ -12,11 +12,12 @@ import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, ratingFilter, nextThemeName,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, onViewportMove } from './components.js';
-import { buildFaceHTML, syncThemeFilter } from './rating.js';
+import { paintCountButton, syncThemeFilter } from './rating.js';
+import { filterPlace$, mountFilterPlace } from './filter-place.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { GroupMorePopover } from './group-more-popover.js';
-import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
+import { getEntriesScroller, refreshStatsBarOverflow, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
 import { showUndoToast } from './toasts.js';
 import { NOTES_ICON, ThemeHelp, buildBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
@@ -50,8 +51,8 @@ export const ThemeBar = (() => {
     if (starring) {
       bar.querySelector('.theme-bar-name').textContent = theme.name;
       const count = bar.querySelector('.theme-bar-count');
-      count.innerHTML = `${buildFaceHTML(1)} ${theme.starred.toLocaleString()}`;
-      count.title = `${theme.starred.toLocaleString()} rated thumbs up`;
+      count.inert = filterPlace$.peek() === 'top';
+      paintCountButton(count, theme.starred);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
     }
     if (bar.inert === starring) swap(starring);
@@ -175,13 +176,14 @@ export const ThemeBar = (() => {
           <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">
             <span class="theme-bar-line"><b class="theme-bar-name"></b>${buildMenuCaretHTML()}</span>
           </button>
-          <span class="theme-bar-count"></span>
+          <button type="button" class="theme-bar-count" aria-haspopup="menu" aria-expanded="false"></button>
           <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes" title="Notes">${NOTES_ICON}<span>Notes</span></button>
           ${buildHelpButtonHTML('themes', 'What are themes?')}
         </section>
       </div>
       <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
+    mountFilterPlace();
     button = document.getElementById('themes-fab');
     bar = document.getElementById('theme-bar');
     panel = document.getElementById('theme-panel');
@@ -216,7 +218,7 @@ export const ThemeBar = (() => {
       if (filteredBy?.id === id && filteredBy.keys !== keys) reprojectMergedScroller();
       filteredBy = { id, keys };
     });
-    effect(() => { themeQuery$.get(); render(); });
+    effect(() => { themeQuery$.get(); filterPlace$.get(); render(); refreshStatsBarOverflow(); });
     mounted = true;
   }
 

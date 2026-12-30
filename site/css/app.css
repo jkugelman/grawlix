@@ -704,6 +704,16 @@ body { padding-bottom: var(--theme-bar-h); }
 .theme-bar-line .more-menu-caret { flex: none; width: 8px; height: 5px; }
 .theme-bar-count { flex: none; display: flex; align-items: center; gap: 5px; padding: 0 6px; font-weight: 600; }
 .theme-bar-count .rate-icon { font-size: 16px; line-height: 1; width: auto; }
+#theme-bar .theme-bar-count .more-menu-caret { width: 8px; height: 5px; }
+.theme-bar-filter { display: flex; align-items: center; gap: 5px; height: 22px; margin-left: 3px; padding: 0 7px; border-radius: 11px; background: var(--gold); color: #3a2d00; font-weight: 400; }
+.theme-bar-filter > span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+#theme-bar .theme-bar-filter svg { width: 13px; height: 13px; }
+html[data-filter-place="top"] :is(.theme-bar-filter, .theme-bar-count .more-menu-caret) { display: none; }
+html[data-filter-place="bottom"] .theme-filter { display: none; }
+#filter-place { position: fixed; right: 0; top: 45%; z-index: 70; display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px dashed var(--muted); border-right: none; border-radius: 6px 0 0 6px; background: var(--bg); font-size: 12px; text-align: center; }
+html:not(.starring) #filter-place { display: none; }
+#filter-place button { padding: 4px 8px; font-size: 12px; }
+#filter-place button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: white; }
 #theme-bar .note-icon { width: 19px; height: 19px; }
 .theme-bar-notes.has-notes::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 #theme-bar .help-mark { justify-content: center; width: 20px; height: 20px; margin: 0 6px; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 700; }
@@ -715,7 +725,7 @@ body { padding-bottom: var(--theme-bar-h); }
   #theme-bar .help-mark { margin: 0 6px 0 4px; }
   #theme-dock { left: 12px; }
   #add-fab { bottom: calc(24px + var(--theme-bar-h)); }
-  .theme-bar-notes span { display: none; }
+  :is(.theme-bar-notes, .theme-bar-filter) > span { display: none; }
 }
 
 .stat-label .help-mark { display: inline-flex; justify-content: center; vertical-align: 1px; width: 14px; height: 14px; margin: -2px 0 -2px 4px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none; color: var(--accent); font-size: 9px; font-weight: 700; letter-spacing: 0; position: relative; }

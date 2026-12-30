@@ -1814,7 +1814,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     el.dataset.key = key;
     const switchBtn = `<button type="button" class="entries-footer-btn">Switch to ${MERGED_NAME}</button>`;
     el.innerHTML =
-      (empty ? `<p>No matches.${rated ? ' Some may be hidden by the Theme filter.' : ''}</p>` : '')
+      (empty ? `<p>No matches.${rated ? ' Some may be hidden by your theme’s filter.' : ''}</p>` : '')
       + (scoped ? `<p>Expecting more? ${switchBtn}</p>` : '');
     if (scoped) el.querySelector('.entries-footer-btn').onclick = () => setScope(MERGED_ID);
 
