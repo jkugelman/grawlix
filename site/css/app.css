@@ -2090,7 +2090,7 @@ button.assist-cheat-row:hover:not(:disabled) { background: var(--hover); color: 
 /* ─── New-tools reveal ──────────────────────────────────────────────────────── */
 .nt-overlay {
   --gold: #ffd96b; --gold-deep: #c98a2a;
-  --glow: var(--ring); --glow-soft: #ffe9a8;
+  --glow: var(--gold); --glow-soft: #ffe9a8;
   position: fixed; inset: 0; z-index: 250;
   opacity: 0; pointer-events: none; transition: opacity .4s ease;
 }
@@ -2251,8 +2251,8 @@ html.light-mode .nt-banner { background: #63606a; }
   border-left: 2px solid #34200f; border-right: 2px solid #34200f;
   background:
     linear-gradient(90deg,
-      transparent 30px, var(--gold-deep) 31px, var(--ring) 39px, #fff6d8 44px, var(--ring) 49px, var(--gold-deep) 57px, transparent 58px,
-      transparent 141px, var(--gold-deep) 142px, var(--ring) 150px, #fff6d8 155px, var(--ring) 160px, var(--gold-deep) 168px, transparent 169px),
+      transparent 30px, var(--gold-deep) 31px, var(--gold) 39px, #fff6d8 44px, var(--gold) 49px, var(--gold-deep) 57px, transparent 58px,
+      transparent 141px, var(--gold-deep) 142px, var(--gold) 150px, #fff6d8 155px, var(--gold) 160px, var(--gold-deep) 168px, transparent 169px),
     linear-gradient(#8a5529, #6d3f1d);
 }
 .nt-lid-under {
@@ -2265,7 +2265,7 @@ html.light-mode .nt-banner { background: #63606a; }
 
 .nt-band {
   position: absolute; width: 24px; top: 0; bottom: 0;
-  background: linear-gradient(90deg, var(--gold-deep), var(--ring) 45%, #fff6d8 50%, var(--ring) 55%, var(--gold-deep));
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold) 45%, #fff6d8 50%, var(--gold) 55%, var(--gold-deep));
   box-shadow: 0 0 0 1px rgba(0,0,0,.25);
 }
 .nt-band-l { left: 32px; }
@@ -2273,7 +2273,7 @@ html.light-mode .nt-banner { background: #63606a; }
 .nt-lock {
   position: absolute; left: 50%; top: -15px; transform: translateX(-50%);
   width: 32px; height: 30px; border-radius: 5px;
-  background: radial-gradient(circle at 50% 35%, #fff6d8, var(--ring) 40%, var(--gold-deep) 90%);
+  background: radial-gradient(circle at 50% 35%, #fff6d8, var(--gold) 40%, var(--gold-deep) 90%);
   border: 2px solid #6e4a14;
 }
 .nt-lock::after {
