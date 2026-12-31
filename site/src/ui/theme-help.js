@@ -16,8 +16,8 @@ const listHTML = items => `<ul class="help-list">${items.map(([icon, title, body
 export const themeListHTML = () => listHTML([
   [buildFaceHTML(1), 'Mark your favorite entries', 'Point at a thumb to rate them.'],
   [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
-  [buildTagIconHTML(), 'Tag entries', 'Sort them into groups of your own.'],
-  ['💡', 'Juggle several themes', 'Each has its own ratings.'],
+  [buildTagIconHTML(), 'Tag entries', 'Put them in theme-specific buckets.'],
+  ['💡', 'Work on several themes', 'Each gets its own ratings, tags, and clues.'],
 ]);
 export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
 export const THEMES_HEADING = 'Keep track of your theme ideas';
