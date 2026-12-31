@@ -397,7 +397,7 @@ test('the match-mode label toggles on/off; only the arrow opens the mode menu', 
   await gotoApp(page);
   const label = page.locator('.search-bar .choice-label');
   const checkbox = page.locator('.search-bar .tool-row-match input[type="checkbox"]');
-  const menu = page.locator('.choice-menu');
+  const menu = page.locator('.choice-menu:popover-open');
   const mode = () => page.evaluate(() => ToolStack.getSearchBarRow().params.mode || '');
 
   // Off by default; clicking the label enables the shown mode without opening
