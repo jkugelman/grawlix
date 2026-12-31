@@ -5,15 +5,13 @@
 // above the selection bar.
 
 import { isHidden, ratingOf } from '../data/themes.js';
-import { buildTagIconHTML, onViewportMove } from './components.js';
+import { onViewportMove } from './components.js';
 import { moveFocus } from './focus.js';
-import { TOP_LEVEL, buildFaceHTML, levelLabel, rateRows, rowKeysWork } from './rating.js';
-import { TagPopup } from './tag-popup.js';
+import { buildVotesHTML, pickLevel } from './rating.js';
 
 const HOVER_MS = 100, AWAY_MS = 250, BAR_AWAY_MS = 600;
 // The strip opens with 👍 under the mouse, so the second click of a pair would turn a 👍👍👍 into it.
 const SETTLE_MS = 400;
-const NO_VOTE = '<svg class="no-vote" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>';
 
 export const VoteStrip = (() => {
   let el, rows = null, anchor = null, onHidden = null, away = 0, stopFollowing = null;
@@ -23,15 +21,7 @@ export const VoteStrip = (() => {
 
   function refresh() {
     if (!isOpen()) return;
-    const lit = current(), key = k => (rowKeysWork() ? ` (${k})` : '');
-    const titles = { [Math.min(lit, -1)]: `Thumbs down${key('-')}`, 0: 'No vote', 1: `Thumbs up${key('+')}` };
-    const button = n => `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${titles[n] ? ` title="${titles[n]}"` : ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`;
-    el.querySelector('div').innerHTML = [Math.min(lit, -1), ...Array(TOP_LEVEL + 1).keys(), ...(lit > TOP_LEVEL ? [lit] : [])].map(button).join('');
-  }
-
-  function current() {
-    const levels = new Set(rows.map(ratingOf));
-    return levels.size === 1 ? [...levels][0] : null;
+    el.querySelector('div').innerHTML = buildVotesHTML(rows);
   }
 
   function place() {
@@ -77,7 +67,7 @@ export const VoteStrip = (() => {
     const picked = rows, hidden = onHidden;
     rest(anchor);
     close();
-    rateRows(picked, level < 0 ? rating => Math.min(rating, level) : () => level);
+    pickLevel(picked, level);
     if (isHidden(level)) hidden?.();
   }
 
@@ -96,16 +86,12 @@ export const VoteStrip = (() => {
   }
 
   function mount() {
-    document.body.insertAdjacentHTML('beforeend', `<div id="vote-strip" role="group" aria-label="Rating" hidden><div></div><button type="button" class="vote-tag" aria-label="Tag and clue">${buildTagIconHTML()}</button></div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div id="vote-strip" role="group" aria-label="Rating" hidden><div class="votes"></div></div>`);
     el = document.getElementById('vote-strip');
     el.addEventListener('mousedown', e => e.preventDefault());   // the results keep focus, and their keys
     el.addEventListener('click', e => {
       const btn = e.target.closest('button');
-      if (!btn) return;
-      if (btn.dataset.level) { pick(Number(btn.dataset.level)); return; }
-      const tagged = rows, from = anchor;
-      close();
-      TagPopup.open(tagged, from);
+      if (btn) pick(Number(btn.dataset.level));
     });
     document.addEventListener('pointerdown', e => {
       clearTimeout(hoverTimer);

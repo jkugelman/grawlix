@@ -13,7 +13,7 @@ import { isMobile } from '../core/platform.js';
 import { announce } from './announce.js';
 import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML, buildTagIconHTML } from './components.js';
 import { keepFocus } from './focus.js';
-import { TagPopup } from './tag-popup.js';
+import { TagPopup, usesSheet } from './tag-popup.js';
 import { ThemeBar } from './theme-bar.js';
 import { VoteStrip } from './vote-strip.js';
 import { getEntriesScroller } from './rendering.js';
@@ -99,13 +99,28 @@ export function pressThumb(rows, by, anchor, { choices = false, ...opts } = {}) 
   return gone;
 }
 
-export function clickRate(btn, row, { detail, pointerType }) {
+export function clickRate(btn, row, { detail, byMouse }) {
   if (getEntriesScroller()?.ratingsHeld) return;
-  if (btn.matches('.rate-tag')) { TagPopup.open([row], btn); return; }
-  if (pointerType !== 'mouse' || !detail || ratingOf(row)) { VoteStrip.open([row], btn, { focus: !detail }); return; }
+  const clicked = byMouse && detail > 0;
+  if (btn.matches('.rate-tag') || (!clicked && usesSheet())) { TagPopup.open([row], btn); return; }
+  if (!clicked || ratingOf(row)) { VoteStrip.open([row], btn, { focus: !detail }); return; }
   pressThumb([row], 1, btn);
   VoteStrip.rest(btn);
 }
+
+// ── The choices ──
+
+const NO_VOTE = '<svg class="no-vote" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>';
+
+export function buildVotesHTML(rows) {
+  const ratings = new Set(rows.map(ratingOf)), lit = ratings.size === 1 ? [...ratings][0] : null;
+  const down = Math.min(lit, -1), key = k => (rowKeysWork() ? ` (${k})` : '');
+  const titles = { [down]: `Thumbs down${key('-')}`, 0: 'No vote', 1: `Thumbs up${key('+')}` };
+  return [down, ...Array(TOP_LEVEL + 1).keys(), ...(lit > TOP_LEVEL ? [lit] : [])].map(n =>
+    `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${titles[n] ? ` title="${titles[n]}"` : ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`).join('');
+}
+
+export const pickLevel = (rows, level) => rateRows(rows, level < 0 ? rating => Math.min(rating, level) : () => level);
 
 // ── The filter ──
 
@@ -138,7 +153,7 @@ function tagSummary() {
   return tagsShown === tags && !choices.at(-1).shown ? 'Tagged' : `${tagsShown} of ${pluralize(tags, 'tag', 'tags')}`;
 }
 
-const wide = globalThis.matchMedia?.('(min-width: 760px)');
+const wide = globalThis.matchMedia?.('(min-width: 640px)');
 const tagsApart = () => wide.matches;
 
 const isOff = btn => btn.getAttribute('aria-disabled') === 'true';

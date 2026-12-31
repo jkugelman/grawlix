@@ -594,7 +594,10 @@ mark.find-hit:last-child,
 @keyframes ratings-held { to { opacity: 0.2; } }
 .rate button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rate .rate-tag { display: none; min-width: 0; width: 22px; }
-@media (hover: hover) and (max-width: 759px) {
+@media (max-width: 639px) {
+  .has-marks .rate .rate-tag { display: flex; }
+}
+@media (hover: hover) and (max-width: 639px) {
   .rate .rate-tag { display: flex; }
   :is(.entry-row, .tuple-row):not(:hover, .active) .rate-tag:not(:focus-visible) { opacity: 0; }
 }
@@ -643,10 +646,10 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 @media (max-width: 480px) {
   .theme-on :is(.tuple-row, .tuple-headers) { --count-track: ; }
 }
-@media (hover: hover) and (max-width: 759px) {
+@media (max-width: 639px) {
   .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 74px; }
 }
-@media (min-width: 760px) {
+@media (min-width: 640px) {
   .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 62px; --end-track: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
   .theme-on :is(.tags-cell, .clue-cell) { display: block; grid-row: 1; align-self: stretch; overflow: hidden; min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
   .theme-on .tags-cell { grid-column: tags; mask: linear-gradient(to left, transparent, black 24px); }
@@ -696,6 +699,46 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 #tag-popup.above { flex-direction: column-reverse; }
 .above #tag-choices { border-top: none; border-bottom: 1px solid var(--border2); }
 
+#tag-popup .votes, .sheet-scrim { display: none; }
+.keyboard-up :is(#theme-dock, #add-fab) { visibility: hidden; }
+
+/* On a phone the popup is a sheet. Matches usesSheet() in tag-popup.js. */
+@media (max-width: 639px), (hover: none) and (max-height: 499px) {
+  .sheet-scrim { display: block; position: fixed; z-index: 609; inset: 0; background: rgba(0,0,0,0.25); touch-action: none; }
+  #tag-popup { left: 0; right: 0; bottom: min(var(--keyboard, 0px), 100dvh - var(--sheet-h, 0px) - var(--sheet-top, 0px)); width: auto; gap: 10px; padding: 8px 14px 14px; border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
+  #tag-popup:focus { outline: none; }
+  .tag-popup-title { font-size: 16px; }
+  #tag-popup .dialog-close-btn { display: block; width: 44px; height: 40px; margin-right: -10px; }
+  #tag-popup .votes { display: flex; gap: 6px; }
+  .tags-only .votes { display: none !important; }
+  #tag-popup .votes button { --thumb: 22px; flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; height: 48px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: none; }
+  #tag-popup .votes button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+  #tag-popup .no-vote { width: 22px; height: 22px; }
+  .tag-popup-head { order: -4; }
+  #tag-popup .votes { order: -3; }
+  .tag-popup-box { min-height: 42px; }
+  #tag-choices { max-height: 112px; }
+  #tag-popup .tag { --point: 12px; padding-block: 6px; font-size: 14px; }
+  .tag-popup-box .tag button { width: 32px; height: 28px; margin-block: -4px; }
+  .tag-popup-clue { height: 42px; box-sizing: border-box; }
+  .tag-popup-open #notify-stack { bottom: calc(var(--sheet-h) + var(--keyboard, 0px) + 10px); }
+  .keyboard-up #tag-popup .votes { display: none; }
+  .keyboard-up #tag-popup:not(.tags-only) #tag-choices { height: 112px; align-content: flex-start; }
+}
+@media (hover: none) and (max-height: 499px) {
+  #tag-popup:not(.tags-only) { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr) minmax(0, 2fr) 44px; align-items: center; gap: 6px 10px; padding-block: 6px 8px; }
+  #tag-popup:not(.tags-only) .tag-popup-head { display: contents; }
+  #tag-popup:not(.tags-only) .tag-popup-title { grid-area: 1 / 1; }
+  #tag-popup:not(.tags-only) .tag-popup-box { grid-area: 1 / 2; max-height: 42px; }
+  #tag-popup:not(.tags-only) .tag-popup-clue { grid-area: 1 / 3; }
+  #tag-popup:not(.tags-only) .dialog-close-btn { grid-area: 1 / 4; margin: 0; }
+  #tag-popup:not(.tags-only) #tag-choices { grid-area: 2 / 1 / auto / -1; }
+  #tag-popup:not(.tags-only) .votes { grid-area: 3 / 1 / auto / -1; }
+  #tag-popup .votes button { height: 42px; }
+  #tag-choices { flex-wrap: nowrap; height: auto !important; overflow: auto hidden; scrollbar-width: none; }
+  #tag-choices li { flex: none; }
+}
+
 /* ─── Vote strip and clue field ─────────────────────────────────────────────── */
 #vote-strip { position: fixed; z-index: 611; display: flex; box-sizing: border-box; height: 26px; max-width: calc(100vw - 8px); border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,0.28); }
 #vote-strip[hidden] { display: none; }
@@ -705,7 +748,6 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 #vote-strip button[data-level]:has(small) { padding: 0 5px; }
 #vote-strip button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 #vote-strip button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-#vote-strip .vote-tag { display: none; }
 @media (hover: none) {
   #vote-strip { height: 38px; }
   #vote-strip button { height: 36px; }
@@ -849,15 +891,8 @@ html:not(.theme-on) #theme-panel { --panel-bottom: 78px; }
   .selecting #add-fab { display: none; }
   .selection-bar { gap: 4px; padding-left: 14px; }
   .selection-bar button { height: 40px; padding: 0 11px; }
-  #tag-popup { left: 8px; right: 8px; bottom: max(8px + var(--theme-bar-h), var(--keyboard, 0px) + 8px); width: auto; }
-  .tag-popup-head { order: -2; }
-  #tag-choices { order: -1; max-height: 104px; }
-  .tag-popup-open #add-fab { visibility: hidden; }
-  html.tag-popup-open #notify-stack { bottom: calc(182px + var(--theme-bar-h)); }
-  #vote-strip .vote-tag { display: flex; border-left: 1px solid var(--border); border-radius: 0; }
-  #tag-popup .dialog-close-btn { display: block; width: 40px; height: 36px; }
-  #tag-popup .tag { --point: 12px; padding-block: 3px; }
-  .tag-popup-box .tag button { width: 30px; height: 24px; }
+}
+@media (max-width: 759px), (hover: none) {
   :is(.theme-notes, .theme-panel-title, #tag-popup input) { font-size: 16px; }   /* or iOS zooms in on focus */
 }
 

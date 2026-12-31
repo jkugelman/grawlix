@@ -1,21 +1,23 @@
 'use strict';
 
 // ─── Tag popup ────────────────────────────────────────────────────────────────
-// A row's tag box, over its Tag cell. Where there's no room for the Tag and Clue columns
-// it docks at the bottom, with the clue too.
+// A row's tag box, over its Tag cell. On a phone it's a sheet at the bottom instead, with
+// the votes and the clue too.
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
 import { rowOf, tagCounts, tagRows, setClue } from '../data/themes.js';
 import { announce } from './announce.js';
-import { keyboardHeight, onViewportMove } from './components.js';
+import { isMobile } from '../core/platform.js';
+import { followKeyboard, visibleRect } from './components.js';
 import { moveFocus } from './focus.js';
-import { offerUndo } from './rating.js';
+import { buildVotesHTML, offerUndo, pickLevel } from './rating.js';
 
-const isDocked = () => matchMedia('(max-width: 759px)').matches;
+// Matches the sheet's rules in app.css.
+export const usesSheet = () => matchMedia('(max-width: 639px), (hover: none) and (max-height: 499px)').matches;
 
 export const TagPopup = (() => {
-  let el, tagBox, tagInput, tagList, clueInput, shownTags;
+  let el, scrim, votes, tagBox, tagInput, tagList, clueInput, shownTags;
   let choices = [], active = -1;
   let browsing = false;   // the arrow keys are on the choices, not in the text
   let above = false;
@@ -29,7 +31,9 @@ export const TagPopup = (() => {
     const single = rows.length === 1;
     const kept = single ? rowOf(rows[0]) : null;
     el.classList.toggle('tags-only', !single);
-    el.classList.toggle('just-tags', !isDocked());
+    el.classList.toggle('just-tags', !usesSheet());
+    scrim.hidden = !usesSheet();
+    votes.innerHTML = single ? buildVotesHTML(rows) : '';
     el.querySelector('.tag-popup-title').textContent = single ? themeRowLabel(rows[0]) : pluralize(rows.length, 'result', 'results');
     if (document.activeElement !== clueInput) clueInput.value = kept?.clue ?? '';
     renderTags();
@@ -152,8 +156,9 @@ export const TagPopup = (() => {
 
   function place() {
     if (!isOpen()) return;
-    el.style.setProperty('--keyboard', `${keyboardHeight()}px`);
-    if (isDocked()) { el.style.left = el.style.top = ''; return; }
+    document.documentElement.style.setProperty('--sheet-h', `${el.offsetHeight}px`);
+    el.style.setProperty('--sheet-top', `${visibleRect().top}px`);
+    if (usesSheet()) { el.style.left = el.style.top = ''; return; }
     if (!anchor?.isConnected) return;
     const rowEl = anchor.closest('.entry-row, .tuple-row');
     const row = (rowEl ?? anchor).getBoundingClientRect();
@@ -176,7 +181,7 @@ export const TagPopup = (() => {
   function pickSide() {
     const at = anchor.getBoundingClientRect(), { height } = el.getBoundingClientRect();
     const bottom = document.getElementById('theme-bar').getBoundingClientRect().top - 8;
-    above = !isDocked() && anchor.matches('.tags-cell') && at.top + height > bottom && at.bottom - height > 8;
+    above = !usesSheet() && anchor.matches('.tags-cell') && at.top + height > bottom && at.bottom - height > 8;
     el.classList.toggle('above', above);
   }
 
@@ -192,9 +197,10 @@ export const TagPopup = (() => {
     renderChoices();
     pickSide();
     place();
-    stopFollowing ??= onViewportMove(el, place);
+    stopFollowing ??= followKeyboard(el, place);
     returnTo = document.activeElement;
-    tagInput.focus();
+    // A phone's keyboard would cover half the screen before anyone asked to type.
+    (usesSheet() && isMobile() ? el : tagInput).focus({ preventScroll: true });
   }
 
   function close() {
@@ -205,7 +211,7 @@ export const TagPopup = (() => {
     stopFollowing = null;
     const hadFocus = el.contains(document.activeElement);
     rows = anchor = null;
-    el.hidden = true;
+    el.hidden = scrim.hidden = true;
     document.documentElement.classList.remove('tag-popup-open');
     if (hadFocus && returnTo?.isConnected) moveFocus(returnTo);
     returnTo = null;
@@ -215,6 +221,7 @@ export const TagPopup = (() => {
     el = document.createElement('div');
     el.id = 'tag-popup';
     el.hidden = true;
+    el.tabIndex = -1;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'About this entry');
     el.innerHTML = `
@@ -222,10 +229,22 @@ export const TagPopup = (() => {
         <span class="tag-popup-title"></span>
         <button type="button" class="dialog-close-btn" aria-label="Close" title="Close">✕</button>
       </div>
+      <div class="votes" role="group" aria-label="Rating"></div>
       <div class="tag-popup-box"><span class="tag-popup-on"></span><input type="text" class="tag-popup-input" aria-label="Tag" role="combobox" aria-autocomplete="list" aria-controls="tag-choices" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
       <ul id="tag-choices" role="listbox" aria-label="Tags in this theme"></ul>
       <input type="text" class="tag-popup-clue" aria-label="Clue" placeholder="Clue" autocomplete="off" enterkeyhint="done">`;
-    document.body.append(el);
+    scrim = document.createElement('div');
+    scrim.className = 'sheet-scrim';
+    scrim.hidden = true;
+    document.body.append(scrim, el);
+    scrim.addEventListener('click', close);
+    votes = el.querySelector('.votes');
+    votes.addEventListener('click', e => {
+      const btn = e.target.closest('button'), picked = rows;
+      if (!btn) return;
+      close();
+      pickLevel(picked, Number(btn.dataset.level));
+    });
     tagBox = el.querySelector('.tag-popup-box');
     tagInput = el.querySelector('.tag-popup-input');
     clueInput = el.querySelector('.tag-popup-clue');
@@ -248,10 +267,12 @@ export const TagPopup = (() => {
     tagBox.addEventListener('click', e => {
       const remove = e.target.closest('button');
       if (remove) tag(remove.dataset.tag, false);
-      if (remove && document.activeElement !== remove) return;
+      if (remove && (usesSheet() || document.activeElement !== remove)) return;
       tagInput.focus();
     });
 
+    // Or the keyboard goes first, and the button moves before the click lands.
+    el.querySelector('.dialog-close-btn').addEventListener('mousedown', e => e.preventDefault());
     el.querySelector('.dialog-close-btn').addEventListener('click', close);
     clueInput.addEventListener('change', saveClue);
     el.addEventListener('keydown', e => {
@@ -262,7 +283,7 @@ export const TagPopup = (() => {
       if (isOpen() && e.key === 'Escape' && !document.querySelector('.choice-menu:popover-open')) { e.preventDefault(); e.stopPropagation(); tagInput.value = ''; close(); }
     }, true);
     document.addEventListener('pointerdown', e => {
-      if (isOpen() && !e.target.closest?.('#tag-popup, .rate, #notify-stack')) close();
+      if (isOpen() && !e.target.closest?.('#tag-popup, .sheet-scrim, .rate, #notify-stack')) close();
     }, true);
   }
 

@@ -32,7 +32,7 @@ import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
 import { ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
 import { buildThemeCellsHTML, paintRate, clickRate, pressThumb, ratingStep, stepRows } from './rating.js';
-import { TagPopup } from './tag-popup.js';
+import { TagPopup, usesSheet } from './tag-popup.js';
 import { ClueField } from './clue-field.js';
 import { VoteStrip } from './vote-strip.js';
 import { SelectionBar } from './selection-bar.js';
@@ -317,13 +317,17 @@ export class EntriesScroller extends BaseVirtualScroller {
       if (btn) VoteStrip.hover(btn, () => this._ratedRow(btn));
     });
 
+    // iPhone Safari calls the click from a tap a mouse's, so go by the press before it.
+    let byMouse = false;
+    this.sizer.addEventListener('pointerdown', e => { byMouse = e.pointerType === 'mouse'; }, true);
+
     this.sizer.addEventListener('click', e => {
       // A click that ends a drag-select must not fall through and re-select one row.
       if (this._suppressClick) { this._suppressClick = false; return; }
       const rateBtn = e.target.closest('.rate button');
       if (rateBtn) {
         const row = this._ratedRow(rateBtn);
-        if (row) clickRate(rateBtn, row, e);
+        if (row) clickRate(rateBtn, row, { detail: e.detail, byMouse });
         return;
       }
       if (this._isTouchSelecting() && e.target.closest('.entry-row')) {
@@ -333,7 +337,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const cell = markCell(e);
       if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
-        if (row && cell.matches('.tags-cell')) TagPopup.open([row], cell);
+        if (row && (cell.matches('.tags-cell') || usesSheet())) TagPopup.open([row], cell);
         else if (row) ClueField.open(row, cell);
         return;
       }
@@ -407,6 +411,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const kept = rowOf(row);
     paintRate(el, row);
     rowEl.classList.toggle('rated-down', ratingOf(row) < 0);
+    rowEl.classList.toggle('has-marks', !!(kept?.tags?.length || kept?.clue));
     rowEl.querySelector('.tags-cell').innerHTML = buildTagsHTML(kept);
     rowEl.querySelector('.clue-cell').innerHTML = buildClueHTML(kept);
   }

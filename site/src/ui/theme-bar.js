@@ -11,7 +11,7 @@ import { isMobile } from '../core/platform.js';
 import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName, themeOpen,
 } from '../data/themes.js';
-import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, keyboardHeight, onViewportMove } from './components.js';
+import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, followKeyboard } from './components.js';
 import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
 import { TagPopup } from './tag-popup.js';
 import { SelectionBar } from './selection-bar.js';
@@ -153,14 +153,9 @@ export const ThemeBar = (() => {
     bar.querySelector('.theme-bar-notes').setAttribute('aria-expanded', String(kind === 'notes'));
     const field = panel.querySelector('input, textarea');
     stopFollowing?.();
-    stopFollowing = onViewportMove(panel, clearKeyboard);
-    clearKeyboard();
+    stopFollowing = followKeyboard(panel);
     (kind === 'start' && isMobile() ? panel : field).focus();
     if (kind === 'rename') field.select();
-  }
-
-  function clearKeyboard() {
-    panel.style.setProperty('--keyboard', `${keyboardHeight()}px`);
   }
 
   function closePanel() {

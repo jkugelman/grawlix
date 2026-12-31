@@ -5,6 +5,7 @@
 // tools, entries) live with their owners.
 
 import { esc } from '../core/util.js';
+import { isMobile } from '../core/platform.js';
 import { moveFocus, listTarget } from './focus.js';
 
 // options: array of { value, label }
@@ -225,6 +226,44 @@ export function fitPopover(el, anchor, { placement = 'above', offset = 6, align 
 export function keyboardHeight() {
   const { height, offsetTop, scale } = window.visualViewport;
   return scale === 1 ? Math.max(0, innerHeight - height - offsetTop) : 0;
+}
+
+const _keyboards = {};   // the last height seen each way up
+
+// Runs `fn` as the page or keyboard moves, with the keyboard's height in --keyboard on `el`.
+// `el` rises as a field in it is focused, ahead of the keyboard: iOS scrolls the page to show
+// a field that's about to be covered, and never scrolls back.
+export function followKeyboard(el, fn = () => {}) {
+  let expecting = 0, scrolledTo = 0;
+  const way = () => (innerWidth > innerHeight ? 'wide' : 'tall');
+  const lift = height => {
+    el.style.setProperty('--keyboard', `${height}px`);
+    document.documentElement.classList.toggle('keyboard-up', height > 0);
+    fn();
+  };
+  const follow = () => {
+    if (expecting && Math.abs(scrollY - scrolledTo) > 1) window.scrollTo(0, scrolledTo);
+    const height = keyboardHeight();
+    if (height) _keyboards[way()] = height;
+    else if (expecting) return;
+    lift(height);
+  };
+  const onFocus = ({ target }) => {
+    if (!isMobile() || !target.matches('input, textarea') || keyboardHeight()) return;
+    clearTimeout(expecting);
+    scrolledTo = scrollY;
+    expecting = setTimeout(() => { expecting = 0; follow(); }, 1000);
+    lift(_keyboards[way()] ?? innerHeight * 0.65);
+  };
+  el.addEventListener('focusin', onFocus);
+  const stopMoving = onViewportMove(el, follow);
+  follow();
+  return () => {
+    clearTimeout(expecting);
+    el.removeEventListener('focusin', onFocus);
+    stopMoving();
+    document.documentElement.classList.remove('keyboard-up');
+  };
 }
 
 export function onViewportMove(el, fn) {
