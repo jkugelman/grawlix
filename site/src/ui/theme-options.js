@@ -6,33 +6,53 @@
 import { SAMPLE } from '../core/constants.js';
 import { signal } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
+import { buildBulbHTML } from './theme-help.js';
 
-const OPTIONS = {
-  tags: ['Tag', { own: 'Own column', shared: 'Share with Clue' }],
-  tagColor: ['Tag color', { tan: 'Tan', purple: 'Purple' }],
-  comments: ['Comments', { hidden: 'Hidden', own: 'Own column' }],
-  sources: ['Sources', { hidden: 'Hidden', shown: 'Shown' }],
-  markHead: ['Header of the theme columns', { tab: 'Blue tab', quiet: 'Bulb and underline', none: 'Plain' }],
-  markBorder: ['Gold border on the blue tab', { off: 'Off', on: 'On' }],
-  markBand: ['Blue band behind them', { on: 'On', off: 'Off' }],
-  markLine: ['Line on their left', { gold: 'Gold', blue: 'Blue', none: 'None' }],
+const bulb = buildBulbHTML();
+const tag = (color, name) => `<span class="tag on look-${color}">${name}</span>`;
+const line = color => `<i class="look-line look-${color}"></i>`;
+
+const GROUPS = {
+  Columns: {
+    tags: [tag('now', 'a'), 'Tag', { own: 'Own column', shared: 'Share with Clue' }],
+    comments: ['💬', 'Comments', { hidden: 'Hidden', own: 'Own column' }],
+    sources: ['📚', 'Sources', { hidden: 'Hidden', shown: 'Shown' }],
+  },
+  Header: {
+    markHead: ['<i class="look-head"></i>', 'Style', { tab: '<b class="look-tab">Blue tab</b>', quiet: '<b class="look-quiet">Underline</b>', none: 'Plain' }],
+    markBorder: ['<i class="look-head look-gold-border"></i>', 'Gold border', { off: 'Off', on: 'On' }],
+    bulb: [bulb, 'Light bulb', { rating: `${bulb}Rating only`, all: `${bulb}${bulb}${bulb}All three`, none: 'None' }],
+  },
+  Rows: {
+    markBand: ['<i class="look-band"></i>', 'Blue band', { on: 'On', off: 'Off' }],
+    markLine: [line('gold'), 'Left line', { gold: `${line('gold')}Gold`, blue: `${line('blue')}Blue`, none: 'None' }],
+  },
+  Tags: {
+    tagColor: ['🎨', 'Color', { tan: tag('tan', 'Tan'), purple: tag('purple', 'Purple') }],
+  },
 };
+const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
 const OPTION_KEYS = Object.keys(OPTIONS);
 const storedAs = key => `themeOption2_${key}`;
-export const STORED_OPTIONS = OPTION_KEYS.map(storedAs);
+const FOLDED = storedAs('folded');
+export const STORED_OPTIONS = [...OPTION_KEYS.map(storedAs), FOLDED];
 
 const picked = key => {
-  const values = Object.keys(OPTIONS[key][1]), stored = lsLoad(storedAs(key));
+  const values = Object.keys(OPTIONS[key][2]), stored = lsLoad(storedAs(key));
   return values.includes(stored) ? stored : values[0];
 };
 
 export const themeOptions$ = signal({});
 
+const optionHTML = ([key, [icon, label, choices]]) => `<div class="look-icon">${icon}</div><div>${label}</div>
+  <div class="look-choices" role="group" aria-label="${label}" data-key="${key}">${
+    Object.entries(choices).map(([value, name], i) => `<button type="button" data-value="${value}">${name}${i ? '' : '<small>★</small>'}</button>`).join('')}</div>`;
+
 export function mountThemeOptions() {
-  document.body.insertAdjacentHTML('beforeend', `<details id="theme-options"${matchMedia('(min-width: 760px)').matches ? ' open' : ''}><summary>Options</summary>${
-    OPTION_KEYS.map(key => `<fieldset data-key="${key}"><legend>${OPTIONS[key][0]}</legend>${
-      Object.entries(OPTIONS[key][1]).map(([value, label]) => `<button type="button" data-value="${value}">${label}</button>`).join('')}</fieldset>`).join('')
-  }<p>★ Claude’s favorites${SAMPLE ? '<br>Made-up data. Reload to start over.' : ''}</p></details>`);
+  const open = lsLoad(FOLDED) ? lsLoad(FOLDED) === 'no' : matchMedia('(min-width: 760px)').matches;
+  document.body.insertAdjacentHTML('beforeend', `<details id="theme-options"${open ? ' open' : ''}><summary>Options</summary><div class="look-grid">${
+    Object.entries(GROUPS).map(([name, options]) => `<h4>${name}</h4>${Object.entries(options).map(optionHTML).join('')}`).join('')
+  }</div><p>★ Claude’s favorites. Drag the title to move this, or click it to fold.${SAMPLE ? ' Made-up data: reload to start over.' : ''}</p></details>`);
   const el = document.getElementById('theme-options');
   const apply = () => {
     const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));
@@ -44,5 +64,35 @@ export function mountThemeOptions() {
     const btn = e.target.closest('button');
     if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); }
   });
+  el.addEventListener('toggle', () => { lsSave(FOLDED, el.open ? 'no' : 'yes'); keepInView(); });
+  addEventListener('resize', () => keepInView());
+  mountDrag(el);
   apply();
+
+  function keepInView() {
+    if (el.style.left) moveTo(el, el.offsetLeft, el.offsetTop);
+  }
+}
+
+function moveTo(el, left, top) {
+  const within = (at, size, room) => Math.max(4, Math.min(at, room - size - 4));
+  Object.assign(el.style, { right: 'auto', bottom: 'auto', left: `${within(left, el.offsetWidth, innerWidth)}px`, top: `${within(top, el.offsetHeight, innerHeight)}px` });
+}
+
+function mountDrag(el) {
+  const handle = el.querySelector('summary');
+  let from = null, dragged = false;
+  handle.addEventListener('pointerdown', e => {
+    from = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop, startX: e.clientX, startY: e.clientY };
+    dragged = false;
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!from) return;
+    if (!dragged && Math.hypot(e.clientX - from.startX, e.clientY - from.startY) < 5) return;
+    dragged = true;
+    moveTo(el, e.clientX - from.x, e.clientY - from.y);
+  });
+  for (const type of ['pointerup', 'pointercancel']) handle.addEventListener(type, () => { from = null; });
+  handle.addEventListener('click', e => { if (dragged) e.preventDefault(); });
 }

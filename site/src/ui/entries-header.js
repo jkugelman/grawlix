@@ -292,8 +292,8 @@ export function buildEntryHeadersHTML() {
       <span class="col-len">${hdr('Length', columnSortAxes('col-len', tierAxes), 'col-len')}</span>
       <span class="col-score">${hdr('Score', columnSortAxes('col-score', tierAxes), 'col-score')}</span>
       ${toolCol ? `<span class="col-tool">${hdr(toolCol.label, toolCol.key in tierAxes ? [toolCol.key] : [], 'col-tool')}</span>` : ''}
-      <span class="col-tags">Tag</span>
-      <span class="col-clue">Clue</span>
+      <span class="col-tags">${buildBulbHTML()}Tag</span>
+      <span class="col-clue">${buildBulbHTML()}Clue</span>
       <span class="col-comment">${hdr('Comment', columnSortAxes('col-comment', tierAxes), 'col-comment')}</span>
       <span class="col-source">Sources</span>
       <span class="col-rate">${buildBulbHTML()}Rating</span>
