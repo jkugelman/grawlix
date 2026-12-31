@@ -605,8 +605,8 @@ html.dark-mode .thumbs { stroke: #6e4700; }
 .thumb-shapes { position: absolute; }
 .thumbs-2 { --wide: 1.3542; --tall: 1.1875; }
 .thumbs-3 { --wide: 1.7083; --tall: 1.375; }
-html .thumbs-down { transform: scaleY(-1); fill: #f0545c; stroke: #8c1822; }
-html.dark-mode .thumbs-down { fill: #ff6b70; stroke: #5e0f16; }
+html .thumbs-down { transform: scaleY(-1); fill: #f5665f; stroke: #8c1822; }
+html.dark-mode .thumbs-down { fill: #ff7b72; stroke: #5e0f16; }
 :is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .thumbs { fill: none; stroke: var(--text); }
 .no-vote { width: 17px; height: 17px; fill: none; stroke: var(--text); stroke-width: 2; }
 .rate-off { opacity: 0.45; }
