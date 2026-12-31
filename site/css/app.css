@@ -765,11 +765,12 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 #theme-bar svg:not(.more-menu-caret, .note-icon, .thumbs) { width: 16px; height: 16px; fill: currentColor; }
 #theme-bar .theme-bar-pick { flex: 0 1 auto; gap: 6px; min-width: 0; }
 .theme-bar-name { min-width: 0; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
-.theme-bar-count { font-weight: 600; }
 #theme-bar .more-menu-caret { flex: none; width: 8px; height: 5px; }
-.theme-bar-filter { display: flex; align-items: center; gap: 5px; height: 22px; margin-left: 3px; padding: 0 7px; border-radius: 11px; background: var(--gold); color: #3a2d00; font-weight: 400; }
-.theme-bar-filter > span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
-#theme-bar .theme-bar-filter svg { width: 13px; height: 13px; }
+.theme-bar-subset { max-width: 130px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; color: var(--gold); }
+.bar-level { --text: white; position: relative; display: flex; }
+.bar-level .rate-face { opacity: 1; }
+.bar-level.hides .rate-face { opacity: 0.45; }
+.bar-level.hides::after { content: ""; position: absolute; left: calc(50% - 11px); top: calc(50% - 1px); width: 22px; height: 2px; border-radius: 1px; background: white; box-shadow: 0 0 0 1.5px var(--accent); transform: rotate(-45deg); }
 #theme-note { position: absolute; left: 50%; bottom: calc(100% + 9px); padding: 6px 12px; border: 1px solid var(--border3); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,0.2); font-size: 13px; line-height: 16px; white-space: nowrap; transform: translate(-50%, 12px); opacity: 0; visibility: hidden; transition: transform 0.3s, opacity 0.3s, visibility 0.3s; }
 #theme-note::after { content: ""; position: absolute; left: calc(50% - 5px); bottom: -6px; width: 9px; height: 9px; transform: rotate(45deg); border: solid var(--border3); border-width: 0 1px 1px 0; background: inherit; }
 .ratings-off #theme-note { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
@@ -789,7 +790,7 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
   html:not(.theme-on) #notify-stack { bottom: 80px; }
   #theme-note { left: auto; right: 0; padding-inline: 9px; font-size: 12px; transform: translateY(12px); }
   .ratings-off #theme-note { transform: none; }
-  :is(.theme-bar-notes, .theme-bar-filter) > span { display: none; }
+  .theme-bar-notes > span { display: none; }
 }
 
 @media (max-width: 359px) {

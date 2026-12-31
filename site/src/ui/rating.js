@@ -122,47 +122,44 @@ function showShownLevel(level, on) {
 const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
 const tagName = tag => (tag === UNTAGGED ? 'Untagged' : tag);
 
-function levelSummary() {
-  const levels = shownLevels(), shown = levels.filter(n => !isHidden(n));
-  const min = shown.at(-1);
-  if (shown.length === levels.length) return null;
-  if (!shown.length) return 'No ratings';
-  if (min > 0 && shown.length === levels.filter(n => n >= min).length) return `${buildFaceHTML(min)}+`;
-  if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return null;
-  if (shown.length === 1) return levelName(min);
-  return `${shown.length} of ${levels.length}`;
+function buildShownHTML() {
+  const ups = ratingLevels().filter(n => n > 0), shown = ups.filter(n => !isHidden(n)), least = shown.at(-1) ?? 1;
+  const mark = (rating, on) => `<span class="bar-level${on ? '' : ' hides'}">${buildFaceHTML(rating)}</span>`;
+  const gaps = shown.length && shown.length < ups.filter(n => n >= least).length;
+  return mark(-1, !isHidden(-1)) + mark(0, !isHidden(0)) + mark(least, shown.length > 0)
+    + (gaps ? `<span class="theme-bar-subset">${shown.length} of ${ups.length}</span>` : '');
 }
 
 function tagSummary() {
   const choices = tagChoices(), shown = choices.filter(c => c.shown);
   if (shown.length === choices.length) return null;
-  if (!shown.length) return 'No tags';
   if (shown.length === 1) return tagName(shown[0].tag);
-  if (shown.length === choices.length - 1 && !choices.at(-1).shown) return 'Tagged';
-  return `${shown.length} of ${choices.length}`;
+  const tags = choices.length - 1, tagsShown = shown.filter(c => c.tag !== UNTAGGED).length;
+  return tagsShown === tags && !choices.at(-1).shown ? 'Tagged' : `${tagsShown} of ${pluralize(tags, 'tag', 'tags')}`;
 }
 
 const wide = globalThis.matchMedia?.('(min-width: 760px)');
 const tagsApart = () => wide.matches;
 
-const chipHTML = text => (text ? `<span class="theme-bar-filter">${FUNNEL}<span>${text}</span></span>` : '');
-
 const isOff = btn => btn.getAttribute('aria-disabled') === 'true';
 
-export function paintFilterButtons(count, tagsBtn, upCount, off) {
-  const levels = levelSummary() ?? '', tags = esc(tagSummary() ?? ''), apart = tagsApart();
-  count.innerHTML = `${buildFaceHTML(1)} ${upCount.toLocaleString()}${chipHTML(levels + (tags && !apart ? ` ${tags}` : ''))}${buildMenuCaretHTML()}`;
-  count.setAttribute('aria-label', `${upCount.toLocaleString()} rated thumbs up. ${filterLabel(hiddenLevels().concat(apart ? [] : hiddenTagNames()))}`);
+export function paintFilterButtons(ratingsBtn, tagsBtn, off) {
+  const tags = tagSummary(), apart = tagsApart();
+  ratingsBtn.innerHTML = buildShownHTML() + (tags && !apart ? buildTagIconHTML() : '') + buildMenuCaretHTML();
+  describe(ratingsBtn, 'Ratings', shownLevels().map(n => [levelLabel(n), !isHidden(n)]).concat(apart ? [] : tagStates()));
   tagsBtn.hidden = !apart || !tagChoices().length;
-  tagsBtn.innerHTML = `${buildTagIconHTML()}${chipHTML(tags) || 'Tags'}${buildMenuCaretHTML()}`;
-  tagsBtn.setAttribute('aria-label', `Tags. ${filterLabel(hiddenTagNames())}`);
-  for (const btn of [count, tagsBtn]) btn.setAttribute('aria-disabled', String(off));
+  tagsBtn.innerHTML = `${buildTagIconHTML()}${tags ? `<span class="theme-bar-subset">${esc(tags)}</span>` : 'Tags'}${buildMenuCaretHTML()}`;
+  describe(tagsBtn, 'Tags', tagStates());
+  for (const btn of [ratingsBtn, tagsBtn]) btn.setAttribute('aria-disabled', String(off));
 }
-const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 9v7l-4-2.500V13z"/></svg>';
 
-const hiddenLevels = () => shownLevels().filter(isHidden).map(levelLabel);
-const hiddenTagNames = () => tagChoices().filter(c => !c.shown).map(c => (c.tag === UNTAGGED ? 'untagged' : `tag ${c.tag}`));
-const filterLabel = hidden => `Theme filter: ${hidden.length ? `hiding ${hidden.join(', ')}` : 'showing all'}`;
+const tagStates = () => tagChoices().map(c => [c.tag === UNTAGGED ? 'untagged' : c.tag, c.shown]);
+
+function describe(btn, what, states) {
+  const [shown, hidden] = [true, false].map(on => states.filter(s => s[1] === on).map(s => s[0]).join(', '));
+  btn.title = !hidden ? 'Showing all' : `Showing ${shown || 'nothing'}\nHiding ${hidden}`;
+  btn.setAttribute('aria-label', `${what}. ${btn.title.replace('\n', '. ')}`);
+}
 
 let filterMenu;
 let menuFor = null;   // the button that opened it
@@ -205,7 +202,7 @@ export function mountRatings() {
   document.body.append(filterMenu);
   wide.addEventListener('change', () => ThemeBar.refresh());
   document.addEventListener('click', e => {
-    const btn = e.target.closest?.('.theme-bar-count, .theme-bar-tags');
+    const btn = e.target.closest?.('.theme-bar-ratings, .theme-bar-tags');
     if (!btn || isOff(btn)) return;
     menuFor = btn;
     renderFilterMenu();

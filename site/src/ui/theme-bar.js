@@ -60,7 +60,7 @@ export const ThemeBar = (() => {
       endOffToast?.();
       endOffToast = null;
       bar.querySelector('.theme-bar-name').textContent = theme.name;
-      paintFilterButtons(bar.querySelector('.theme-bar-count'), bar.querySelector('.theme-bar-tags'), theme.starred, !!ratingsOff);
+      paintFilterButtons(bar.querySelector('.theme-bar-ratings'), bar.querySelector('.theme-bar-tags'), !!ratingsOff);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
     }
     if (bar.inert === open) swap(open);
@@ -209,7 +209,7 @@ export const ThemeBar = (() => {
           <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">
             <b class="theme-bar-name"></b>${buildMenuCaretHTML()}
           </button>
-          <button type="button" class="theme-bar-count" aria-haspopup="menu" aria-expanded="false"></button>
+          <button type="button" class="theme-bar-ratings" aria-haspopup="menu" aria-expanded="false"></button>
           <button type="button" class="theme-bar-tags" aria-haspopup="menu" aria-expanded="false" hidden></button>
           <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes" title="Notes">${NOTES_ICON}<span>Notes</span></button>
         </section>
