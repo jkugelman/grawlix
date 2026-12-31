@@ -20,6 +20,25 @@
 </head>
 <body>
 
+<!-- Not `hidden`, which turns the masks off. -->
+<svg class="thumb-shapes" width="0" height="0" aria-hidden="true">
+  <path id="thumb" d="M3.5 10.8 H8 L11.7 3.6 C12.2 2.5 14.6 2.8 14.6 5.2 C14.6 6.6 14.1 8 13.6 9.4 H18.6 C20.4 9.4 21.3 10.8 20.9 12.3 L19.2 18.6 C18.8 19.9 17.9 20.6 16.6 20.6 H3.5 Z M8 10.8 V20.6"/>
+  <symbol id="icon-thumb-1" viewBox="0 0 24 24">
+    <use href="#thumb" x="0" y="0"/>
+  </symbol>
+  <symbol id="icon-thumb-2" viewBox="0 0 32.5 28.5">
+    <mask id="icon-thumb-2-gap-1" maskUnits="userSpaceOnUse" x="0" y="0" width="32.5" height="28.5"><path fill="white" d="M0 0H32.5V28.5H0z"/><use href="#thumb" x="0" y="4.5" fill="black" stroke="black" stroke-width="5.6"/></mask>
+    <g mask="url(#icon-thumb-2-gap-1)"><use href="#thumb" x="8.5" y="0"/></g>
+    <use href="#thumb" x="0" y="4.5"/>
+  </symbol>
+  <symbol id="icon-thumb-3" viewBox="0 0 41 33">
+    <mask id="icon-thumb-3-gap-2" maskUnits="userSpaceOnUse" x="0" y="0" width="41" height="33"><path fill="white" d="M0 0H41V33H0z"/><use href="#thumb" x="8.5" y="4.5" fill="black" stroke="black" stroke-width="5.6"/></mask>
+    <g mask="url(#icon-thumb-3-gap-2)"><use href="#thumb" x="17" y="0"/></g>
+    <mask id="icon-thumb-3-gap-1" maskUnits="userSpaceOnUse" x="0" y="0" width="41" height="33"><path fill="white" d="M0 0H41V33H0z"/><use href="#thumb" x="0" y="9" fill="black" stroke="black" stroke-width="5.6"/></mask>
+    <g mask="url(#icon-thumb-3-gap-1)"><use href="#thumb" x="8.5" y="4.5"/></g>
+    <use href="#thumb" x="0" y="9"/>
+  </symbol>
+</svg>
 <svg hidden>
   <symbol id="icon-trash" viewBox="0 0 16 16" fill="currentColor">
     <rect x="5" y="1" width="6" height="1.5" rx=".75"/>

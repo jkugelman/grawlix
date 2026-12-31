@@ -3,10 +3,10 @@
 // ─── Vote strip ───────────────────────────────────────────────────────────────
 // The thumbs to pick a rating from, beside the ones in the results or above the selection bar.
 
-import { isHidden, ratingLevels, ratingOf } from '../data/themes.js';
+import { isHidden, ratingOf } from '../data/themes.js';
 import { buildTagIconHTML, onViewportMove } from './components.js';
 import { moveFocus } from './focus.js';
-import { buildFaceHTML, rateRows } from './rating.js';
+import { TOP_LEVEL, buildFaceHTML, rateRows } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 
 const AWAY_MS = 600;
@@ -18,19 +18,17 @@ export const VoteStrip = (() => {
 
   function refresh() {
     if (!isOpen()) return;
-    const levels = ratingLevels(), top = Math.max(3, levels[0] + 1), bottom = Math.min(-2, levels.at(-1) - 1);
     const lit = current();
     const button = n => {
-      const name = `Thumbs ${n > 0 ? 'up' : 'down'}${Math.abs(n) > 1 ? ` ${Math.abs(n)}` : ''}`;
+      const name = `Thumbs ${n > 0 ? 'up' : 'down'}${n > 1 ? ` ${n}` : ''}`;
       return `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${name}">${buildFaceHTML(n)}</button>`;
     };
-    const run = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => button(from + i)).join('');
-    el.querySelector('div').innerHTML = `${run(bottom, -1)}<i></i>${run(1, top)}`;
+    el.querySelector('div').innerHTML = `${button(-1)}<i></i>${Array.from({ length: TOP_LEVEL }, (_, i) => button(i + 1)).join('')}`;
   }
 
   function current() {
-    const first = ratingOf(rows[0]);
-    return rows.every(row => ratingOf(row) === first) ? first : null;
+    const levels = new Set(rows.map(row => Math.max(-1, ratingOf(row))));
+    return levels.size === 1 ? [...levels][0] : null;
   }
 
   function place() {

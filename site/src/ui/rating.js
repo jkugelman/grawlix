@@ -18,8 +18,16 @@ import { VoteStrip } from './vote-strip.js';
 import { getEntriesScroller } from './rendering.js';
 import { showUndoToast } from './toasts.js';
 
+export const TOP_LEVEL = 3;
+
+function buildStackHTML(rating, down) {
+  const size = down ? 1 : Math.min(Math.max(rating, 1), TOP_LEVEL);
+  return `<span class="rate-face${rating ? '' : ' rate-off'}"><svg class="thumbs thumbs-${size}${down ? ' thumbs-down' : ''}" aria-hidden="true"><use href="#icon-thumb-${size}"/></svg>${rating > TOP_LEVEL ? `<small>${rating}</small>` : ''}</span>`;
+}
+
 // One either way is the bare icon, and more add the number.
 export function buildFaceHTML(rating, { down = rating < 0 } = {}) {
+  if (togglesVotes()) return buildStackHTML(rating, down);
   const size = Math.abs(rating);
   const icon = `<span class="rate-icon">${down ? '👎' : '👍'}</span>`;
   return `<span class="rate-face${rating ? '' : ' rate-off'}">${icon}${size > 1 ? `<small>${size}</small>` : ''}</span>`;
@@ -57,15 +65,12 @@ export function offerUndo(msg, undo) {
 // Temporary: the Voting switch in Options.
 export const togglesVotes = () => document.documentElement.dataset.voting === 'toggle';
 
-// Among several, 👎 spares the ones already rated while any aren't, so that picking out a few
-// and then weeding out everything doesn't lose the few.
 function toggled(rows, by) {
-  const ratings = rows.map(ratingOf), firsts = ratings.includes(0);
-  if (ratings.every(rating => rating * by > 0)) return () => 0;
-  return rating => (rating * by > 0 || (rating && firsts && by < 0) ? rating : by);
+  if (rows.every(row => ratingOf(row) * by > 0)) return () => 0;
+  return rating => (rating * by > 0 ? rating : by);
 }
 
-const thumbName = rating => `${rating > 0 ? '👍' : '👎'}${Math.abs(rating) > 1 ? ` ${Math.abs(rating)}` : ''}`;
+const thumbName = rating => (rating > TOP_LEVEL ? `👍 ${rating}` : rating > 0 ? '👍'.repeat(rating) : '👎');
 
 // `careful`: a single press may lose a rating above one, so there's an Undo for that.
 export async function rateRows(rows, next, { careful = false } = {}) {
@@ -96,7 +101,7 @@ function countThumb(rows, by, anchor) {
 }
 
 function toggleThumb(rows, by, anchor, stripOpts) {
-  const asks = anchor && rows.length === 1 && Math.abs(ratingOf(rows[0])) > 1;
+  const asks = anchor && rows.length === 1 && ratingOf(rows[0]) > 1;
   const next = asks ? rating => rating : toggled(rows, by), gone = rows.some(row => isHidden(next(ratingOf(row))));
   RatePopup.close();
   rateRows(rows, next, { careful: true });
@@ -118,15 +123,26 @@ export function clickRate(btn, row, { target, detail }) {
 
 // ── The filter ──
 
+// On and off has a single thumbs down, and any lower ones saved by Counts up go by it.
+const shownLevels = () => (togglesVotes() ? ratingLevels().filter(n => n >= -1) : ratingLevels());
+function levelCount(counts, level) {
+  if (!togglesVotes() || level >= 0) return counts.get(level);
+  return [...counts].reduce((sum, [n, count]) => sum + (n < 0 ? count : 0), 0);
+}
+function showShownLevel(level, on) {
+  const levels = togglesVotes() && level < 0 ? ratingLevels().filter(n => n < 0) : [level];
+  for (const n of levels) showLevel(n, on);
+}
+
 const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
 const tagName = tag => (tag === UNTAGGED ? 'Untagged' : tag);
 
 function levelSummary() {
-  const levels = ratingLevels(), shown = levels.filter(n => !isHidden(n));
+  const levels = shownLevels(), shown = levels.filter(n => !isHidden(n));
   const min = shown.at(-1);
   if (shown.length === levels.length) return null;
   if (!shown.length) return 'No ratings';
-  if (min > 0 && shown.length === levels.filter(n => n >= min).length) return `👍 ${min}+`;
+  if (min > 0 && shown.length === levels.filter(n => n >= min).length) return togglesVotes() ? `${buildFaceHTML(min)}+` : `👍 ${min}+`;
   if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return null;
   if (shown.length === 1) return levelName(min);
   return `${shown.length} of ${levels.length}`;
@@ -159,7 +175,7 @@ export function paintFilterButtons(count, tagsBtn, upCount, off) {
 }
 const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 9v7l-4-2.500V13z"/></svg>';
 
-const hiddenLevels = () => ratingLevels().filter(isHidden).map(n => (n ? `thumbs ${n > 0 ? 'up' : 'down'}${Math.abs(n) > 1 ? ` ${Math.abs(n)}` : ''}` : 'unrated'));
+const hiddenLevels = () => shownLevels().filter(isHidden).map(n => (n ? `thumbs ${n > 0 ? 'up' : 'down'}${Math.abs(n) > 1 ? ` ${Math.abs(n)}` : ''}` : 'unrated'));
 const hiddenTagNames = () => tagChoices().filter(c => !c.shown).map(c => (c.tag === UNTAGGED ? 'untagged' : `tag ${c.tag}`));
 const filterLabel = hidden => `Theme filter: ${hidden.length ? `hiding ${hidden.join(', ')}` : 'showing all'}`;
 
@@ -174,7 +190,7 @@ function renderFilterMenu() {
     const forTags = menuFor.matches('.theme-bar-tags');
     filterMenu.setAttribute('aria-label', forTags ? 'Tags to show' : tagsApart() ? 'Ratings to show' : 'Ratings and tags to show');
     filterMenu.innerHTML = (forTags ? '' : '<div class="split-btn-menu-header">Ratings</div>'
-      + ratingLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), counts.get(n))).join(''))
+      + shownLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), levelCount(counts, n))).join(''))
       + (!forTags && tagsApart() ? '' : `<div class="split-btn-menu-header">Tags${tags.length ? `<button type="button" role="menuitem" data-key="all-tags">${allTags ? 'Uncheck all' : 'Check all'}</button>` : ''}</div>`
       + (tags.map(c => item(`tag:${c.tag}`, c.shown, `<span class="theme-filter-tag">${esc(tagName(c.tag))}</span>`, c.count)).join('')
         || `<p>None yet. Click ${buildTagIconHTML()} beside a result to add one.</p>`));
@@ -187,7 +203,7 @@ function onFilterMenu(e) {
   const { key } = btn.dataset, on = btn.getAttribute('aria-checked') !== 'true';
   if (key === 'all-tags') { const tags = tagChoices(); showTags(tags.map(c => c.tag), !tags.every(c => c.shown)); }
   else if (key.startsWith('tag:')) showTags([key.slice(4)], on);
-  else showLevel(Number(key.slice(6)), on);
+  else showShownLevel(Number(key.slice(6)), on);
 }
 
 export function syncFilterMenu() {

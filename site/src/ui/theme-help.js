@@ -24,7 +24,7 @@ export const THEMES_HEADING = 'Keep track of your theme ideas';
 
 const CARDS = {
   rate: () => `<h3>Rate it for this theme</h3>${listHTML([
-    ['👍', 'Thumbs up keeps it', togglesVotes() ? 'Click again to take it back, or pick 👍 2 or higher from the thumbs beside it.' : 'Click again for 👍 2, 👍 3 and so on.'],
+    ['👍', 'Thumbs up keeps it', togglesVotes() ? 'Click again to take it back, or pick 👍👍 or 👍👍👍 beside it.' : 'Click again for 👍 2, 👍 3 and so on.'],
     ['👎', 'Thumbs down hides it', 'Changed your mind? Show 👎 in the theme’s filter.'],
   ])}<p class="help-keys">Keys: <kbd>L</kbd> up <kbd>D</kbd> down</p>`,
   tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own.</p>
