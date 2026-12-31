@@ -208,7 +208,7 @@ export const ThemeBar = (() => {
         <span id="themes-fab-state" hidden></span>
         <section id="theme-bar" aria-label="Open theme" hidden inert>
           <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">
-            <span class="theme-bar-line"><b class="theme-bar-name"></b>${buildMenuCaretHTML()}</span>
+            <b class="theme-bar-name"></b>${buildMenuCaretHTML()}
           </button>
           <button type="button" class="theme-bar-count" aria-haspopup="menu" aria-expanded="false"></button>
           <button type="button" class="theme-bar-tags" aria-haspopup="menu" aria-expanded="false" hidden></button>
