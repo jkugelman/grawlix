@@ -1,7 +1,7 @@
 'use strict';
 
 // ─── Rating filter ────────────────────────────────────────────────────────────
-// Leaves out the results the open list hides. A view filter like score and
+// Leaves out the results the open theme hides. A view filter like score and
 // length, but set apart from a run: ratings change far more often than the tools do.
 
 import { chainThemeRow, tupleThemeRow, entryRowKey, themeRowKey } from './theme-rows.js';

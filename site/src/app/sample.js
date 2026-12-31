@@ -167,7 +167,7 @@ export async function seedSample() {
   await idbPut('stars_sample', { rev: 'sample', rated, bare: {} });
 
   const theme = {
-    id: 'sample', name: 'Bird watching', notes: 'Birds hiding in everyday phrases.\nTitle ideas: Winging It, For the Birds', query: params.toString(), starring: true,
+    id: 'sample', name: 'Bird watching', notes: 'Birds hiding in everyday phrases.\nTitle ideas: Winging It, For the Birds', query: params.toString(),
     hidden: { levels: [], below: null, chosen: true }, hiddenTags: [], starred: rated.filter(r => r.stars > 0).length, rev: 'sample',
   };
   lsSave('themes', JSON.stringify({ current: theme.id, last: theme.id, themes: [theme] }));

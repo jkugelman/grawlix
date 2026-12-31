@@ -1,9 +1,8 @@
 'use strict';
 
 // ─── Theme rows ───────────────────────────────────────────────────────────────
-// A bookmarked result, as a theme stores it: `{ atoms: [{ entry, glyph? }] }`, top to bottom
+// A result, as a theme stores it: `{ atoms: [{ entry, glyph? }] }`, top to bottom
 // as the table shows it. An atom without a glyph starts a new lane, so a tuple keeps its lanes.
-// Stored entries carry no score: the panel looks up the current one.
 
 import { displayOf, toNorm } from './norm.js';
 import { contentAtoms } from './executor.js';

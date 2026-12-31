@@ -1,8 +1,9 @@
 'use strict';
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
-// Stored as { current, last, themes: [{ id, name, notes, query, hidden, starred, rev }] }, where
-// `current` is '' for plain Grawlix and `last` is the one to open again.
+// Stored as { current, last, themes: [{ id, name, notes, query, hidden, hiddenTags, starred, rev }] },
+// where `current` is '' for plain Grawlix, `last` is the one to open again, and `starred` is how
+// many results are rated up.
 // Each one's rated rows are apart (ratings.js). Every change starts from what's stored, not
 // from what this tab last read, so two tabs don't undo each other.
 
@@ -11,7 +12,7 @@ import { signal } from '../core/signals.js';
 import { themeRowKey, isThemeRow } from '../engine/theme-rows.js';
 import { lsLoad, lsSave } from './storage.js';
 import { newDbKey } from './state.js';
-import { RatingList, sweepRatings } from './ratings.js';
+import { ThemeRatings, sweepRatings } from './ratings.js';
 
 export const THEMES_KEY = 'themes';
 export const themes$ = signal(0);
@@ -33,17 +34,16 @@ function read() {
   let raw = null;
   try { raw = JSON.parse(lsLoad(THEMES_KEY)); } catch { /* reads as no themes */ }
   const stored = (Array.isArray(raw?.themes) ? raw.themes : []).filter(t => typeof t?.id === 'string');
-  const themes = stored.map(t => {
+  // The prototypes stored a stand-in for plain Grawlix, always alone, which isn't kept.
+  const themes = stored.filter(t => stored.length > 1 || (t.starring ?? !!(t.rows?.length || t.name || t.notes))).map(t => {
     const rows = Array.isArray(t.rows) ? t.rows.filter(isThemeRow).map(r => ({ ...r, stars: r.stars === 0 ? -1 : r.stars ?? 1 })) : null;
     return {
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
-      // The prototypes stored a stand-in for plain Grawlix, always alone, which isn't kept.
-      starring: stored.length > 1 || (t.starring ?? !!(rows?.length || t.name || t.notes)),
       hidden: hiddenOf(t), hiddenTags: Array.isArray(t.hiddenTags) ? t.hiddenTags.filter(tag => typeof tag === 'string') : [],
       starred: t.starred ?? 0, rev: t.rev ?? null,
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
     };
-  }).filter(t => t.starring);
+  });
   for (const t of themes) t.name = t.name.trim() || nextThemeName(themes);
   const idOf = id => (themes.some(t => t.id === id) ? id : '');
   return { themes, current: idOf(raw?.current), last: idOf(raw?.last ?? raw?.current) };
@@ -52,7 +52,7 @@ function read() {
 export const nextThemeName = (themes = allThemes()) =>
   `Theme ${1 + Math.max(0, ...themes.map(t => Number(/^theme (\d{1,9})$/i.exec(t.name.trim())?.[1] ?? 0)))}`;
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, hidden: null, hiddenTags: [], starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', hidden: null, hiddenTags: [], starred: 0, rev: null });
 
 // Which one is open belongs to the browser tab, like the URL, and so do the tools up in plain
 // Grawlix. The stored `current` is for a new visit to start from.
@@ -61,7 +61,7 @@ const tabLoad = key => { try { return sessionStorage.getItem(key); } catch { ret
 const tabSave = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* the stored one stands in */ } };
 const setOpenId = id => tabSave(OPEN_KEY, id);
 let _plain = null;
-const plain = () => _plain ??= { ...blankTheme(''), starring: false, query: tabLoad(PLAIN_KEY) ?? '' };
+const plain = () => _plain ??= { ...blankTheme(''), query: tabLoad(PLAIN_KEY) ?? '' };
 
 let _held = null;       // what's stored, parsed
 let _ratings = null;    // the open one's
@@ -89,25 +89,25 @@ function openRatings() {
 }
 
 function ratingsFor({ id, rows }) {
-  return new RatingList(id, {
+  return new ThemeRatings(id, {
     legacyRows: rows,
     onChange: () => { if (_ratings?.id === id) changed(); },
-    onSaved: (list, rev) => {
-      if (_ratings === list) _ratingsRev = rev;
+    onSaved: (ratings, rev) => {
+      if (_ratings === ratings) _ratingsRev = rev;
       change(data => {
         const theme = data.themes.find(t => t.id === id);
         if (!theme) return;
         delete theme.rows;
-        Object.assign(theme, { rev, starred: starredIn(list) });
+        Object.assign(theme, { rev, starred: upCount(ratings) });
       });
     },
     onFailed: () => _onSaveFailed(),
   });
 }
 
-const starredIn = list => [...list.rated.values()].filter(r => r.stars > 0).length;
+const upCount = ratings => [...ratings.rated.values()].filter(r => r.stars > 0).length;
 
-// Closed lists' leftovers; see sweepRatings.
+// What deleted themes left behind; see sweepRatings.
 export const tidyRatings = () => sweepRatings(() => read().themes.map(t => t.id));
 
 function change(edit) {
@@ -128,10 +128,11 @@ export function scheduleThemesIntro(isReturning) {
 
 export const allThemes = () => held().themes;
 export const currentTheme = () => held().themes.find(t => t.id === (tabLoad(OPEN_KEY) ?? held().current)) ?? plain();
+export const themeOpen = () => !!currentTheme().id;
 export const lastTheme = () => allThemes().find(t => t.id === held().last) ?? allThemes()[0];
 
 export const ratingsReady = () => openRatings().ready.catch(() => {});
-export const starsOf = row => openRatings().starsOf(themeRowKey(row));
+export const ratingOf = row => openRatings().ratingOf(themeRowKey(row));
 
 // The tools change on every keystroke, and nothing about the rows does, so this has a
 // signal of its own.
@@ -171,8 +172,8 @@ export const selectTheme = id => {
 export function openThemeFor(query) {
   const theme = currentTheme();
   const same = new URLSearchParams(query).toString() === new URLSearchParams(theme.query).toString();
-  setOpenId(theme.starring && query && !same ? '' : theme.id);
-  if (!currentTheme().starring) saveThemeQuery(query);
+  setOpenId(theme.id && query && !same ? '' : theme.id);
+  if (!themeOpen()) saveThemeQuery(query);
   return currentTheme();
 }
 
@@ -182,8 +183,8 @@ export const updateTheme = (id, fields) => change(data => {
 });
 
 const hiddenNow = () => currentTheme().hidden ?? HIDE_DOWN;
-const hides = ({ levels, below }, stars) => levels.includes(stars) || (below !== null && stars <= below);
-export const isHidden = stars => hides(hiddenNow(), stars);
+const hides = ({ levels, below }, rating) => levels.includes(rating) || (below !== null && rating <= below);
+export const isHidden = rating => hides(hiddenNow(), rating);
 
 const setHidden = hidden => updateTheme(currentTheme().id, { hidden: { ...hidden, chosen: true } });
 
@@ -207,7 +208,6 @@ export function showLevel(level, on) {
   setHidden({ levels: [...hide].filter(n => below === null || n > below), below });
 }
 
-
 // For the worker: '-' and the rows to leave out, or '+' and the only ones to show, one key
 // a line. Empty leaves none out.
 export function ratingFilter() {
@@ -215,15 +215,15 @@ export function ratingFilter() {
 }
 
 function findRatingFilter() {
-  if (!currentTheme().starring) return '';
+  if (!themeOpen()) return '';
   const { rated, bare } = openRatings();
   const hidden = hiddenNow(), hiddenTags = new Set(tagChoices().filter(c => !c.shown).map(c => c.tag));
-  const hidesRow = (stars, tags = []) => hides(hidden, stars) || (tags.length ? tags.every(t => hiddenTags.has(t)) : hiddenTags.has(UNTAGGED));
+  const hidesRow = (rating, tags = []) => hides(hidden, rating) || (tags.length ? tags.every(t => hiddenTags.has(t)) : hiddenTags.has(UNTAGGED));
   // Rows with no rating or tags aren't stored, so hiding them takes listing the others.
   const only = hidesRow(0);
   const keys = [];
-  const add = (key, stars, tags) => { if (hidesRow(stars, tags) !== only) keys.push(key); };
-  for (const [key, stars] of bare) add(key, stars);
+  const add = (key, rating, tags) => { if (hidesRow(rating, tags) !== only) keys.push(key); };
+  for (const [key, rating] of bare) add(key, rating);
   for (const [key, row] of rated) add(key, row.stars, row.tags);
   return only || keys.length ? (only ? '+' : '-') + keys.join('\n') : '';
 }
@@ -266,37 +266,37 @@ export const rowOf = row => openRatings().rowOf(themeRowKey(row));
 const sameRating = (a, b) => (a?.stars ?? 0) === (b?.stars ?? 0) && (a?.clue ?? '') === (b?.clue ?? '')
   && (a?.tags ?? []).join('\0') === (b?.tags ?? []).join('\0');
 
-// Past this many it takes long enough to save to be worth waiting for; see RatingList.edit.
+// Past this many it takes long enough to save to be worth waiting for; see ThemeRatings.edit.
 const HELD_FROM = 1000;
 
 // `next` gets what's stored for a row, or null, and returns what should be.
 async function editRows(rows, next) {
   const { id } = currentTheme();
-  const list = openRatings();
-  await list.ready;
-  const before = new Map(rows.map(row => [themeRowKey(row), list.rowOf(themeRowKey(row))]));
+  const ratings = openRatings();
+  await ratings.ready;
+  const before = new Map(rows.map(row => [themeRowKey(row), ratings.rowOf(themeRowKey(row))]));
   if (rows.every(row => { const was = before.get(themeRowKey(row)); return sameRating(was, next(was, row)); })) return null;
-  const saved = list.edit(l => {
+  const saved = ratings.edit(r => {
     for (const row of rows) {
-      const key = themeRowKey(row), kept = next(l.rowOf(key), row);
-      if (kept) l.put({ ...kept, atoms: row.atoms }); else l.remove(key);
+      const key = themeRowKey(row), kept = next(r.rowOf(key), row);
+      if (kept) r.put({ ...kept, atoms: row.atoms }); else r.remove(key);
     }
   }, { held: rows.length >= HELD_FROM });
   if (rows.length >= HELD_FROM && !await saved) return null;
   return () => {
     const theme = allThemes().find(t => t.id === id);
     const target = theme && (theme.id === currentTheme().id ? openRatings() : ratingsFor(theme));
-    target?.edit(l => { for (const [key, was] of before) if (was) l.put(was); else l.remove(key); });
+    target?.edit(r => { for (const [key, was] of before) if (was) r.put(was); else r.remove(key); });
   };
 }
 
 // Moves ratings by one, up or down. Among several, the ones without a rating go first, and
 // the rest stay put: picking out a few and then rating everything down spares the few.
 export function rate(rows, by) {
-  const firsts = rows.some(row => !starsOf(row));
+  const firsts = rows.some(row => !ratingOf(row));
   return editRows(rows, was => {
-    const stars = was?.stars ?? 0;
-    return firsts && stars ? was : { ...was, stars: stars + by };
+    const rating = was?.stars ?? 0;
+    return firsts && rating ? was : { ...was, stars: rating + by };
   });
 }
 

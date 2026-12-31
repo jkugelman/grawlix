@@ -3,7 +3,7 @@
 // ─── Theme help ───────────────────────────────────────────────────────────────
 
 import { esc } from '../core/util.js';
-import { currentTheme, lastTheme, themesIntroDue, endThemesIntro } from '../data/themes.js';
+import { currentTheme, lastTheme, themeOpen, themesIntroDue, endThemesIntro } from '../data/themes.js';
 import { HoverCard, buildTagIconHTML, positionPopover } from './components.js';
 
 const BULB = 'M15 14c.2-1 .7-1.700 1.500-2.500 1-.9 1.500-2.200 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500z';
@@ -41,9 +41,8 @@ function cellCardHTML(cell) {
 }
 
 function clickHTML() {
-  const { starring } = currentTheme();
-  const { name } = (starring ? currentTheme() : lastTheme()) ?? {};
-  return name && `Click to turn ${starring ? 'off' : 'on'} <b>${esc(name)}</b>.`;
+  const { name } = (themeOpen() ? currentTheme() : lastTheme()) ?? {};
+  return name && `Click to turn ${themeOpen() ? 'off' : 'on'} <b>${esc(name)}</b>.`;
 }
 
 function buttonCardHTML() {
@@ -73,7 +72,7 @@ export const ThemeHelp = (() => {
   }
 
   function introduce() {
-    if (themesIntroDue() && !currentTheme().starring) balloon.hidden = false;
+    if (themesIntroDue() && !themeOpen()) balloon.hidden = false;
   }
 
   function endIntro() {
@@ -83,7 +82,7 @@ export const ThemeHelp = (() => {
   }
 
   function refresh() {
-    if (currentTheme().starring) endIntro();
+    if (themeOpen()) endIntro();
     tip.hide();
     rowTip.refresh();
     state.innerHTML = clickHTML() ?? '';
@@ -97,7 +96,7 @@ export const ThemeHelp = (() => {
 
     tip = newTip('#themes-fab', 400, () => !panelOpen() && buttonCardHTML());
     rowTip = newTip('.rate button, .tags-cell, .clue-cell', 900, a => {
-      if (!currentTheme().starring) return false;
+      if (!themeOpen()) return false;
       const read = a.matches('.tags-cell, .clue-cell') && a.childElementCount;
       if (!read && Date.now() - lastRated < 15000) return false;
       if (a.matches('.tags-cell, .clue-cell')) return cellCardHTML(a);

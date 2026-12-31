@@ -9,7 +9,7 @@ import { esc, pluralize } from '../core/util.js';
 import { effect } from '../core/signals.js';
 import { isMobile } from '../core/platform.js';
 import {
-  themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName,
+  themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName, themeOpen,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, keyboardHeight, onViewportMove } from './components.js';
 import { paintFilterButtons, syncFilterMenu } from './rating.js';
@@ -45,32 +45,32 @@ export const ThemeBar = (() => {
   // ── Rendering ──
 
   function render() {
-    const theme = currentTheme(), { starring } = theme;
+    const theme = currentTheme(), open = themeOpen();
     const root = document.documentElement;
-    root.classList.toggle('starring', starring);
+    root.classList.toggle('theme-on', open);
     if (panelKind && panelFor !== theme.id) closePanel();
 
     const total = allThemes().length;
-    badge.hidden = !total || starring;
+    badge.hidden = !total || open;
     badge.textContent = total;
 
     if (theme.id !== shownFor) { shownFor = theme.id; awaiting = true; }
-    paintRatingsOff(starring);
-    if (starring) {
+    paintRatingsOff(open);
+    if (open) {
       endOffToast?.();
       endOffToast = null;
       bar.querySelector('.theme-bar-name').textContent = theme.name;
       paintFilterButtons(bar.querySelector('.theme-bar-count'), bar.querySelector('.theme-bar-tags'), theme.starred, !!ratingsOff);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
     }
-    if (bar.inert === starring) swap(starring);
+    if (bar.inert === open) swap(open);
     ThemeHelp.refresh();
   }
 
-  function paintRatingsOff(starring) {
+  function paintRatingsOff(open) {
     const tools = awaiting ? undefined : groupingTools$.peek();
-    if (starring && tools === undefined) return;
-    const why = starring && tools ? `Ratings and tags aren’t available with the current ${tools > 1 ? 'tools' : 'tool'}` : '';
+    if (open && tools === undefined) return;
+    const why = open && tools ? `Ratings and tags aren’t available with the current ${tools > 1 ? 'tools' : 'tool'}` : '';
     if (why === ratingsOff) return;
     ratingsOff = why;
     document.documentElement.classList.toggle('ratings-off', !!why);
@@ -189,8 +189,8 @@ export const ThemeBar = (() => {
 
   function toggle() {
     const last = lastTheme();
-    const { starring, name } = currentTheme();
-    if (starring) {
+    const { name } = currentTheme();
+    if (themeOpen()) {
       closePanel();
       _open('');
       moveFocus(button);

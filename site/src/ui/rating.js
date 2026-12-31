@@ -1,13 +1,13 @@
 'use strict';
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
-// The thumbs up and down on a result, and the filter that picks which ratings and tags show. A rating
-// goes up and down a step at a time with no end either way, and 0 is unrated.
+// The thumbs up and down on a result, and the filter that picks which ratings and tags show.
+// A rating goes up and down a step at a time with no end either way, and 0 is unrated.
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
-  starsOf, rate, isHidden, levelCounts, ratingLevels, showLevel, UNTAGGED, tagChoices, showTags,
+  ratingOf, rate, isHidden, levelCounts, ratingLevels, showLevel, UNTAGGED, tagChoices, showTags,
 } from '../data/themes.js';
 import { announce } from './announce.js';
 import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML, buildTagIconHTML } from './components.js';
@@ -18,10 +18,10 @@ import { getEntriesScroller } from './rendering.js';
 import { showUndoToast } from './toasts.js';
 
 // One either way is the bare icon, and more add the number.
-export function buildFaceHTML(stars) {
-  const size = Math.abs(stars);
-  const icon = `<span class="rate-icon">${stars < 0 ? '👎' : '👍'}</span>`;
-  return `<span class="rate-face${stars ? '' : ' rate-off'}">${icon}${size > 1 ? `<small>${size}</small>` : ''}</span>`;
+export function buildFaceHTML(rating, { down = rating < 0 } = {}) {
+  const size = Math.abs(rating);
+  const icon = `<span class="rate-icon">${down ? '👎' : '👍'}</span>`;
+  return `<span class="rate-face${rating ? '' : ' rate-off'}">${icon}${size > 1 ? `<small>${size}</small>` : ''}</span>`;
 }
 
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
@@ -33,18 +33,17 @@ export function buildRateHTML({ inListbox = false } = {}) {
 }
 
 export function paintRate(el, row) {
-  const stars = starsOf(row);
+  const rating = ratingOf(row);
   const label = themeRowLabel(row);
   const [down, up, tag] = el.children;
-  up.innerHTML = buildFaceHTML(Math.max(stars, 0));
-  down.innerHTML = stars < 0 ? buildFaceHTML(stars) : OFF_DOWN;
-  up.setAttribute('aria-pressed', String(stars > 0));
-  down.setAttribute('aria-pressed', String(stars < 0));
-  up.setAttribute('aria-label', `Thumbs up, ${label}${stars > 0 ? `, ${stars}` : ''}`);
-  down.setAttribute('aria-label', `Thumbs down, ${label}${stars < 0 ? `, ${-stars}` : ''}`);
+  up.innerHTML = buildFaceHTML(Math.max(rating, 0));
+  down.innerHTML = buildFaceHTML(Math.min(rating, 0), { down: true });
+  up.setAttribute('aria-pressed', String(rating > 0));
+  down.setAttribute('aria-pressed', String(rating < 0));
+  up.setAttribute('aria-label', `Thumbs up, ${label}${rating > 0 ? `, ${rating}` : ''}`);
+  down.setAttribute('aria-label', `Thumbs down, ${label}${rating < 0 ? `, ${-rating}` : ''}`);
   tag.setAttribute('aria-label', `Tag ${label}`);
 }
-const OFF_DOWN = '<span class="rate-face rate-off"><span class="rate-icon">👎</span></span>';
 
 // Going through results one by one would pile these up, so a new one replaces the last.
 let dismissLast = null;
@@ -54,25 +53,25 @@ export function offerUndo(msg, undo) {
 }
 
 export async function rateRows(rows, by) {
-  const fresh = rows.filter(row => !starsOf(row)).length;
+  const fresh = rows.filter(row => !ratingOf(row)).length;
   const undo = await rate(rows, by);
   if (!undo) return;
   if (rows.length > 1) offerUndo(`${by > 0 ? '👍' : '👎'} ${pluralize(fresh || rows.length, 'result', 'results')}`, undo);
-  else if (isHidden(starsOf(rows[0]))) offerUndo(`${by > 0 ? '👍' : '👎'} <b>${esc(themeRowLabel(rows[0]))}</b> is hidden`, undo);
-  else announce('rating', `${themeRowLabel(rows[0])}, ${starsOf(rows[0]) || 'not rated'}`);
+  else if (isHidden(ratingOf(rows[0]))) offerUndo(`${by > 0 ? '👍' : '👎'} <b>${esc(themeRowLabel(rows[0]))}</b> is hidden`, undo);
+  else announce('rating', `${themeRowLabel(rows[0])}, ${ratingOf(rows[0]) || 'not rated'}`);
 }
 
 // The thumbs always rate, so the number on one is what opens the popup by itself.
 export function clickRate(btn, row, target) {
   if (getEntriesScroller()?.ratingsHeld) return;
-  const stars = starsOf(row);
+  const rating = ratingOf(row);
   if (btn.matches('.rate-tag')) { RatePopup.open([row], btn, { focus: 'tags' }); return; }
   if (target.closest('small')) { RatePopup.open([row], btn); return; }
   const by = btn.classList.contains('rate-up') ? 1 : -1;
   rateRows([row], by);
-  const gone = isHidden(stars + by);
-  if (stars + by > 0 && by > 0 && !gone) RatePopup.open([row], btn);
-  else if (gone || !RatePopup.isFor(row)) RatePopup.close();
+  if (isHidden(rating + by)) RatePopup.close();
+  else if (by > 0 && rating + by > 0) RatePopup.open([row], btn);
+  else if (!RatePopup.isFor(row)) RatePopup.close();
 }
 
 // ── The filter ──
@@ -80,14 +79,13 @@ export function clickRate(btn, row, target) {
 const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
 const tagName = tag => (tag === UNTAGGED ? 'Untagged' : tag);
 
-const HIDE_DOWN_LABEL = 'Hide 👎';
 function levelSummary() {
   const levels = ratingLevels(), shown = levels.filter(n => !isHidden(n));
   const min = shown.at(-1);
   if (shown.length === levels.length) return null;
   if (!shown.length) return 'No ratings';
   if (min > 0 && shown.length === levels.filter(n => n >= min).length) return `👍 ${min}+`;
-  if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return HIDE_DOWN_LABEL;
+  if (min === 0 && shown.length === levels.filter(n => n >= 0).length) return null;
   if (shown.length === 1) return levelName(min);
   return `${shown.length} of ${levels.length}`;
 }
@@ -108,11 +106,10 @@ const chipHTML = text => (text ? `<span class="theme-bar-filter">${FUNNEL}<span>
 
 const isOff = btn => btn.getAttribute('aria-disabled') === 'true';
 
-export function paintFilterButtons(count, tagsBtn, starred, off) {
-  const levels = levelSummary(), tags = esc(tagSummary() ?? ''), apart = tagsApart();
-  const own = levels && levels !== HIDE_DOWN_LABEL ? levels : '';
-  count.innerHTML = `${buildFaceHTML(1)} ${starred.toLocaleString()}${chipHTML(own + (tags && !apart ? ` ${tags}` : ''))}${buildMenuCaretHTML()}`;
-  count.setAttribute('aria-label', `${starred.toLocaleString()} rated thumbs up. ${filterLabel(hiddenLevels().concat(apart ? [] : hiddenTagNames()))}`);
+export function paintFilterButtons(count, tagsBtn, upCount, off) {
+  const levels = levelSummary() ?? '', tags = esc(tagSummary() ?? ''), apart = tagsApart();
+  count.innerHTML = `${buildFaceHTML(1)} ${upCount.toLocaleString()}${chipHTML(levels + (tags && !apart ? ` ${tags}` : ''))}${buildMenuCaretHTML()}`;
+  count.setAttribute('aria-label', `${upCount.toLocaleString()} rated thumbs up. ${filterLabel(hiddenLevels().concat(apart ? [] : hiddenTagNames()))}`);
   tagsBtn.hidden = !apart || !tagChoices().length;
   tagsBtn.innerHTML = `${buildTagIconHTML()}${chipHTML(tags) || 'Tags'}${buildMenuCaretHTML()}`;
   tagsBtn.setAttribute('aria-label', `Tags. ${filterLabel(hiddenTagNames())}`);

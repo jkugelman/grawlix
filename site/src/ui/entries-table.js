@@ -30,7 +30,7 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { currentTheme, isHidden, ratingFilter, rowOf, starsOf } from '../data/themes.js';
+import { isHidden, ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
 import { buildRateHTML, paintRate, clickRate, rateRows } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
@@ -229,10 +229,10 @@ export const groupingTools$ = signal(undefined);
 const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
 const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : '');
 
-const markCell = e => currentTheme().starring && e.target.closest('.tags-cell, .clue-cell');
+const markCell = e => themeOpen() && e.target.closest('.tags-cell, .clue-cell');
 
 // The theme bar covers the bottom of the window.
-const viewBottom = () => (currentTheme().starring ? document.getElementById('theme-bar').getBoundingClientRect().top : window.innerHeight);
+const viewBottom = () => (themeOpen() ? document.getElementById('theme-bar').getBoundingClientRect().top : window.innerHeight);
 
 export class EntriesScroller extends BaseVirtualScroller {
   constructor(host) {
@@ -387,7 +387,6 @@ export class EntriesScroller extends BaseVirtualScroller {
     });
   }
 
-  // What a row's rating is of: its own chain in a grouped row, else the whole row.
   _ratedRow(node) {
     const cached = this._groupAt(node.closest('.entry-row, .group-row')?.dataset.idx);
     if (!cached) return null;
@@ -399,7 +398,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (!row) return;
     const kept = rowOf(row);
     paintRate(el, row);
-    rowEl.classList.toggle('rated-down', starsOf(row) < 0);
+    rowEl.classList.toggle('rated-down', ratingOf(row) < 0);
     rowEl.querySelector('.tags-cell').innerHTML = buildTagsHTML(kept);
     rowEl.querySelector('.clue-cell').innerHTML = buildClueHTML(kept);
   }
@@ -444,7 +443,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const rows = this._targets();
     if (!rows.length) return;
     // The cursor keeps its place and lets go of its row, so it lands on the next one.
-    const gone = isHidden(rows.length > 1 ? by : starsOf(rows[0]) + by);
+    const gone = isHidden(rows.length > 1 ? by : ratingOf(rows[0]) + by);
     if (gone) { this._selection.clear(); this._cursor = this._anchor = null; }
     const opens = by > 0 && rows.length === 1 && !gone && !isMobile();
     rateRows(rows, by);
@@ -466,7 +465,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.sizer.addEventListener('pointerdown', e => {
       stop();
       const rowEl = e.target.closest('.entry-row');
-      if (e.pointerType !== 'touch' || !this._flat || !currentTheme().starring || !rowEl || e.target.closest('.rate')) return;
+      if (e.pointerType !== 'touch' || !this._flat || !themeOpen() || !rowEl || e.target.closest('.rate')) return;
       this._suppressClick = false;
       from = [e.clientX, e.clientY];
       timer = setTimeout(() => {
@@ -482,7 +481,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.sizer.addEventListener('contextmenu', e => { if (this._suppressClick || this._isTouchSelecting()) e.preventDefault(); });
   }
 
-  _isTouchSelecting() { return isMobile() && this._flat && this._selection.size > 0 && currentTheme().starring; }
+  _isTouchSelecting() { return isMobile() && this._flat && this._selection.size > 0 && themeOpen(); }
 
   _resolveAtomTarget(node) {
     const target = node.closest?.('.atom-entry, .atom-score');
@@ -972,7 +971,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const seq = ++this._findSeq;
     const reply = await findInResult(this._currentStreamRunId(), query);
     if (seq !== this._findSeq) return;                     // superseded by a newer keystroke or close
-    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || this.sortTier === 'group' || !currentTheme().starring);
+    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || this.sortTier === 'group' || !themeOpen());
     const byRow = new Map();
     for (const m of matches) {
       const arr = byRow.get(m.row);
@@ -1149,7 +1148,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (e.key === 'Escape') { if (this._clearSelection()) e.preventDefault(); return; }
     if (e.key === 'Enter') { if (this._cursorIndex >= 0) { e.preventDefault(); this._openCursorPanel(); } return; }
     if (e.key === ' ' || e.key === 'Spacebar') { if (this._cursorIndex >= 0) { e.preventDefault(); this._toggleSelectionAt(this._cursorIndex); } return; }
-    const rate = !mod && currentTheme().starring && { l: () => this.rateSelection(1), d: () => this.rateSelection(-1), t: () => this.tagSelection() }[e.key.toLowerCase()];
+    const rate = !mod && themeOpen() && { l: () => this.rateSelection(1), d: () => this.rateSelection(-1), t: () => this.tagSelection() }[e.key.toLowerCase()];
     if (rate) { e.preventDefault(); rate(); return; }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 

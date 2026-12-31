@@ -7,7 +7,7 @@
 import { esc, pluralize } from '../core/util.js';
 import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
 import {
-  rowOf, starsOf, isHidden, tagCounts, tagRows, setClue,
+  rowOf, ratingOf, isHidden, tagCounts, tagRows, setClue,
 } from '../data/themes.js';
 import { announce } from './announce.js';
 import { keyboardHeight, onViewportMove } from './components.js';
@@ -112,14 +112,13 @@ export const RatePopup = (() => {
   async function lower() {
     const [row] = rows;
     await rateRows(rows, -1);
-    if (isFor(row) && isHidden(starsOf(row))) close();
+    if (isFor(row) && isHidden(ratingOf(row))) close();
   }
 
   function saveClue() {
     if (rows?.length === 1 && (rowOf(rows[0])?.clue ?? '') !== clueInput.value.trim()) setClue(rows[0], clueInput.value.trim());
   }
 
-  // Beside the entry, clear of the next rows' buttons. On a phone the CSS docks it.
   function place() {
     if (!isOpen()) return;
     el.style.setProperty('--keyboard', `${keyboardHeight()}px`);

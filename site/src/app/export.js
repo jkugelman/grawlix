@@ -11,7 +11,7 @@ import { serializeEntries, formatEntryText, AS_IS_FORMAT } from '../engine/seria
 import { getOutputFormat, getTrashScore, DEFAULT_TRASH_SCORE } from '../data/serialize.js';
 import { contentAtoms } from '../engine/executor.js';
 import { chainThemeRow, tupleThemeRow, RATING_COLUMNS, ratingCells } from '../engine/theme-rows.js';
-import { currentTheme, rowOf } from '../data/themes.js';
+import { themeOpen, rowOf } from '../data/themes.js';
 import { showToast } from '../ui/toasts.js';
 import { positionMenu, onViewportMove, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
 import { moveFocus } from '../ui/focus.js';
@@ -445,7 +445,7 @@ export function buildTupleCSV(rows, fmt = AS_IS_FORMAT, ratingOf = null) {
   return { text: out.join('\r\n') + '\r\n', excluded };
 }
 
-// `ratingOf` looks up what the open list has on a row, and adds its columns.
+// `ratingOf` looks up what the open theme has on a row, and adds its columns.
 export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FORMAT, ratingOf = null) {
   if (tuple) return buildTupleCSV(rows, fmt, ratingOf);
   const atomCount = currentContentAtomCount(stack);
@@ -502,7 +502,7 @@ export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FO
   return { text: out.join('\r\n') + '\r\n', excluded };
 }
 
-const openRatingOf = tier => (currentTheme().starring && tier !== 'group' ? rowOf : null);
+const openRatingOf = tier => (themeOpen() && tier !== 'group' ? rowOf : null);
 
 export async function exportCSV() {
   const scroller = getEntriesScroller();

@@ -3,7 +3,7 @@
 // ─── Selection bar ────────────────────────────────────────────────────────────
 // Pops up while several results are selected, to rate or tag them all at once.
 
-import { currentTheme } from '../data/themes.js';
+import { themeOpen } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
 import { buildTagIconHTML } from './components.js';
 import { getEntriesScroller } from './rendering.js';
@@ -16,7 +16,7 @@ export const SelectionBar = (() => {
   // One selected row on a computer is just where you are; on a phone it took a long press.
   function refresh() {
     const scroller = getEntriesScroller(), n = scroller?.selectionCount() ?? 0;
-    const show = currentTheme().starring && !scroller?.ratingsHeld && n >= (isMobile() ? 1 : 2);
+    const show = themeOpen() && !scroller?.ratingsHeld && n >= (isMobile() ? 1 : 2);
     if (show) {
       el.querySelector('.selection-count').textContent = `${n.toLocaleString()} selected`;
       el.querySelector('.selection-up').innerHTML = `${buildFaceHTML(1)} Up`;

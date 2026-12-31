@@ -1,9 +1,10 @@
 'use strict';
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
-// The rows one list has rated, stored under `stars_<id>` in IndexedDB. Weeding out a big
+// The rows one theme has rated, stored under `stars_<id>` in IndexedDB. Weeding out a big
 // result rates hundreds of thousands of rows down, so the ones with nothing written on them
-// are only a key and a rating in `bare`. `rated` holds everything else whole.
+// are only a key and a rating in `bare`. `rated` holds everything else whole, with the
+// rating as `stars`.
 
 import { idbDel, idbGet, idbGetAllKeys, idbUpdate } from '../core/idb.js';
 import { themeRowKey, themeRowOfKey } from '../engine/theme-rows.js';
@@ -11,10 +12,10 @@ import { newDbKey } from './state.js';
 
 const PREFIX = 'stars_';
 
-const unsaved = new Set();   // the lists with edits still to save
+const unsaved = new Set();   // the ones with edits still to save
 export const hasUnsavedRatings = () => unsaved.size > 0;
 
-export class RatingList {
+export class ThemeRatings {
   rated = new Map();
   bare = new Map();
   loaded = false;
@@ -36,7 +37,7 @@ export class RatingList {
     const stored = await idbGet(PREFIX + this.id);
     this._adopt(stored);
     this.loaded = true;
-    if (legacyRows && !stored) this.edit(list => { for (const { note, ...row } of legacyRows) list.put({ clue: note, ...row }); });
+    if (legacyRows && !stored) this.edit(r => { for (const { note, ...row } of legacyRows) r.put({ clue: note, ...row }); });
     this._onChange();
   }
 
@@ -49,8 +50,8 @@ export class RatingList {
     this.rated = new Map((stored?.rated ?? []).map(({ note, ...row }) =>
       [themeRowKey(row), { ...row, ...(note && { clue: note }), ...(old && row.stars === 0 && { stars: -1 }) }]));
     this.bare = new Map();
-    for (const [stars, keys] of Object.entries((old ? { '-1': stored.zeros } : stored?.bare) ?? {})) {
-      if (keys) for (const key of keys.split('\n')) this.bare.set(key, Number(stars));
+    for (const [rating, keys] of Object.entries((old ? { '-1': stored.zeros } : stored?.bare) ?? {})) {
+      if (keys) for (const key of keys.split('\n')) this.bare.set(key, Number(rating));
     }
     for (const edit of this._pending) edit.made = false;
     this._make(this._pending.filter(edit => !edit.held));
@@ -60,7 +61,7 @@ export class RatingList {
     for (const edit of edits) if (!edit.made) { edit.made = true; edit.change(this); }
   }
 
-  starsOf(key) { return this.rated.get(key)?.stars ?? this.bare.get(key) ?? 0; }
+  ratingOf(key) { return this.rated.get(key)?.stars ?? this.bare.get(key) ?? 0; }
   rowOf(key) { return this.rated.get(key) ?? (this.bare.has(key) ? { ...themeRowOfKey(key), stars: this.bare.get(key) } : null); }
 
   remove(key) { this.rated.delete(key); this.bare.delete(key); }
@@ -118,8 +119,8 @@ export class RatingList {
 
   _packBare() {
     const keys = {};
-    for (const [key, stars] of this.bare) (keys[stars] ??= []).push(key);
-    return Object.fromEntries(Object.entries(keys).map(([stars, list]) => [stars, list.join('\n')]));
+    for (const [key, rating] of this.bare) (keys[rating] ??= []).push(key);
+    return Object.fromEntries(Object.entries(keys).map(([rating, its]) => [rating, its.join('\n')]));
   }
 
   // In step with the last look at what's pending, or an edit made in between would wait on
@@ -127,10 +128,10 @@ export class RatingList {
   _settled() { this._flushing = null; unsaved.delete(this); }
 }
 
-// A closed list's ratings outlive it, so that closing can be undone, until the next visit.
-// `listIds` is asked again for each: another tab can start or reopen a list meanwhile.
-export async function sweepRatings(listIds) {
+// A deleted theme's ratings outlive it, so that deleting can be undone, until the next visit.
+// `themeIds` is asked again for each: another tab can start or restore a theme meanwhile.
+export async function sweepRatings(themeIds) {
   for (const key of await idbGetAllKeys()) {
-    if (String(key).startsWith(PREFIX) && !listIds().includes(key.slice(PREFIX.length))) await idbDel(key);
+    if (String(key).startsWith(PREFIX) && !themeIds().includes(key.slice(PREFIX.length))) await idbDel(key);
   }
 }
