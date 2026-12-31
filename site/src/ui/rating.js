@@ -146,10 +146,10 @@ const isOff = btn => btn.getAttribute('aria-disabled') === 'true';
 export function paintFilterButtons(ratingsBtn, tagsBtn, off) {
   const tags = tagSummary(), apart = tagsApart();
   ratingsBtn.innerHTML = buildShownHTML() + (tags && !apart ? buildTagIconHTML() : '') + buildMenuCaretHTML();
-  describe(ratingsBtn, 'Ratings', shownLevels().map(n => [levelLabel(n), !isHidden(n)]).concat(apart ? [] : tagStates()));
+  describe(ratingsBtn, apart ? 'Show ratings' : 'Show ratings and tags', shownLevels().map(n => [levelLabel(n), !isHidden(n)]).concat(apart ? [] : tagStates()));
   tagsBtn.hidden = !apart || !tagChoices().length;
   tagsBtn.innerHTML = `${buildTagIconHTML()}${tags ? `<span class="theme-bar-subset">${esc(tags)}</span>` : 'Tags'}${buildMenuCaretHTML()}`;
-  describe(tagsBtn, 'Tags', tagStates());
+  describe(tagsBtn, 'Show tags', tagStates());
   for (const btn of [ratingsBtn, tagsBtn]) btn.setAttribute('aria-disabled', String(off));
 }
 
@@ -157,8 +157,9 @@ const tagStates = () => tagChoices().map(c => [c.tag === UNTAGGED ? 'untagged' :
 
 function describe(btn, what, states) {
   const [shown, hidden] = [true, false].map(on => states.filter(s => s[1] === on).map(s => s[0]).join(', '));
-  btn.title = !hidden ? 'Showing all' : `Showing ${shown || 'nothing'}\nHiding ${hidden}`;
-  btn.setAttribute('aria-label', `${what}. ${btn.title.replace('\n', '. ')}`);
+  const lines = [what, ...(hidden ? [`Showing ${shown || 'nothing'}`, `Hiding ${hidden}`] : ['Showing all'])];
+  btn.title = lines.join('\n');
+  btn.setAttribute('aria-label', lines.join('. '));
 }
 
 let filterMenu;
@@ -170,10 +171,10 @@ function renderFilterMenu() {
     `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${esc(key)}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
   keepFocus(filterMenu, () => {
     const forTags = menuFor.matches('.theme-bar-tags');
-    filterMenu.setAttribute('aria-label', forTags ? 'Tags to show' : tagsApart() ? 'Ratings to show' : 'Ratings and tags to show');
-    filterMenu.innerHTML = (forTags ? '' : '<div class="split-btn-menu-header">Ratings</div>'
+    filterMenu.setAttribute('aria-label', forTags ? 'Show tags' : tagsApart() ? 'Show ratings' : 'Show ratings and tags');
+    filterMenu.innerHTML = (forTags ? '' : '<div class="split-btn-menu-header">Show ratings</div>'
       + shownLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), levelCount(counts, n))).join(''))
-      + (!forTags && tagsApart() ? '' : `<div class="split-btn-menu-header">Tags${tags.length ? `<button type="button" role="menuitem" data-key="all-tags">${allTags ? 'Uncheck all' : 'Check all'}</button>` : ''}</div>`
+      + (!forTags && tagsApart() ? '' : `<div class="split-btn-menu-header">Show tags${tags.length ? `<button type="button" role="menuitem" data-key="all-tags">${allTags ? 'Hide all' : 'Show all'}</button>` : ''}</div>`
       + (tags.map(c => item(`tag:${c.tag}`, c.shown, `<span class="theme-filter-tag">${esc(tagName(c.tag))}</span>`, c.count)).join('')
         || `<p>None yet. Click ${buildTagIconHTML()} beside a result to add one.</p>`));
   });
