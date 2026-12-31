@@ -590,7 +590,7 @@ mark.find-hit:last-child,
 .rate button { display: flex; align-items: center; justify-content: flex-start; min-width: 36px; height: var(--row-height, 24px); padding: 0 0 0 2px; border: none; background: none; line-height: 1; white-space: nowrap; }
 .rate button:hover:not(:disabled) { background: none; }
 .ratings-held :is(.rate, .tags-cell, .clue-cell) { animation: ratings-held 0.15s ease 0.1s forwards; }
-.ratings-held :is(.rate button, .tags-cell, .clue-cell) { cursor: default; }
+.ratings-held :is(.rate button, .tag, .row-clue, .mark-add) { cursor: default; }
 @keyframes ratings-held { to { opacity: 0.2; } }
 .rate button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rate .rate-tag { display: none; min-width: 0; width: 22px; }
@@ -620,9 +620,14 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 .tag::before { content: ''; position: absolute; z-index: -1; inset: 0; }
 .tag-icon { --point: 6px; --hole: 1.3px; display: inline-block; flex: none; width: 18px; height: 12px; background: var(--tag-icon); vertical-align: -1px; }
 .tags-cell .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
+.row-clue { cursor: text; }
+.mark-add { display: inline-flex; align-items: center; gap: 6px; visibility: hidden; color: var(--faint); font-style: italic; cursor: pointer; }
+.mark-add kbd { display: none; padding: 0 4px; border: 1px solid var(--border2); border-radius: 3px; color: var(--muted); font: 10px/14px var(--font-sans); }
+.takes-keys .mark-add { visibility: visible; }
+.entries-table-rows:focus .takes-keys .mark-add kbd { display: inline-block; }
 @media (hover: hover) {
-  :is(.entry-row, .tuple-row):hover .clue-cell:empty::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
-  :is(.entry-row, .tuple-row):hover .tags-cell:empty::before { content: 'Add a tag'; color: var(--faint); font-style: italic; }
+  :is(.entry-row, .tuple-row):hover .mark-add { visibility: visible; }
+  .mark-add:hover { color: var(--muted); }
 }
 
 /* ─── Theme columns ─────────────────────────────────────────────────────────── */
@@ -651,7 +656,7 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 }
 @media (min-width: 640px) {
   .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 62px; --end-track: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
-  .theme-on :is(.tags-cell, .clue-cell) { display: block; grid-row: 1; align-self: stretch; overflow: hidden; min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
+  .theme-on :is(.tags-cell, .clue-cell) { display: block; grid-row: 1; align-self: stretch; overflow: hidden; min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); }
   .theme-on .tags-cell { grid-column: tags; mask: linear-gradient(to left, transparent, black 24px); }
   .theme-on .clue-cell { grid-column: clue; text-overflow: ellipsis; }
   .theme-on :is(.entry-headers, .tuple-headers) .col-tags { display: block; grid-column: tags; }
@@ -853,7 +858,6 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 .help-list .thumbs { --thumb: 21px; }
 .help-list li > span { flex: none; width: 24px; font-size: 18px; line-height: 22px; text-align: center; }
 .note-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.help-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .help-keys { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border2); color: var(--muted); }
 .theme-help kbd { margin-left: 6px; }
 

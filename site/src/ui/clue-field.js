@@ -6,11 +6,13 @@
 
 import { rowOf, setClue } from '../data/themes.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
-import { onViewportMove } from './components.js';
+import { closeOnClickOutside, onViewportMove } from './components.js';
 import { moveFocus } from './focus.js';
 
 export const ClueField = (() => {
   let input, row = null, cell = null, returnTo = null, stopFollowing = null;
+
+  const isOpen = () => !!row;
 
   function place() {
     const at = cell.getBoundingClientRect();
@@ -46,6 +48,7 @@ export const ClueField = (() => {
     input = document.createElement('input');
     Object.assign(input, { id: 'clue-field', type: 'text', hidden: true, autocomplete: 'off', placeholder: 'Clue' });
     document.body.append(input);
+    closeOnClickOutside('#clue-field', isOpen, () => close({ refocus: true }));
     input.addEventListener('blur', () => { if (document.activeElement !== input) close(); });
     input.addEventListener('keydown', e => {
       e.stopPropagation();
@@ -55,5 +58,5 @@ export const ClueField = (() => {
     });
   }
 
-  return { mount, open, close };
+  return { mount, open, close, isOpen };
 })();

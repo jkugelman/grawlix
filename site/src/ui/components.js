@@ -604,6 +604,24 @@ export function buildEditHintHTML(extraClass, onclick) {
   return `<span class="edit-hint${extraClass ? ' ' + extraClass : ''}" onclick="${onclick}" aria-hidden="true" title="Click to edit">✏️</span>`;
 }
 
+export function closeOnClickOutside(inside, isOpen, close) {
+  let swallowing = false;
+  const swallow = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  window.addEventListener('pointerdown', e => {
+    const onScrollbar = e.target === document.documentElement && e.clientX >= document.documentElement.clientWidth;
+    swallowing = isOpen() && !onScrollbar && !e.target.closest(inside);
+    if (swallowing) e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('mousedown', e => { if (swallowing) swallow(e); }, true);
+  // Not on the press: what closing saves can redraw what's under the mouse, and Safari would drop the focus.
+  window.addEventListener('pointerup', () => { if (swallowing && isOpen()) close(); }, true);
+  // A click from the keyboard has a detail of 0.
+  window.addEventListener('click', e => {
+    if (swallowing && e.detail) swallow(e);
+    swallowing = false;
+  }, true);
+}
+
 export const buildTagIconHTML = () => '<span class="tag-icon" aria-hidden="true"></span>';
 
 export function buildTrashIconHTML() {

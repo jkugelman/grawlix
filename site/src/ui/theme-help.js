@@ -23,22 +23,6 @@ export const themeListHTML = ({ keys = false } = {}) => listHTML([
 export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
 export const THEMES_HEADING = 'Keep track of your theme ideas';
 
-const tagKeyHTML = () => (rowKeysWork() ? '<p class="help-keys">Key: <kbd>T</kbd></p>' : '');
-
-const CARDS = {
-  tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own.</p>
-    <p><span class="tag">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>${tagKeyHTML()}`,
-  clue: () => '<h3>Write a clue</h3><p>Jot one down while it’s fresh.</p>',
-};
-
-function cellCardHTML(cell) {
-  if (cell.matches('.tags-cell')) {
-    return cell.childElementCount ? `<div class="help-tags">${cell.innerHTML}</div>${tagKeyHTML()}` : CARDS.tag();
-  }
-  const clue = cell.querySelector('.row-clue');
-  return clue ? cell.scrollWidth > cell.clientWidth && `<p>${clue.innerHTML}</p>` : CARDS.clue();
-}
-
 function clickHTML() {
   const { name } = (themeOpen() ? currentTheme() : lastTheme()) ?? {};
   return name && `Click to turn ${themeOpen() ? 'off' : 'on'} <b>${esc(name)}</b>.`;
@@ -50,8 +34,7 @@ function buttonCardHTML() {
 }
 
 export const ThemeHelp = (() => {
-  let button, state, tip, rowTip, balloon;
-  let lastRated = 0;
+  let button, state, tip, balloon;
 
   function newTip(selector, showDelay, fill) {
     const el = document.createElement('div');
@@ -83,7 +66,6 @@ export const ThemeHelp = (() => {
   function refresh() {
     if (themeOpen()) endIntro();
     tip.hide();
-    rowTip.refresh();
     state.innerHTML = clickHTML() ?? '';
   }
 
@@ -94,13 +76,6 @@ export const ThemeHelp = (() => {
     button.addEventListener('blur', () => tip.hide());
 
     tip = newTip('#themes-fab', 400, () => !panelOpen() && buttonCardHTML());
-    rowTip = newTip('.rate-tag, .tags-cell, .clue-cell', 900, a => {
-      if (!themeOpen()) return false;
-      const read = a.matches('.tags-cell, .clue-cell') && a.childElementCount;
-      if (!read && Date.now() - lastRated < 15000) return false;
-      if (a.matches('.tags-cell, .clue-cell')) return cellCardHTML(a);
-      return CARDS.tag();
-    });
 
     document.body.insertAdjacentHTML('beforeend', `<div id="theme-balloon" role="status" hidden>
       <button type="button" class="dialog-close-btn" aria-label="Dismiss">✕</button>
@@ -110,12 +85,9 @@ export const ThemeHelp = (() => {
     balloon.querySelector('button').addEventListener('click', endIntro);
 
     document.addEventListener('pointerdown', e => {
-      if (e.target.closest('.rate, .tags-cell, .clue-cell')) lastRated = Date.now();
       if (!e.target.closest('#themes-fab')) tip.hide();
-      rowTip.hide();
     }, true);
-    window.addEventListener('scroll', () => rowTip.hide(), { capture: true, passive: true });
-    document.addEventListener('keydown', () => { tip.hide(); rowTip.hide(); }, true);
+    document.addEventListener('keydown', () => { tip.hide(); }, true);
   }
 
   return { mount, refresh, introduce, endIntro };

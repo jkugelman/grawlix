@@ -9,7 +9,7 @@ import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
 import { rowOf, tagCounts, tagRows, setClue } from '../data/themes.js';
 import { announce } from './announce.js';
 import { isMobile } from '../core/platform.js';
-import { followKeyboard, visibleRect } from './components.js';
+import { closeOnClickOutside, followKeyboard, visibleRect } from './components.js';
 import { moveFocus } from './focus.js';
 import { buildVotesHTML, offerUndo, pickLevel } from './rating.js';
 
@@ -185,7 +185,7 @@ export const TagPopup = (() => {
     el.classList.toggle('above', above);
   }
 
-  function open(forRows, from) {
+  function open(forRows, from, { toClue = false } = {}) {
     if (isOpen()) { saveClue(); addTyped(); }
     const same = forRows.length === 1 && isFor(forRows[0]);
     rows = forRows;
@@ -200,7 +200,7 @@ export const TagPopup = (() => {
     stopFollowing ??= followKeyboard(el, place);
     returnTo = document.activeElement;
     // A phone's keyboard would cover half the screen before anyone asked to type.
-    (usesSheet() && isMobile() ? el : tagInput).focus({ preventScroll: true });
+    (usesSheet() && isMobile() ? el : toClue ? clueInput : tagInput).focus({ preventScroll: true });
   }
 
   function close() {
@@ -282,10 +282,8 @@ export const TagPopup = (() => {
     document.addEventListener('keydown', e => {
       if (isOpen() && e.key === 'Escape' && !document.querySelector('.choice-menu:popover-open')) { e.preventDefault(); e.stopPropagation(); tagInput.value = ''; close(); }
     }, true);
-    document.addEventListener('pointerdown', e => {
-      if (isOpen() && !e.target.closest?.('#tag-popup, .sheet-scrim, .rate, #notify-stack')) close();
-    }, true);
+    closeOnClickOutside('#tag-popup, .sheet-scrim', isOpen, close);
   }
 
-  return { mount, open, close, refresh };
+  return { mount, open, close, refresh, isOpen };
 })();

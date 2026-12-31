@@ -228,10 +228,9 @@ const CHAIN_GAP = 18;   // .group-chains in app.css
 // while they're still the last theme's: 0 there would say the new theme's can be rated.
 export const groupingTools$ = signal(undefined);
 
-const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag">${esc(tag)}</span>`).join('');
-const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : '');
-
-const markCell = e => themeOpen() && e.target.closest('.tags-cell, .clue-cell');
+const buildAddHTML = (what, key) => `<span class="mark-add" aria-hidden="true">Add a ${what}<kbd>${key}</kbd></span>`;
+const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag">${esc(tag)}</span>`).join('') || buildAddHTML('tag', 'T');
+const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : buildAddHTML('clue', 'C'));
 
 // The theme bar covers the bottom of the window.
 const viewBottom = () => (themeOpen() ? document.getElementById('theme-bar').getBoundingClientRect().top : window.innerHeight);
@@ -314,12 +313,15 @@ export class EntriesScroller extends BaseVirtualScroller {
 
     this.sizer.addEventListener('pointerover', e => {
       const btn = e.pointerType === 'mouse' && !e.buttons && !this.ratingsHeld && e.target.closest('.rate-thumb');
-      if (btn) VoteStrip.hover(btn, () => this._ratedRow(btn));
+      if (btn && (TagPopup.isOpen() || ClueField.isOpen())) VoteStrip.rest(btn);
+      else if (btn) VoteStrip.hover(btn, () => this._ratedRow(btn));
     });
 
     // iPhone Safari calls the click from a tap a mouse's, so go by the press before it.
     let byMouse = false;
     this.sizer.addEventListener('pointerdown', e => { byMouse = e.pointerType === 'mouse'; }, true);
+    // With a mouse only what's written counts, so the rest of the cell selects the row.
+    const markCell = e => themeOpen() && (!byMouse || e.target.closest('.tag, .row-clue, .mark-add')) && e.target.closest('.tags-cell, .clue-cell');
 
     this.sizer.addEventListener('click', e => {
       // A click that ends a drag-select must not fall through and re-select one row.
@@ -337,6 +339,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const cell = markCell(e);
       if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
+        if (row && this._flat && byMouse) this._selectSingleAt(parseInt(cell.closest('.entry-row').dataset.idx, 10));
         if (row && (cell.matches('.tags-cell') || usesSheet())) TagPopup.open([row], cell);
         else if (row) ClueField.open(row, cell);
         return;
@@ -434,9 +437,10 @@ export class EntriesScroller extends BaseVirtualScroller {
   selectionCount() { return this._flat ? this._selection.size : 0; }
   clearSelection() { this._clearSelection(); }
 
-  _cursorTags() {
+  _keyedCell(selector) {
     if (this._selection.size > 1) return null;
-    const cell = this._mounted.get(this._cursorIndex)?.node.querySelector('.tags-cell');
+    const rowEl = this._selection.size ? this.sizer.querySelector('.entry-row.selected') : this._mounted.get(this._cursorIndex)?.node;
+    const cell = rowEl?.querySelector(selector);
     return cell?.checkVisibility() ? cell : null;
   }
 
@@ -483,10 +487,19 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (rows.length && stepRows(rows, by)) this._letGoOfRows();
   }
 
-  tagSelection(from = this._cursorTags() || this._cursorButton()) {
+  tagSelection(from = this._keyedCell('.tags-cell') || this._cursorButton()) {
     if (this.ratingsHeld) return;
     const rows = this._targets();
     if (rows.length) TagPopup.open(rows, from);
+  }
+
+  clueSelection() {
+    const rows = this._targets();
+    if (this.ratingsHeld || rows.length !== 1) return;
+    if (usesSheet()) { TagPopup.open(rows, this._cursorButton(), { toClue: true }); return; }
+    if (!this._keyedCell('.clue-cell')) { this._scrollCursorIntoView(); this._render(); }
+    const cell = this._keyedCell('.clue-cell');
+    if (cell) ClueField.open(rows[0], cell);
   }
 
   // Press and hold starts selecting on a phone, where a tap opens the entry. After that a
@@ -1185,6 +1198,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       // A held key would thumb down one row after another, as each one hides.
       if (by) { e.preventDefault(); if (!e.repeat) this.stepSelection(by); return; }
       if (e.key.toLowerCase() === 't') { e.preventDefault(); this.tagSelection(); return; }
+      if (e.key.toLowerCase() === 'c') { e.preventDefault(); this.clueSelection(); return; }
     }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 
@@ -1228,6 +1242,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const id = this._rowIdentity(i);
     const selected = !!(id && this._selection.has(this._idKey(id)));
     row.classList.toggle('selected', selected);
+    row.classList.toggle('takes-keys', selected && this._selection.size === 1 && !isMobile());
     row.setAttribute('aria-selected', selected ? 'true' : 'false');
     row.classList.toggle('cursor', i === this._cursorIndex);
   }
