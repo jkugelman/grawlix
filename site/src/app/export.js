@@ -530,7 +530,7 @@ export function buildExportJSONObject(rows, grouped, stack, tuple = false, ratin
 
   function ratingObj(row) {
     const kept = ratingOf?.(row);
-    return kept ? { rating: kept.stars || null, tags: kept.tags ?? [], note: kept.note ?? '' } : {};
+    return kept ? { rating: kept.stars || null, tags: kept.tags ?? [], clue: kept.clue ?? '' } : {};
   }
 
   function chainObj(chain, includeProvenance) {

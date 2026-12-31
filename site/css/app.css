@@ -622,10 +622,15 @@ mark.find-hit:last-child,
 .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 11px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }
 .tag.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .tag small { color: var(--muted); }
-.row-tags { cursor: pointer; }
+.row-tags .tag { cursor: pointer; }
 .row-tags:not(:empty) { margin-right: 8px; }
 .row-tags .tag { margin-right: 4px; padding: 0 7px; }
-.row-note { color: var(--muted); font-style: italic; }
+.row-clue { color: var(--muted); font-style: italic; }
+.starring .row-comment { display: none; }
+.starring .entry-row .atom-comment { align-self: stretch; line-height: var(--row-height, 24px); cursor: text; }
+@media (hover: hover) {
+  .starring .entry-row:hover .row-tags:empty::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
+}
 
 #rate-popup { position: fixed; z-index: 610; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 8px 28px rgba(0,0,0,0.28); }
 .rate-head { display: flex; align-items: center; gap: 8px; }
@@ -641,7 +646,7 @@ mark.find-hit:last-child,
 :is(.rate-tags-on, .rate-tags-more):empty { display: none; }
 .rate-tag-input { flex: 1; min-width: 90px; padding: 5px 8px; }
 .rate-foot, .rate-new-list { display: flex; gap: 6px; }
-:is(.rate-note, .rate-new-list input) { flex: 1; min-width: 0; padding: 5px 8px; }
+:is(.rate-clue, .rate-new-list input) { flex: 1; min-width: 0; padding: 5px 8px; }
 .rate-add-to .more-menu-caret { width: 8px; height: 5px; }
 .tags-only :is(.rate-stepper, .rate-foot) { display: none; }
 

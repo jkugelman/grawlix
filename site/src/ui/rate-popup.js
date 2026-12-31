@@ -1,14 +1,14 @@
 'use strict';
 
 // ─── Rate popup ───────────────────────────────────────────────────────────────
-// What you can say about a result you've just liked: how much, its tags, a note, and other
+// What you can say about a result you've just liked: how much, its tags, a clue, and other
 // lists it belongs in. It never takes focus, and goes away by itself if it's left alone.
 // Opened for several rows at once, it only has the tags.
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
 import {
-  rowOf, starsOf, isHidden, tagCounts, tagRows, setNote, currentTheme, allThemes, addToTheme, addToNewTheme, nextThemeName,
+  rowOf, starsOf, isHidden, tagCounts, tagRows, setClue, currentTheme, allThemes, addToTheme, addToNewTheme, nextThemeName,
 } from '../data/themes.js';
 import { onViewportMove, toggleChoiceMenu, buildMenuCaretHTML } from './components.js';
 import { moveFocus } from './focus.js';
@@ -20,7 +20,7 @@ const MAX_SUGGESTIONS = 8;
 const isDocked = () => matchMedia('(max-width: 759px)').matches;
 
 export const RatePopup = (() => {
-  let el, tagInput, noteInput;
+  let el, tagInput, clueInput;
   let rows = null, anchor = null, timer = 0, stopFollowing = null, returnTo = null;
 
   const isOpen = () => !!rows;
@@ -33,7 +33,7 @@ export const RatePopup = (() => {
     el.classList.toggle('tags-only', !single);
     el.querySelector('.rate-title').textContent = single ? themeRowLabel(rows[0]) : pluralize(rows.length, 'result', 'results');
     el.querySelector('.rate-now').innerHTML = buildFaceHTML(kept?.stars ?? 0);
-    if (document.activeElement !== noteInput) noteInput.value = kept?.note ?? '';
+    if (document.activeElement !== clueInput) clueInput.value = kept?.clue ?? '';
     renderTags();
   }
 
@@ -73,15 +73,15 @@ export const RatePopup = (() => {
     if (isFor(row) && isHidden(starsOf(row))) close();
   }
 
-  function saveNote() {
-    if (rows?.length === 1 && (rowOf(rows[0])?.note ?? '') !== noteInput.value.trim()) setNote(rows[0], noteInput.value.trim());
+  function saveClue() {
+    if (rows?.length === 1 && (rowOf(rows[0])?.clue ?? '') !== clueInput.value.trim()) setClue(rows[0], clueInput.value.trim());
   }
 
   function addTo(trigger) {
     const others = allThemes().filter(t => t.id !== currentTheme().id);
     toggleChoiceMenu(trigger, {
       flip: true,
-      choices: [...others.map(t => ({ value: t.id, label: t.name })), { value: '', label: '＋ New theme…' }],
+      choices: [...others.map(t => ({ value: t.id, label: t.name })), { value: '', label: '＋ New theme' }],
       onPick: async id => {
         if (!id) { showNewList(true); return; }
         const row = rows[0], theme = others.find(t => t.id === id);
@@ -129,24 +129,24 @@ export const RatePopup = (() => {
     }, LINGER_MS);
   }
 
-  function open(forRows, from, { focusTags = false } = {}) {
-    if (isOpen()) saveNote();
+  function open(forRows, from, { focus = null } = {}) {
+    if (isOpen()) saveClue();
     const same = forRows.length === 1 && isFor(forRows[0]);
     rows = forRows;
     anchor = from;
-    if (!same) { tagInput.value = ''; el.querySelector('.rate-new-list').hidden = true; noteInput.blur(); }
+    if (!same) { tagInput.value = ''; el.querySelector('.rate-new-list').hidden = true; clueInput.blur(); }
     el.hidden = false;
     document.documentElement.classList.add('rate-popup-open');
     refresh();
     place();
     linger();
     stopFollowing ??= onViewportMove(el, place);
-    if (focusTags) { returnTo = document.activeElement; tagInput.focus(); }
+    if (focus) { returnTo = document.activeElement; (focus === 'clue' ? clueInput : tagInput).focus(); }
   }
 
   function close() {
     if (!isOpen()) return;
-    saveNote();
+    saveClue();
     clearTimeout(timer);
     stopFollowing?.();
     stopFollowing = null;
@@ -175,13 +175,13 @@ export const RatePopup = (() => {
       <div class="rate-tags"><span class="rate-tags-on"></span><input type="text" class="rate-tag-input" aria-label="Add a tag" placeholder="Add a tag" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
       <div class="rate-tags-more"></div>
       <div class="rate-foot">
-        <input type="text" class="rate-note" aria-label="Note" placeholder="Note, or a clue idea" autocomplete="off" enterkeyhint="done">
-        <button type="button" class="rate-add-to" aria-haspopup="menu" aria-expanded="false">Add to theme… ${buildMenuCaretHTML()}</button>
+        <input type="text" class="rate-clue" aria-label="Clue" placeholder="Clue" autocomplete="off" enterkeyhint="done">
+        <button type="button" class="rate-add-to" aria-haspopup="menu" aria-expanded="false">Add to theme ${buildMenuCaretHTML()}</button>
       </div>
       <form class="rate-new-list" hidden><input type="text" aria-label="New theme’s title" autocomplete="off"><button type="submit">Add</button></form>`;
     document.body.append(el);
     tagInput = el.querySelector('.rate-tag-input');
-    noteInput = el.querySelector('.rate-note');
+    clueInput = el.querySelector('.rate-clue');
 
     el.addEventListener('click', e => {
       const chip = e.target.closest('.tag');
@@ -193,14 +193,14 @@ export const RatePopup = (() => {
       linger();
     });
     tagInput.addEventListener('input', renderTags);
-    noteInput.addEventListener('change', saveNote);
+    clueInput.addEventListener('change', saveClue);
     el.querySelector('.rate-new-list').addEventListener('submit', createList);
     el.addEventListener('keydown', e => {
       if (e.target === tagInput && (e.key === 'Enter' || e.key === ',')) {
         e.preventDefault();
         if (tagInput.value.trim()) addTyped(); else close();
       } else if (e.target === tagInput && e.key === 'Backspace' && !tagInput.value && tagsOn().length) tag(tagsOn().at(-1), false);
-      else if (e.target === noteInput && e.key === 'Enter') close();
+      else if (e.target === clueInput && e.key === 'Enter') { e.preventDefault(); close(); }
       e.stopPropagation();
       if (e.key === 'Escape') close();
     });

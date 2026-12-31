@@ -68,7 +68,7 @@ export async function rateRows(rows, by) {
 export function clickRate(btn, row, target) {
   if (getEntriesScroller()?.ratingsHeld) return;
   const stars = starsOf(row);
-  if (btn.matches('.rate-tag')) { RatePopup.open([row], btn, { focusTags: true }); return; }
+  if (btn.matches('.rate-tag')) { RatePopup.open([row], btn, { focus: 'tags' }); return; }
   if (target.closest('small')) { RatePopup.open([row], btn); return; }
   const by = btn.classList.contains('rate-up') ? 1 : -1;
   rateRows([row], by);

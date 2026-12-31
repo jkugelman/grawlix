@@ -2,7 +2,7 @@
 
 // ─── Theme bar ────────────────────────────────────────────────────────────────
 // Working on a theme is a mode: a bubble beside the button names the open one, and ratings,
-// tags and notes show in the results. Turning it off goes back to plain Grawlix and the tools
+// tags and clues show in the results. Turning it off goes back to plain Grawlix and the tools
 // that were up there, and the button opens the last theme again.
 
 import { esc, pluralize } from '../core/util.js';
@@ -101,9 +101,9 @@ export const ThemeBar = (() => {
   }
 
   function lossHTML(theme) {
-    const { rated, tagged, noted } = contentCounts();
+    const { rated, tagged, clued } = contentCounts();
     const on = (what, n) => n && `${what} on ${pluralize(n, 'entry', 'entries')}`;
-    const lost = [on('ratings', rated), on('tags', tagged), on('notes', noted), theme.notes.trim() && 'the theme’s own notes'].filter(Boolean);
+    const lost = [on('ratings', rated), on('tags', tagged), on('clues', clued), theme.notes.trim() && 'the theme’s notes'].filter(Boolean);
     return lost.length ? `<br>You’ll lose ${new Intl.ListFormat('en').format(lost)}.` : '';
   }
 
@@ -134,7 +134,7 @@ export const ThemeBar = (() => {
     panel.innerHTML = `<div class="theme-panel-head"><h2>${{ start: buildHelpBulbHTML(), notes: NOTES_ICON }[kind] ?? ''}${title}</h2><button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
       + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start', nextThemeName()),
         rename: () => nameHTML(theme.name, 'Rename', theme.name),
-        notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, clue ideas, a revealer…">${esc(theme.notes)}</textarea>`,
+        notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, title ideas, a revealer…">${esc(theme.notes)}</textarea>`,
       }[kind]();
     panel.hidden = false;
     bar.querySelector('.theme-bar-notes').setAttribute('aria-expanded', String(kind === 'notes'));

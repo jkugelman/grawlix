@@ -234,11 +234,11 @@ export function tagCounts() {
 }
 
 export function contentCounts() {
-  const count = { rated: 0, tagged: 0, noted: 0 };
+  const count = { rated: 0, tagged: 0, clued: 0 };
   for (const n of levelCounts().values()) count.rated += n;
-  for (const { tags, note } of openRatings().rated.values()) {
+  for (const { tags, clue } of openRatings().rated.values()) {
     if (tags?.length) count.tagged++;
-    if (note) count.noted++;
+    if (clue) count.clued++;
   }
   return count;
 }
@@ -262,7 +262,7 @@ export function showTags(tags, on) {
 
 export const rowOf = row => openRatings().rowOf(themeRowKey(row));
 
-const sameRating = (a, b) => (a?.stars ?? 0) === (b?.stars ?? 0) && (a?.note ?? '') === (b?.note ?? '')
+const sameRating = (a, b) => (a?.stars ?? 0) === (b?.stars ?? 0) && (a?.clue ?? '') === (b?.clue ?? '')
   && (a?.tags ?? []).join('\0') === (b?.tags ?? []).join('\0');
 
 // Past this many it takes long enough to save to be worth waiting for; see RatingList.edit.
@@ -299,7 +299,7 @@ export function rate(rows, by) {
   });
 }
 
-export const setNote = (row, note) => editRows([row], was => ({ stars: 0, ...was, note }));
+export const setClue = (row, clue) => editRows([row], was => ({ stars: 0, ...was, clue }));
 
 export function tagRows(rows, name, on = true) {
   // However it's typed, a tag already in use keeps its spelling.

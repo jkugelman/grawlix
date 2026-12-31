@@ -28,8 +28,8 @@ export const themeRowOfKey = key => ({
 export const themeRowLabel = row => row.atoms.map(a => a.entry).join(', ');
 
 // How a rating reads in a spreadsheet: above 0 for thumbs up, below for thumbs down, blank for neither.
-export const RATING_COLUMNS = ['rating', 'tags', 'note'];
-export const ratingCells = kept => [kept?.stars || '', kept?.tags?.join(', ') ?? '', kept?.note ?? ''];
+export const RATING_COLUMNS = ['rating', 'tags', 'clue'];
+export const ratingCells = kept => [kept?.stars || '', kept?.tags?.join(', ') ?? '', kept?.clue ?? ''];
 
 export function isThemeRow(row) {
   return Array.isArray(row?.atoms) && row.atoms.length > 0 && row.atoms.every(a => typeof a?.entry === 'string' && toNorm(a.entry));

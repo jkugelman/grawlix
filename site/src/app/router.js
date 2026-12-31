@@ -157,7 +157,7 @@ export const Router = (() => {
     showNewStack(ratingsReady());
   }
 
-  // Closing the popup saves its note, which belongs to the theme that's still open.
+  // Closing the popup saves its clue, which belongs to the theme that's still open.
   function openTheme(id) { RatePopup.close(); if (selectTheme(id)) showOpenTheme(); }
   function newTheme(query, name) { RatePopup.close(); if (createTheme(query, name)) showOpenTheme(); }
 

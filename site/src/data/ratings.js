@@ -36,7 +36,7 @@ export class RatingList {
     const stored = await idbGet(PREFIX + this.id);
     this._adopt(stored);
     this.loaded = true;
-    if (legacyRows && !stored) this.edit(list => { for (const row of legacyRows) list.put(row); });
+    if (legacyRows && !stored) this.edit(list => { for (const { note, ...row } of legacyRows) list.put({ clue: note, ...row }); });
     this._onChange();
   }
 
@@ -44,9 +44,10 @@ export class RatingList {
 
   _adopt(stored) {
     this._rev = stored?.rev ?? null;
-    // The star prototypes hid rows with a 0, and kept them in `zeros`.
+    // The star prototypes hid rows with a 0, and kept them in `zeros`. A clue used to be `note`.
     const old = stored && !stored.bare;
-    this.rated = new Map((stored?.rated ?? []).map(row => [themeRowKey(row), old && row.stars === 0 ? { ...row, stars: -1 } : row]));
+    this.rated = new Map((stored?.rated ?? []).map(({ note, ...row }) =>
+      [themeRowKey(row), { ...row, ...(note && { clue: note }), ...(old && row.stars === 0 && { stars: -1 }) }]));
     this.bare = new Map();
     for (const [stars, keys] of Object.entries((old ? { '-1': stored.zeros } : stored?.bare) ?? {})) {
       if (keys) for (const key of keys.split('\n')) this.bare.set(key, Number(stars));
@@ -66,15 +67,15 @@ export class RatingList {
 
   // `stars` is above 0 for thumbs up and below it for thumbs down. A row with neither is
   // kept only for what's written on it. One it already has keeps its place.
-  put({ atoms, stars, note, tags }) {
+  put({ atoms, stars, clue, tags }) {
     const key = themeRowKey({ atoms });
     this.bare.delete(key);
-    if (stars <= 0 && !note && !tags?.length) {
+    if (stars <= 0 && !clue && !tags?.length) {
       this.rated.delete(key);
       if (stars) this.bare.set(key, stars);
       return;
     }
-    this.rated.set(key, { atoms, stars, ...(note && { note }), ...(tags?.length && { tags }) });
+    this.rated.set(key, { atoms, stars, ...(clue && { clue }), ...(tags?.length && { tags }) });
   }
 
   // Resolves to whether it was saved. `change` may run again, over what another tab saved

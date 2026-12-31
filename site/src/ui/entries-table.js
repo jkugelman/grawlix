@@ -221,7 +221,9 @@ class WindowCache {
 const LONG_PRESS_MS = 450;
 
 const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('')
-  + (kept?.note ? `<span class="row-note">${esc(kept.note)}</span>` : '');
+  + (kept?.clue ? `<span class="row-clue" title="${esc(kept.clue)}">${esc(kept.clue)}</span>` : '');
+
+const clueCell = e => currentTheme().starring && e.target.closest('.entry-row .atom-comment');
 
 // The theme bar covers the bottom of the window.
 const viewBottom = () => (currentTheme().starring ? document.getElementById('theme-bar').getBoundingClientRect().top : window.innerHeight);
@@ -311,14 +313,14 @@ export class EntriesScroller extends BaseVirtualScroller {
         if (row) clickRate(rateBtn, row, e.target);
         return;
       }
-      const tags = e.target.closest('.row-tags');
-      if (tags?.children.length) {
-        if (this.ratingsHeld) return;
-        RatePopup.open([this._ratedRow(tags)], tags.closest('.entry-row').querySelector('.rate-up'));
-        return;
-      }
       if (this._isTouchSelecting() && e.target.closest('.entry-row')) {
         this._toggleSelectionAt(parseInt(e.target.closest('.entry-row').dataset.idx, 10));
+        return;
+      }
+      const cell = clueCell(e);
+      if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
+        const row = !this.ratingsHeld && this._ratedRow(cell);
+        if (row) RatePopup.open([row], cell.closest('.entry-row').querySelector('.rate-up'), { focus: e.target.closest('.tag') ? 'tags' : 'clue' });
         return;
       }
       const moreBtn = e.target.closest('.group-more');
@@ -366,7 +368,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // so this just opens on it. The score badge keeps its quick-pick, so it's exempt.
     this.sizer.addEventListener('dblclick', e => {
       if (!this._flat) return;
-      if (e.target.closest('.atom-score, .group-more, .rate, .row-tags')) return;
+      if (clueCell(e) || e.target.closest('.atom-score, .group-more, .rate')) return;
       const rowEl = e.target.closest('.entry-row');
       if (!rowEl || rowEl.classList.contains('skeleton')) return;
       // WebKit's default double-click word-select lands on the just-focused panel
@@ -451,7 +453,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   tagSelection(from = this._cursorButton()) {
     if (this.ratingsHeld) return;
     const rows = this._targets();
-    if (rows.length) RatePopup.open(rows, from, { focusTags: true });
+    if (rows.length) RatePopup.open(rows, from, { focus: 'tags' });
   }
 
   // Press and hold starts selecting on a phone, where a tap opens the entry. After that a
@@ -608,7 +610,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _onRowMouseDown(e) {
     if (!this._flat || e.button !== 0) return;
-    if (e.target.closest('.group-more, .rate, .row-tags')) return;
+    if (e.target.closest('.group-more, .rate')) return;
     const rowEl = e.target.closest('.entry-row');
     if (!rowEl || rowEl.classList.contains('skeleton')) return;
     // Kill the native text selection a drag would start — WebKit ignores the rows'
@@ -968,7 +970,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const seq = ++this._findSeq;
     const reply = await findInResult(this._currentStreamRunId(), query);
     if (seq !== this._findSeq) return;                     // superseded by a newer keystroke or close
-    const matches = reply?.matches ?? [];
+    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || !currentTheme().starring);
     const byRow = new Map();
     for (const m of matches) {
       const arr = byRow.get(m.row);
@@ -1766,7 +1768,7 @@ export class EntriesScroller extends BaseVirtualScroller {
         `<span class="atom-len">${norm.length}</span>` +
         `<span class="atom-score">${scoreInner}</span>` +
         (ai === 0 && chainRow.columnValue !== undefined ? toolCellHTML(chainRow.columnValue) : '') +
-        `<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${ai === 0 ? '<span class="row-tags"></span>' : ''}${commentInner}</span>` +
+        `<span class="atom-comment">${ai === 0 ? '<span class="row-tags"></span>' : ''}<span class="row-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span></span>` +
         sourceCell +
         `</span>`;
     });

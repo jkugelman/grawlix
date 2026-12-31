@@ -9,6 +9,7 @@ import {
   activeGroupColumns, activeGroupAnchorLabel, activeToolColumn, sortAxes, chainSortTier,
   defaultSortFor, firstSortDir,
 } from '../engine/sort.js';
+import { currentTheme } from '../data/themes.js';
 import { AppView } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { positionMenu } from './components.js';
@@ -291,7 +292,7 @@ export function buildEntryHeadersHTML() {
       <span class="col-len">${hdr('Length', columnSortAxes('col-len', tierAxes), 'col-len')}</span>
       <span class="col-score">${hdr('Score', columnSortAxes('col-score', tierAxes), 'col-score')}</span>
       ${toolCol ? `<span class="col-tool">${hdr(toolCol.label, toolCol.key in tierAxes ? [toolCol.key] : [], 'col-tool')}</span>` : ''}
-      <span class="col-comment">${hdr('Comment', columnSortAxes('col-comment', tierAxes), 'col-comment')}</span>
+      <span class="col-comment">${currentTheme().starring ? 'Clue' : hdr('Comment', columnSortAxes('col-comment', tierAxes), 'col-comment')}</span>
       <span class="col-source">Sources</span>
     </div>`;
 }

@@ -45,7 +45,7 @@ function buttonCardHTML() {
   const theme = currentTheme();
   if (theme.starring) {
     return `<h3>${buildHelpBulbHTML()}${esc(theme.name)} is on</h3>
-      <p>Click to turn it off and go back to your other search. Your ratings, tags and notes are saved.</p>`;
+      <p>Click to turn it off and go back to your other search. Your ratings, tags, clues and notes are saved.</p>`;
   }
   const last = lastTheme();
   return themesHTML() + (last ? `<p class="help-keys">Click to turn on <b>${esc(last.name)}</b>.</p>` : '');
