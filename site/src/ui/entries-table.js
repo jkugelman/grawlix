@@ -222,7 +222,9 @@ class WindowCache {
 const LONG_PRESS_MS = 450;
 const CHAIN_GAP = 18;   // .group-chains in app.css
 
-export const resultTier$ = signal('single');
+// How many tools made the grouped results on screen, or 0 if they aren't grouped. Undefined
+// while they're still the last theme's: 0 there would say the new theme's can be rated.
+export const groupingTools$ = signal(undefined);
 
 const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
 const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : '');
@@ -424,6 +426,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // one would silently save it to the wrong theme.
   holdRatings() {
     this.ratingsHeld = true;
+    groupingTools$.set(undefined);
     this._panel()?.classList.add('ratings-held');
     this.resetSelectionForViewChange();
   }
@@ -1207,10 +1210,10 @@ export class EntriesScroller extends BaseVirtualScroller {
     }, 500);
   }
 
-  updateEntries(result, atomCount = this.atomCount, sortTier = this.sortTier) {
+  updateEntries(result, atomCount = this.atomCount, sortTier = this.sortTier, toolCount = 0) {
     ScorePicker.close();
     SortMenu.close();
-    this._setChainShape(atomCount, sortTier);
+    this._setChainShape(atomCount, sortTier, toolCount);
     this._ingestResult(result);
     this._renderResult();
     // Must follow _renderResult: it reseeds the window cache, which
@@ -1321,7 +1324,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     }
   }
 
-  _setChainShape(atomCount, sortTier) {
+  _setChainShape(atomCount, sortTier, toolCount = 0) {
     const tierChanged = sortTier !== this.sortTier;
     this.atomCount = atomCount;
     this.sortTier = sortTier;
@@ -1331,7 +1334,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.lengthRange = activeLengthRange();
     this._resolved = true;
     if (tierChanged) rebuildEntryHeaders();
-    resultTier$.set(sortTier);
+    groupingTools$.set(sortTier === 'group' ? toolCount : 0);
   }
 
   // Sort and score-range are VIEW ops: the worker re-derives the view over its retained

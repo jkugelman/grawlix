@@ -249,6 +249,8 @@ function currentSort() {
   return AppView.sortList;
 }
 
+const activeToolCount = stack => stack.filter(row => !row.isInert()).length;
+
 export async function refreshMergedScroller() {
   const stack = ToolStack.getStack();
   reconcileSort(stack);
@@ -259,7 +261,7 @@ export async function refreshMergedScroller() {
   if (streamPlan(stack).tier === 'tuple') entriesScroller.beginStreamPending();
   const result = await runPipeline(stack, currentSort());
   if (result.aborted || !entriesScroller) return;
-  entriesScroller.updateEntries(result, result.atomCount, chainSortTier(stack));
+  entriesScroller.updateEntries(result, result.atomCount, chainSortTier(stack), activeToolCount(stack));
 }
 
 // A sort / score-range change is a VIEW change: re-derive the view over the worker's
@@ -561,5 +563,5 @@ export async function renderMergedDetail() {
   }
   const result = await run;
   if (result.aborted) return;
-  entriesScroller.updateEntries(result, result.atomCount, chainSortTier(stack));
+  entriesScroller.updateEntries(result, result.atomCount, chainSortTier(stack), activeToolCount(stack));
 }

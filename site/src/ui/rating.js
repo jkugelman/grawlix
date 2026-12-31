@@ -4,7 +4,6 @@
 // The thumbs up and down on a result, and the filter that picks which ratings and tags show. A rating
 // goes up and down a step at a time with no end either way, and 0 is unrated.
 
-import { isMobile } from '../core/platform.js';
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
@@ -16,7 +15,7 @@ import { keepFocus } from './focus.js';
 import { RatePopup } from './rate-popup.js';
 import { ThemeBar } from './theme-bar.js';
 import { getEntriesScroller } from './rendering.js';
-import { showToast, showUndoToast } from './toasts.js';
+import { showUndoToast } from './toasts.js';
 
 // One either way is the bare icon, and more add the number.
 export function buildFaceHTML(stars) {
@@ -130,24 +129,17 @@ const tagsApart = () => wide.matches;
 
 const chipHTML = text => (text ? `<span class="theme-bar-filter">${FUNNEL}<span>${text}</span></span>` : '');
 
-const NOT_IN_GROUPS = 'Ratings and tags don’t show in grouped results.';
 const isOff = btn => btn.getAttribute('aria-disabled') === 'true';
 
-export function paintFilterButtons(count, tagsBtn, starred, grouped) {
-  const levels = grouped ? null : levelSummary(), tags = grouped ? '' : esc(tagSummary() ?? ''), apart = tagsApart();
+export function paintFilterButtons(count, tagsBtn, starred, off) {
+  const levels = levelSummary(), tags = esc(tagSummary() ?? ''), apart = tagsApart();
   const own = levels && levels !== HIDE_DOWN_LABEL ? levels : '';
   count.innerHTML = `${buildFaceHTML(1)} ${starred.toLocaleString()}${chipHTML(own + (tags && !apart ? ` ${tags}` : ''))}${buildMenuCaretHTML()}`;
   count.setAttribute('aria-label', `${starred.toLocaleString()} rated thumbs up. ${filterLabel(hiddenLevels().concat(apart ? [] : hiddenTagNames()))}`);
   tagsBtn.hidden = !apart || !tagChoices().length;
   tagsBtn.innerHTML = `${buildTagIconHTML()}${chipHTML(tags) || 'Tags'}${buildMenuCaretHTML()}`;
   tagsBtn.setAttribute('aria-label', `Tags. ${filterLabel(hiddenTagNames())}`);
-  for (const btn of [count, tagsBtn]) {
-    btn.setAttribute('aria-disabled', String(grouped));
-    btn.title = grouped ? NOT_IN_GROUPS : '';
-  }
-  if (!grouped) return;
-  count.setAttribute('aria-label', `${starred.toLocaleString()} rated thumbs up. ${NOT_IN_GROUPS}`);
-  tagsBtn.setAttribute('aria-label', `Tags. ${NOT_IN_GROUPS}`);
+  for (const btn of [count, tagsBtn]) btn.setAttribute('aria-disabled', String(off));
 }
 const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 9v7l-4-2.500V13z"/></svg>';
 
@@ -197,8 +189,7 @@ export function mountRatings() {
   wide.addEventListener('change', () => ThemeBar.refresh());
   document.addEventListener('click', e => {
     const btn = e.target.closest?.('.theme-bar-count, .theme-bar-tags');
-    if (!btn) return;
-    if (isOff(btn)) { if (isMobile()) showToast(NOT_IN_GROUPS); return; }
+    if (!btn || isOff(btn)) return;
     menuFor = btn;
     renderFilterMenu();
     toggleMenu(filterMenu, btn, { align: 'left', offset: 4, flip: true, stayOpen: true });

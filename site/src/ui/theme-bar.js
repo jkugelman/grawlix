@@ -16,8 +16,9 @@ import { paintFilterButtons, syncFilterMenu } from './rating.js';
 import { mountThemeOptions } from './theme-options.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
-import { resultTier$ } from './entries-table.js';
+import { groupingTools$ } from './entries-table.js';
 import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
+import { announce } from './announce.js';
 import { moveFocus } from './focus.js';
 import { showConfirm } from './dialogs/confirm.js';
 import { showToast, showUndoToast } from './toasts.js';
@@ -29,7 +30,7 @@ export function configureThemeBar({ open, create }) {
 }
 
 export const ThemeBar = (() => {
-  let bar, button, menu, panel;
+  let bar, note, button, menu, panel;
   let panelKind = null;   // 'start', 'rename' or 'notes'
   let panelFor = null;    // the open theme's id when the panel came up
   let filteredBy = null;
@@ -37,6 +38,9 @@ export const ThemeBar = (() => {
   let closing = null;     // the shrinking animation, while it runs
   let mounted = false;
   let endOffToast = null;
+  let shownFor = null;
+  let awaiting = false;    // a theme just opened, and the results are still the last one's
+  let ratingsOff = '';
 
   // ── Rendering ──
 
@@ -50,15 +54,28 @@ export const ThemeBar = (() => {
     button.innerHTML = buildBulbHTML()
       + (total && !starring ? `<span class="themes-fab-badge">${total}</span>` : '');
 
+    if (theme.id !== shownFor) { shownFor = theme.id; awaiting = true; }
+    paintRatingsOff(starring);
     if (starring) {
       endOffToast?.();
       endOffToast = null;
       bar.querySelector('.theme-bar-name').textContent = theme.name;
-      paintFilterButtons(bar.querySelector('.theme-bar-count'), bar.querySelector('.theme-bar-tags'), theme.starred, resultTier$.peek() === 'group');
+      paintFilterButtons(bar.querySelector('.theme-bar-count'), bar.querySelector('.theme-bar-tags'), theme.starred, !!ratingsOff);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
     }
     if (bar.inert === starring) swap(starring);
     ThemeHelp.refresh();
+  }
+
+  function paintRatingsOff(starring) {
+    const tools = awaiting ? undefined : groupingTools$.peek();
+    if (starring && tools === undefined) return;
+    const why = starring && tools ? `Ratings aren’t available with the current ${tools > 1 ? 'tools' : 'tool'}` : '';
+    if (why === ratingsOff) return;
+    ratingsOff = why;
+    document.documentElement.classList.toggle('ratings-off', !!why);
+    if (why) note.textContent = why;
+    announce('theme', why);
   }
 
   function swap(open) {
@@ -198,12 +215,14 @@ export const ThemeBar = (() => {
           <button type="button" class="theme-bar-tags" aria-haspopup="menu" aria-expanded="false" hidden></button>
           <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes" title="Notes">${NOTES_ICON}<span>Notes</span></button>
         </section>
+        <div id="theme-note"></div>
       </div>
       <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
     mountThemeOptions({ showOpenTheme: () => _open(currentTheme().id) });
     button = document.getElementById('themes-fab');
     bar = document.getElementById('theme-bar');
+    note = document.getElementById('theme-note');
     panel = document.getElementById('theme-panel');
     menu = document.querySelector('.theme-menu');
 
@@ -237,7 +256,8 @@ export const ThemeBar = (() => {
     });
     effect(() => { themeQuery$.get(); render(); });
     effect(() => {
-      if (resultTier$.get() === 'group') RatePopup.close();
+      if (groupingTools$.get()) RatePopup.close();
+      awaiting = false;
       render();
       syncFilterMenu();
     });

@@ -7,7 +7,7 @@
 const regions = {};
 
 export function mountAnnouncer() {
-  for (const kind of ['results', 'error', 'rating']) {
+  for (const kind of ['results', 'error', 'rating', 'theme']) {
     const el = regions[kind] = document.createElement('div');
     el.className = 'sr-only';
     el.setAttribute('role', 'status');
