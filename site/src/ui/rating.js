@@ -62,7 +62,7 @@ export function ratingStep(e) {
   return e.key === '-' || (e.altKey && !e.shiftKey && ['–', '—'].includes(e.key)) ? -1 : 0;
 }
 
-export const rowKeysWork = () => !isMobile() && !!getEntriesScroller()?.takesRowKeys();
+const rowKeysWork = () => !isMobile() && !!getEntriesScroller()?.takesRowKeys();
 
 // Going through results one by one would pile these up, so a new one replaces the last.
 let dismissLast = null;

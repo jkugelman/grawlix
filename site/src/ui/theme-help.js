@@ -4,7 +4,7 @@
 
 import { esc } from '../core/util.js';
 import { currentTheme, lastTheme, themeOpen, themesIntroDue, endThemesIntro } from '../data/themes.js';
-import { buildFaceHTML, rowKeysWork } from './rating.js';
+import { buildFaceHTML } from './rating.js';
 import { HoverCard, buildTagIconHTML, positionPopover } from './components.js';
 
 const BULB = 'M15 14c.2-1 .7-1.700 1.500-2.500 1-.9 1.500-2.200 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500z';
@@ -13,12 +13,11 @@ export const buildBulbHTML = () => `<svg class="bulb" viewBox="0 0 24 24" aria-h
 export const NOTES_ICON = '<svg class="note-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6"/></svg>';
 const listHTML = items => `<ul class="help-list">${items.map(([icon, title, body]) => `<li><span>${icon}</span><div><b>${title}</b><br>${body}</div></li>`).join('')}</ul>`;
 
-const RATE_KEYS = ' Or select a result and press <kbd>+</kbd> or <kbd>-</kbd>. <kbd>+</kbd> can go past three.';
-export const themeListHTML = ({ keys = false } = {}) => listHTML([
-  [buildFaceHTML(1), 'Mark your favorite entries', `Point at a thumb to pick from one to three.${keys ? RATE_KEYS : ''}`],
+export const themeListHTML = () => listHTML([
+  [buildFaceHTML(1), 'Mark your favorite entries', 'Point at a thumb to rate them.'],
   [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
   [buildTagIconHTML(), 'Tag entries', 'Sort them into groups of your own.'],
-  ['💡', 'Switch it off and on', 'Click the bulb. Ratings and tags are saved.'],
+  ['💡', 'Keep several themes', 'Each has its own ratings and tags.'],
 ]);
 export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
 export const THEMES_HEADING = 'Keep track of your theme ideas';
@@ -30,7 +29,7 @@ function clickHTML() {
 
 function buttonCardHTML() {
   const click = clickHTML();
-  return `<h3>${buildHelpBulbHTML()}${THEMES_HEADING}</h3>${themeListHTML({ keys: themeOpen() && rowKeysWork() })}${click ? `<p class="help-keys">${click}</p>` : ''}`;
+  return `<h3>${buildHelpBulbHTML()}${THEMES_HEADING}</h3>${themeListHTML()}${click ? `<p class="help-keys">${click}</p>` : ''}`;
 }
 
 export const ThemeHelp = (() => {
