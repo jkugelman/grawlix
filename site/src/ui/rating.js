@@ -9,6 +9,7 @@ import { themeRowLabel } from '../engine/theme-rows.js';
 import {
   ratingOf, rate, isHidden, levelCounts, ratingLevels, showLevel, UNTAGGED, tagChoices, showTags, themeOpen,
 } from '../data/themes.js';
+import { isMobile } from '../core/platform.js';
 import { announce } from './announce.js';
 import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML, buildTagIconHTML } from './components.js';
 import { keepFocus } from './focus.js';
@@ -47,6 +48,28 @@ export function paintRate(el, row) {
   tag.setAttribute('aria-label', `Tag ${label}`);
 }
 
+const stepped = (rating, by) => (by > 0 ? Math.max(rating, Math.min(TOP_LEVEL, Math.max(rating, -1) + 1)) : Math.min(rating, Math.max(-1, rating - 1)));
+
+export function stepRows(rows, by) {
+  const next = rating => stepped(rating, by), hides = rows.some(row => isHidden(next(ratingOf(row))));
+  TagPopup.close();
+  VoteStrip.close();
+  rateRows(rows, next);
+  return hides;
+}
+
+// Option on a Mac types another character, and which key has + or - varies by layout, so this
+// goes by the character: ± and ≠ are Option with + and =, and the dashes are Option with -.
+export function ratingStep(e) {
+  if (e.ctrlKey || e.metaKey) return 0;
+  if (e.code === 'NumpadAdd') return 1;
+  if (e.code === 'NumpadSubtract') return -1;
+  if (['+', '='].includes(e.key) || (e.altKey && ['±', '≠'].includes(e.key))) return 1;
+  return e.key === '-' || (e.altKey && !e.shiftKey && ['–', '—'].includes(e.key)) ? -1 : 0;
+}
+
+export const rowKeysWork = () => !isMobile() && !!getEntriesScroller()?.takesRowKeys();
+
 // Going through results one by one would pile these up, so a new one replaces the last.
 let dismissLast = null;
 export function offerUndo(msg, undo) {
@@ -57,13 +80,14 @@ export function offerUndo(msg, undo) {
 export async function rateRows(rows, next) {
   const was = rows.map(ratingOf), changed = was.filter(rating => next(rating) !== rating);
   if (!changed.length) return;
-  const to = next(changed[0]);
+  const to = next(changed[0]), same = changed.every(rating => next(rating) === to);
   const undo = await rate(rows, next);
   if (!undo) return;
   const label = themeRowLabel(rows[0]);
   if (rows.length > 1) {
     const results = pluralize(changed.length, 'result', 'results');
-    offerUndo(to ? `Rated ${results} ${buildFaceHTML(to)}` : `Cleared the ratings from ${results}`, undo);
+    if (!same) offerUndo(`${to > changed[0] ? 'Raised' : 'Lowered'} the ratings of ${results}`, undo);
+    else offerUndo(to ? `Rated ${results} ${buildFaceHTML(to)}` : `Cleared the ratings from ${results}`, undo);
   } else if (isHidden(to)) offerUndo(`${to ? `${buildFaceHTML(to)} ` : ''}<b>${esc(label)}</b> is hidden`, undo);
   else announce('rating', `${label}, ${levelLabel(to)}`);
 }

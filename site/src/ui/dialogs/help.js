@@ -288,6 +288,7 @@ const SECTIONS = [
         q: 'How do I keep track of theme ideas?',
         a: `
           <p>Click the light bulb in the corner to start a <strong>theme</strong>. Then point at the thumb beside any result to rate it from one to three thumbs up, or thumbs down to hide it. Click it once for a quick thumbs up. To take a rating back, pick the crossed-out circle.</p>
+          <p>Prefer the keyboard? Select a result, or several, and press <kbd>+</kbd> or <kbd>-</kbd> to move the rating up or down a step. From the search box, hold <kbd>Alt</kbd> too. The keys work on plain lists of results, where you can select a row.</p>
           <p>Each result has room for tags and a clue, too, and the bar by the light bulb has a place for notes. Use that bar to choose which ratings and tags to show, or click the theme's name to switch to another one.</p>
           <p>Click the light bulb again to put the theme away. Everything is saved for next time.</p>`,
       },

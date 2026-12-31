@@ -4,7 +4,7 @@
 
 import { esc } from '../core/util.js';
 import { currentTheme, lastTheme, themeOpen, themesIntroDue, endThemesIntro } from '../data/themes.js';
-import { buildFaceHTML } from './rating.js';
+import { buildFaceHTML, rowKeysWork } from './rating.js';
 import { HoverCard, buildTagIconHTML, positionPopover } from './components.js';
 
 const BULB = 'M15 14c.2-1 .7-1.700 1.500-2.500 1-.9 1.500-2.200 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500z';
@@ -13,8 +13,9 @@ export const buildBulbHTML = () => `<svg class="bulb" viewBox="0 0 24 24" aria-h
 export const NOTES_ICON = '<svg class="note-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6"/></svg>';
 const listHTML = items => `<ul class="help-list">${items.map(([icon, title, body]) => `<li><span>${icon}</span><div><b>${title}</b><br>${body}</div></li>`).join('')}</ul>`;
 
-export const themeListHTML = () => listHTML([
-  [buildFaceHTML(1), 'Mark your favorite entries', 'Point at a thumb to pick from one to three.'],
+const RATE_KEYS = ' Or select a result and press <kbd>+</kbd> or <kbd>-</kbd>.';
+export const themeListHTML = ({ keys = false } = {}) => listHTML([
+  [buildFaceHTML(1), 'Mark your favorite entries', `Point at a thumb to pick from one to three.${keys ? RATE_KEYS : ''}`],
   [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
   [buildTagIconHTML(), 'Tag entries', 'Sort them into groups of your own.'],
   ['💡', 'Switch it off and on', 'Click the bulb. Ratings and tags are saved.'],
@@ -22,16 +23,17 @@ export const themeListHTML = () => listHTML([
 export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
 export const THEMES_HEADING = 'Keep track of your theme ideas';
 
+const tagKeyHTML = () => (rowKeysWork() ? '<p class="help-keys">Key: <kbd>T</kbd></p>' : '');
+
 const CARDS = {
   tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own.</p>
-    <p><span class="tag">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>
-    <p class="help-keys">Key: <kbd>T</kbd></p>`,
+    <p><span class="tag">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>${tagKeyHTML()}`,
   clue: () => '<h3>Write a clue</h3><p>Jot one down while it’s fresh.</p>',
 };
 
 function cellCardHTML(cell) {
   if (cell.matches('.tags-cell')) {
-    return cell.childElementCount ? `<div class="help-tags">${cell.innerHTML}</div><p class="help-keys">Key: <kbd>T</kbd></p>` : CARDS.tag();
+    return cell.childElementCount ? `<div class="help-tags">${cell.innerHTML}</div>${tagKeyHTML()}` : CARDS.tag();
   }
   const clue = cell.querySelector('.row-clue');
   return clue ? cell.scrollWidth > cell.clientWidth && `<p>${clue.innerHTML}</p>` : CARDS.clue();
@@ -44,7 +46,7 @@ function clickHTML() {
 
 function buttonCardHTML() {
   const click = clickHTML();
-  return `<h3>${buildHelpBulbHTML()}${THEMES_HEADING}</h3>${themeListHTML()}${click ? `<p class="help-keys">${click}</p>` : ''}`;
+  return `<h3>${buildHelpBulbHTML()}${THEMES_HEADING}</h3>${themeListHTML({ keys: themeOpen() && rowKeysWork() })}${click ? `<p class="help-keys">${click}</p>` : ''}`;
 }
 
 export const ThemeHelp = (() => {

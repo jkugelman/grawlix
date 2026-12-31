@@ -15,6 +15,8 @@ import { handleScoreDigitShortcut } from '../ui/score-picker.js';
 import { ToolStack } from '../ui/tool-stack.js';
 import { ToolIndex } from '../ui/tool-index.js';
 import { ThemeBar } from '../ui/theme-bar.js';
+import { ratingStep } from '../ui/rating.js';
+import { themeOpen } from '../data/themes.js';
 import { getEntriesScroller, renderMergedDetail } from '../ui/rendering.js';
 import { Router } from './router.js';
 
@@ -86,7 +88,15 @@ function onShortcut(e) {
     e.preventDefault();
     return;
   }
-  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (!e.altKey || e.ctrlKey || e.metaKey) return;
+  // Notes are prose, where Option+- types a dash.
+  const by = themeOpen() && !dialogOpen && !EntryPanel.isOpen() && !e.target.closest?.('#theme-panel') && ratingStep(e);
+  if (by) {
+    e.preventDefault();
+    if (!e.repeat) getEntriesScroller()?.stepSelection(by);
+    return;
+  }
+  if (e.shiftKey) return;
   const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   let handled = true;
   if (digit) handled = !dialogOpen && handleScoreDigitShortcut(parseInt(digit[1], 10));

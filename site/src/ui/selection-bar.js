@@ -36,8 +36,8 @@ export const SelectionBar = (() => {
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', 'Selected results');
     el.innerHTML = `<span class="selection-count"></span>
-      <button type="button" class="selection-down" title="Thumbs down (D)"></button>
-      <button type="button" class="selection-up" title="Thumbs up (L)"></button>
+      <button type="button" class="selection-down" title="Thumbs down (-)"></button>
+      <button type="button" class="selection-up" title="Thumbs up (+)"></button>
       <button type="button" class="selection-tag" title="Tag (T)">${buildTagIconHTML()} Tag</button>
       <button type="button" class="selection-clear" aria-label="Clear the selection" title="Clear (Esc)">✕</button>`;
     document.body.append(el);

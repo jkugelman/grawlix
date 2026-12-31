@@ -7,7 +7,7 @@
 import { isHidden, ratingOf } from '../data/themes.js';
 import { buildTagIconHTML, onViewportMove } from './components.js';
 import { moveFocus } from './focus.js';
-import { TOP_LEVEL, buildFaceHTML, levelLabel, rateRows } from './rating.js';
+import { TOP_LEVEL, buildFaceHTML, levelLabel, rateRows, rowKeysWork } from './rating.js';
 import { TagPopup } from './tag-popup.js';
 
 const HOVER_MS = 100, AWAY_MS = 250, BAR_AWAY_MS = 600;
@@ -23,7 +23,8 @@ export const VoteStrip = (() => {
 
   function refresh() {
     if (!isOpen()) return;
-    const lit = current(), titles = { '-1': 'Thumbs down (D)', 0: 'No vote', 1: 'Thumbs up (L)' };
+    const lit = current(), key = k => (rowKeysWork() ? ` (${k})` : '');
+    const titles = { '-1': `Thumbs down${key('-')}`, 0: 'No vote', 1: `Thumbs up${key('+')}` };
     const button = n => `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${titles[n] ? ` title="${titles[n]}"` : ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`;
     el.querySelector('div').innerHTML = Array.from({ length: TOP_LEVEL + 2 }, (_, i) => button(i - 1)).join('');
   }

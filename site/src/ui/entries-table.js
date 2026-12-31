@@ -31,7 +31,7 @@ import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
 import { ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
-import { buildThemeCellsHTML, paintRate, clickRate, pressThumb } from './rating.js';
+import { buildThemeCellsHTML, paintRate, clickRate, pressThumb, ratingStep, stepRows } from './rating.js';
 import { TagPopup } from './tag-popup.js';
 import { ClueField } from './clue-field.js';
 import { VoteStrip } from './vote-strip.js';
@@ -455,14 +455,26 @@ export class EntriesScroller extends BaseVirtualScroller {
     GroupMorePopover.close();
   }
 
-  rateSelection(by, barButton = null) {
-    if (this.ratingsHeld) return;
-    const rows = this._targets();
-    if (!rows.length) return;
-    // The cursor keeps its place and lets go of its row, so it lands on the next one.
-    const letGo = () => { this._selection.clear(); this._cursor = this._anchor = null; SelectionBar.refresh(); };
-    if (pressThumb(rows, by, barButton ?? this._cursorButton(), { choices: !!barButton, focus: !barButton, hidden: letGo })) letGo();
+  takesRowKeys() { return this._flat && !this.ratingsHeld; }
+
+  // The cursor keeps its place and lets go of its row, so it lands on the next one.
+  _letGoOfRows() {
+    this._selection.clear();
+    this._cursor = this._anchor = null;
     SelectionBar.refresh();
+  }
+
+  rateSelection(by, barButton) {
+    if (this.ratingsHeld) return;
+    const rows = this._targets(), letGo = () => this._letGoOfRows();
+    if (rows.length && pressThumb(rows, by, barButton, { choices: true, hidden: letGo })) letGo();
+  }
+
+  // With nothing selected, the cursor's row only counts while the table has the focus and shows it.
+  stepSelection(by) {
+    if (!this.takesRowKeys() || !(this._selection.size || this.sizer.contains(document.activeElement))) return;
+    const rows = this._targets();
+    if (rows.length && stepRows(rows, by)) this._letGoOfRows();
   }
 
   tagSelection(from = this._cursorTags() || this._cursorButton()) {
@@ -1162,8 +1174,12 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (e.key === 'Escape') { if (this._clearSelection()) e.preventDefault(); return; }
     if (e.key === 'Enter') { if (this._cursorIndex >= 0) { e.preventDefault(); this._openCursorPanel(); } return; }
     if (e.key === ' ' || e.key === 'Spacebar') { if (this._cursorIndex >= 0) { e.preventDefault(); this._toggleSelectionAt(this._cursorIndex); } return; }
-    const rate = !mod && themeOpen() && { l: () => this.rateSelection(1), d: () => this.rateSelection(-1), t: () => this.tagSelection() }[e.key.toLowerCase()];
-    if (rate) { e.preventDefault(); rate(); return; }
+    if (themeOpen() && !mod) {
+      const by = ratingStep(e);
+      // A held key would thumb down one row after another, as each one hides.
+      if (by) { e.preventDefault(); if (!e.repeat) this.stepSelection(by); return; }
+      if (e.key.toLowerCase() === 't') { e.preventDefault(); this.tagSelection(); return; }
+    }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 
     if (this._cursorIndex < 0 && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) {
