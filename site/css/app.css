@@ -613,7 +613,7 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 :is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .thumbs { fill: none; stroke: var(--text); }
 .no-vote { width: 17px; height: 17px; fill: none; stroke: var(--text); stroke-width: 2; }
 .rate-off { opacity: 0.45; }
-.rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tags-cell, .clue-cell, .atom-comment, .atom-source) { opacity: 0.45; }
+.rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tag, .row-clue, .atom-comment, .atom-source) { opacity: 0.45; }
 
 .tag { --point: 8px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }
 .tag::before, .tag-icon { border-radius: 3px; background: var(--tag); clip-path: polygon(0 50%, var(--point) 0, 100% 0, 100% 100%, var(--point) 100%); mask: radial-gradient(circle at calc(var(--point) + 1px) 50%, transparent var(--hole, 1.6px), black calc(var(--hole, 1.6px) + 0.5px)); }
@@ -621,14 +621,14 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 .tag-icon { --point: 6px; --hole: 1.3px; display: inline-block; flex: none; width: 18px; height: 12px; background: var(--tag-icon); vertical-align: -1px; }
 .tags-cell .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
 .row-clue { cursor: text; }
-.mark-add { display: inline-flex; align-items: center; gap: 6px; visibility: hidden; color: var(--faint); font-style: italic; cursor: pointer; }
-.mark-add kbd { display: none; padding: 0 4px; border: 1px solid var(--border2); border-radius: 3px; color: var(--muted); font: 10px/14px var(--font-sans); }
+.mark-add { display: inline-flex; align-items: center; gap: 6px; visibility: hidden; color: color-mix(in srgb, var(--text) 45%, var(--muted)); font-style: italic; cursor: pointer; }
+.mark-add kbd { display: none; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; font: 10px/14px var(--font-sans); }
 .takes-keys .mark-add { visibility: visible; }
 .entries-table-rows:focus .takes-keys .mark-add kbd { display: inline-block; }
 @media (hover: hover) {
   /* Rows that can't be selected */
   .entries-table-rows:not([role="listbox"]) :is(.entry-row, .tuple-row):hover .mark-add { visibility: visible; }
-  .mark-add:hover { color: var(--muted); }
+  .mark-add:hover { color: var(--text); }
 }
 
 /* ─── Theme columns ─────────────────────────────────────────────────────────── */
