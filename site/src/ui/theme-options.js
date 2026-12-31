@@ -31,7 +31,7 @@ const RESULTS = [
 
 const GROUPS = {
   Rating: {
-    voting: ['👍', 'Voting', { counts: 'Counts up', toggle: 'On and off' }],
+    voting: ['👍', 'Voting', { counts: 'Counts up', toggle: 'On and off', strip: 'Strip to clear', one: 'One button' }],
   },
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
@@ -46,7 +46,7 @@ const GROUPS = {
     }],
   },
 };
-const FAVORITES = { themeColor: 'violet' };   // the rest are the first choice
+const FAVORITES = { themeColor: 'violet', voting: 'one' };   // the rest are the first choice
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
 const OPTION_KEYS = Object.keys(OPTIONS);
 const storedAs = key => `themeOption2_${key}`;

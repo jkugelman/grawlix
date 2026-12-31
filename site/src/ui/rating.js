@@ -46,13 +46,19 @@ export function paintRate(el, row) {
   const rating = ratingOf(row);
   const label = themeRowLabel(row);
   const [down, up, tag] = el.children;
+  tag.setAttribute('aria-label', `Tag ${label}`);
+  if (hasOneThumb()) {
+    up.innerHTML = buildFaceHTML(rating);
+    up.setAttribute('aria-pressed', String(rating !== 0));
+    up.setAttribute('aria-label', `Rate ${label}, ${rating > 0 ? `thumbs up ${rating}` : rating ? 'thumbs down' : 'not rated'}`);
+    return;
+  }
   up.innerHTML = buildFaceHTML(Math.max(rating, 0));
   down.innerHTML = buildFaceHTML(Math.min(rating, 0), { down: true });
   up.setAttribute('aria-pressed', String(rating > 0));
   down.setAttribute('aria-pressed', String(rating < 0));
   up.setAttribute('aria-label', `Thumbs up, ${label}${rating > 0 ? `, ${rating}` : ''}`);
   down.setAttribute('aria-label', `Thumbs down, ${label}${rating < 0 ? `, ${-rating}` : ''}`);
-  tag.setAttribute('aria-label', `Tag ${label}`);
 }
 
 // Going through results one by one would pile these up, so a new one replaces the last.
@@ -63,7 +69,10 @@ export function offerUndo(msg, undo) {
 }
 
 // Temporary: the Voting switch in Options.
-export const togglesVotes = () => document.documentElement.dataset.voting === 'toggle';
+const voting = () => document.documentElement.dataset.voting;
+export const togglesVotes = () => ['toggle', 'strip', 'one'].includes(voting());
+export const clearsInStrip = () => ['strip', 'one'].includes(voting());
+export const hasOneThumb = () => voting() === 'one';
 
 function toggled(rows, by) {
   if (rows.every(row => ratingOf(row) * by > 0)) return () => 0;
@@ -100,6 +109,14 @@ function countThumb(rows, by, anchor) {
   return gone;
 }
 
+function stripThumb(rows, by, anchor, keysAt, stripOpts) {
+  const asks = rows.every(row => ratingOf(row) * by > 0) || (rows.length === 1 && ratingOf(rows[0]) > 1);
+  if (!asks) return toggleThumb(rows, by, anchor, stripOpts);
+  RatePopup.close();
+  VoteStrip.open(rows, anchor ?? keysAt, { ...stripOpts, focus: !anchor || stripOpts.focus });
+  return false;
+}
+
 function toggleThumb(rows, by, anchor, stripOpts) {
   const asks = anchor && rows.length === 1 && ratingOf(rows[0]) > 1;
   const next = asks ? rating => rating : toggled(rows, by), gone = rows.some(row => isHidden(next(ratingOf(row))));
@@ -110,14 +127,16 @@ function toggleThumb(rows, by, anchor, stripOpts) {
 }
 
 export function pressThumb(rows, by, { popupAt = null, stripAt = null, ...stripOpts } = {}) {
+  if (clearsInStrip() && (stripAt || popupAt)) return stripThumb(rows, by, stripAt, popupAt, stripOpts);
   return togglesVotes() ? toggleThumb(rows, by, stripAt, stripOpts) : countThumb(rows, by, popupAt);
 }
 
 // The thumbs always rate, so the number on one is what opens the popup by itself.
-export function clickRate(btn, row, { target, detail }) {
+export function clickRate(btn, row, { target, detail, pointerType }) {
   if (getEntriesScroller()?.ratingsHeld) return;
   if (btn.matches('.rate-tag')) { RatePopup.open([row], btn, { focus: 'tags' }); return; }
   if (target.closest('small') && !togglesVotes()) { RatePopup.open([row], btn); return; }
+  if (hasOneThumb() && (pointerType !== 'mouse' || !detail || ratingOf(row))) { VoteStrip.open([row], btn, { focus: !detail }); return; }
   pressThumb([row], btn.matches('.rate-up') ? 1 : -1, { popupAt: btn, stripAt: btn, focus: !detail });
 }
 

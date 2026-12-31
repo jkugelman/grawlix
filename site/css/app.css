@@ -609,8 +609,18 @@ html.dark-mode .thumbs { stroke: #6e4700; }
 .thumb-shapes { position: absolute; }
 .thumbs-2 { --wide: 1.3542; --tall: 1.1875; }
 .thumbs-3 { --wide: 1.7083; --tall: 1.375; }
-.thumbs-down { transform: scaleY(-1); }
+.thumbs-down { transform: scaleY(-1); fill: #f0545c; stroke: #8c1822; }
+html.dark-mode .thumbs-down { fill: #ff6b70; stroke: #5e0f16; }
 html .rate-off .thumbs, #vote-strip button[data-level]:not([aria-pressed="true"]) .thumbs { fill: none; stroke: var(--text); }
+.no-vote { width: 17px; height: 17px; fill: none; stroke: var(--text); stroke-width: 2; }
+[data-voting="one"] {
+  .rate-down { display: none; }
+  .rate button:hover:not(:disabled) { transform: none; }
+  &.theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 54px; }
+  @media (hover: hover) and (max-width: 759px) {
+    &.theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 74px; }
+  }
+}
 .rate-off { filter: grayscale(1); opacity: 0.45; }
 .rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tags-cell, .clue-cell, .atom-comment, .atom-source) { opacity: 0.45; }
 
@@ -701,6 +711,10 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--theme-color) 20%
 #vote-strip button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #vote-strip i { flex: none; width: 1px; margin: 4px 3px; background: var(--border); }
 #vote-strip .vote-tag { display: none; }
+@media (hover: none) {
+  #vote-strip { height: 38px; }
+  #vote-strip button { height: 36px; }
+}
 #clue-field { position: fixed; z-index: 60; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--accent); border-radius: 3px; font: 12px var(--font-sans); }
 
 /* ─── Selection bar ─────────────────────────────────────────────────────────── */
@@ -790,7 +804,6 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 /* ─── Theme options ─────────────────────────────────────────────────────────── */
 #theme-options { position: fixed; right: 16px; bottom: calc(88px + var(--theme-note-h, 0px)); z-index: 70; max-width: calc(100vw - 32px); max-height: 80dvh; overflow: auto; box-sizing: border-box; padding: 8px 12px; border: 1px dashed var(--muted); border-radius: 8px; background: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,0.25); font-size: 13px; }
 #theme-options:not([open]) { border-radius: 18px; }
-html:not(.theme-on) #theme-options { display: none; }
 #theme-options summary { cursor: grab; font-weight: 600; touch-action: none; user-select: none; }
 .look-grid { display: grid; grid-template-columns: 26px auto auto; align-items: center; gap: 5px 8px; }
 .look-grid h4 { grid-column: 1 / -1; margin: 8px 0 0; padding-top: 7px; border-top: 1px solid var(--border2); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
@@ -888,8 +901,6 @@ html:not(.theme-on) #theme-panel { --panel-bottom: 78px; }
   #rate-popup { left: 8px; right: 8px; bottom: max(8px + var(--theme-bar-h), var(--keyboard, 0px) + 8px); width: auto; }
   .rate-popup-open #add-fab { visibility: hidden; }
   html.rate-popup-open #notify-stack { bottom: calc(182px + var(--theme-bar-h)); }
-  #vote-strip { height: 38px; }
-  #vote-strip button { height: 36px; }
   #vote-strip .vote-tag { display: flex; border-left: 1px solid var(--border); border-radius: 0; }
   .rate-stepper button, #rate-popup .dialog-close-btn { display: block; width: 40px; height: 36px; }
   #rate-popup .tag { --point: 12px; padding-block: 3px; }

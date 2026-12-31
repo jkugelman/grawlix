@@ -34,6 +34,7 @@ import { ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
 import { buildThemeCellsHTML, paintRate, clickRate, pressThumb, togglesVotes } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { ClueField } from './clue-field.js';
+import { VoteStrip } from './vote-strip.js';
 import { SelectionBar } from './selection-bar.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
 import {
@@ -310,6 +311,11 @@ export class EntriesScroller extends BaseVirtualScroller {
 
     this.sizer.addEventListener('mousedown', e => this._onRowMouseDown(e));
     this._installLongPress();
+
+    this.sizer.addEventListener('pointerover', e => {
+      const btn = e.pointerType === 'mouse' && !e.buttons && !this.ratingsHeld && e.target.closest('.rate-up');
+      if (btn) VoteStrip.hover(btn, () => this._ratedRow(btn));
+    });
 
     this.sizer.addEventListener('click', e => {
       // A click that ends a drag-select must not fall through and re-select one row.
