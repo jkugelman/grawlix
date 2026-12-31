@@ -129,14 +129,15 @@ const tagName = tag => (tag === UNTAGGED ? 'Untagged' : tag);
 
 const buildLevelHTML = (rating, on) => `<span class="bar-level${on ? '' : ' hides'}">${buildFaceHTML(rating)}</span>`;
 
-function buildStackHTML(sign) {
-  const all = ratingLevels().filter(n => n * sign > 0), shown = all.filter(n => !isHidden(n));
-  const least = Math.min(...shown.map(Math.abs)), gaps = shown.length < all.filter(n => Math.abs(n) >= least).length;
-  return buildLevelHTML(shown.length ? least * sign : sign, shown.length > 0)
+// The lowest rating showing stands for everything from there up on its side, or a count says it doesn't.
+function buildSideHTML(sign) {
+  const all = ratingLevels().filter(n => n * sign > 0), shown = all.filter(n => !isHidden(n)), lowest = shown.at(-1);
+  const gaps = shown.length < all.filter(n => n >= lowest).length;
+  return buildLevelHTML(lowest ?? sign, shown.length > 0)
     + (gaps ? `<span class="theme-bar-subset">${shown.length} of ${all.length}</span>` : '');
 }
 
-const buildShownHTML = () => buildStackHTML(-1) + buildLevelHTML(0, !isHidden(0)) + buildStackHTML(1);
+const buildShownHTML = () => buildSideHTML(-1) + buildLevelHTML(0, !isHidden(0)) + buildSideHTML(1);
 
 function tagSummary() {
   const choices = tagChoices(), shown = choices.filter(c => c.shown);
