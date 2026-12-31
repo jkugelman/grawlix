@@ -70,32 +70,9 @@ export function clickRate(btn, row, target) {
   if (target.closest('small')) { RatePopup.open([row], btn); return; }
   const by = btn.classList.contains('rate-up') ? 1 : -1;
   rateRows([row], by);
-  if (!stars && by > 0) fly(btn);
   const gone = isHidden(stars + by);
   if (stars + by > 0 && by > 0 && !gone) RatePopup.open([row], btn);
   else if (gone || !RatePopup.isFor(row)) RatePopup.close();
-}
-
-// Shows where a new like went.
-function fly(from) {
-  const to = ThemeBar.likeTarget();
-  if (!to || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
-  const el = document.createElement('span');
-  el.className = 'rate-fly';
-  el.innerHTML = buildFaceHTML(1);
-  document.body.append(el);
-  const [x0, y0] = [a.left + a.width / 2, a.top + a.height / 2];
-  const [x1, y1] = [b.left + b.width / 2, b.top + b.height / 2];
-  const at = (x, y, scale) => `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
-  el.animate([
-    { transform: at(x0, y0, 1), easing: 'ease-out' },
-    { transform: at((x0 * 3 + x1) / 4 + 50, Math.min(y0, (y0 + y1) / 2) - 24, 1.8), offset: 0.35, easing: 'ease-in' },
-    { transform: at(x1, y1, 0.9) },
-  ], { duration: 650 }).finished.finally(() => {
-    el.remove();
-    to.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 220 });
-  });
 }
 
 // ── The filter ──

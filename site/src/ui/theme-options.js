@@ -10,8 +10,6 @@ import { currentTheme, saveThemeQuery, themeQuery$, themes$ } from '../data/them
 import { buildBulbHTML } from './theme-help.js';
 
 const bulb = buildBulbHTML();
-const line = '<i class="look-line"></i>';
-
 const plus = '<i class="look-plus">+</i>';
 const corner = '<i class="look-space"></i>';
 
@@ -26,13 +24,6 @@ const RESULTS = [
 const GROUPS = {
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
-  },
-  Header: {
-    headBulb: [bulb, 'Light bulb', { none: 'None', rating: `${bulb}Rating only`, all: `${bulb}${bulb}${bulb}All three` }],
-  },
-  Rows: {
-    rowBand: ['<i class="look-band"></i>', 'Blue band', { on: 'On', off: 'Off' }],
-    markLine: [line, 'Left line', { none: 'None', blue: `${line}Blue` }],
   },
 };
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
@@ -57,7 +48,7 @@ export function mountThemeOptions({ showOpenTheme }) {
   const open = lsLoad(FOLDED) ? lsLoad(FOLDED) === 'no' : matchMedia('(min-width: 760px)').matches;
   document.body.insertAdjacentHTML('beforeend', `<details id="theme-options"${open ? ' open' : ''}><summary>Options</summary><div class="look-grid">${SAMPLE ? resultsHTML() : ''}${
     Object.entries(GROUPS).map(([name, options]) => `<h4>${name}</h4>${Object.entries(options).map(optionHTML).join('')}`).join('')
-  }</div><p>★ Claude’s favorites. Drag the title to move this, or click it to fold.${SAMPLE ? ' Made-up data: reload to start over.' : ''}</p></details>`);
+  }</div><p>★ Claude’s favorite. Drag the title to move this, or click it to fold.${SAMPLE ? ' Made-up data: reload to start over.' : ''}</p></details>`);
   const el = document.getElementById('theme-options');
   const apply = () => {
     const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));

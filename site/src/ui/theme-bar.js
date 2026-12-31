@@ -93,8 +93,6 @@ export const ThemeBar = (() => {
     run.onfinish = () => { closing = null; bar.hidden = true; };
   }
 
-  const likeTarget = () => (!currentTheme().starring ? null : bar.querySelector('.theme-bar-count'));
-
   // ── The menu ──
 
   function toggleThemeMenu(trigger) {
@@ -264,5 +262,5 @@ export const ThemeBar = (() => {
     mounted = true;
   }
 
-  return { mount, toggle, likeTarget, refresh() { render(); syncFilterMenu(); } };
+  return { mount, toggle, refresh() { render(); syncFilterMenu(); } };
 })();
