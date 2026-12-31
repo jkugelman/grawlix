@@ -8,17 +8,18 @@ import { signal } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 
 const OPTIONS = {
-  themeCols: ['Theme columns', { split: 'Left and right', near: 'Together after Score', right: 'Together on the far right' }],
-  comments: ['Comments', { hidden: 'Hidden', shared: 'Share the Clue column', own: 'Own column' }],
-  sources: ['Sources', { shown: 'Shown', hidden: 'Hidden' }],
-  mark: ['Mark the theme columns', { none: 'None', line: 'Gold line', quiet: 'Bulb and underline', header: 'Blue header', band: 'Blue header and band' }],
-  highlight: ['Highlight rated rows', { on: 'On', off: 'Off' }],
+  themeCols: ['Theme columns', { near: 'Together after Score', split: 'Left and right', right: 'Together on the far right' }],
+  comments: ['Comments', { own: 'Own column', hidden: 'Hidden', shared: 'Share the Clue column' }],
+  sources: ['Sources', { hidden: 'Hidden', shown: 'Shown' }],
+  mark: ['Mark the theme columns', { band: 'Blue header and band', header: 'Blue header', quiet: 'Bulb and underline', line: 'Gold line', none: 'None' }],
   filterPlace: ['Theme filter', { bottom: 'Bottom', top: 'Top' }],
 };
-export const OPTION_KEYS = Object.keys(OPTIONS);
+const OPTION_KEYS = Object.keys(OPTIONS);
+const storedAs = key => `themeOption2_${key}`;
+export const STORED_OPTIONS = OPTION_KEYS.map(storedAs);
 
 const picked = key => {
-  const values = Object.keys(OPTIONS[key][1]), stored = lsLoad(key);
+  const values = Object.keys(OPTIONS[key][1]), stored = lsLoad(storedAs(key));
   return values.includes(stored) ? stored : values[0];
 };
 
@@ -28,7 +29,7 @@ export function mountThemeOptions() {
   document.body.insertAdjacentHTML('beforeend', `<details id="theme-options"${matchMedia('(min-width: 760px)').matches ? ' open' : ''}><summary>Options</summary>${
     OPTION_KEYS.map(key => `<fieldset data-key="${key}"><legend>${OPTIONS[key][0]}</legend>${
       Object.entries(OPTIONS[key][1]).map(([value, label]) => `<button type="button" data-value="${value}">${label}</button>`).join('')}</fieldset>`).join('')
-  }${SAMPLE ? '<p>Made-up data. Reload to start over.</p>' : ''}</details>`);
+  }<p>★ Claude’s favorites${SAMPLE ? '<br>Made-up data. Reload to start over.' : ''}</p></details>`);
   const el = document.getElementById('theme-options');
   const apply = () => {
     const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));
@@ -38,7 +39,7 @@ export function mountThemeOptions() {
   };
   el.addEventListener('click', e => {
     const btn = e.target.closest('button');
-    if (btn) { lsSave(btn.parentElement.dataset.key, btn.dataset.value); apply(); }
+    if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); }
   });
   apply();
 }

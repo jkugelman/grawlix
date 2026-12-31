@@ -8,7 +8,7 @@ import { LS_PREFIX } from '../core/constants.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 import { reloadThemes } from '../data/themes.js';
 import { SCHEMA_VERSION } from '../data/migrations.js';
-import { OPTION_KEYS } from '../ui/theme-options.js';
+import { STORED_OPTIONS } from '../ui/theme-options.js';
 
 // entry | score | lists it's in | wordlist comment | thumbs | tags | clue
 const ROWS = `
@@ -80,7 +80,7 @@ wingspan|50|ABC|Also a 2019 board game about birds|0||
 const LISTS = [['A', 'Main list', '🦉'], ['B', 'Long phrases', '📏'], ['C', 'Everyday words', '☕']];
 
 export async function seedSample() {
-  const options = OPTION_KEYS.map(key => [key, lsLoad(key)]).filter(([, value]) => value);
+  const options = STORED_OPTIONS.map(key => [key, lsLoad(key)]).filter(([, value]) => value);
   for (const key of Object.keys(localStorage)) if (key.startsWith(LS_PREFIX)) localStorage.removeItem(key);
   for (const [key, value] of options) lsSave(key, value);
   const dark = localStorage.getItem('grawlix_darkMode');

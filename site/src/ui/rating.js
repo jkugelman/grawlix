@@ -44,7 +44,6 @@ export function paintRate(el, row) {
   up.setAttribute('aria-label', `Thumbs up, ${label}${stars > 0 ? `, ${stars}` : ''}`);
   down.setAttribute('aria-label', `Thumbs down, ${label}${stars < 0 ? `, ${-stars}` : ''}`);
   tag?.setAttribute('aria-label', `Tag ${label}`);
-  return stars;
 }
 const OFF_DOWN = '<span class="rate-face rate-off"><span class="rate-icon">👎</span></span>';
 
