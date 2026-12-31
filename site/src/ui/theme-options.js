@@ -12,6 +12,7 @@ const OPTIONS = {
   comments: ['Comments', { hidden: 'Hidden', shared: 'Share the Clue column', own: 'Own column' }],
   sources: ['Sources', { shown: 'Shown', hidden: 'Hidden' }],
   mark: ['Mark the theme columns', { none: 'None', line: 'Gold line', quiet: 'Bulb and underline', header: 'Blue header', band: 'Blue header and band' }],
+  highlight: ['Highlight rated rows', { on: 'On', off: 'Off' }],
   filterPlace: ['Theme filter', { bottom: 'Bottom', top: 'Top' }],
 };
 export const OPTION_KEYS = Object.keys(OPTIONS);

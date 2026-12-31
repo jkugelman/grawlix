@@ -611,8 +611,8 @@ mark.find-hit:last-child,
 .rate-face small { margin-left: 2px; color: var(--text); font: 700 11px/var(--row-height, 24px) var(--font-sans); }
 .rate-off { filter: grayscale(1); opacity: 0.45; }
 :is(.entry-row, .group-row) > .rate { position: absolute; left: 10px; top: 0; }
-:is(.entry-row, .tuple-row).liked:not(.active, .selected, :hover) { background: color-mix(in srgb, var(--star) 12%, transparent); }
-:is(.entry-row, .tuple-row, .group-chain).rated-down > :not(.rate) { opacity: 0.45; }
+html:not([data-highlight="off"]) :is(.entry-row, .tuple-row).liked:not(.active, .selected, :hover) { background: color-mix(in srgb, var(--star) 12%, transparent); }
+html:not([data-highlight="off"]) :is(.entry-row, .tuple-row, .group-chain).rated-down > :not(.rate) { opacity: 0.45; }
 /* A tuple's buttons are in the gutter, so its lanes have none to space them out. */
 .tuple-row .group-chains { gap: 18px; }
 .tuple-row .group-chain { grid-template-columns: max-content max-content; }
@@ -672,7 +672,7 @@ mark.find-hit:last-child,
 
 /* ─── Marking the theme columns ───────────────────────────────── */
 html.starring { --theme-end: auto; --mark-line: #e5ac00; --mark-tint: color-mix(in srgb, var(--theme-blue) 7%, transparent); }
-html.starring.dark-mode { --mark-line: #ffd54f; --mark-tint: color-mix(in srgb, var(--theme-blue) 30%, transparent); }
+html.starring.dark-mode { --mark-line: #ffd54f; --mark-tint: color-mix(in srgb, var(--theme-blue) 20%, transparent); }
 @media (min-width: 960px) {
   html.starring:not([data-theme-cols="right"])[data-sources="shown"] { --theme-end: source; }
   html.starring[data-theme-cols="near"][data-comments="own"] { --theme-end: comment; }
