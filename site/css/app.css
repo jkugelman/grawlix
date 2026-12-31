@@ -614,7 +614,7 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 .rate-off { opacity: 0.45; }
 .rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tag, .row-clue, .atom-comment, .atom-source) { opacity: 0.45; }
 
-.tag { --point: 8px; --line: 0.5px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/16px var(--font-sans); white-space: nowrap; }
+.tag { --point: 8px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/16px var(--font-sans); white-space: nowrap; }
 /* The boxes reach a pixel past the shape. Browsers round a box to whole pixels, which would lose the outline on some sides. */
 :is(.tag, .tag-icon)::before, :is(.tag, .tag-icon)::after {
   content: ''; position: absolute; z-index: -1; inset: -1px;
@@ -625,9 +625,8 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
   mask: radial-gradient(circle at calc(var(--point) + 2px) 50%, transparent calc(var(--hole, 1.6px) + var(--in)), black calc(var(--hole, 1.6px) + var(--in) + 0.5px));
 }
 :is(.tag, .tag-icon)::before { --in: 0px; background: var(--gold-line); }
-:is(.tag, .tag-icon)::after { --in: var(--line); background: var(--fill, var(--tag)); }
-.tag-icon { --point: 6px; --line: 1px; --hole: 1.3px; --fill: var(--tag-icon); position: relative; isolation: isolate; display: inline-block; flex: none; width: 18px; height: 12px; vertical-align: -1px; }
-@media (max-resolution: 1.4dppx) { .tag { --line: 1px; } }
+:is(.tag, .tag-icon)::after { --in: 1px; background: var(--fill, var(--tag)); }
+.tag-icon { --point: 6px; --hole: 1.3px; --fill: var(--tag-icon); position: relative; isolation: isolate; display: inline-block; flex: none; width: 18px; height: 12px; vertical-align: -1px; }
 .tags-cell .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
 .row-clue { cursor: pointer; }
 .selected .row-clue { cursor: text; }
