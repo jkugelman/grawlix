@@ -38,9 +38,9 @@ function reply(res, status, text, headers = {}) {
 
 async function handle(req, res) {
   const url = new URL(req.url, 'http://preview');
-  // How preview.js tells this server from somebody else's program on the port.
+  // How preview.js tells its own server from anything else on the port.
   if (url.pathname === '/__preview') {
-    return reply(res, 200, JSON.stringify({ app: 'grawlix-preview', pid: process.pid }), { 'Content-Type': TYPES['.json'] });
+    return reply(res, 200, JSON.stringify({ app: 'grawlix-preview', pid: process.pid, target: targetFile }), { 'Content-Type': TYPES['.json'] });
   }
 
   const root = resolve((await readFile(targetFile, 'utf8')).trim());

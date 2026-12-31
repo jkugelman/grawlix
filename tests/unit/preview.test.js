@@ -13,7 +13,7 @@ const SCRIPT = fileURLToPath(new URL('../../.claude/skills/preview/preview.js', 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'grawlix-preview-')));
 const repo = join(tmp, 'repo');
 const other = join(tmp, 'other');
-let port;
+let port, claim;
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { stdio: 'pipe' });
 const page = (cwd, text) => writeFileSync(join(cwd, 'site/index.html'), text);
@@ -21,8 +21,10 @@ const commit = (cwd, text) => { page(cwd, text); git(cwd, 'commit', '-qam', text
 const get = async (path = '/', p = port) => (await fetch(`http://127.0.0.1:${p}${path}`)).text();
 const checkout = () => join(tmp, 'cache/grawlix-preview', String(port), 'checkout');
 
-function preview(...args) {
-  const env = { ...process.env, XDG_CACHE_HOME: join(tmp, 'cache'), GRAWLIX_PREVIEW_PORT: String(port), CLAUDE_CODE_REMOTE: '' };
+const preview = (...args) => previewFrom(join(tmp, 'cache'), ...args);
+
+function previewFrom(cache, ...args) {
+  const env = { ...process.env, XDG_CACHE_HOME: cache, GRAWLIX_PREVIEW_PORT: String(port), CLAUDE_CODE_REMOTE: '' };
   return new Promise(done => execFile(process.execPath, [SCRIPT, ...args], { cwd: repo, env },
     (err, stdout, stderr) => done({ failed: !!err, out: stdout + stderr })));
 }
@@ -31,20 +33,26 @@ const listen = p => new Promise((ok, no) => {
   const server = createServer((req, res) => res.end('mine')).on('error', no).listen(p, '0.0.0.0', () => ok(server));
 });
 
-// The compare address is the next port up, so both have to be free.
-async function freePort() {
-  for (;;) {
-    const first = await listen(0);
-    const p = first.address().port;
-    const second = await listen(p + 1).catch(() => null);
-    first.close();
-    second?.close();
-    if (second) return p;
+const close = server => new Promise(done => { server.close(done); server.closeAllConnections(); });
+
+// /preview takes a port and the next one up, and binds them itself, so this test
+// can't hold them open. It holds the port below them instead, for the whole run,
+// which keeps other copies of this test off all three. They sit below the range
+// the system hands out, so a random port never lands on one.
+async function claimPorts() {
+  for (let p = 20000; p < 32000; p += 3) {
+    const claimed = await listen(p).catch(() => null);
+    if (!claimed) continue;
+    const pair = await Promise.all([p + 1, p + 2].map(n => listen(n).catch(() => null)));
+    await Promise.all(pair.map(server => server && close(server)));
+    if (pair.every(Boolean)) return { claim: claimed, port: p + 1 };
+    await close(claimed);
   }
+  throw new Error('no free ports');
 }
 
 before(async () => {
-  port = await freePort();
+  ({ claim, port } = await claimPorts());
   mkdirSync(join(repo, 'site/sub'), { recursive: true });
   writeFileSync(join(repo, 'site/sub/index.html'), 'sub');
   page(repo, 'main');
@@ -61,6 +69,7 @@ before(async () => {
 
 after(async () => {
   await preview('stop');
+  await close(claim);
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -114,7 +123,26 @@ test("/preview leaves another program's port alone", async () => {
     await preview('stop');
     assert.equal(await get(), 'mine');
   } finally {
-    theirs.closeAllConnections();
-    await new Promise(done => theirs.close(done));
+    await close(theirs);
   }
+});
+
+test('/preview leaves the server of a preview with other state alone', async () => {
+  const theirs = join(tmp, 'other-cache');
+  assert.ok(!(await previewFrom(theirs, 'next')).failed);
+  try {
+    const result = await preview('main');
+    assert.ok(result.failed);
+    assert.match(result.out, /another program is using port/);
+    await preview('stop');
+    assert.equal(await get(), 'next 2');
+  } finally {
+    await previewFrom(theirs, 'stop');
+  }
+});
+
+test('/preview stop returns once the address is free', async () => {
+  await preview('next');
+  await preview('stop');
+  await close(await listen(port));
 });

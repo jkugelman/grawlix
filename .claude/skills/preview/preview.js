@@ -20,6 +20,7 @@ const SERVER = join(dirname(fileURLToPath(import.meta.url)), 'server.js');
 const STATE = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'grawlix-preview');
 const PORT = Number(process.env.GRAWLIX_PREVIEW_PORT) || 8000;
 const COMPARE_PORT = PORT + 1;
+const targetFile = port => join(STATE, String(port), 'target');
 
 class PreviewError extends Error {}
 const fail = message => { throw new PreviewError(message); };
@@ -120,6 +121,8 @@ function prepareLabs(checkout, primary) {
 // ─── The server ───────────────────────────────────────────────────────────
 
 // → our server's pid, null when the port is free; throws when it's somebody else's.
+// Ours is the one reading our target file: a preview with another state folder
+// answers to the same app name, and must not be switched or stopped from here.
 async function serverPid(port) {
   let res;
   try {
@@ -129,20 +132,36 @@ async function serverPid(port) {
     fail(`another program is using port ${port}. It was left running.`);
   }
   const info = await res.json().catch(() => null);
-  return info?.app === 'grawlix-preview' ? info.pid : fail(`another program is using port ${port}. It was left running.`);
+  const ours = info?.app === 'grawlix-preview' && info.target === targetFile(port);
+  return ours ? info.pid : fail(`another program is using port ${port}. It was left running.`);
 }
 
 async function startServer(port) {
   const dir = join(STATE, String(port));
   const log = openSync(join(dir, 'server.log'), 'w');
   // Detached, so the preview outlives the session that started it.
-  spawn(process.execPath, [SERVER, join(dir, 'target'), String(port)], { cwd: dir, detached: true, stdio: ['ignore', log, log] }).unref();
+  const server = spawn(process.execPath, [SERVER, targetFile(port), String(port)], { cwd: dir, detached: true, stdio: ['ignore', log, log] });
+  server.unref();
   closeSync(log);
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 300 && server.exitCode === null; i++) {
     if (await serverPid(port)) return;
     await sleep(100);
   }
   fail(`the server didn't start:\n${readFileSync(join(dir, 'server.log'), 'utf8')}`);
+}
+
+// Returns once the port is free. The signal only asks: until the server is gone
+// it still answers, and a new preview would mistake it for one to keep using.
+async function stopServer(port) {
+  const pid = await serverPid(port).catch(() => null);
+  if (!pid) return;
+  process.kill(pid);
+  for (let i = 0; i < 100; i++) {
+    // A connection cut off mid-exit throws, and settles nothing.
+    if (await serverPid(port).catch(() => pid) === null) return;
+    await sleep(50);
+  }
+  fail(`the server on port ${port} didn't stop.`);
 }
 
 // The address of the interface that holds the default route. Connecting a UDP
@@ -177,7 +196,7 @@ async function show(port, arg, here) {
   const checkout = version.path ?? checkOut(port, version.ref, primary);
   const label = describe(checkout, version.name);
   prepareLabs(checkout, primary);
-  writeFileSync(join(dir, 'target'), join(checkout, 'site'));
+  writeFileSync(targetFile(port), join(checkout, 'site'));
   writeFileSync(join(dir, 'label'), label);
   if (version.path && resolve(version.path) !== ownedCheckout(port)) removeCheckout(port, primary);
   if (!running) await startServer(port);
@@ -199,8 +218,7 @@ async function status() {
 
 async function stop(ports, here) {
   for (const port of ports) {
-    const pid = await serverPid(port).catch(() => null);
-    if (pid) process.kill(pid);
+    await stopServer(port);
     removeCheckout(port, here);
   }
   console.log('Stopped.');
