@@ -1081,7 +1081,7 @@ Each posts a reply of its own `type` only where noted.
   - `repeats` — the rows after the first of their entry, or `null` when no active tool can repeat one.
   - `chainCount` (grouped only) — the surviving chains across all groups, the Entries readout.
   - `widthHints` — the column-width summary the scroller needs to size its grid tracks without scanning all rows.
-    For flat it is `{ maxDisplayLen, maxLenDigits, maxScoreDigits }`; transform adds `maxGlyphDisplayLen`, so main can add the glyph prefix it alone can measure; groups have their own set (`computeGroupWidthHints`).
+    For flat it is `{ maxDisplayLen, maxLenDigits, maxScoreDigits }`; transform adds `maxGlyphDisplayLen`, so main can add the glyph prefix it alone can measure; groups and tuples have their own set (`computeGroupWidthHints`), where a tuple's lanes ship as `maxTupleLanes` and `maxTupleDisplayLen`, the most characters across one tuple's lanes.
     The scroller takes the **max of the flat and transform hints and the per-config `mergedWidthBound` floor** (see `selfReady`), so a filter-only result, always a subset of the merge, renders at the stable floor width.
   - `stats` / `histogramCounts` / `histogramLayout` — computed over the whole result, since main holds only a window.
     `stats` (`computeStatsRaw`: `{count,min,max,distinctScores}`) describes the rows inside the score range; `histogramCounts` is **always** the distribution before the score range, so out-of-range bars stay clickable.

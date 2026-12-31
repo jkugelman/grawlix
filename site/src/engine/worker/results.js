@@ -154,8 +154,16 @@ function derivePackedSetView(join, viewSpec, corpus, scope, stack) {
 export function packedTupleSummaries(join, view, corpus, scope) {
   const arity = join.arity;
   const histScores = new Array(join.count * arity);
-  let hp = 0;
-  for (let ord = 0; ord < join.count; ord++) for (let k = 0; k < arity; k++) histScores[hp++] = join.laneEntry(corpus, ord, k).score;
+  let hp = 0, maxTupleDisplayLen = 0;
+  for (let ord = 0; ord < join.count; ord++) {
+    let len = 0;
+    for (let k = 0; k < arity; k++) {
+      const entry = join.laneEntry(corpus, ord, k);
+      histScores[hp++] = entry.score;
+      len += displayOf(entry).length;
+    }
+    if (len > maxTupleDisplayLen) maxTupleDisplayLen = len;
+  }
   const statScores = new Array(view.length * arity);
   let sp = 0;
   for (let v = 0; v < view.length; v++) { const ord = view[v]; for (let k = 0; k < arity; k++) statScores[sp++] = join.laneEntry(corpus, ord, k).score; }
@@ -163,7 +171,7 @@ export function packedTupleSummaries(join, view, corpus, scope) {
   return {
     stats: computeStatsRaw(statScores),
     ...histogramOf(histScores, scope),
-    widthHints: { maxCount: join.count ? arity : 0, groupCount: join.count, maxAnchorDisplayLen: 0, maxAnchorScoreDigits: 0, columnWidestByKey: {} },
+    widthHints: { maxCount: join.count ? arity : 0, groupCount: join.count, maxAnchorDisplayLen: 0, maxAnchorScoreDigits: 0, columnWidestByKey: {}, maxTupleLanes: join.count ? arity : 0, maxTupleDisplayLen },
     chainCount: view.length * arity,
   };
 }
@@ -528,8 +536,15 @@ function computeGroupWidthHints(rows, stack) {
   const groupRow = activeGroupRow(stack);
   const columns = groupRow?.def.group?.columns ?? [];
   const columnWidest = columns.map(() => '');
+  let maxTupleLanes = 0, maxTupleDisplayLen = 0;
   for (const g of rows) {
     if (g._count > maxCount) maxCount = g._count;
+    if (!groupRow && g.chains) {
+      let len = 0;
+      for (const { atoms } of g.chains) len += Math.max(...atoms.map(a => displayOf(a.wlEntry).length + (a.glyph ? 2 : 0)));
+      if (len > maxTupleDisplayLen) maxTupleDisplayLen = len;
+      if (g.chains.length > maxTupleLanes) maxTupleLanes = g.chains.length;
+    }
     if (g.anchor) {
       const dispLen = (g.anchor.display ?? g.anchor.norm).length;
       if (dispLen > maxAnchorDisplayLen) maxAnchorDisplayLen = dispLen;
@@ -543,7 +558,7 @@ function computeGroupWidthHints(rows, stack) {
   }
   const columnWidestByKey = {};
   for (let c = 0; c < columns.length; c++) columnWidestByKey[columns[c].key] = columnWidest[c];
-  return { maxCount, groupCount: rows.length, maxAnchorDisplayLen, maxAnchorScoreDigits, columnWidestByKey };
+  return { maxCount, groupCount: rows.length, maxAnchorDisplayLen, maxAnchorScoreDigits, columnWidestByKey, maxTupleLanes, maxTupleDisplayLen };
 }
 
 // Shared by the flat and transform branches so their entry-panel re-anchor + exists

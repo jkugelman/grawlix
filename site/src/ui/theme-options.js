@@ -4,13 +4,12 @@
 // Temporary: switches for trying out layouts. Remove before merging.
 
 import { SAMPLE } from '../core/constants.js';
-import { effect, signal } from '../core/signals.js';
+import { effect } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 import { currentTheme, saveThemeQuery, themeQuery$, themes$ } from '../data/themes.js';
 import { buildBulbHTML } from './theme-help.js';
 
 const bulb = buildBulbHTML();
-const tag = (color, name) => `<span class="tag on look-${color}">${name}</span>`;
 const line = '<i class="look-line"></i>';
 
 const plus = '<i class="look-plus">+</i>';
@@ -28,21 +27,12 @@ const GROUPS = {
   'Bottom of the window': {
     bulbSpot: [bulb, 'Bulb and +', { beside: `${bulb}${plus}Together`, left: `${bulb}${corner}${plus}Apart`, swapped: `${plus}${corner}${bulb}Swapped` }],
   },
-  Columns: {
-    tags: [tag('now', 'a'), 'Tag', { own: 'Own column', shared: 'Share with Clue' }],
-    comments: ['💬', 'Comments', { hidden: 'Hidden', own: 'Own column' }],
-    sources: ['📚', 'Sources', { hidden: 'Hidden', shown: 'Shown' }],
-  },
   Header: {
-    markHead: ['<i class="look-head"></i>', 'Style', { tab: '<b class="look-tab">Blue tab</b>', quiet: '<b class="look-quiet">Underline</b>', none: 'Plain' }],
-    markBorder: ['<i class="look-head look-gold-border"></i>', 'Gold border', { off: 'Off', on: 'On' }],
-    bulb: [bulb, 'Light bulb', { rating: `${bulb}Rating only`, all: `${bulb}${bulb}${bulb}All three`, none: 'None' }],
+    headBulb: [bulb, 'Light bulb', { none: 'None', rating: `${bulb}Rating only`, all: `${bulb}${bulb}${bulb}All three` }],
   },
   Rows: {
+    rowBand: ['<i class="look-band"></i>', 'Blue band', { on: 'On', off: 'Off' }],
     markLine: [line, 'Left line', { none: 'None', blue: `${line}Blue` }],
-  },
-  Tags: {
-    tagColor: ['🎨', 'Color', { tan: tag('tan', 'Tan'), purple: tag('purple', 'Purple') }],
   },
 };
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
@@ -55,8 +45,6 @@ const picked = key => {
   const values = Object.keys(OPTIONS[key][2]), stored = lsLoad(storedAs(key));
   return values.includes(stored) ? stored : values[0];
 };
-
-export const themeOptions$ = signal({});
 
 const optionHTML = ([key, [icon, label, choices]]) => `<div class="look-icon">${icon}</div><div>${label}</div>
   <div class="look-choices" role="group" aria-label="${label}" data-key="${key}">${
@@ -75,7 +63,6 @@ export function mountThemeOptions({ showOpenTheme }) {
     const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));
     Object.assign(document.documentElement.dataset, now);
     for (const btn of el.querySelectorAll('[data-value]')) btn.setAttribute('aria-pressed', String(now[btn.parentElement.dataset.key] === btn.dataset.value));
-    themeOptions$.set(now);
   };
   el.addEventListener('click', e => {
     const btn = e.target.closest('button');

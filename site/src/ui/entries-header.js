@@ -256,10 +256,14 @@ export function buildEntryHeadersHTML() {
     return `<span class="col-sort" data-sort-axes="${ownedAxes.join(' ')}" data-sort-col="${esc(colKind)}"`
       + ` role="button" tabindex="0"${aria}>${esc(label)}${arrow}${badge}</span>`;
   };
+  const themeHeads = `<span class="col-rate">${buildBulbHTML()}Rating</span>
+      <span class="col-tags">${buildBulbHTML()}Tag</span>
+      <span class="col-clue">${buildBulbHTML()}Clue</span>`;
   if (tier === 'tuple') {
     return `<div class="group-headers tuple-headers entry-headers-font">
       <span class="group-rownum"></span>
       <span class="group-entries-label">${hdr('Entries', columnSortAxes('group-entries', tierAxes), 'group-entries')}</span>
+      ${themeHeads}
     </div>`;
   }
   if (isGroupChain(stack)) {
@@ -292,11 +296,9 @@ export function buildEntryHeadersHTML() {
       <span class="col-len">${hdr('Length', columnSortAxes('col-len', tierAxes), 'col-len')}</span>
       <span class="col-score">${hdr('Score', columnSortAxes('col-score', tierAxes), 'col-score')}</span>
       ${toolCol ? `<span class="col-tool">${hdr(toolCol.label, toolCol.key in tierAxes ? [toolCol.key] : [], 'col-tool')}</span>` : ''}
-      <span class="col-tags">${buildBulbHTML()}Tag</span>
-      <span class="col-clue">${buildBulbHTML()}Clue</span>
       <span class="col-comment">${hdr('Comment', columnSortAxes('col-comment', tierAxes), 'col-comment')}</span>
       <span class="col-source">Sources</span>
-      <span class="col-rate">${buildBulbHTML()}Rating</span>
+      ${themeHeads}
     </div>`;
 }
 

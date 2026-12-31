@@ -29,7 +29,6 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { themeOptions$ } from './theme-options.js';
 import { currentTheme, isHidden, ratingFilter, rowOf, starsOf } from '../data/themes.js';
 import { buildRateHTML, paintRate, clickRate, rateRows } from './rating.js';
 import { RatePopup } from './rate-popup.js';
@@ -220,6 +219,7 @@ class WindowCache {
 }
 
 const LONG_PRESS_MS = 450;
+const TUPLE_LANE_GAP = 18;   // .tuple-row .group-chains in app.css
 
 const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
 const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : '');
@@ -321,7 +321,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const cell = markCell(e);
       if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
-        if (row) RatePopup.open([row], cell.closest('.entry-row').querySelector('.rate-up'), { focus: e.target.closest('.tag, .tags-cell') ? 'tags' : 'clue' });
+        if (row) RatePopup.open([row], cell.closest('.entry-row, .tuple-row').querySelector('.rate-up'), { focus: cell.matches('.tags-cell') ? 'tags' : 'clue' });
         return;
       }
       const moreBtn = e.target.closest('.group-more');
@@ -399,9 +399,9 @@ export class EntriesScroller extends BaseVirtualScroller {
       (el.closest('.group-chain') ?? rowEl).classList.toggle('rated-down', starsOf(row) < 0);
       const cell = rowEl.querySelector('.tags-cell');
       if (!cell) continue;
-      const kept = rowOf(row), tags = buildTagsHTML(kept);
-      cell.innerHTML = tags;
-      rowEl.querySelector('.clue-cell').innerHTML = tags + buildClueHTML(kept);
+      const kept = rowOf(row);
+      cell.innerHTML = buildTagsHTML(kept);
+      rowEl.querySelector('.clue-cell').innerHTML = buildClueHTML(kept);
     }
   }
 
@@ -972,7 +972,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const seq = ++this._findSeq;
     const reply = await findInResult(this._currentStreamRunId(), query);
     if (seq !== this._findSeq) return;                     // superseded by a newer keystroke or close
-    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || !currentTheme().starring || themeOptions$.peek().comments !== 'hidden');
+    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || !currentTheme().starring);
     const byRow = new Map();
     for (const m of matches) {
       const arr = byRow.get(m.row);
@@ -1680,7 +1680,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const chainsHTML = tuple.chains
       .map((c, ci) => buildGroupChainHTML(c, ci, this._groupMemberFind(rowMatches, ci), { rate: false })).join('');
     return buildRateHTML() + `<span class="group-rownum">${rowIdx + 1}.</span>` +
-      `<div class="group-chains">${chainsHTML}</div>`;
+      `<div class="group-chains">${chainsHTML}</div><span class="tags-cell"></span><span class="clue-cell"></span>`;
   }
 
   // Reads each row's runStart flag off the cached chain (worker-stamped under a
@@ -1883,6 +1883,11 @@ export class EntriesScroller extends BaseVirtualScroller {
     const flexChildren = 2 + (anchorLabel ? 1 : 0) + columns.length;
     this._groupChromeWidth = 48 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
     this._groupMonoCh = monoCh;
+    if (hints.maxTupleLanes) {
+      const lane = 5 + badgeWidthPx(3) + TUPLE_LANE_GAP;
+      const lanesW = Math.ceil((hints.maxTupleDisplayLen + hints.maxTupleLanes) * monoCh + hints.maxTupleLanes * lane);
+      target.style.setProperty('--tuple-w', `${Math.max(lanesW, sortableHeaderPx('Entries'))}px`);
+    }
     this._groupGlyphPx = measureAtomGlyphPx();
   }
 

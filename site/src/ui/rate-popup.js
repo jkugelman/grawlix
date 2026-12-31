@@ -125,7 +125,7 @@ export const RatePopup = (() => {
     el.style.setProperty('--keyboard', `${keyboardHeight()}px`);
     if (isDocked()) { el.style.left = el.style.top = ''; placeSuggestions(); return; }
     if (!anchor?.isConnected) return;
-    const rowEl = anchor.closest('.entry-row');
+    const rowEl = anchor.closest('.entry-row, .tuple-row');
     const row = (rowEl ?? anchor).getBoundingClientRect();
     if (row.bottom < 0 || row.top > innerHeight) { if (!el.contains(document.activeElement)) close(); return; }
     const last = rowEl?.querySelector('.rate') ?? rowEl ?? anchor;
