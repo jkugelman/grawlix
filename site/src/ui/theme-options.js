@@ -1,7 +1,7 @@
 'use strict';
 
 // ─── Theme options ────────────────────────────────────────────────────────────
-// Temporary: switches for trying out layouts. Remove before merging.
+// Temporary: kinds of results to try in the sample. Remove before merging.
 
 import { SAMPLE } from '../core/constants.js';
 import { effect } from '../core/signals.js';
@@ -16,50 +16,23 @@ const RESULTS = [
   ['Several parts', '🛶 Umiaq', 'umiaq=A%3B%3FA'],
 ];
 
-const GROUPS = {
-  Rating: {
-    thumbs: ['👍', 'Thumbs', { drawn: 'Drawn', emoji: 'Emoji' }],
-    upvotes: ['🎨', 'Upvotes', { gold: 'Gold', green: 'Green' }],
-  },
-};
-const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
-const OPTION_KEYS = Object.keys(OPTIONS);
-const storedAs = key => `themeOption2_${key}`;
-const FOLDED = storedAs('folded');
-export const STORED_OPTIONS = [...OPTION_KEYS.map(storedAs), FOLDED];
-
-const picked = key => {
-  const values = Object.keys(OPTIONS[key][2]), stored = lsLoad(storedAs(key));
-  return values.includes(stored) ? stored : values[0];
-};
-
-const optionHTML = ([key, [icon, label, choices]]) => `<div class="look-icon">${icon}</div><div>${label}</div>
-  <div class="look-choices" role="group" aria-label="${label}" data-key="${key}">${
-    Object.entries(choices).map(([value, name], i) => `<button type="button" data-value="${value}">${name}${!i ? '<small>★</small>' : ''}</button>`).join('')}</div>`;
+export const FOLDED = 'themeOption2_folded';
 
 const resultsHTML = () => `<h4>Results</h4><div class="look-results" role="group" aria-label="Results">${
   RESULTS.map(([shape, tool, query]) => `<button type="button" data-query="${query}">${shape}<small>${tool}</small></button>`).join('')}</div>`;
 
 export function mountThemeOptions({ showOpenTheme }) {
+  if (!SAMPLE) return;
   const open = lsLoad(FOLDED) ? lsLoad(FOLDED) === 'no' : matchMedia('(min-width: 760px)').matches;
-  document.body.insertAdjacentHTML('beforeend', `<details id="theme-options" hidden${open ? ' open' : ''}><summary>Options</summary><div class="look-grid">${SAMPLE ? resultsHTML() : ''}${
-    Object.entries(GROUPS).map(([name, options]) => `<h4>${name}</h4>${Object.entries(options).map(optionHTML).join('')}`).join('')
-  }</div><p>★ Claude’s favorite. Drag the title to move this, or click it to fold.${SAMPLE ? ' Made-up data: reload to start over.' : ''}</p></details>`);
+  document.body.insertAdjacentHTML('beforeend', `<details id="theme-options" hidden${open ? ' open' : ''}><summary>Options</summary>${resultsHTML()}<p>Drag the title to move this, or click it to fold. Made-up data: reload to start over.</p></details>`);
   const el = document.getElementById('theme-options');
-  const apply = () => {
-    const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));
-    Object.assign(document.documentElement.dataset, now);
-    for (const btn of el.querySelectorAll('[data-value]')) btn.setAttribute('aria-pressed', String(now[btn.parentElement.dataset.key] === btn.dataset.value));
-  };
   el.addEventListener('click', e => {
     const btn = e.target.closest('button');
-    if (btn?.dataset.query !== undefined) { saveThemeQuery(btn.dataset.query); showOpenTheme(); }
-    else if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); themes$.set(themes$.peek() + 1); }
+    if (btn) { saveThemeQuery(btn.dataset.query); showOpenTheme(); }
   });
   el.addEventListener('toggle', () => { lsSave(FOLDED, el.open ? 'no' : 'yes'); keepInView(); });
   addEventListener('resize', () => keepInView());
   mountDrag(el);
-  apply();
   effect(() => {
     themes$.get();
     themeQuery$.get();

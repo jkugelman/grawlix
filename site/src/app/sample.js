@@ -9,7 +9,7 @@ import { lsLoad, lsSave } from '../data/storage.js';
 import { themeRowKey } from '../engine/theme-rows.js';
 import { reloadThemes } from '../data/themes.js';
 import { SCHEMA_VERSION } from '../data/migrations.js';
-import { STORED_OPTIONS } from '../ui/theme-options.js';
+import { FOLDED } from '../ui/theme-options.js';
 
 // entry | score | lists it's in | wordlist comment | thumbs | tags | clue
 const ROWS = `
@@ -147,9 +147,9 @@ export async function seedSample() {
   const params = new URLSearchParams(location.search);
   params.delete('sample');
   params.delete('entry');
-  const options = STORED_OPTIONS.map(key => [key, lsLoad(key)]).filter(([, value]) => value);
+  const folded = lsLoad(FOLDED);
   for (const key of Object.keys(localStorage)) if (key.startsWith(LS_PREFIX)) localStorage.removeItem(key);
-  for (const [key, value] of options) lsSave(key, value);
+  if (folded) lsSave(FOLDED, folded);
   const dark = localStorage.getItem('grawlix_darkMode');
   if (dark) lsSave('darkMode', dark);
   sessionStorage.removeItem(`${LS_PREFIX}openTheme`);

@@ -22,13 +22,8 @@ import { showUndoToast } from './toasts.js';
 export const TOP_LEVEL = 3;
 export const levelLabel = rating => (!rating ? 'not rated' : rating < 0 ? 'thumbs down' : `thumbs up${rating > 1 ? ` ${rating}` : ''}`);
 
-// Temporary: the Thumbs switch in Options.
-const buildEmojiHTML = (size, down) => `<span class="thumbs thumbs-${size} emoji${down ? ' emoji-down' : ''}" aria-hidden="true">${
-  Array.from({ length: size }, (_, i) => `<i style="--back:${size - 1 - i}">${down ? '👎' : '👍'}</i>`).join('')}</span>`;
-
 export function buildFaceHTML(rating) {
   const size = Math.min(Math.max(rating, 1), TOP_LEVEL);
-  if (document.documentElement.dataset.thumbs === 'emoji') return `<span class="rate-face${rating ? '' : ' rate-off'}">${buildEmojiHTML(size, rating < 0)}${rating > TOP_LEVEL ? `<small>${rating}</small>` : ''}</span>`;
   return `<span class="rate-face${rating ? '' : ' rate-off'}"><svg class="thumbs thumbs-${size}${rating < 0 ? ' thumbs-down' : ''}" aria-hidden="true"><use href="#icon-thumb-${size}"/></svg>${rating > TOP_LEVEL ? `<small>${rating}</small>` : ''}</span>`;
 }
 
