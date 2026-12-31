@@ -13,6 +13,7 @@ import {
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, followKeyboard } from './components.js';
 import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
+import { buildTipAttrs } from './control-tip.js';
 import { TagPopup } from './tag-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { VoteStrip } from './vote-strip.js';
@@ -144,7 +145,7 @@ export const ThemeBar = (() => {
       <button type="submit" class="primary">${action}</button></div>`;
     panel.classList.toggle('starting', kind === 'start');
     panel.setAttribute('aria-label', title);
-    panel.innerHTML = `<div class="theme-panel-head"><h2>${{ start: buildHelpBulbHTML(), notes: NOTES_ICON }[kind] ?? ''}${title}</h2><button type="button" class="dialog-close-btn" aria-label="Close" title="Close">✕</button></div>`
+    panel.innerHTML = `<div class="theme-panel-head"><h2>${{ start: buildHelpBulbHTML(), notes: NOTES_ICON }[kind] ?? ''}${title}</h2><button type="button" class="dialog-close-btn" aria-label="Close"${buildTipAttrs('Close')}>✕</button></div>`
       + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start', nextThemeName()),
         rename: () => nameHTML(theme.name, 'Rename', theme.name),
         notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, title ideas, a revealer…">${esc(theme.notes)}</textarea>`,
@@ -201,12 +202,12 @@ export const ThemeBar = (() => {
         <button type="button" id="themes-fab" class="fab" aria-label="Themes" aria-describedby="themes-fab-state">${buildBulbHTML()}<span class="themes-fab-badge"></span></button>
         <span id="themes-fab-state" hidden></span>
         <section id="theme-bar" aria-label="Open theme" hidden inert>
-          <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">
+          <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" aria-description="Switch, rename or delete"${buildTipAttrs('Switch, rename or delete')}>
             <b class="theme-bar-name"></b>${buildMenuCaretHTML()}
           </button>
           <button type="button" class="theme-bar-ratings" aria-haspopup="menu" aria-expanded="false"></button>
           <button type="button" class="theme-bar-tags" aria-haspopup="menu" aria-expanded="false" hidden></button>
-          <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes" title="Notes">${NOTES_ICON}<span>Notes</span></button>
+          <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes"${buildTipAttrs('Notes')}>${NOTES_ICON}<span>Notes</span></button>
         </section>
         <div id="theme-note"></div>
       </div>

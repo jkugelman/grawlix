@@ -11,6 +11,7 @@ import {
 } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
 import { announce } from './announce.js';
+import { buildTipAttrs } from './control-tip.js';
 import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML, buildTagIconHTML } from './components.js';
 import { keepFocus } from './focus.js';
 import { TagPopup, usesSheet } from './tag-popup.js';
@@ -114,10 +115,10 @@ const NO_VOTE = '<svg class="no-vote" viewBox="0 0 24 24" aria-hidden="true"><ci
 
 export function buildVotesHTML(rows) {
   const ratings = new Set(rows.map(ratingOf)), lit = ratings.size === 1 ? [...ratings][0] : null;
-  const down = Math.min(lit, -1), key = k => (rowKeysWork() ? ` (${k})` : '');
-  const titles = { [down]: `Thumbs down${key('-')}`, 0: 'No vote', 1: `Thumbs up${key('+')}` };
+  const down = Math.min(lit, -1), key = k => (rowKeysWork() ? k : '');
+  const tips = { [down]: buildTipAttrs('Thumbs down', key('-')), 0: buildTipAttrs('No vote'), 1: buildTipAttrs('Thumbs up', key('+')) };
   return [down, ...Array(TOP_LEVEL + 1).keys(), ...(lit > TOP_LEVEL ? [lit] : [])].map(n =>
-    `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${titles[n] ? ` title="${titles[n]}"` : ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`).join('');
+    `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${tips[n] ?? ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`).join('');
 }
 
 export const pickLevel = (rows, level) => rateRows(rows, level < 0 ? rating => Math.min(rating, level) : () => level);
@@ -167,7 +168,7 @@ const tagStates = () => tagChoices().map(c => [c.tag === UNTAGGED ? 'untagged' :
 function describe(btn, what, states) {
   const [shown, hidden] = [true, false].map(on => states.filter(s => s[1] === on).map(s => s[0]).join(', '));
   const lines = [what, ...(hidden ? [`Showing ${shown || 'nothing'}`, `Hiding ${hidden}`] : ['Showing all'])];
-  btn.title = what;
+  btn.dataset.tip = what;
   btn.setAttribute('aria-label', lines.join('. '));
 }
 

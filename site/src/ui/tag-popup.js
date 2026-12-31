@@ -10,6 +10,7 @@ import { rowOf, tagCounts, tagRows, setClue } from '../data/themes.js';
 import { announce } from './announce.js';
 import { isMobile } from '../core/platform.js';
 import { closeOnClickOutside, followKeyboard, visibleRect } from './components.js';
+import { buildTipAttrs } from './control-tip.js';
 import { moveFocus } from './focus.js';
 import { buildVotesHTML, offerUndo, pickLevel } from './rating.js';
 
@@ -50,7 +51,7 @@ export const TagPopup = (() => {
     if (key === shownTags) return;
     shownTags = key;
     tagBox.querySelector('.tag-popup-on').innerHTML = on.map(name =>
-      `<span class="tag"><span class="tag-popup-name">${esc(name)}</span><button type="button" data-tag="${esc(name)}" aria-label="Remove ${esc(name)}" title="Remove">✕</button></span>`).join('');
+      `<span class="tag"><span class="tag-popup-name">${esc(name)}</span><button type="button" data-tag="${esc(name)}" aria-label="Remove ${esc(name)}"${buildTipAttrs('Remove')}>✕</button></span>`).join('');
     tagInput.placeholder = on.length ? '' : 'Tag';
     // Not in the label, where Safari takes a tag like "middle" or "name" to mean a contact's.
     tagInput.setAttribute('aria-description', on.length ? `Now ${on.join(', ')}` : '');
@@ -227,7 +228,7 @@ export const TagPopup = (() => {
     el.innerHTML = `
       <div class="tag-popup-head">
         <span class="tag-popup-title"></span>
-        <button type="button" class="dialog-close-btn" aria-label="Close" title="Close">✕</button>
+        <button type="button" class="dialog-close-btn" aria-label="Close"${buildTipAttrs('Close')}>✕</button>
       </div>
       <div class="votes" role="group" aria-label="Rating"></div>
       <div class="tag-popup-box"><span class="tag-popup-on"></span><input type="text" class="tag-popup-input" aria-label="Tag" role="combobox" aria-autocomplete="list" aria-controls="tag-choices" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>

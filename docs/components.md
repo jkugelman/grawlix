@@ -92,6 +92,9 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   `offerUndo` is the Undo toast that replaces the one before it, for actions people repeat quickly.
 - **Tool tips** — [`ui/tool-tip.js`](../site/src/ui/tool-tip.js): `ToolTip`, the hover card explaining a tool, on stack-row names and favorites, with Add on a favorite, the Favorite star, and Invert results or the ⇄ switch.
   `buildToolInfoHTML(slug, { action, descId })` ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) fills both it and the index's card: description, examples, and buttons, styled by `.tool-info`.
+- **Control tips** — [`ui/control-tip.js`](../site/src/ui/control-tip.js): `buildTipAttrs(text, key)` gives a control a tooltip of a few words, with its shortcut drawn as a key.
+  It shows on hover and keyboard focus, and stays away while the control's menu is open or when it would only repeat the control's label.
+  The control still needs its own accessible name.
 - **Entry peek** — [`ui/entry-peek.js`](../site/src/ui/entry-peek.js): `EntryPeek` shows the whole of a cut-off `.atom-entry` in `.entries-table-rows` on hover, in place and with its highlights.
   It finds the cells itself, so a new row shape needs only that class.
 - **Text** — [`core/util.js`](../site/src/core/util.js): `esc` (escape for interpolation into HTML — use it on every interpolated value), `pluralize`, `plural`, `timeAgo`, `formatBytes`, `buildHelpHTML`.

@@ -29,6 +29,7 @@ import { ErrorPopover } from './ui/error-popover.js';
 import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-stack.js';
 import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
+import { ControlTip } from './ui/control-tip.js';
 import { ThemeBar, configureThemeBar } from './ui/theme-bar.js';
 import { TagPopup } from './ui/tag-popup.js';
 import { VoteStrip } from './ui/vote-strip.js';
@@ -252,6 +253,7 @@ export function boot({ workerURL, siteRoot }) {
   SelectionBar.mount();
   ThemeBar.mount();
   ToolTip.mount();
+  ControlTip.mount();
   EntryPeek.mount();
   DiscoveryBanner.mount();
 

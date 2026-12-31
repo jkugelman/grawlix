@@ -6,6 +6,7 @@
 import { themeOpen } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
 import { buildTagIconHTML } from './components.js';
+import { buildTipAttrs } from './control-tip.js';
 import { getEntriesScroller } from './rendering.js';
 import { buildFaceHTML } from './rating.js';
 import { TagPopup } from './tag-popup.js';
@@ -36,10 +37,10 @@ export const SelectionBar = (() => {
     el.setAttribute('role', 'toolbar');
     el.setAttribute('aria-label', 'Selected results');
     el.innerHTML = `<span class="selection-count"></span>
-      <button type="button" class="selection-down" title="Thumbs down (-)"></button>
-      <button type="button" class="selection-up" title="Thumbs up (+)"></button>
-      <button type="button" class="selection-tag" title="Tag (T)">${buildTagIconHTML()} Tag</button>
-      <button type="button" class="selection-clear" aria-label="Clear the selection" title="Clear (Esc)">✕</button>`;
+      <button type="button" class="selection-down" aria-label="Thumbs down"${buildTipAttrs('Thumbs down', '-')}></button>
+      <button type="button" class="selection-up" aria-label="Thumbs up"${buildTipAttrs('Thumbs up', '+')}></button>
+      <button type="button" class="selection-tag"${buildTipAttrs('Tag', 'T')}>${buildTagIconHTML()} Tag</button>
+      <button type="button" class="selection-clear" aria-label="Clear the selection"${buildTipAttrs('Clear', 'Esc')}>✕</button>`;
     document.body.append(el);
     el.addEventListener('mousedown', e => e.preventDefault());   // the results keep focus, and their keys
     el.addEventListener('click', e => {
