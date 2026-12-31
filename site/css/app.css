@@ -676,13 +676,14 @@ button.tag:hover::before { background: color-mix(in srgb, var(--tag) 85%, var(--
 }
 
 /* ─── Marking the theme columns ───────────────────────────────── */
-html.starring { --mark-gold: #e5ac00; --mark-blue: var(--theme-blue); --mark-tint: color-mix(in srgb, var(--theme-blue) 7%, transparent); }
-html.starring.dark-mode { --mark-gold: #ffd54f; --mark-blue: #4f9cff; --mark-tint: color-mix(in srgb, var(--theme-blue) 20%, transparent); }
+html.starring { --mark-gold: #e5ac00; --mark-tint: color-mix(in srgb, var(--theme-blue) 7%, transparent); }
+html.starring.dark-mode { --mark-gold: #ffd54f; --mark-tint: color-mix(in srgb, var(--theme-blue) 20%, transparent); }
 .starring .entry-row { isolation: isolate; }
 .starring :is(.entry-row, .entry-headers)::after { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -8px; grid-column: rate / auto; pointer-events: none; }
-.starring[data-mark-line="gold"] { --mark-line: 2px solid var(--mark-gold); }
-.starring[data-mark-line="blue"] { --mark-line: 2px solid var(--mark-blue); }
-.starring :is(.entry-row, .entry-headers)::after { border-left: var(--mark-line, none); }
+.starring .entry-headers::after { bottom: -1px; }
+.starring[data-mark-line="blue"] :is(.entry-row, .entry-headers)::after { border-left: 1px solid var(--theme-blue); }
+.starring[data-mark-line="blue"] .entry-headers::after { bottom: -2px; }
+.starring[data-mark-line="blue"][data-mark-band="off"] .entry-row::after { top: -1px; }
 .starring[data-mark-band="on"] .entry-row::after { background: var(--mark-tint); }
 
 .entry-headers .bulb { display: none; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -788,12 +789,11 @@ html:not(.starring) #theme-options { display: none; }
 .look-grid .bulb { width: 15px; height: 15px; }
 .look-grid .bulb-glass { fill: #ffd54f; }
 .look-head, .look-band { width: 24px; height: 13px; border-radius: 4px 4px 0 0; background: var(--theme-blue); }
-.look-gold-border { box-shadow: 0 0 0 2px #e5ac00; }
 .look-band { border-radius: 0; background: color-mix(in srgb, var(--theme-blue) 25%, transparent); }
+.look-gold-border { box-shadow: 0 0 0 2px #e5ac00; }
 .look-tab { padding: 3px 7px; border-radius: 4px 4px 0 0; background: var(--theme-blue); color: white; }
 .look-quiet { padding-bottom: 1px; border-bottom: 2px solid #e5ac00; }
-.look-line { width: 3px; height: 16px; background: #e5ac00; }
-.look-line.look-blue { background: #1f6fd0; }
+.look-line { width: 1px; height: 16px; background: var(--theme-blue); }
 html .look-tan { --tag: #f1e0c0; }
 html.dark-mode .look-tan { --tag: #5c4e38; }
 html .look-purple { --tag: #cdc5e8; }

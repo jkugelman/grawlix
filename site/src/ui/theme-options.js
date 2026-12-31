@@ -10,7 +10,7 @@ import { buildBulbHTML } from './theme-help.js';
 
 const bulb = buildBulbHTML();
 const tag = (color, name) => `<span class="tag on look-${color}">${name}</span>`;
-const line = color => `<i class="look-line look-${color}"></i>`;
+const line = '<i class="look-line"></i>';
 
 const GROUPS = {
   Columns: {
@@ -24,8 +24,8 @@ const GROUPS = {
     bulb: [bulb, 'Light bulb', { rating: `${bulb}Rating only`, all: `${bulb}${bulb}${bulb}All three`, none: 'None' }],
   },
   Rows: {
-    markBand: ['<i class="look-band"></i>', 'Blue band', { on: 'On', off: 'Off' }],
-    markLine: [line('gold'), 'Left line', { gold: `${line('gold')}Gold`, blue: `${line('blue')}Blue`, none: 'None' }],
+    markBand: ['<i class="look-band"></i>', 'Blue band', { off: 'Off', on: 'On' }],
+    markLine: [line, 'Left line', { none: 'None', blue: `${line}Blue` }],
   },
   Tags: {
     tagColor: ['🎨', 'Color', { tan: tag('tan', 'Tan'), purple: tag('purple', 'Purple') }],
