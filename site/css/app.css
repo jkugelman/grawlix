@@ -726,7 +726,7 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 .theme-filter-menu .split-btn-menu-header button { width: auto; height: 20px; margin: -2px -6px -2px auto; padding: 0 6px; color: var(--accent); font-size: 12px; font-weight: 400; }
 .theme-filter-menu .split-btn-menu-header button::before { content: none; }
 .theme-filter-menu p { box-sizing: border-box; width: 0; min-width: 100%; padding: 2px 13px 6px; color: var(--muted); white-space: normal; }
-.theme-filter-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.theme-filter-tag { min-width: 0; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
 .theme-filter-menu button > small { margin-left: auto; padding-left: 14px; color: var(--muted); }
 .theme-filter-menu button { height: 28px; padding-block: 0; }
 .theme-filter-menu .rate-face small { margin-left: 2px; padding: 0; color: inherit; }

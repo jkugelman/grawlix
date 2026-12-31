@@ -48,7 +48,8 @@ export const TagPopup = (() => {
     tagBox.querySelector('.tag-popup-on').innerHTML = on.map(name =>
       `<span class="tag"><span class="tag-popup-name">${esc(name)}</span><button type="button" data-tag="${esc(name)}" aria-label="Remove ${esc(name)}" title="Remove">✕</button></span>`).join('');
     tagInput.placeholder = on.length ? '' : 'Tag';
-    tagInput.setAttribute('aria-label', on.length ? `Tag, now ${on.join(', ')}` : 'Tag');
+    // Not in the label, where Safari takes a tag like "middle" or "name" to mean a contact's.
+    tagInput.setAttribute('aria-description', on.length ? `Now ${on.join(', ')}` : '');
     tagBox.scrollTop = tagBox.scrollHeight;
     renderChoices();
   }
@@ -221,7 +222,7 @@ export const TagPopup = (() => {
         <span class="tag-popup-title"></span>
         <button type="button" class="dialog-close-btn" aria-label="Close" title="Close">✕</button>
       </div>
-      <div class="tag-popup-box"><span class="tag-popup-on"></span><input type="text" class="tag-popup-input" role="combobox" aria-autocomplete="list" aria-controls="tag-choices" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+      <div class="tag-popup-box"><span class="tag-popup-on"></span><input type="text" class="tag-popup-input" aria-label="Tag" role="combobox" aria-autocomplete="list" aria-controls="tag-choices" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
       <ul id="tag-choices" role="listbox" aria-label="Tags in this theme"></ul>
       <input type="text" class="tag-popup-clue" aria-label="Clue" placeholder="Clue" autocomplete="off" enterkeyhint="done">`;
     document.body.append(el);

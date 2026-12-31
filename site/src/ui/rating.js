@@ -207,6 +207,6 @@ export function mountRatings() {
     if (!btn || isOff(btn)) return;
     menuFor = btn;
     renderFilterMenu();
-    toggleMenu(filterMenu, btn, { align: 'left', offset: 4, flip: true, stayOpen: true });
+    toggleMenu(filterMenu, btn, { align: 'right', offset: 4, flip: true, stayOpen: true });
   });
 }
