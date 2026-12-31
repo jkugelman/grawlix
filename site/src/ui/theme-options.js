@@ -4,8 +4,9 @@
 // Temporary: switches for trying out layouts. Remove before merging.
 
 import { SAMPLE } from '../core/constants.js';
-import { signal } from '../core/signals.js';
+import { effect, signal } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
+import { currentTheme, saveThemeQuery, themeQuery$, themes$ } from '../data/themes.js';
 import { buildBulbHTML } from './theme-help.js';
 
 const bulb = buildBulbHTML();
@@ -14,6 +15,14 @@ const line = '<i class="look-line"></i>';
 
 const plus = '<i class="look-plus">+</i>';
 const corner = '<i class="look-space"></i>';
+
+const RESULTS = [
+  ['Plain', '🔍 No tools', ''],
+  ['Extra column', '📖 Bookends', 'bookends=hen'],
+  ['Transformed', '🍈 Head off', 'head_off=%3F'],
+  ['Grouped', '🔀 Anagrams', 'anagrams&all'],
+  ['Several parts', '🛶 Umiaq', 'umiaq=A%3B%3FA'],
+];
 
 const GROUPS = {
   'Bottom of the window': {
@@ -53,26 +62,36 @@ const optionHTML = ([key, [icon, label, choices]]) => `<div class="look-icon">${
   <div class="look-choices" role="group" aria-label="${label}" data-key="${key}">${
     Object.entries(choices).map(([value, name], i) => `<button type="button" data-value="${value}">${name}${i ? '' : '<small>★</small>'}</button>`).join('')}</div>`;
 
-export function mountThemeOptions() {
+const resultsHTML = () => `<h4>Results</h4><div class="look-results" role="group" aria-label="Results">${
+  RESULTS.map(([shape, tool, query]) => `<button type="button" data-query="${query}">${shape}<small>${tool}</small></button>`).join('')}</div>`;
+
+export function mountThemeOptions({ showOpenTheme }) {
   const open = lsLoad(FOLDED) ? lsLoad(FOLDED) === 'no' : matchMedia('(min-width: 760px)').matches;
-  document.body.insertAdjacentHTML('beforeend', `<details id="theme-options"${open ? ' open' : ''}><summary>Options</summary><div class="look-grid">${
+  document.body.insertAdjacentHTML('beforeend', `<details id="theme-options"${open ? ' open' : ''}><summary>Options</summary><div class="look-grid">${SAMPLE ? resultsHTML() : ''}${
     Object.entries(GROUPS).map(([name, options]) => `<h4>${name}</h4>${Object.entries(options).map(optionHTML).join('')}`).join('')
   }</div><p>★ Claude’s favorites. Drag the title to move this, or click it to fold.${SAMPLE ? ' Made-up data: reload to start over.' : ''}</p></details>`);
   const el = document.getElementById('theme-options');
   const apply = () => {
     const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));
     Object.assign(document.documentElement.dataset, now);
-    for (const btn of el.querySelectorAll('button')) btn.setAttribute('aria-pressed', String(now[btn.parentElement.dataset.key] === btn.dataset.value));
+    for (const btn of el.querySelectorAll('[data-value]')) btn.setAttribute('aria-pressed', String(now[btn.parentElement.dataset.key] === btn.dataset.value));
     themeOptions$.set(now);
   };
   el.addEventListener('click', e => {
     const btn = e.target.closest('button');
-    if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); }
+    if (btn?.dataset.query !== undefined) { saveThemeQuery(btn.dataset.query); showOpenTheme(); }
+    else if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); }
   });
   el.addEventListener('toggle', () => { lsSave(FOLDED, el.open ? 'no' : 'yes'); keepInView(); });
   addEventListener('resize', () => keepInView());
   mountDrag(el);
   apply();
+  effect(() => {
+    themes$.get();
+    themeQuery$.get();
+    const shown = String(new URLSearchParams(currentTheme().query));
+    for (const btn of el.querySelectorAll('[data-query]')) btn.setAttribute('aria-pressed', String(String(new URLSearchParams(btn.dataset.query)) === shown));
+  });
 
   function keepInView() {
     if (el.style.left) moveTo(el, el.offsetLeft, el.offsetTop);

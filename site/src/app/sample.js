@@ -6,6 +6,7 @@
 import { idbClear, idbPut, openDB } from '../core/idb.js';
 import { LS_PREFIX } from '../core/constants.js';
 import { lsLoad, lsSave } from '../data/storage.js';
+import { themeRowKey } from '../engine/theme-rows.js';
 import { reloadThemes } from '../data/themes.js';
 import { SCHEMA_VERSION } from '../data/migrations.js';
 import { STORED_OPTIONS } from '../ui/theme-options.js';
@@ -74,12 +75,78 @@ wild goose chase|60|AB|Shakespeare coined it in "Romeo and Juliet"|3|middle|Futi
 wingspan|50|ABC|Also a 2019 board game about birds|0||
 `.trim().split('\n').map(line => {
   const [entry, score, lists, comment, stars, tags, clue] = line.split('|');
-  return { entry, score, lists, comment, stars: Number(stars), tags: tags ? tags.split(', ') : [], clue };
+  return { atoms: [{ entry }], entry, score, lists, comment, stars: Number(stars), tags: tags ? tags.split(', ') : [], clue };
 });
+
+const MORE = {
+  bookends: `
+haven|1||Safe place
+hazelhen|0||
+heathen|2|funny|One who's outside the flock?
+heaven|3||Where the birds are, in a way
+headphone jack|0||
+herringbone pattern|1|long|Zigzag on a tweed jacket
+hexagon|0||
+hidden|2||Like the bird in this puzzle's theme answers
+high noon|0||
+hoarsen|0||
+hold your own|1|long|
+home run|0||
+hot kitchen|-1||
+Hudson River Raven|0||
+hyphen|3|funny|It might join two chicks`,
+  headOffAndUmiaq: `
+bowl, owl|2|not a bird|Dish that's hiding a hooter
+brook, rook|1|not a bird|
+crow, row|3|bird|Boast, or propel a boat
+drake, rake|1|bird|Garden tool that quacks?
+finch, inch|2|bird|Atticus who moves slowly?
+grouse, rouse|2|bird|
+lark, ark|3|bird|Two-by-two transport for a songbird
+plover, lover|1|bird|
+robin, Obin|0||
+stern, tern|0|not a bird|
+stilt, tilt|0||
+swallow, wallow|3|bird|Roll in the mud after a gulp
+swan, wan|-1|bird|
+then, hen|0|not a bird|`,
+  anagrams: `
+condor, cordon|2|bird|
+danger, gander, garden, ranged|3|bird|Look at a risky plot?
+drake, raked|0||
+egret, greet|2|bird|Say hello to a wader
+heron, Rhone|1|bird|
+kestrel, skelter|0||
+kite, tike|0||
+lark, Karl|1|bird|
+owl, low|2|bird|
+parrot, raptor|3|two birds|Bird that repeats as a bird of prey
+pines, snipe, spine|1|bird|
+raven, Verna|0||
+stork, torsk|-1||
+swallow, wallows|0||
+teal, late, tale|2|bird|Tardy duck's story`,
+};
+const moreOf = key => MORE[key].trim().split('\n').map(line => {
+  const [entries, stars, tags, clue] = line.split('|');
+  return { entries: entries.split(', '), stars: Number(stars), tags: tags ? [tags] : [], clue };
+});
+const MORE_RATED = [
+  ...moreOf('bookends').map(({ entries: [entry], ...kept }) => ({ atoms: [{ entry }], ...kept })),
+  ...moreOf('headOffAndUmiaq').flatMap(({ entries: [bird, rest], ...kept }) => [
+    { atoms: [{ entry: bird }, { entry: rest, glyph: '→' }], ...kept },
+    { atoms: [{ entry: rest }, { entry: bird }], ...kept },
+  ]),
+  ...moreOf('anagrams').map(({ entries: [entry], ...kept }) => ({ atoms: [{ entry }], ...kept })),
+];
+const MORE_ENTRIES = [...new Set(Object.keys(MORE).flatMap(moreOf).flatMap(r => r.entries))];
 
 const LISTS = [['A', 'Main list', '🦉'], ['B', 'Long phrases', '📏'], ['C', 'Everyday words', '☕']];
 
 export async function seedSample() {
+  const params = new URLSearchParams(location.search);
+  params.delete('sample');
+  params.delete('entry');
   const options = STORED_OPTIONS.map(key => [key, lsLoad(key)]).filter(([, value]) => value);
   for (const key of Object.keys(localStorage)) if (key.startsWith(LS_PREFIX)) localStorage.removeItem(key);
   for (const [key, value] of options) lsSave(key, value);
@@ -92,15 +159,15 @@ export async function seedSample() {
   const meta = [];
   for (const [id, name, value] of LISTS) {
     const rows = ROWS.filter(r => r.lists.includes(id));
-    await idbPut(`data_sample${id}`, rows.map(r => [r.entry, r.score, ...(r.comment && id === r.lists[0] ? [r.comment] : [])].join(';')).join('\n'));
+    await idbPut(`data_sample${id}`, rows.map(r => [r.entry, r.score, ...(r.comment && id === r.lists[0] ? [r.comment] : [])].join(';')).concat(id === 'C' ? MORE_ENTRIES.map((entry, i) => `${entry};${[50, 60, 40][i % 3]}`) : []).join('\n'));
     meta.push({ dbKey: `sample${id}`, name, icon: { type: 'emoji', value }, url: null, enabled: true, populated: true, lastUpdated: Date.now(), rescoreRules: [], originalFilename: `${name}.txt` });
   }
-  const rated = ROWS.filter(r => r.stars || r.tags.length || r.clue)
-    .map(({ entry, stars, tags, clue }) => ({ atoms: [{ entry }], stars, ...(tags.length && { tags }), ...(clue && { clue }) }));
+  const rated = [...new Map([...MORE_RATED, ...ROWS].filter(r => r.stars || r.tags.length || r.clue).map(r => [themeRowKey(r), r])).values()]
+    .map(({ atoms, stars, tags, clue }) => ({ atoms, stars, ...(tags.length && { tags }), ...(clue && { clue }) }));
   await idbPut('stars_sample', { rev: 'sample', rated, bare: {} });
 
   const theme = {
-    id: 'sample', name: 'Bird watching', notes: 'Birds hiding in everyday phrases.\nTitle ideas: Winging It, For the Birds', query: '', starring: true,
+    id: 'sample', name: 'Bird watching', notes: 'Birds hiding in everyday phrases.\nTitle ideas: Winging It, For the Birds', query: params.toString(), starring: true,
     hidden: { levels: [], below: null, chosen: true }, hiddenTags: [], starred: rated.filter(r => r.stars > 0).length, rev: 'sample',
   };
   lsSave('themes', JSON.stringify({ current: theme.id, last: theme.id, themes: [theme] }));

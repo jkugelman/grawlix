@@ -201,7 +201,7 @@ export const ThemeBar = (() => {
       </div>
       <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
-    mountThemeOptions();
+    mountThemeOptions({ showOpenTheme: () => _open(currentTheme().id) });
     button = document.getElementById('themes-fab');
     bar = document.getElementById('theme-bar');
     panel = document.getElementById('theme-panel');
