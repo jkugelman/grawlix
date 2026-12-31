@@ -861,17 +861,16 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 }
 
 /* ─── Theme help ────────────────────────────────────────────────────────────── */
-.theme-help { padding: 16px 18px; color: var(--text); font-size: 14px; white-space: normal; }
-:is(.theme-help h3, .starting .theme-panel-head h2) { font-size: 16px; }
-.theme-help h3 { margin: 0 0 11px; }
+.theme-help { padding: 14px 16px; color: var(--text); font-size: 13px; white-space: normal; }
+:is(.theme-help h3, .starting .theme-panel-head h2) { font-size: 14px; }
+.theme-help h3 { margin: 0 0 9px; }
 .theme-help p { margin: 0 0 10px; }
 .theme-help > :last-child { margin-bottom: 0; }
-.help-list { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.45; }
-.help-list li { display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; }
-.help-list .thumbs { --thumb: 21px; }
-.help-list li > span { justify-self: center; font-size: 18px; line-height: 22px; }
+.help-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; }
+.help-list li { display: grid; grid-template-columns: 20px 1fr; column-gap: 10px; }
+.help-list li > span { justify-self: center; font-size: 15px; line-height: 19px; }
 .note-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.help-keys { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border2); }
+.help-keys { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border2); color: var(--q-field); }
 
 /* ─── Theme balloon ─────────────────────────────────────────────────────────── */
 #theme-balloon { position: fixed; right: 20px; bottom: 84px; z-index: 73; width: min(290px, calc(100vw - 40px)); padding: 15px 16px; border: 1px solid var(--border3); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 1.4; }
@@ -1708,6 +1707,7 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .tool-example-out .example-sep, .tool-example-in .example-sep { padding: 0 5px; }
 
 :is(.tool-tip, .theme-help) { width: 360px; max-width: calc(100vw - 16px); box-shadow: var(--shadow); }
+.theme-help { width: 330px; }
 .tool-tip { max-height: var(--popover-room, 65dvh); }
 :is(.tool-tip, .theme-help):not(:popover-open) { display: none; }
 :is(.tool-row, .search-bar) > .tool-label { cursor: default; }
