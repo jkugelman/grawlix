@@ -221,10 +221,10 @@ class WindowCache {
 
 const LONG_PRESS_MS = 450;
 
-const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('')
-  + (kept?.clue ? `<span class="row-clue" title="${esc(kept.clue)}">${esc(kept.clue)}</span>` : '');
+const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
+const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue" title="${esc(kept.clue)}">${esc(kept.clue)}</span>` : '');
 
-const clueCell = e => currentTheme().starring && e.target.closest(themeOptions$.peek().comments === 'shared' ? '.atom-notes' : '.row-tags');
+const clueCell = e => currentTheme().starring && e.target.closest(`.tags-cell, ${themeOptions$.peek().comments === 'shared' ? '.atom-notes' : '.row-tags'}`);
 
 // The theme bar covers the bottom of the window.
 const viewBottom = () => (currentTheme().starring ? document.getElementById('theme-bar').getBoundingClientRect().top : window.innerHeight);
@@ -321,7 +321,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const cell = clueCell(e);
       if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
-        if (row) RatePopup.open([row], cell.closest('.entry-row').querySelector('.rate-up'), { focus: e.target.closest('.tag') ? 'tags' : 'clue' });
+        if (row) RatePopup.open([row], cell.closest('.entry-row').querySelector('.rate-up'), { focus: e.target.closest('.tag, .tags-cell') ? 'tags' : 'clue' });
         return;
       }
       const moreBtn = e.target.closest('.group-more');
@@ -397,8 +397,12 @@ export class EntriesScroller extends BaseVirtualScroller {
       if (!row) continue;
       paintRate(el, row);
       (el.closest('.group-chain') ?? rowEl).classList.toggle('rated-down', starsOf(row) < 0);
-      const tags = rowEl.querySelector('.row-tags');
-      if (tags) tags.innerHTML = buildTagsHTML(rowOf(row));
+      const cell = rowEl.querySelector('.tags-cell');
+      if (!cell) continue;
+      const kept = rowOf(row), tags = buildTagsHTML(kept);
+      cell.innerHTML = tags;
+      cell.title = (kept?.tags ?? []).join(', ');
+      rowEl.querySelector('.row-tags').innerHTML = tags + buildClueHTML(kept);
     }
   }
 
@@ -1767,7 +1771,7 @@ export class EntriesScroller extends BaseVirtualScroller {
         `<span class="atom-len">${norm.length}</span>` +
         `<span class="atom-score">${scoreInner}</span>` +
         (ai === 0 && chainRow.columnValue !== undefined ? toolCellHTML(chainRow.columnValue) : '') +
-        `<span class="atom-notes">${ai === 0 ? '<span class="row-tags"></span>' : ''}<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span></span>` +
+        `${ai === 0 ? '<span class="tags-cell"></span>' : ''}<span class="atom-notes">${ai === 0 ? '<span class="row-tags"></span>' : ''}<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span></span>` +
         sourceCell +
         `</span>`;
     });
