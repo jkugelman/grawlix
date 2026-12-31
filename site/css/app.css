@@ -637,7 +637,7 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 
 /* ─── Theme columns ─────────────────────────────────────────────────────────── */
 .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) {
-  --rate-w: 54px;
+  --rate-w: 62px;
   --comment-track: ;
   --source-track: ;
   --end-track: [rate] var(--rate-w);
@@ -651,8 +651,8 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 .theme-on :is(.tuple-row .group-chains, .tuple-headers .group-entries-label) { grid-column: entry; grid-row: 1; }
 .theme-on .tuple-row .group-chains { mask: linear-gradient(to left, transparent, black 18px); }
 .theme-on :is(.atom-comment, .col-comment, .atom-source, .col-source) { display: none; }
-.theme-on :is(.entry-row, .tuple-row) .rate { grid-column: rate; grid-row: 1; }
-.theme-on :is(.entry-headers, .tuple-headers) .col-rate { display: block; grid-column: rate; }
+.theme-on :is(.entry-row, .tuple-row) .rate { grid-column: rate; grid-row: 1; padding-left: 8px; }
+.theme-on :is(.entry-headers, .tuple-headers) .col-rate { display: block; grid-column: rate; padding-left: 8px; }
 @media (max-width: 480px) {
   .theme-on :is(.tuple-row, .tuple-headers) { --count-track: ; }
 }
@@ -661,7 +661,7 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
   .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 74px; }
 }
 @media (min-width: 640px) {
-  .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 62px; --end-track: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
+  .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 70px; --end-track: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
   .theme-on :is(.tags-cell, .clue-cell) { display: block; grid-row: 1; align-self: stretch; overflow: hidden; min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); }
   .theme-on .tags-cell { grid-column: tags; mask: linear-gradient(to left, transparent, black 24px); }
   .theme-on .clue-cell { grid-column: clue; text-overflow: ellipsis; }
@@ -673,7 +673,7 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 html.theme-on { --mark-tint: color-mix(in srgb, var(--accent) 7%, transparent); }
 html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, transparent); }
 .theme-on :is(.entry-row, .tuple-row) { isolation: isolate; }
-.theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers)::after { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -8px; grid-column: rate / auto; pointer-events: none; }
+.theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers)::after { content: ''; position: absolute; z-index: -1; inset: 0; grid-column: rate / auto; pointer-events: none; }
 .theme-on :is(.entry-headers, .tuple-headers)::after { bottom: -1px; background: var(--accent); }
 .theme-on :is(.entry-headers, .tuple-headers) :is(.col-rate, .col-tags, .col-clue) { color: white; }
 .theme-on :is(.entry-headers, .tuple-headers) :is(.col-rate, .col-tags, .col-clue) :is(.col-sort, .sort-rank) { color: inherit; outline-color: white; }
