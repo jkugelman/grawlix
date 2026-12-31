@@ -31,7 +31,7 @@ const RESULTS = [
 const GROUPS = {
   Rating: {
     thumbs: ['👍', 'Thumbs', { drawn: 'Drawn', emoji: 'Emoji' }],
-    emojiEdge: ['✏️', 'Emoji outline', { black: 'Black', brown: 'Brown' }],
+    emojiEdge: ['✏️', 'Emoji outline', { brown: 'Brown', black: 'Black' }],
   },
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
@@ -44,7 +44,6 @@ const GROUPS = {
       pale: `${dots('var(--border2)')}Pale, then lit`,
       accent: `${dots('var(--accent)')}Purple, then lit`,
     }],
-    lightUp: ['✨', 'Glow', { bulb: 'Bulb only', both: 'Bulb and bar', off: 'Off' }],
   },
 };
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));

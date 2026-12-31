@@ -611,6 +611,7 @@ html.dark-mode .thumbs-down { fill: #ff6b70; stroke: #5e0f16; }
 .emoji i { position: absolute; left: calc(var(--back) * var(--thumb, 17px) * 0.354); bottom: calc(var(--back) * var(--thumb, 17px) * 0.1875 + var(--thumb, 17px) * 0.08); margin: -3px; padding: 3px; font-style: normal; }
 .rate-off .emoji i { opacity: 0.45; }
 .emoji-ink { flood-color: black; }
+[data-emoji-edge="black"] #emoji-edge .emoji-ink { flood-opacity: 0.65; }
 [data-emoji-edge="brown"] .emoji-ink { flood-color: #96600a; }
 [data-emoji-edge="brown"].dark-mode .emoji-ink { flood-color: #6e4700; }
 .emoji i { filter: url(#emoji-edge); }
@@ -742,10 +743,6 @@ html[data-theme-color="purple"] { --theme-color: var(--accent); --theme-bar: var
 html[data-bulb-color="stays"] { --bulb-on-bg: var(--theme-bar); --bulb-on-fg: white; }
 html[data-bulb-color="pale"] { --bulb-off-bg: var(--bg); --bulb-off-fg: var(--muted); --bulb-off-edge: color-mix(in srgb, var(--muted) 45%, transparent); }
 html[data-bulb-color="accent"] { --bulb-off-bg: var(--accent); --bulb-off-fg: white; }
-html:not([data-light-up="both"]) #theme-bar { --halo: 0 0 0 0 transparent; border-color: var(--theme-bar); }
-[data-light-up="off"] #themes-fab { --halo: 0 0 0 0 transparent; }
-html:not([data-light-up="both"]) #themes-fab { --bulb-on-edge: transparent; }
-[data-light-up="bulb"] #themes-fab { --halo: 0 0 9px 2px rgba(255,214,79,0.95), 0 0 26px 9px rgba(255,190,40,0.6); --halo-off: 0 0 9px 2px transparent, 0 0 26px 9px transparent; --fab-shade: transparent; }
 html[data-plus-spot="beside"] { --bulb-right: 80px; }
 [data-plus-spot="beside"] #add-fab { left: auto; right: 24px; }
 html.theme-on { --theme-note-h: 0px; --theme-bar-h: calc(64px + var(--theme-note-h)); }   /* what the bubble takes up, gap and all */
@@ -753,12 +750,12 @@ html.ratings-off { --theme-note-h: 38px; }
 body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 :is(#theme-panel, #theme-balloon)[hidden], #theme-bar[hidden], #theme-bar [hidden], .themes-fab-badge[hidden] { display: none; }
 #theme-dock {
-  --dim: rgba(0,0,0,0.2); --halo: 0 0 20px 4px rgba(255,200,60,0.65);
+  --dim: rgba(0,0,0,0.2);
   position: fixed; right: var(--bulb-right); bottom: 24px; z-index: 72; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; height: 44px; pointer-events: none;
 }
 #theme-dock > * { pointer-events: auto; }
 
-#themes-fab { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bulb-off-edge); background: var(--bulb-off-bg); color: var(--bulb-off-fg); box-shadow: var(--halo-off, 0 0 20px 4px transparent), 0 4px 14px rgba(0,0,0,0.32); }
+#themes-fab { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bulb-off-edge); background: var(--bulb-off-bg); color: var(--bulb-off-fg); box-shadow: 0 0 9px 2px transparent, 0 0 26px 9px transparent, 0 4px 14px rgba(0,0,0,0.32); }
 #themes-fab:hover:not(:disabled) { background: var(--bulb-off-bg); filter: brightness(1.08); }
 .themes-fab-badge { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--gold); color: #3a2d00; font: 700 12px/20px var(--font-sans); text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.35); }
 
@@ -767,12 +764,12 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 .bulb-rays { opacity: 0; }
 .help-bulb .bulb-rays, .theme-on #themes-fab .bulb-rays { opacity: 1; }
 .help-bulb .bulb-glass, .theme-on #themes-fab .bulb-glass { fill: var(--gold); }
-.theme-on #themes-fab, .theme-on #themes-fab:hover:not(:disabled) { border-color: var(--bulb-on-edge, var(--gold)); background: var(--bulb-on-bg); color: var(--bulb-on-fg); box-shadow: var(--halo), 0 4px 14px var(--fab-shade, rgba(0,0,0,0.32)); }
+.theme-on #themes-fab, .theme-on #themes-fab:hover:not(:disabled) { border-color: transparent; background: var(--bulb-on-bg); color: var(--bulb-on-fg); box-shadow: 0 0 9px 2px rgba(255,214,79,0.95), 0 0 26px 9px rgba(255,190,40,0.6), 0 4px 14px transparent; }
 @media (prefers-reduced-motion: no-preference) {
   #themes-fab, #themes-fab :is(.bulb-glass, .bulb-rays) { transition: background 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.3s, fill 0.3s, opacity 0.3s; }
 }
 
-#theme-bar { position: relative; flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; max-width: min(660px, calc(100vw - 104px)); margin-right: -52px; padding: 0 48px 0 7px; overflow: hidden; border: 2px solid var(--gold); border-radius: 22px; background: var(--theme-bar); color: white; box-shadow: var(--halo), 0 4px 14px rgba(0,0,0,0.32); white-space: nowrap; }
+#theme-bar { position: relative; flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; max-width: min(660px, calc(100vw - 104px)); margin-right: -52px; padding: 0 50px 0 9px; overflow: hidden; border-radius: 22px; background: var(--theme-bar); color: white; box-shadow: 0 4px 14px rgba(0,0,0,0.32); white-space: nowrap; }
 #theme-bar button { flex: none; display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px; border: none; border-radius: 16px; background: none; color: inherit; font-size: 14px; }
 #theme-bar button[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 #theme-bar button:is(:hover, [aria-expanded="true"]):not([aria-disabled="true"]) { background: var(--dim); }
@@ -818,7 +815,7 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 .theme-bar-notes.has-notes::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 
 @media (max-width: 759px) {
-  #theme-bar { gap: 0; max-width: calc(100vw - 80px); padding: 0 46px 0 3px; }
+  #theme-bar { gap: 0; max-width: calc(100vw - 80px); padding: 0 48px 0 5px; }
   #theme-bar button { padding: 0 8px; }
   .theme-on #detail-panel.has-tool-col :is(.entry-row, .entry-headers) { --tool-track: ; }
   .theme-on #detail-panel.has-tool-col :is(.entry-row .atom-tool, .entry-headers .col-tool) { display: none; }
