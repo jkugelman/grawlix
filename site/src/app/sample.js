@@ -5,10 +5,11 @@
 
 import { idbClear, idbPut, openDB } from '../core/idb.js';
 import { LS_PREFIX } from '../core/constants.js';
-import { lsSave } from '../data/storage.js';
+import { lsLoad, lsSave } from '../data/storage.js';
 import { themeRowKey } from '../engine/theme-rows.js';
 import { reloadThemes } from '../data/themes.js';
 import { SCHEMA_VERSION } from '../data/migrations.js';
+import { OPTION_KEYS } from '../ui/theme-options.js';
 
 // entry | score | lists it's in | wordlist comment | thumbs | tags | clue
 const ROWS = `
@@ -146,7 +147,9 @@ export async function seedSample() {
   const params = new URLSearchParams(location.search);
   params.delete('sample');
   params.delete('entry');
+  const options = OPTION_KEYS.map(key => [key, lsLoad(key)]);
   for (const key of Object.keys(localStorage)) if (key.startsWith(LS_PREFIX)) localStorage.removeItem(key);
+  for (const [key, value] of options) if (value) lsSave(key, value);
   const dark = localStorage.getItem('grawlix_darkMode');
   if (dark) lsSave('darkMode', dark);
   sessionStorage.removeItem(`${LS_PREFIX}openTheme`);

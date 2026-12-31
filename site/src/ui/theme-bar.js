@@ -14,6 +14,7 @@ import {
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, followKeyboard } from './components.js';
 import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
 import { buildTipAttrs } from './control-tip.js';
+import { mountThemeOptions } from './theme-options.js';
 import { TagPopup } from './tag-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { VoteStrip } from './vote-strip.js';
@@ -208,6 +209,7 @@ export const ThemeBar = (() => {
       </div>
       <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
+    mountThemeOptions();
     button = document.getElementById('themes-fab');
     badge = button.querySelector('.themes-fab-badge');
     bar = document.getElementById('theme-bar');
