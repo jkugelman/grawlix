@@ -17,9 +17,8 @@ export const themeListHTML = () => listHTML([
   [buildFaceHTML(1), 'Mark your favorite entries', 'Point at a thumb to rate them.'],
   [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
   [buildTagIconHTML(), 'Tag entries', 'Put them in theme-specific buckets.'],
-  ['💡', 'Work on several themes', 'Each gets its own ratings, tags, and clues.'],
+  ['🗂️', 'Work on several themes', 'Each gets its own ratings, tags, and clues.'],
 ]);
-export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
 export const THEMES_HEADING = 'Build theme sets';
 
 function clickHTML() {
@@ -29,7 +28,7 @@ function clickHTML() {
 
 function buttonCardHTML() {
   const click = clickHTML();
-  return `<h3>${buildHelpBulbHTML()}${THEMES_HEADING}</h3>${themeListHTML()}${click ? `<p class="help-keys">${click}</p>` : ''}`;
+  return `<h3>${THEMES_HEADING}</h3>${themeListHTML()}${click ? `<p class="help-keys">${click}</p>` : ''}`;
 }
 
 export const ThemeHelp = (() => {

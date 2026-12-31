@@ -56,6 +56,7 @@ html.dark-mode {
   --meter-special: #b9acf5;
   --star: #ffc83d;
   --tag: #5c4e38;
+  --gold-line: #6e4700;
 }
 html.light-mode {
   color-scheme: light;
@@ -102,4 +103,5 @@ html.light-mode {
   --meter-special: #463a8c;
   --star: #eeab00;
   --tag: #f1e0c0;
+  --gold-line: #96600a;
 }

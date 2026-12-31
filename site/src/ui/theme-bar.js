@@ -23,7 +23,7 @@ import { announce } from './announce.js';
 import { moveFocus } from './focus.js';
 import { showConfirm } from './dialogs/confirm.js';
 import { showUndoToast } from './toasts.js';
-import { NOTES_ICON, THEMES_HEADING, ThemeHelp, buildBulbHTML, buildHelpBulbHTML, themeListHTML } from './theme-help.js';
+import { NOTES_ICON, THEMES_HEADING, ThemeHelp, buildBulbHTML, themeListHTML } from './theme-help.js';
 
 let _open, _create;
 export function configureThemeBar({ open, create }) {
@@ -142,7 +142,7 @@ export const ThemeBar = (() => {
       <button type="submit" class="primary">${action}</button></div>`;
     panel.classList.toggle('starting', kind === 'start');
     panel.setAttribute('aria-label', title);
-    panel.innerHTML = `<div class="theme-panel-head"><h2>${{ start: buildHelpBulbHTML(), notes: NOTES_ICON }[kind] ?? ''}${title}</h2><button type="button" class="dialog-close-btn" aria-label="Close"${buildTipAttrs('Close')}>✕</button></div>`
+    panel.innerHTML = `<div class="theme-panel-head"><h2>${kind === 'notes' ? NOTES_ICON : ''}${title}</h2><button type="button" class="dialog-close-btn" aria-label="Close"${buildTipAttrs('Close')}>✕</button></div>`
       + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start', nextThemeName()),
         rename: () => nameHTML(theme.name, 'Rename', theme.name),
         notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, title ideas, a revealer…">${esc(theme.notes)}</textarea>`,
