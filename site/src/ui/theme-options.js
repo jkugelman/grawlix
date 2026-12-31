@@ -7,14 +7,6 @@ import { SAMPLE } from '../core/constants.js';
 import { effect } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 import { currentTheme, saveThemeQuery, themeOpen, themeQuery$, themes$ } from '../data/themes.js';
-import { buildBulbHTML } from './theme-help.js';
-
-const bulb = buildBulbHTML();
-const plus = '<i class="look-plus">+</i>';
-const corner = '<i class="look-space"></i>';
-
-const dot = color => `<i class="look-dot" style="background:${color}"></i>`;
-const dots = (off, on = '#fff8dc') => `${dot(off)}<i class="look-dot on" style="background:${on}"></i>`;
 
 const RESULTS = [
   ['Plain', '🔍 No tools', ''],
@@ -27,16 +19,6 @@ const RESULTS = [
 const GROUPS = {
   Rating: {
     thumbs: ['👍', 'Thumbs', { drawn: 'Drawn', emoji: 'Emoji' }],
-  },
-  'Bottom of the window': {
-    plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
-  },
-  Colors: {
-    bulbColor: [bulb, 'Bulb colors', {
-      bar: `${dots('var(--accent)')}Purple, then lit`,
-      stays: `${dots('var(--accent)', 'var(--accent)')}Stays purple`,
-      pale: `${dots('var(--border2)')}Pale, then lit`,
-    }],
   },
 };
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
