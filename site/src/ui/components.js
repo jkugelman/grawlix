@@ -183,8 +183,9 @@ function popoverGeometry(el, anchor, offset, margin = POPOVER_MARGIN) {
   return { view, origin, a, e: origin, room, margin };
 }
 
-function placePopover(el, { view, origin, a, e, room, margin }, side, offset, align) {
+function placePopover(el, { view, origin, a, room, margin }, side, offset, align) {
   el.style.setProperty('--popover-room', `${Math.floor(room[side])}px`);
+  const e = el.getBoundingClientRect();   // the room just set can change its height
   const top = side === 'above' ? a.top - e.height - offset : a.bottom + offset;
   const rawLeft = align === 'right' ? a.right - e.width : a.left;
   const left = Math.max(view.left + margin, Math.min(rawLeft, view.right - e.width - margin));
