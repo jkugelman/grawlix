@@ -30,7 +30,7 @@ export function configureThemeBar({ open, create }) {
 }
 
 export const ThemeBar = (() => {
-  let bar, note, button, menu, panel;
+  let bar, note, button, badge, menu, panel;
   let panelKind = null;   // 'start', 'rename' or 'notes'
   let panelFor = null;    // the open theme's id when the panel came up
   let filteredBy = null;
@@ -51,8 +51,8 @@ export const ThemeBar = (() => {
     if (panelKind && panelFor !== theme.id) closePanel();
 
     const total = allThemes().length;
-    button.innerHTML = buildBulbHTML()
-      + (total && !starring ? `<span class="themes-fab-badge">${total}</span>` : '');
+    badge.hidden = !total || starring;
+    badge.textContent = total;
 
     if (theme.id !== shownFor) { shownFor = theme.id; awaiting = true; }
     paintRatingsOff(starring);
@@ -203,7 +203,7 @@ export const ThemeBar = (() => {
   function mount() {
     document.body.insertAdjacentHTML('beforeend', `
       <div id="theme-dock">
-        <button type="button" id="themes-fab" aria-label="Themes" aria-describedby="themes-fab-state"></button>
+        <button type="button" id="themes-fab" aria-label="Themes" aria-describedby="themes-fab-state">${buildBulbHTML()}<span class="themes-fab-badge"></span></button>
         <span id="themes-fab-state" hidden></span>
         <section id="theme-bar" aria-label="Open theme" hidden inert>
           <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">
@@ -219,6 +219,7 @@ export const ThemeBar = (() => {
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
     mountThemeOptions({ showOpenTheme: () => _open(currentTheme().id) });
     button = document.getElementById('themes-fab');
+    badge = button.querySelector('.themes-fab-badge');
     bar = document.getElementById('theme-bar');
     note = document.getElementById('theme-note');
     panel = document.getElementById('theme-panel');

@@ -13,6 +13,8 @@ const bulb = buildBulbHTML();
 const plus = '<i class="look-plus">+</i>';
 const corner = '<i class="look-space"></i>';
 
+const dots = (off, on = '#fff8dc') => `<i class="look-dot" style="background:${off}"></i><i class="look-dot on" style="background:${on}"></i>`;
+
 const RESULTS = [
   ['Plain', '🔍 No tools', ''],
   ['Extra column', '📖 Bookends', 'bookends=hen'],
@@ -24,6 +26,12 @@ const RESULTS = [
 const GROUPS = {
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
+    bulbColor: [bulb, 'Bulb colors', {
+      blue: `${dots('var(--bar-blue)')}Blue, then lit`,
+      stays: `${dots('var(--bar-blue)', 'var(--bar-blue)')}Stays blue`,
+      pale: `${dots('var(--border2)')}Pale, then lit`,
+      purple: `${dots('var(--accent)')}Purple`,
+    }],
   },
 };
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
