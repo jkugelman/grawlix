@@ -17,7 +17,7 @@ export const themeListHTML = () => listHTML([
   [buildFaceHTML(1), 'Mark your favorite entries', 'Point at a thumb to rate them.'],
   [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
   [buildTagIconHTML(), 'Tag entries', 'Sort them into groups of your own.'],
-  ['💡', 'Switch between themes', 'Each has its own ratings.'],
+  ['💡', 'Juggle several themes', 'Each has its own ratings.'],
 ]);
 export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
 export const THEMES_HEADING = 'Keep track of your theme ideas';
