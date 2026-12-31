@@ -624,9 +624,9 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
     var(--b) calc(var(--b) - var(--r)), calc(var(--b) - var(--c)) calc(var(--b) - var(--c)), calc(var(--b) - var(--r)) var(--b), var(--slant) var(--b));
   mask: radial-gradient(circle at calc(var(--point) + 2px) 50%, transparent calc(var(--hole, 1.6px) + var(--in)), black calc(var(--hole, 1.6px) + var(--in) + 0.5px));
 }
-:is(.tag, .tag-icon)::before { --in: 0px; background: var(--gold-line); }
+:is(.tag, .tag-icon)::before { --in: 0px; background: var(--edge, var(--tag-line)); }
 :is(.tag, .tag-icon)::after { --in: 1px; background: var(--fill, var(--tag)); }
-.tag-icon { --point: 6px; --hole: 1.3px; --fill: var(--tag-icon); position: relative; isolation: isolate; display: inline-block; flex: none; width: 18px; height: 12px; vertical-align: -1px; }
+.tag-icon { --point: 6px; --hole: 1.3px; --fill: var(--tag-icon); --edge: var(--gold-line); position: relative; isolation: isolate; display: inline-block; flex: none; width: 18px; height: 12px; vertical-align: -1px; }
 .tags-cell .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
 .row-clue { cursor: pointer; }
 .selected .row-clue { cursor: text; }
@@ -859,25 +859,6 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
   html.ratings-off { --theme-note-h: 54px; }
   #theme-note { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; white-space: normal; text-wrap: balance; text-align: center; }
 }
-
-/* ─── Theme options ─────────────────────────────────────────────────────────── */
-/* Temporary: the tag colors to try in the sample. */
-[data-tag-color] { --tag-edge: var(--gold-line); --cream: var(--callout-bg); }
-[data-tag-color="cream"] { --tag-fill: var(--cream); --icon-fill: #fff3cd; }
-[data-tag-color="offwhite"] { --tag-fill: color-mix(in srgb, var(--cream), var(--bg)); --icon-fill: color-mix(in srgb, #fff3cd, white); }
-[data-tag-color="outline"] { --tag-fill: var(--bg); --icon-fill: #ffffff; }
-[data-tag-color="purple"] { --tag-fill: linear-gradient(var(--mark-tint), var(--mark-tint)), var(--bg); --icon-fill: color-mix(in srgb, var(--accent) 7%, white); }
-:is(html.dark-mode, .dark-mode *)[data-tag-color] { --tag-edge: var(--callout-fg); --cream: var(--callout-border); }
-[data-tag-color] .tag::after { background: var(--tag-fill); }
-[data-tag-color] .tag::before { background: var(--tag-edge); }
-[data-tag-color] .tag-icon::after { background: var(--icon-fill); }
-#theme-options { position: fixed; right: 16px; bottom: calc(88px + var(--theme-note-h, 0px)); z-index: 70; box-sizing: border-box; padding: 8px 12px; border: 1px dashed var(--muted); border-radius: 8px; background: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,0.25); font-size: 13px; }
-#theme-options summary { cursor: grab; font-weight: 600; touch-action: none; user-select: none; }
-#theme-options h4 { margin: 8px 0 5px; color: var(--muted); font-size: 11px; font-weight: 600; }
-#theme-options div { display: grid; gap: 4px; }
-#theme-options button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; padding: 4px 9px; border: 2px solid var(--border2); border-radius: 6px; background: none; }
-#theme-options button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-@media (max-width: 639px) { #theme-options { bottom: 140px; } }
 
 /* ─── Theme help ────────────────────────────────────────────────────────────── */
 .theme-help { padding: 16px 18px; color: var(--text); font-size: 14px; white-space: normal; }
