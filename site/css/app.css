@@ -862,12 +862,12 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 
 /* ─── Theme options ─────────────────────────────────────────────────────────── */
 /* Temporary: the tag colors to try in the sample. */
-[data-tag-color] { --tag-edge: var(--gold-line); }
-[data-tag-color="cream"] { --tag-fill: var(--callout-bg); --icon-fill: #fff3cd; }
+[data-tag-color] { --tag-edge: var(--gold-line); --cream: var(--callout-bg); }
+[data-tag-color="cream"] { --tag-fill: var(--cream); --icon-fill: #fff3cd; }
+[data-tag-color="offwhite"] { --tag-fill: color-mix(in srgb, var(--cream), var(--bg)); --icon-fill: color-mix(in srgb, #fff3cd, white); }
 [data-tag-color="outline"] { --tag-fill: var(--bg); --icon-fill: #ffffff; }
 [data-tag-color="purple"] { --tag-fill: linear-gradient(var(--mark-tint), var(--mark-tint)), var(--bg); --icon-fill: color-mix(in srgb, var(--accent) 7%, white); }
-:is(html.dark-mode, .dark-mode *)[data-tag-color] { --tag-edge: var(--callout-fg); }
-:is(html.dark-mode, .dark-mode *)[data-tag-color="cream"] { --tag-fill: var(--callout-border); }
+:is(html.dark-mode, .dark-mode *)[data-tag-color] { --tag-edge: var(--callout-fg); --cream: var(--callout-border); }
 [data-tag-color] .tag::after { background: var(--tag-fill); }
 [data-tag-color] .tag::before { background: var(--tag-edge); }
 [data-tag-color] .tag-icon::after { background: var(--icon-fill); }

@@ -6,7 +6,7 @@
 import { SAMPLE } from '../core/constants.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 
-const COLORS = [['cream', 'Cream'], ['outline', 'Outline only'], ['purple', 'Pale purple']];
+const COLORS = [['cream', 'Cream'], ['offwhite', 'Off-white'], ['outline', 'Outline only'], ['purple', 'Pale purple']];
 
 const COLOR = 'themeOption_tagColor', FOLDED = 'themeOption_folded';
 export const OPTION_KEYS = [COLOR, FOLDED];
@@ -22,7 +22,7 @@ export function mountThemeOptions() {
     for (const btn of el.querySelectorAll('button')) btn.setAttribute('aria-pressed', String(btn.dataset.tagColor === id));
   };
   const saved = lsLoad(COLOR);
-  pick(COLORS.some(([id]) => id === saved) ? saved : 'cream');
+  pick(COLORS.some(([id]) => id === saved) ? saved : 'offwhite');
   el.addEventListener('click', e => {
     const id = e.target.closest('button')?.dataset.tagColor;
     if (id) { lsSave(COLOR, id); pick(id); }
