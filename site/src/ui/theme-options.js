@@ -11,6 +11,7 @@ const OPTIONS = {
   themeCols: ['Theme columns', { split: 'Left and right', near: 'Together after Score', right: 'Together on the far right' }],
   comments: ['Comments', { hidden: 'Hidden', shared: 'Share the Clue column', own: 'Own column' }],
   sources: ['Sources', { shown: 'Shown', hidden: 'Hidden' }],
+  mark: ['Mark the theme columns', { none: 'None', line: 'Gold line', quiet: 'Bulb and underline', header: 'Blue header', band: 'Blue header and band' }],
   filterPlace: ['Theme filter', { bottom: 'Bottom', top: 'Top' }],
 };
 export const OPTION_KEYS = Object.keys(OPTIONS);
