@@ -26,11 +26,24 @@ export const VoteStrip = (() => {
 
   function place() {
     const bar = anchor.closest('.selection-bar'), at = (bar ?? anchor.closest('.rate')).getBoundingClientRect();
-    const { width, height } = el.getBoundingClientRect(), room = document.documentElement.clientWidth;
+    const { clientWidth, clientHeight } = document.documentElement;
+    el.style.left = el.style.maxWidth = '';
+    el.classList.remove('grows-up');
+    if (bar) {
+      const { width, height } = el.getBoundingClientRect();
+      el.style.left = `${Math.max(4, Math.min(at.left + (at.width - width) / 2, clientWidth - width - 4))}px`;
+      el.style.top = `${at.top - height - 8}px`;
+      return;
+    }
     const thumbAt = within => within.querySelector('.thumbs').getBoundingClientRect().left;
-    const left = bar ? at.left + (at.width - width) / 2 : thumbAt(anchor.closest('.rate')) - (thumbAt(el.querySelector('[data-level="1"]')) - el.getBoundingClientRect().left);
-    el.style.left = `${Math.max(4, Math.min(left, room - width - 4))}px`;
-    el.style.top = `${bar ? at.top - height - 8 : at.top + (at.height - height) / 2}px`;
+    const up = el.querySelector('[data-level="1"]');
+    const left = Math.max(4, thumbAt(anchor.closest('.rate')) - (thumbAt(up) - el.getBoundingClientRect().left));
+    el.style.left = `${left}px`;
+    el.style.maxWidth = `${clientWidth - left - 4}px`;
+    const { height } = el.getBoundingClientRect(), row = up.offsetHeight + 2, top = at.top + (at.height - row) / 2;
+    const growsUp = top + height > clientHeight - 4;
+    el.classList.toggle('grows-up', growsUp);
+    el.style.top = `${growsUp ? top + row - height : top}px`;
   }
 
   function open(forRows, from, { focus = false, hidden = null } = {}) {

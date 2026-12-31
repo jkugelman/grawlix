@@ -21,13 +21,17 @@ export const themes$ = signal(0);
 let _onSaveFailed = () => {};
 export function configureThemes({ onSaveFailed }) { _onSaveFailed = onSaveFailed; }
 
-// The ratings left out of the results: each of `levels`, and everything from `below` down,
-// so that hiding thumbs down covers ones lower than any given yet. Other new levels show.
-const HIDE_DOWN = { levels: [], below: -1 };
+// The ratings left out of the results. New levels show.
+const HIDE_DOWN = { levels: [-1] };
 
 // Null until it's changed. Hiding nothing only counts as a change if it's marked `chosen`:
-// themes used to start out that way.
-const hiddenOf = ({ hidden }) => (hidden?.chosen || hidden?.levels.length || (hidden?.below ?? null) !== null ? hidden : null);
+// themes used to start out that way. `below` is from when there were several thumbs down.
+function hiddenOf({ hidden }) {
+  if (!hidden) return null;
+  const { levels = [], below = null, chosen } = hidden;
+  if (!chosen && !levels.length && below === null) return null;
+  return { levels: [...new Set([...levels.filter(n => n >= -1), ...(below === -1 ? [-1] : [])])], chosen: true };
+}
 
 const text = v => (typeof v === 'string' ? v : '');
 
@@ -185,10 +189,7 @@ export const updateTheme = (id, fields) => change(data => {
 });
 
 const hiddenNow = () => currentTheme().hidden ?? HIDE_DOWN;
-const hides = ({ levels, below }, rating) => levels.includes(rating) || (below !== null && rating <= below);
-export const isHidden = rating => hides(hiddenNow(), rating);
-
-const setHidden = hidden => updateTheme(currentTheme().id, { hidden: { ...hidden, chosen: true } });
+export const isHidden = rating => hiddenNow().levels.includes(rating);
 
 export function levelCounts() {
   const { rated, bare } = openRatings();
@@ -202,12 +203,8 @@ export function levelCounts() {
 export const ratingLevels = () => [...new Set([1, 0, -1, ...levelCounts().keys()])].sort((a, b) => b - a);
 
 export function showLevel(level, on) {
-  const listed = ratingLevels(), was = hiddenNow();
-  const hide = new Set([...listed.filter(n => hides(was, n)), ...was.levels]);
-  if (on) hide.delete(level); else hide.add(level);
-  let below = null;
-  for (const n of listed.reverse()) { if (n >= 0 || !hide.has(n)) break; below = n; }
-  setHidden({ levels: [...hide].filter(n => below === null || n > below), below });
+  const others = hiddenNow().levels.filter(n => n !== level);
+  updateTheme(currentTheme().id, { hidden: { levels: on ? others : [...others, level], chosen: true } });
 }
 
 // For the worker: '-' and the rows to leave out, or '+' and the only ones to show, one key
@@ -219,8 +216,8 @@ export function ratingFilter() {
 function findRatingFilter() {
   if (!themeOpen()) return '';
   const { rated, bare } = openRatings();
-  const hidden = hiddenNow(), hiddenTags = new Set(tagChoices().filter(c => !c.shown).map(c => c.tag));
-  const hidesRow = (rating, tags = []) => hides(hidden, rating) || (tags.length ? tags.every(t => hiddenTags.has(t)) : hiddenTags.has(UNTAGGED));
+  const { levels } = hiddenNow(), hiddenTags = new Set(tagChoices().filter(c => !c.shown).map(c => c.tag));
+  const hidesRow = (rating, tags = []) => levels.includes(rating) || (tags.length ? tags.every(t => hiddenTags.has(t)) : hiddenTags.has(UNTAGGED));
   // Rows with no rating or tags aren't stored, so hiding them takes listing the others.
   const only = hidesRow(0);
   const keys = [];

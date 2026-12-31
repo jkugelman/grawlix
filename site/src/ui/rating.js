@@ -2,7 +2,7 @@
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
 // The thumbs up and down on a result, and the filter that picks which ratings and tags show.
-// A rating is a number: that many thumbs up, or down if it's below 0, and 0 is unrated.
+// A rating is a number: that many thumbs up, -1 for thumbs down, or 0 for unrated.
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
@@ -20,12 +20,12 @@ import { VoteStrip } from './vote-strip.js';
 import { getEntriesScroller } from './rendering.js';
 import { showUndoToast } from './toasts.js';
 
-export const TOP_LEVEL = 3;
-export const levelLabel = rating => (!rating ? 'not rated' : `thumbs ${rating < 0 ? 'down' : 'up'}${Math.abs(rating) > 1 ? ` ${Math.abs(rating)}` : ''}`);
+const MOST_THUMBS = 3;   // drawn in a stack; more than that take a number
+const levelLabel = rating => (!rating ? 'not rated' : rating < 0 ? 'thumbs down' : `thumbs up${rating > 1 ? ` ${rating}` : ''}`);
 
 export function buildFaceHTML(rating) {
-  const count = Math.abs(rating), size = Math.min(Math.max(count, 1), TOP_LEVEL);
-  return `<span class="rate-face${rating ? '' : ' rate-off'}"><svg class="thumbs thumbs-${size}${rating < 0 ? ' thumbs-down' : ''}" aria-hidden="true"><use href="#icon-thumb-${size}"/></svg>${count > TOP_LEVEL ? `<small>${count}</small>` : ''}</span>`;
+  const size = Math.min(Math.max(rating, 1), MOST_THUMBS);
+  return `<span class="rate-face${rating ? '' : ' rate-off'}"><svg class="thumbs thumbs-${size}${rating < 0 ? ' thumbs-down' : ''}" aria-hidden="true"><use href="#icon-thumb-${size}"/></svg>${rating > MOST_THUMBS ? `<small>${rating}</small>` : ''}</span>`;
 }
 
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
@@ -45,7 +45,7 @@ export function paintRate(el, row) {
 }
 
 export function stepRows(rows, by) {
-  const next = rating => rating + by, hides = rows.some(row => isHidden(next(ratingOf(row))));
+  const next = rating => Math.max(rating + by, -1), hides = rows.some(row => isHidden(next(ratingOf(row))));
   TagPopup.close();
   VoteStrip.close();
   rateRows(rows, next);
@@ -115,13 +115,13 @@ const NO_VOTE = '<svg class="no-vote" viewBox="0 0 24 24" aria-hidden="true"><ci
 
 export function buildVotesHTML(rows) {
   const ratings = new Set(rows.map(ratingOf)), lit = ratings.size === 1 ? [...ratings][0] : null;
-  const down = Math.min(lit, -1), key = k => (rowKeysWork() ? k : '');
-  const tips = { [down]: buildTipAttrs('Thumbs down', key('-')), 0: buildTipAttrs('No vote'), 1: buildTipAttrs('Thumbs up', key('+')) };
-  return [down, ...Array(TOP_LEVEL + 1).keys(), ...(lit > TOP_LEVEL ? [lit] : [])].map(n =>
+  const top = Math.max(MOST_THUMBS, 1 + Math.max(...ratingLevels())), key = k => (rowKeysWork() ? k : '');
+  const tips = { [-1]: buildTipAttrs('Thumbs down', key('-')), 0: buildTipAttrs('No vote'), 1: buildTipAttrs('Thumbs up', key('+')) };
+  return [-1, ...Array(top + 1).keys()].map(n =>
     `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${tips[n] ?? ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`).join('');
 }
 
-export const pickLevel = (rows, level) => rateRows(rows, level < 0 ? rating => Math.min(rating, level) : () => level);
+export const pickLevel = (rows, level) => rateRows(rows, () => level);
 
 // ── The filter ──
 
@@ -130,15 +130,14 @@ const tagName = tag => (tag === UNTAGGED ? 'Untagged' : tag);
 
 const buildLevelHTML = (rating, on) => `<span class="bar-level${on ? '' : ' hides'}">${buildFaceHTML(rating)}</span>`;
 
-// The lowest rating showing stands for everything from there up on its side, or a count says it doesn't.
-function buildSideHTML(sign) {
-  const all = ratingLevels().filter(n => n * sign > 0), shown = all.filter(n => !isHidden(n)), lowest = shown.at(-1);
+function buildUpHTML() {
+  const all = ratingLevels().filter(n => n > 0), shown = all.filter(n => !isHidden(n)), lowest = shown.at(-1);
   const gaps = shown.length < all.filter(n => n >= lowest).length;
-  return buildLevelHTML(lowest ?? sign, shown.length > 0)
+  return buildLevelHTML(lowest ?? 1, shown.length > 0)
     + (gaps ? `<span class="theme-bar-subset">${shown.length} of ${all.length}</span>` : '');
 }
 
-const buildShownHTML = () => buildSideHTML(-1) + buildLevelHTML(0, !isHidden(0)) + buildSideHTML(1);
+const buildShownHTML = () => buildLevelHTML(-1, !isHidden(-1)) + buildLevelHTML(0, !isHidden(0)) + buildUpHTML();
 
 function tagSummary() {
   const choices = tagChoices(), shown = choices.filter(c => c.shown);

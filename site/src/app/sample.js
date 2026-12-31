@@ -16,14 +16,14 @@ Atticus Finch|60|AB|Lawyer in "To Kill a Mockingbird"|5|end, name|He had a mocki
 albatross|50|ABC||4|bird|
 as the crow flies|60|AB|Idiom: in a straight line|2|middle|Without any detours
 bald eagle|50|ABC||1|end|Bird that's not really bald
-barnstorm|40|B|Verb, 1920s stunt flying|-2||
+barnstorm|40|B|Verb, 1920s stunt flying|-1||
 bird's-eye view|60|AB|Possessive, needs the apostrophe|1|revealer?|What this puzzle offers of its theme answers
 booby prize|50|AC||1|start|
 booby trap|50|ABC||2|start|Nasty surprise for a nesting seabird?
 chicken out|50|ABC||1|start|Lose one's nerve, or leave the coop
 clay pigeon|50|AB|Skeet shooting target|0|end|
 cold turkey|60|ABC|Quitting abruptly; also a 1971 film|3|end, food|Way to quit, or a day-after-Thanksgiving lunch
-crane operator|40|B||-3|start|
+crane operator|40|B||-1|start|
 crowbar|50|ABC||0|start|
 crow's feet|50|AB|Eye wrinkles, always plural|2|start|Lines that aren't on a scarecrow
 cuckoo clock|50|ABC||1|start|
@@ -33,7 +33,7 @@ eagle scout|50|ABC||1|start|
 early bird|50|ABC||-1||
 eat crow|50|ABC||2|food|Swallow one's pride
 egghead|40|AC|Slightly dated insult|0||
-feather one's nest|40|B|ONE'S phrase, usually avoided|-2||Too close to the theme
+feather one's nest|40|B|ONE'S phrase, usually avoided|-1||Too close to the theme
 fly a kite|50|ABC|Usually "go fly a kite"|1|end|Emulate Ben Franklin
 free as a bird|60|AB|1977 Beatles song, released 1995|0|revealer?|How you'll feel once you finish this puzzle
 goosebumps|60|ABC|R. L. Stine series; also the skin thing|3|start|What down might give a goose?
@@ -165,7 +165,7 @@ export async function seedSample() {
 
   const theme = {
     id: 'sample', name: 'Bird watching', notes: 'Birds hiding in everyday phrases.\nTitle ideas: Winging It, For the Birds', query: params.toString(),
-    hidden: { levels: [], below: null, chosen: true }, hiddenTags: [], starred: rated.filter(r => r.stars > 0).length, rev: 'sample',
+    hidden: { levels: [], chosen: true }, hiddenTags: [], starred: rated.filter(r => r.stars > 0).length, rev: 'sample',
   };
   lsSave('themes', JSON.stringify({ current: theme.id, last: theme.id, themes: [theme] }));
   lsSave('themesIntro', 'done');

@@ -47,11 +47,13 @@ export class ThemeRatings {
     this._rev = stored?.rev ?? null;
     // The star prototypes hid rows with a 0, and kept them in `zeros`. A clue used to be `note`.
     const old = stored && !stored.bare;
-    this.rated = new Map((stored?.rated ?? []).map(({ note, ...row }) =>
-      [themeRowKey(row), { ...row, ...(note && { clue: note }), ...(old && row.stars === 0 && { stars: -1 }) }]));
+    this.rated = new Map();
     this.bare = new Map();
-    for (const [rating, keys] of Object.entries((old ? { '-1': stored.zeros } : stored?.bare) ?? {})) {
-      if (keys) for (const key of keys.split('\n')) this.bare.set(key, Number(rating));
+    for (const { note, ...row } of stored?.rated ?? []) {
+      this.put({ ...row, ...(note && { clue: note }), ...(old && row.stars === 0 && { stars: -1 }) });
+    }
+    for (const keys of Object.values((old ? { '-1': stored.zeros } : stored?.bare) ?? {})) {
+      if (keys) for (const key of keys.split('\n')) this.bare.set(key, -1);
     }
     for (const edit of this._pending) edit.made = false;
     this._make(this._pending.filter(edit => !edit.held));
@@ -66,10 +68,10 @@ export class ThemeRatings {
 
   remove(key) { this.rated.delete(key); this.bare.delete(key); }
 
-  // `stars` is above 0 for thumbs up and below it for thumbs down. A row with neither is
-  // kept only for what's written on it. One it already has keeps its place.
-  put({ atoms, stars, clue, tags }) {
-    const key = themeRowKey({ atoms });
+  // `stars` is above 0 for thumbs up and -1 for thumbs down, which the prototypes also counted.
+  // A row with neither is kept only for what's written on it. One it already has keeps its place.
+  put({ atoms, stars: given, clue, tags }) {
+    const key = themeRowKey({ atoms }), stars = Math.max(given, -1);
     this.bare.delete(key);
     if (stars <= 0 && !clue && !tags?.length) {
       this.rated.delete(key);
