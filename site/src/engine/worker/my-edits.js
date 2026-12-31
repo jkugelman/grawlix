@@ -2,6 +2,7 @@
 
 // ─── My Edits ── see docs/worker-protocol.md ─────────────────────────────────
 
+import { DB_NAME } from '../../core/constants.js';
 import { idbUpdate } from '../../core/idb.js';
 import { hashText } from '../../core/hash.js';
 import { parseWordlist } from '../norm.js';
@@ -59,7 +60,7 @@ const PAGE_BEHIND = 'behind';
 let tabs = null;
 export function openTabsChannel() {
   if (typeof BroadcastChannel === 'undefined') return;
-  tabs = new BroadcastChannel('grawlix');
+  tabs = new BroadcastChannel(DB_NAME);
   tabs.onmessage = ({ data }) => { if (data.editsKey === editsKey()) pullEdits(); };
 }
 

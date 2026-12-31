@@ -2,7 +2,8 @@
 
 // ─── Init ──────────────────────────────────────────────────────────────────────
 
-import { MERGED_ID, EDITS_ICON, WORDLIST_PUBLISHERS, DEFAULT_SCORING } from '../core/constants.js';
+import { seedSample } from './sample.js';
+import { SAMPLE, MERGED_ID, EDITS_ICON, WORDLIST_PUBLISHERS, DEFAULT_SCORING } from '../core/constants.js';
 import { parseWordlist } from '../engine/norm.js';
 import { parseRanges } from '../engine/range.js';
 import { TOOLS } from '../engine/tools.js';
@@ -78,6 +79,7 @@ function orStopLoading(promise) {
 }
 
 export async function init() {
+  if (SAMPLE) await seedSample();
   const storedSchema = Storage.schemaVersion();
   const hasOldData   = Storage.hasData();
   let schemaOk = true;   // false only if a needed migration couldn't run and the user declined reset

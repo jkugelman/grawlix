@@ -29,6 +29,7 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
+import { themeOptions$ } from './theme-options.js';
 import { currentTheme, isHidden, ratingFilter, rowOf, starsOf } from '../data/themes.js';
 import { buildRateHTML, paintRate, clickRate, rateRows } from './rating.js';
 import { RatePopup } from './rate-popup.js';
@@ -223,7 +224,7 @@ const LONG_PRESS_MS = 450;
 const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('')
   + (kept?.clue ? `<span class="row-clue" title="${esc(kept.clue)}">${esc(kept.clue)}</span>` : '');
 
-const clueCell = e => currentTheme().starring && e.target.closest('.entry-row .atom-comment');
+const clueCell = e => currentTheme().starring && e.target.closest(themeOptions$.peek().comments === 'shared' ? '.atom-notes' : '.row-tags');
 
 // The theme bar covers the bottom of the window.
 const viewBottom = () => (currentTheme().starring ? document.getElementById('theme-bar').getBoundingClientRect().top : window.innerHeight);
@@ -970,7 +971,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const seq = ++this._findSeq;
     const reply = await findInResult(this._currentStreamRunId(), query);
     if (seq !== this._findSeq) return;                     // superseded by a newer keystroke or close
-    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || !currentTheme().starring);
+    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || !currentTheme().starring || themeOptions$.peek().comments !== 'hidden');
     const byRow = new Map();
     for (const m of matches) {
       const arr = byRow.get(m.row);
@@ -1768,7 +1769,7 @@ export class EntriesScroller extends BaseVirtualScroller {
         `<span class="atom-len">${norm.length}</span>` +
         `<span class="atom-score">${scoreInner}</span>` +
         (ai === 0 && chainRow.columnValue !== undefined ? toolCellHTML(chainRow.columnValue) : '') +
-        `<span class="atom-comment">${ai === 0 ? '<span class="row-tags"></span>' : ''}<span class="row-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span></span>` +
+        `<span class="atom-notes">${ai === 0 ? '<span class="row-tags"></span>' : ''}<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span></span>` +
         sourceCell +
         `</span>`;
     });

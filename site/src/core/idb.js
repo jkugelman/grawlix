@@ -2,7 +2,8 @@
 // Every call settles, and rejects when it fails. A swallowed error is how data gets
 // lost: a failed read looks like an empty list, and the next save writes it.
 
-const DB_NAME = 'grawlix';
+import { DB_NAME } from './constants.js';
+
 const STORE = 'data';
 
 let opening = null;

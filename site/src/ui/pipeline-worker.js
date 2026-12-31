@@ -16,7 +16,7 @@ import { state, bumpErrorMarks, getEditsWordlist } from '../data/state.js';
 import { setShippedAllSourcesAxis, setShippedScopedLayout } from '../data/derived.js';
 import { setShippedConfigCounts, setShippedRescoreChanges } from '../data/merge.js';
 import { getMergeMode } from '../data/serialize.js';
-import { MERGED_ID, TUPLE_CAP_MOBILE, TUPLE_CAP_DESKTOP, WEAVE_CAP_MOBILE, WEAVE_CAP_DESKTOP } from '../core/constants.js';
+import { SAMPLE, MERGED_ID, TUPLE_CAP_MOBILE, TUPLE_CAP_DESKTOP, WEAVE_CAP_MOBILE, WEAVE_CAP_DESKTOP } from '../core/constants.js';
 import { isMobile } from '../core/platform.js';
 import { AppView, activeScoreRange, activeLengthRange } from './app-view.js';
 import { entryPanelRebindQuery } from './entry-panel.js';
@@ -109,7 +109,7 @@ const deadWorker = Object.assign(new EventTarget(), { postMessage() {} });
 function getWorker() {
   if (workerUnavailable) return deadWorker;
   if (!worker) {
-    worker = new Worker(workerURL, { type: 'module' });
+    worker = new Worker(SAMPLE ? `${workerURL}?sample` : workerURL, { type: 'module' });
     worker.addEventListener('message', onWorkerMessage);
     worker.addEventListener('error', onWorkerCrash);
     worker.addEventListener('messageerror', onWorkerCrash);

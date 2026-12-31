@@ -18,7 +18,10 @@ export const WEAVE_CAP_MOBILE  = 750_000;
 export const WEAVE_CAP_DESKTOP = 2_000_000;
 // Duplicated in the <head> FOUC script on purpose: that script must run before
 // first paint, so it can't import a shared binding from this deferred module.
-export const LS_PREFIX    = 'grawlix_';
+export const SAMPLE       = new URLSearchParams(globalThis.location?.search).has('sample');
+export const LS_PREFIX    = SAMPLE ? 'sample_' : 'grawlix_';
+export const DB_NAME      = SAMPLE ? 'grawlix-sample' : 'grawlix';
+export const searchOf     = query => { const q = [SAMPLE && 'sample', query].filter(Boolean).join('&'); return q && `?${q}`; };
 export const MERGED_ID    = '__merged__';
 export const MERGED_NAME  = 'All Wordlists';
 export const EDITS_ICON   = { type: 'emoji', value: '✏️' };

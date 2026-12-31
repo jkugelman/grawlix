@@ -2,6 +2,7 @@
 
 // ─── Event wiring ──────────────────────────────────────────────────────────────
 
+import { searchOf } from '../core/constants.js';
 import { hasShortcutMod } from '../core/platform.js';
 import { isLiteralQuery } from '../engine/search.js';
 import { focusToastAction } from '../ui/toasts.js';
@@ -41,7 +42,7 @@ function resetView() {
   closeMenus();
   if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
   if (!location.search) return;   // every resettable bit round-trips the URL, so a bare one is already reset
-  history.replaceState(history.state, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname + searchOf(''));
   Router.applyURL();
   Router.navigate();
   renderMergedDetail();

@@ -6,6 +6,7 @@
 // Each one's rated rows are apart (ratings.js). Every change starts from what's stored, not
 // from what this tab last read, so two tabs don't undo each other.
 
+import { LS_PREFIX } from '../core/constants.js';
 import { signal } from '../core/signals.js';
 import { themeRowKey, isThemeRow } from '../engine/theme-rows.js';
 import { lsLoad, lsSave } from './storage.js';
@@ -55,7 +56,7 @@ const blankTheme = id => ({ id, name: '', notes: '', query: '', starring: true, 
 
 // Which one is open belongs to the browser tab, like the URL, and so do the tools up in plain
 // Grawlix. The stored `current` is for a new visit to start from.
-const OPEN_KEY = 'grawlix_openTheme', PLAIN_KEY = 'grawlix_plainQuery';
+const OPEN_KEY = `${LS_PREFIX}openTheme`, PLAIN_KEY = `${LS_PREFIX}plainQuery`;
 const tabLoad = key => { try { return sessionStorage.getItem(key); } catch { return null; } };
 const tabSave = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* the stored one stands in */ } };
 const setOpenId = id => tabSave(OPEN_KEY, id);

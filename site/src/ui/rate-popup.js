@@ -5,6 +5,7 @@
 // lists it belongs in. It never takes focus, and goes away by itself if it's left alone.
 // Opened for several rows at once, it only has the tags.
 
+import { themeOptions$ } from './theme-options.js';
 import { esc, pluralize } from '../core/util.js';
 import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
 import {
@@ -114,7 +115,7 @@ export const RatePopup = (() => {
     const rowEl = anchor.closest('.entry-row');
     const row = (rowEl ?? anchor).getBoundingClientRect();
     if (row.bottom < 0 || row.top > innerHeight) { if (!el.contains(document.activeElement)) close(); return; }
-    const last = rowEl?.querySelector('.atom-score') ?? rowEl ?? anchor;
+    const last = rowEl?.querySelector(themeOptions$.peek().themeCols === 'split' ? '.atom-score' : '.rate') ?? rowEl ?? anchor;
     const { width, height } = el.getBoundingClientRect();
     const fit = (at, size, room) => Math.max(8, Math.min(at, room - size - 8));
     el.style.left = `${fit(last.getBoundingClientRect().right + 20, width, document.documentElement.clientWidth)}px`;

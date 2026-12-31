@@ -13,7 +13,7 @@ import {
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, onViewportMove } from './components.js';
 import { paintCountButton, syncThemeFilter } from './rating.js';
-import { filterPlace$, mountFilterPlace } from './filter-place.js';
+import { themeOptions$, mountThemeOptions } from './theme-options.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { GroupMorePopover } from './group-more-popover.js';
@@ -55,7 +55,7 @@ export const ThemeBar = (() => {
       endOffToast = null;
       bar.querySelector('.theme-bar-name').textContent = theme.name;
       const count = bar.querySelector('.theme-bar-count');
-      count.inert = filterPlace$.peek() === 'top';
+      count.inert = themeOptions$.peek().filterPlace === 'top';
       paintCountButton(count, theme.starred);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
     }
@@ -203,7 +203,7 @@ export const ThemeBar = (() => {
       </div>
       <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
-    mountFilterPlace();
+    mountThemeOptions();
     button = document.getElementById('themes-fab');
     bar = document.getElementById('theme-bar');
     panel = document.getElementById('theme-panel');
@@ -238,7 +238,7 @@ export const ThemeBar = (() => {
       if (filteredBy?.id === id && filteredBy.keys !== keys) reprojectMergedScroller();
       filteredBy = { id, keys };
     });
-    effect(() => { themeQuery$.get(); filterPlace$.get(); render(); refreshStatsBarOverflow(); });
+    effect(() => { themeQuery$.get(); themeOptions$.get(); render(); refreshStatsBarOverflow(); });
     mounted = true;
   }
 

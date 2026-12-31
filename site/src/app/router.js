@@ -1,5 +1,6 @@
 'use strict';
 
+import { SAMPLE, searchOf } from '../core/constants.js';
 import { toNorm } from '../engine/norm.js';
 import { showToast } from '../ui/toasts.js';
 import { AppView, normalizeRangeInput } from '../ui/app-view.js';
@@ -69,8 +70,7 @@ export const Router = (() => {
   }
 
   function buildSearch() {
-    const query = buildQuery();
-    return query ? '?' + query : '';
+    return searchOf(buildQuery());
   }
 
   function navigate({ push = false } = {}) {
@@ -103,6 +103,7 @@ export const Router = (() => {
   // score filter is loaded from localStorage in init() and doesn't participate.
   function applyURL() {
     const params = new URLSearchParams(location.search);
+    params.delete('sample');
     pendingEntry = params.get('entry') || null;
     AppView.restoreLengthRange(normalizeRangeInput(params.get('length') || '', 'length-range-input'));
     let sortRaw = null;
@@ -141,12 +142,13 @@ export const Router = (() => {
   function restoreTheme() {
     const params = new URLSearchParams(location.search);
     params.delete('entry');
+    params.delete('sample');
     const theme = openThemeFor(params.toString());
-    if (!location.search && theme.query) showQuery(theme.query);
+    if ((SAMPLE || !location.search) && theme.query) showQuery(theme.query);
   }
 
   function showQuery(query) {
-    history.replaceState(history.state, '', location.pathname + (query ? '?' + query : '') + location.hash);
+    history.replaceState(history.state, '', location.pathname + searchOf(query) + location.hash);
   }
 
   function showOpenTheme() {
