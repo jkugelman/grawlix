@@ -234,8 +234,8 @@ export function tagCounts() {
 }
 
 export function contentCounts() {
-  const count = { up: 0, down: 0, tagged: 0, noted: 0 };
-  for (const [stars, n] of levelCounts()) count[stars > 0 ? 'up' : 'down'] += n;
+  const count = { rated: 0, tagged: 0, noted: 0 };
+  for (const n of levelCounts().values()) count.rated += n;
   for (const { tags, note } of openRatings().rated.values()) {
     if (tags?.length) count.tagged++;
     if (note) count.noted++;

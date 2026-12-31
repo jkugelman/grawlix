@@ -101,10 +101,9 @@ export const ThemeBar = (() => {
   }
 
   function lossHTML(theme) {
-    const { up, down, tagged, noted } = contentCounts();
+    const { rated, tagged, noted } = contentCounts();
     const on = (what, n) => n && `${what} on ${pluralize(n, 'entry', 'entries')}`;
-    const lost = [up && `${up.toLocaleString()}&nbsp;👍`, down && `${down.toLocaleString()}&nbsp;👎`,
-      on('tags', tagged), on('notes', noted), theme.notes.trim() && 'the theme’s own notes'].filter(Boolean);
+    const lost = [on('ratings', rated), on('tags', tagged), on('notes', noted), theme.notes.trim() && 'the theme’s own notes'].filter(Boolean);
     return lost.length ? `<br>You’ll lose ${new Intl.ListFormat('en').format(lost)}.` : '';
   }
 
