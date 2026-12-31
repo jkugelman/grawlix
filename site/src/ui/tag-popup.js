@@ -10,13 +10,15 @@ import { rowOf, tagCounts, tagRows, setClue } from '../data/themes.js';
 import { announce } from './announce.js';
 import { keyboardHeight, onViewportMove } from './components.js';
 import { moveFocus } from './focus.js';
-import { SuggestField, placeSuggestions } from './query-editor.js';
 import { offerUndo } from './rating.js';
 
 const isDocked = () => matchMedia('(max-width: 759px)').matches;
 
 export const TagPopup = (() => {
-  let el, tagBox, tagInput, tagField, clueInput, shownTags;
+  let el, tagBox, tagInput, tagList, clueInput, shownTags;
+  let choices = [], active = -1;
+  let browsing = false;   // the arrow keys are on the choices, not in the text
+  let above = false;
   let rows = null, anchor = null, stopFollowing = null, returnTo = null;
 
   const isOpen = () => !!rows;
@@ -48,18 +50,57 @@ export const TagPopup = (() => {
     tagInput.placeholder = on.length ? '' : 'Tag';
     tagInput.setAttribute('aria-label', on.length ? `Tag, now ${on.join(', ')}` : 'Tag');
     tagBox.scrollTop = tagBox.scrollHeight;
-    place();
-    if (!tagField.dismissed) tagField.reopen();
+    renderChoices();
   }
 
-  function suggestTags(text) {
-    const on = tagsOn(), typed = text.trim().toLowerCase();
-    const rank = name => name.toLowerCase() === typed ? 0 : name.toLowerCase().startsWith(typed) ? 1 : 2;
-    const items = [...tagCounts()]
-      .filter(([name]) => !on.includes(name) && name.toLowerCase().includes(typed))
-      .sort(([a, n], [b, m]) => rank(a) - rank(b) || m - n)
-      .map(([name, count]) => ({ kind: 'tag', label: name, match: typed, count }));
-    return { groups: [{ items }] };
+  function findChoices() {
+    const on = tagsOn(), typed = tagInput.value.trim(), find = typed.toLowerCase(), all = [...tagCounts()];
+    const rank = name => name.toLowerCase() === find ? 0 : name.toLowerCase().startsWith(find) ? 1 : 2;
+    const found = all.filter(([name]) => !on.includes(name) && name.toLowerCase().includes(find))
+      .sort(([a, n], [b, m]) => rank(a) - rank(b) || m - n || a.localeCompare(b)).map(([name]) => ({ name }));
+    const isNew = typed && !typed.includes(',') && !all.some(([name]) => name.toLowerCase() === find);
+    return isNew ? [...found, { name: typed, isNew }] : found;
+  }
+
+  function renderChoices() {
+    choices = findChoices();
+    tagList.innerHTML = choices.map(({ name, isNew }, i) => {
+      const drawn = `<span class="tag"><span class="tag-popup-name">${esc(name)}</span></span>`;
+      return `<li role="option" id="tag-choice-${i}" data-i="${i}" aria-selected="false">${isNew ? 'Create ' : ''}${drawn}</li>`;
+    }).join('');
+    tagList.hidden = !choices.length;
+    tagInput.setAttribute('aria-expanded', String(!!choices.length));
+    browsing = false;
+    setActive(tagInput.value.trim() ? 0 : -1);
+    place();
+  }
+
+  function setActive(i) {
+    active = choices[i] ? i : -1;
+    for (const li of tagList.children) li.setAttribute('aria-selected', String(Number(li.dataset.i) === active));
+    if (active < 0) { tagInput.removeAttribute('aria-activedescendant'); return; }
+    tagInput.setAttribute('aria-activedescendant', `tag-choice-${active}`);
+    tagList.children[active].scrollIntoView({ block: 'nearest' });
+  }
+
+  function moveLine(by) {
+    const boxes = Array.from(tagList.children, li => li.getBoundingClientRect());
+    if (active < 0 || !browsing && by < 0) { if (by > 0 && choices.length) { browsing = true; setActive(0); } return; }
+    const from = boxes[active], x = from.left + from.width / 2;
+    const beyond = boxes.map((box, i) => ({ i, y: box.top, off: Math.max(box.left - x, x - box.right, 0) })).filter(({ y }) => (y - from.top) * by > 2);
+    if (!beyond.length) {
+      if (by < 0) { browsing = false; setActive(tagInput.value.trim() ? 0 : -1); }
+      return;
+    }
+    const line = by > 0 ? Math.min(...beyond.map(b => b.y)) : Math.max(...beyond.map(b => b.y));
+    browsing = true;
+    setActive(beyond.filter(b => Math.abs(b.y - line) < 2).sort((a, b) => a.off - b.off)[0].i);
+  }
+
+  function choose({ name }) {
+    tagInput.value = '';
+    renderChoices();
+    tag(name);
   }
 
   async function tag(name, on = true) {
@@ -75,35 +116,33 @@ export const TagPopup = (() => {
     if (isOpen()) for (const name of typed) tag(name);
   }
 
-  class TagField extends SuggestField {
-    hoverPicks = false;
-    minListWidth = 0;
-    listLabel = 'Tags in this theme';
-
-    accept(item) {
-      if (!item) return;
-      tagInput.value = '';
-      tag(item.label);
-      this.reopen();
-    }
-
-    onKeydown(e) {
-      if (e.isComposing) return;
-      const typed = tagInput.value.trim();
-      if (e.key === 'Tab' && !e.shiftKey && this.isListOpen && (typed || this.picked)) {
+  function onTagKeydown(e) {
+    if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    const typed = tagInput.value.trim(), choice = choices[active];
+    switch (e.key) {
+      case 'ArrowDown': case 'ArrowUp':
         e.preventDefault();
-        this.accept(this.topItem);
-      } else if (e.key === 'Enter' && !(this.isListOpen && this.picked)) {
+        moveLine(e.key === 'ArrowDown' ? 1 : -1);
+        break;
+      case 'ArrowLeft': case 'ArrowRight':
+        if (!browsing) return;
         e.preventDefault();
-        if (typed) { addTyped(); this.reopen(); } else close();
-      } else if (e.key === 'Backspace' && !tagInput.value && !e.repeat && tagsOn().length) tag(tagsOn().at(-1), false);
-      else if (e.key !== 'Tab') super.onKeydown(e);
+        setActive(Math.max(0, Math.min(choices.length - 1, active + (e.key === 'ArrowRight' ? 1 : -1))));
+        break;
+      case 'Tab':
+        if (e.shiftKey || !choice) return;
+        e.preventDefault();
+        choose(choice);
+        break;
+      case 'Enter':
+        e.preventDefault();
+        if (choice) choose(choice);
+        else if (typed) { addTyped(); renderChoices(); }
+        else close();
+        break;
+      case 'Backspace':
+        if (!tagInput.value && !e.repeat && tagsOn().length) tag(tagsOn().at(-1), false);
     }
-
-    changed() { if (tagInput.value.includes(',')) addTyped(); }
-
-    // Switching to another window blurs the box too, with a tag maybe half typed.
-    blurred() { if (document.activeElement !== tagInput) addTyped(); }
   }
 
   function saveClue() {
@@ -113,7 +152,7 @@ export const TagPopup = (() => {
   function place() {
     if (!isOpen()) return;
     el.style.setProperty('--keyboard', `${keyboardHeight()}px`);
-    if (isDocked()) { el.style.left = el.style.top = ''; placeSuggestions(); return; }
+    if (isDocked()) { el.style.left = el.style.top = ''; return; }
     if (!anchor?.isConnected) return;
     const rowEl = anchor.closest('.entry-row, .tuple-row');
     const row = (rowEl ?? anchor).getBoundingClientRect();
@@ -122,15 +161,22 @@ export const TagPopup = (() => {
     const { width, height } = el.getBoundingClientRect();
     if (anchor.matches('.tags-cell')) {
       const at = anchor.getBoundingClientRect();
-      el.style.left = `${at.left - 5}px`;
-      el.style.top = `${at.top - 3}px`;
-      placeSuggestions();
+      el.style.left = `${Math.min(at.left - 5, document.documentElement.clientWidth - width - 8)}px`;
+      el.style.top = `${above ? at.bottom + 1 - height : at.top - 3}px`;
       return;
     }
     const fit = (at, size, room) => Math.max(8, Math.min(at, room - size - 8));
     el.style.left = `${fit(last.getBoundingClientRect().right + 20, width, document.documentElement.clientWidth)}px`;
     el.style.top = `${anchor.closest('.selection-bar') ? row.top - height - 8 : fit(row.top - 8, height, innerHeight)}px`;
-    placeSuggestions();
+  }
+
+  // Which way it opens is settled once: the choices get shorter while typing, and it would
+  // flip over in the middle of a word.
+  function pickSide() {
+    const at = anchor.getBoundingClientRect(), { height } = el.getBoundingClientRect();
+    const bottom = document.getElementById('theme-bar').getBoundingClientRect().top - 8;
+    above = !isDocked() && anchor.matches('.tags-cell') && at.top + height > bottom && at.bottom - height > 8;
+    el.classList.toggle('above', above);
   }
 
   function open(forRows, from) {
@@ -142,6 +188,8 @@ export const TagPopup = (() => {
     el.hidden = false;
     document.documentElement.classList.add('tag-popup-open');
     refresh();
+    renderChoices();
+    pickSide();
     place();
     stopFollowing ??= onViewportMove(el, place);
     returnTo = document.activeElement;
@@ -152,7 +200,6 @@ export const TagPopup = (() => {
     if (!isOpen()) return;
     saveClue();
     addTyped();
-    tagField.dismiss();
     stopFollowing?.();
     stopFollowing = null;
     const hadFocus = el.contains(document.activeElement);
@@ -174,14 +221,27 @@ export const TagPopup = (() => {
         <span class="tag-popup-title"></span>
         <button type="button" class="dialog-close-btn" aria-label="Close" title="Close">✕</button>
       </div>
-      <div class="tag-popup-box"><span class="tag-popup-on"></span><input type="text" class="tag-popup-input" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+      <div class="tag-popup-box"><span class="tag-popup-on"></span><input type="text" class="tag-popup-input" role="combobox" aria-autocomplete="list" aria-controls="tag-choices" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+      <ul id="tag-choices" role="listbox" aria-label="Tags in this theme"></ul>
       <input type="text" class="tag-popup-clue" aria-label="Clue" placeholder="Clue" autocomplete="off" enterkeyhint="done">`;
     document.body.append(el);
     tagBox = el.querySelector('.tag-popup-box');
     tagInput = el.querySelector('.tag-popup-input');
     clueInput = el.querySelector('.tag-popup-clue');
-    tagField = new TagField(tagInput, { suggest: suggestTags });
-    tagField.anchor = tagBox;
+    tagList = el.querySelector('#tag-choices');
+
+    tagInput.addEventListener('keydown', onTagKeydown);
+    tagInput.addEventListener('input', () => {
+      if (tagInput.value.includes(',')) addTyped();
+      renderChoices();
+    });
+    // Switching to another window blurs it too, with a tag maybe half typed.
+    tagInput.addEventListener('blur', () => { if (document.activeElement !== tagInput) addTyped(); });
+    tagList.addEventListener('mousedown', e => e.preventDefault());
+    tagList.addEventListener('click', e => {
+      const li = e.target.closest('li');
+      if (li) choose(choices[li.dataset.i]);
+    });
 
     tagBox.addEventListener('mousedown', e => { if (e.target !== tagInput) e.preventDefault(); });
     tagBox.addEventListener('click', e => {
@@ -189,7 +249,6 @@ export const TagPopup = (() => {
       if (remove) tag(remove.dataset.tag, false);
       if (remove && document.activeElement !== remove) return;
       tagInput.focus();
-      tagField.reopen();
     });
 
     el.querySelector('.dialog-close-btn').addEventListener('click', close);
@@ -199,7 +258,7 @@ export const TagPopup = (() => {
       e.stopPropagation();
     });
     document.addEventListener('keydown', e => {
-      if (isOpen() && e.key === 'Escape' && !tagField.isListOpen && !document.querySelector('.choice-menu:popover-open')) { e.preventDefault(); e.stopPropagation(); tagInput.value = ''; close(); }
+      if (isOpen() && e.key === 'Escape' && !document.querySelector('.choice-menu:popover-open')) { e.preventDefault(); e.stopPropagation(); tagInput.value = ''; close(); }
     }, true);
     document.addEventListener('pointerdown', e => {
       if (isOpen() && !e.target.closest?.('#tag-popup, .rate, #notify-stack')) close();

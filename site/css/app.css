@@ -679,12 +679,21 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 .tag-popup-box .tag button { flex: none; width: 18px; height: 18px; padding: 0; border: none; background: none; color: var(--muted); font-size: 10px; }
 .tag-popup-box .tag button:hover { color: var(--text); }
 #tag-popup .tag-popup-input { flex: 1; min-width: 60px; padding: 2px 4px; border: none; outline: none; background: none; }
-#tag-popup .rule-suggest { max-height: 200px; }
+#tag-choices { display: flex; flex-wrap: wrap; gap: 2px; max-height: 150px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: 12px; }
+#tag-choices[hidden] { display: none; }
+#tag-choices li { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; box-sizing: border-box; padding: 2px; border-radius: 5px; color: var(--muted); cursor: pointer; }
+#tag-choices .tag { min-width: 0; }
+#tag-choices li:hover { background: var(--hover); }
+#tag-choices li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
 .tag-popup-clue { padding: 5px 8px; }
 .tags-only .tag-popup-clue { display: none; }
 
 .just-tags :is(.tag-popup-head, .tag-popup-clue) { display: none; }
-#tag-popup.just-tags { width: 230px; padding: 0; border: none; border-radius: 4px; }
+#tag-popup.just-tags { width: 270px; gap: 0; padding: 0; border-color: var(--accent); border-radius: 6px; overflow: hidden; }
+.just-tags .tag-popup-box { border: none; border-radius: 0; }
+.just-tags #tag-choices { padding: 5px 3px; border-top: 1px solid var(--border2); }
+#tag-popup.above { flex-direction: column-reverse; }
+.above #tag-choices { border-top: none; border-bottom: 1px solid var(--border2); }
 
 /* ─── Vote strip and clue field ─────────────────────────────────────────────── */
 #vote-strip { position: fixed; z-index: 611; display: flex; box-sizing: border-box; height: 26px; max-width: calc(100vw - 8px); border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,0.28); }
@@ -850,6 +859,8 @@ html:not(.theme-on) #theme-panel { --panel-bottom: 78px; }
   .selection-bar { gap: 4px; padding-left: 14px; }
   .selection-bar button { height: 40px; padding: 0 11px; }
   #tag-popup { left: 8px; right: 8px; bottom: max(8px + var(--theme-bar-h), var(--keyboard, 0px) + 8px); width: auto; }
+  .tag-popup-head { order: -2; }
+  #tag-choices { order: -1; max-height: 104px; }
   .tag-popup-open #add-fab { visibility: hidden; }
   html.tag-popup-open #notify-stack { bottom: calc(182px + var(--theme-bar-h)); }
   #vote-strip .vote-tag { display: flex; border-left: 1px solid var(--border); border-radius: 0; }
@@ -1559,7 +1570,6 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .rule-suggest-group { display: flex; justify-content: space-between; padding: 7px 8px 2px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .rule-suggest-label { flex: none; min-width: 84px; font-family: var(--font-mono); white-space: nowrap; }
 .rule-suggest-label b { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
-.rule-suggest-tag { font-family: inherit; }
 .rule-suggest-field { color: var(--q-field); }
 .rule-suggest-value { color: var(--q-value); }
 .rule-suggest-op { color: var(--q-op); }
