@@ -587,6 +587,10 @@ mark.find-hit:last-child,
 .rate { display: inline-flex; align-items: center; }
 .rate button { display: flex; align-items: center; justify-content: flex-start; height: var(--row-height, 24px); padding: 0; border: none; background: none; font-size: 13px; line-height: 1; white-space: nowrap; }
 .rate button:hover:not(:disabled) { background: none; transform: scale(1.2); }
+.ratings-held :is(.rate, .row-tags) { animation: ratings-held 0.15s ease 0.1s forwards; }
+.ratings-held :is(.rate button, .row-tags) { cursor: default; }
+.ratings-held .rate button:hover { transform: none; }
+@keyframes ratings-held { to { opacity: 0.2; } }
 .rate button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rate button { width: 36px; padding-left: 2px; }
 .rate .rate-tag { display: none; width: 22px; }

@@ -15,7 +15,7 @@ import { keepFocus } from './focus.js';
 import { RatePopup } from './rate-popup.js';
 import { ThemeBar } from './theme-bar.js';
 import { buildHelpButtonHTML } from './theme-help.js';
-import { refreshStatsBarOverflow } from './rendering.js';
+import { getEntriesScroller, refreshStatsBarOverflow } from './rendering.js';
 import { showUndoToast } from './toasts.js';
 
 // One either way is the bare icon, and more add the number.
@@ -66,6 +66,7 @@ export async function rateRows(rows, by) {
 
 // The thumbs always rate, so the number on one is what opens the popup by itself.
 export function clickRate(btn, row, target) {
+  if (getEntriesScroller()?.ratingsHeld) return;
   const stars = starsOf(row);
   if (btn.matches('.rate-tag')) { RatePopup.open([row], btn, { focusTags: true }); return; }
   if (target.closest('small')) { RatePopup.open([row], btn); return; }

@@ -14,8 +14,8 @@ export const SelectionBar = (() => {
 
   // One selected row on a computer is just where you are; on a phone it took a long press.
   function refresh() {
-    const n = getEntriesScroller()?.selectionCount() ?? 0;
-    const show = currentTheme().starring && n >= (isMobile() ? 1 : 2);
+    const scroller = getEntriesScroller(), n = scroller?.selectionCount() ?? 0;
+    const show = currentTheme().starring && !scroller?.ratingsHeld && n >= (isMobile() ? 1 : 2);
     if (show) {
       el.querySelector('.selection-count').textContent = `${n.toLocaleString()} selected`;
       el.querySelector('.selection-up').innerHTML = `${buildFaceHTML(1)} Up`;

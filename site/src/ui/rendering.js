@@ -535,6 +535,7 @@ export async function showNewStack(ready) {
   ToolStack.rerenderAll();
   ToolIndex.refresh();
   rebuildLengthFilterControl();
+  entriesScroller.holdRatings();
   _nextStack = ready;
   await ready;
   if (_nextStack !== ready) return;

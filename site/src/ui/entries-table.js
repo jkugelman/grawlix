@@ -282,6 +282,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // and serve wrong rows. Null when not streaming; the terminal result clears it.
     this._streamRunId = null;
     this._streamPending = false;
+    this.ratingsHeld = false;
     // The current sorted-snapshot version; a fetched window whose version no
     // longer matches names a snapshot the order has moved past, so it's dropped
     // rather than painted into the live (newer) snapshot — see _fetchWindow.
@@ -312,6 +313,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       }
       const tags = e.target.closest('.row-tags');
       if (tags?.children.length) {
+        if (this.ratingsHeld) return;
         RatePopup.open([this._ratedRow(tags)], tags.closest('.entry-row').querySelector('.rate-up'));
         return;
       }
@@ -417,7 +419,24 @@ export class EntriesScroller extends BaseVirtualScroller {
     return SelectionBar.tagButton() ?? this._mounted.get(this._cursorIndex)?.node.querySelector('.rate-up') ?? this.sizer;
   }
 
+  // Another theme is open, but these are still the last one's rows, and rating or tagging
+  // one would silently save it to the wrong theme.
+  holdRatings() {
+    this.ratingsHeld = true;
+    this._panel()?.classList.add('ratings-held');
+    this.resetSelectionForViewChange();
+  }
+
+  _releaseRatings() {
+    if (!this.ratingsHeld) return;
+    this.ratingsHeld = false;
+    this._panel()?.classList.remove('ratings-held');
+    this._resetSelectionState();
+    GroupMorePopover.close();
+  }
+
   rateSelection(by) {
+    if (this.ratingsHeld) return;
     const rows = this._targets();
     if (!rows.length) return;
     // The cursor keeps its place and lets go of its row, so it lands on the next one.
@@ -430,6 +449,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   tagSelection(from = this._cursorButton()) {
+    if (this.ratingsHeld) return;
     const rows = this._targets();
     if (rows.length) RatePopup.open(rows, from, { focusTags: true });
   }
@@ -1213,6 +1233,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // first batch. Leaves _streamRunId null on purpose: the first batch re-inits off the
   // mismatch, and the terminal result settles a no-result run.
   beginStreamPending() {
+    this._releaseRatings();
     this._startStream(this.atomCount || 1, 'tuple');
     // An empty table reads as "searching" (dots, no quip), not "No matches", until the
     // first batch/result.
@@ -1230,6 +1251,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   appendStreamBatch(view) {
     const fresh = this._streamRunId !== view.runId;
     if (fresh) {
+      this._releaseRatings();
       this._startStream(view.atomCount, STREAM_SORT_TIER[view.tier]);
       this._streamPending = false;
       this._streamRunId = view.runId;
@@ -1278,6 +1300,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _ingestResult(result) {
+    this._releaseRatings();
     // Clear the streaming scalars or a completed result keeps keying fetches off the
     // stream's runId forever.
     if (this.isStreaming()) {
