@@ -633,7 +633,6 @@ button.tag:hover::before { background: color-mix(in srgb, var(--tag) 85%, var(--
 #theme-bar .tag-icon { background: var(--tag-lit); }
 .tag small { color: var(--muted); }
 :is(.tags-cell, .clue-cell) .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
-.row-clue { color: var(--muted); font-style: italic; }
 @media (hover: hover) {
   .entry-row:hover .clue-cell:empty::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
   .entry-row:hover .tags-cell:empty::before { content: 'Add a tag'; color: var(--faint); font-style: italic; }
