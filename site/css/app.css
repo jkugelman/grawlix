@@ -864,7 +864,7 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 .help-list .thumbs { --thumb: 21px; }
 .help-list li > span { flex: none; width: 24px; font-size: 18px; line-height: 22px; text-align: center; }
 .note-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.help-keys { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border2); color: var(--muted); }
+.help-keys { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border2); }
 
 /* ─── Theme balloon ─────────────────────────────────────────────────────────── */
 #theme-balloon { position: fixed; right: 20px; bottom: 84px; z-index: 73; width: min(290px, calc(100vw - 40px)); padding: 15px 16px; border: 1px solid var(--border3); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 1.4; }
