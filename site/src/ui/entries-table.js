@@ -336,6 +336,8 @@ export class EntriesScroller extends BaseVirtualScroller {
         this._toggleSelectionAt(parseInt(e.target.closest('.entry-row').dataset.idx, 10));
         return;
       }
+      // The first click brought this up under the mouse, so the browser sends no dblclick.
+      if (this._flat && byMouse && e.detail === 2 && e.target.closest('.mark-add')) { this._openCursorPanel(); return; }
       const cell = markCell(e);
       if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
