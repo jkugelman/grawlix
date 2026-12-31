@@ -660,7 +660,7 @@ html.theme-on { --mark-tint: color-mix(in srgb, var(--accent) 7%, transparent); 
 html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, transparent); }
 .theme-on :is(.entry-row, .tuple-row) { isolation: isolate; }
 .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers)::after { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -8px; grid-column: rate / auto; pointer-events: none; }
-.theme-on :is(.entry-headers, .tuple-headers)::after { bottom: -1px; border-radius: 6px 6px 0 0; background: var(--accent); }
+.theme-on :is(.entry-headers, .tuple-headers)::after { bottom: -1px; background: var(--accent); }
 .theme-on :is(.entry-headers, .tuple-headers) :is(.col-rate, .col-tags, .col-clue) { color: white; }
 .theme-on :is(.entry-headers, .tuple-headers) :is(.col-rate, .col-tags, .col-clue) :is(.col-sort, .sort-rank) { color: inherit; outline-color: white; }
 .theme-on :is(.entry-headers, .tuple-headers) :is(.col-rate, .col-tags, .col-clue) .col-sort:hover { color: white; text-decoration: underline; text-underline-offset: 3px; }
