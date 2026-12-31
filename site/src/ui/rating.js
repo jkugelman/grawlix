@@ -158,7 +158,7 @@ const tagStates = () => tagChoices().map(c => [c.tag === UNTAGGED ? 'untagged' :
 function describe(btn, what, states) {
   const [shown, hidden] = [true, false].map(on => states.filter(s => s[1] === on).map(s => s[0]).join(', '));
   const lines = [what, ...(hidden ? [`Showing ${shown || 'nothing'}`, `Hiding ${hidden}`] : ['Showing all'])];
-  btn.title = lines.join('\n');
+  btn.title = what;
   btn.setAttribute('aria-label', lines.join('. '));
 }
 
