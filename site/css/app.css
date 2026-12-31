@@ -623,8 +623,8 @@ mark.find-hit:last-child,
 .tag, button.tag:hover:not(:disabled) { --point: 8px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }
 html { --tag: #cdc5e8; --tag-lit: #cdc5e8; }
 html.dark-mode { --tag: #584f82; }
-html[data-tag-color="tan"] { --tag: #e6c795; --tag-lit: #e6c795; }
-html.dark-mode[data-tag-color="tan"] { --tag: #7d6440; }
+html[data-tag-color="tan"] { --tag: #f1e0c0; --tag-lit: #f1e0c0; }
+html.dark-mode[data-tag-color="tan"] { --tag: #5c4e38; }
 .tag::before, .tag-icon { border-radius: 3px; background: var(--tag); clip-path: polygon(0 50%, var(--point) 0, 100% 0, 100% 100%, var(--point) 100%); mask: radial-gradient(circle at calc(var(--point) + 1px) 50%, transparent var(--hole, 1.6px), black calc(var(--hole, 1.6px) + 0.5px)); }
 .tag::before { content: ''; position: absolute; z-index: -1; inset: 0; }
 .tag:not(.on)::before { background: color-mix(in srgb, var(--text) 11%, transparent); }
