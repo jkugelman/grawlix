@@ -20,7 +20,7 @@ export const themeListHTML = () => listHTML([
   ['💡', 'Work on several themes', 'Each gets its own ratings, tags, and clues.'],
 ]);
 export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML()}</span>`;
-export const THEMES_HEADING = 'Keep track of your theme ideas';
+export const THEMES_HEADING = 'Build theme sets';
 
 function clickHTML() {
   const { name } = (themeOpen() ? currentTheme() : lastTheme()) ?? {};

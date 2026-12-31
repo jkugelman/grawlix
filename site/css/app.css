@@ -854,15 +854,16 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 
 /* ─── Theme help ────────────────────────────────────────────────────────────── */
 .theme-help { padding: 16px 18px; color: var(--text); font-size: 14px; white-space: normal; }
-.theme-help h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 11px; font-size: 16px; }
+:is(.theme-help h3, .starting .theme-panel-head h2, .help-list li) { display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; }
+:is(.theme-help h3, .starting .theme-panel-head h2) { align-items: center; font-size: 16px; }
+.theme-help h3 { margin: 0 0 11px; }
 .theme-help p { margin: 0 0 10px; }
 .theme-help > :last-child { margin-bottom: 0; }
-.help-bulb { flex: none; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: #fff8dc; color: #7a5200; }
-.help-bulb .bulb { width: 22px; height: 22px; }
+.help-bulb { justify-self: center; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #fff8dc; color: #7a5200; }
+.help-bulb .bulb { width: 19px; height: 19px; }
 .help-list { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.45; }
-.help-list li { display: flex; gap: 12px; }
 .help-list .thumbs { --thumb: 21px; }
-.help-list li > span { flex: none; width: 24px; font-size: 18px; line-height: 22px; text-align: center; }
+.help-list li > span { justify-self: center; font-size: 18px; line-height: 22px; }
 .note-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .help-keys { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border2); }
 
@@ -884,7 +885,6 @@ html:not(.theme-on) #theme-panel { --panel-bottom: 78px; }
 #theme-panel > .theme-intro { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 #theme-panel.starting { gap: 0; padding: 16px 18px; box-shadow: var(--shadow); line-height: 1.45; }
 .starting .theme-panel-head { margin-bottom: 11px; }
-.starting .theme-panel-head h2 { gap: 9px; font-size: 16px; }
 .starting .theme-panel-row { margin-top: 15px; }
 @media (min-width: 760px) {
   #theme-panel.starting { right: 24px; width: 360px; }
