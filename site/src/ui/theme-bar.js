@@ -22,7 +22,7 @@ import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
 import { announce } from './announce.js';
 import { moveFocus } from './focus.js';
 import { showConfirm } from './dialogs/confirm.js';
-import { showToast, showUndoToast } from './toasts.js';
+import { showUndoToast } from './toasts.js';
 import { NOTES_ICON, THEMES_HEADING, ThemeHelp, buildBulbHTML, buildHelpBulbHTML, themeListHTML } from './theme-help.js';
 
 let _open, _create;
@@ -38,7 +38,6 @@ export const ThemeBar = (() => {
   let stopFollowing = null;
   let closing = null;     // the shrinking animation, while it runs
   let mounted = false;
-  let endOffToast = null;
   let shownFor = null;
   let awaiting = false;    // a theme just opened, and the results are still the last one's
   let ratingsOff = '';
@@ -58,8 +57,6 @@ export const ThemeBar = (() => {
     if (theme.id !== shownFor) { shownFor = theme.id; awaiting = true; }
     paintRatingsOff(open);
     if (open) {
-      endOffToast?.();
-      endOffToast = null;
       bar.querySelector('.theme-bar-name').textContent = theme.name;
       paintFilterButtons(bar.querySelector('.theme-bar-ratings'), bar.querySelector('.theme-bar-tags'), !!ratingsOff);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
@@ -185,12 +182,10 @@ export const ThemeBar = (() => {
 
   function toggle() {
     const last = lastTheme();
-    const { name } = currentTheme();
     if (themeOpen()) {
       closePanel();
       _open('');
       moveFocus(button);
-      endOffToast = showToast(`${esc(name)} is off. Click the bulb to bring it back.`);
     }
     else if (last) { _open(last.id); moveFocus(button); }
     else togglePanel('start');
