@@ -10,6 +10,7 @@
   --entry-panel-w: 500px;
   --theme-color: #1c6bc9;
   --gold: #ffd54f;
+  --tag-icon: #f1e0c0;
 }
 html.dark-mode {
   color-scheme: dark;

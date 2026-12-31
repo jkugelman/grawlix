@@ -227,7 +227,7 @@ const CHAIN_GAP = 18;   // .group-chains in app.css
 // while they're still the last theme's: 0 there would say the new theme's can be rated.
 export const groupingTools$ = signal(undefined);
 
-const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
+const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag">${esc(tag)}</span>`).join('');
 const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : '');
 
 const markCell = e => themeOpen() && e.target.closest('.tags-cell, .clue-cell');
@@ -1887,7 +1887,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       columnsW += colW;
     }
     const flexChildren = 2 + (anchorLabel ? 1 : 0) + columns.length;
-    this._groupChromeWidth = 48 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
+    this._groupChromeWidth = 32 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
     this._groupMonoCh = monoCh;
     if (hints.maxTupleLanes) {
       const lane = 5 + badgeWidthPx(3) + CHAIN_GAP;

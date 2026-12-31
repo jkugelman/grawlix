@@ -49,7 +49,7 @@ export const RatePopup = (() => {
     if (key === shownTags) return;
     shownTags = key;
     tagBox.querySelector('.rate-tags-on').innerHTML = on.map(name =>
-      `<span class="tag on"><span class="rate-tag-name">${esc(name)}</span><button type="button" data-tag="${esc(name)}" aria-label="Remove ${esc(name)}" title="Remove">✕</button></span>`).join('');
+      `<span class="tag"><span class="rate-tag-name">${esc(name)}</span><button type="button" data-tag="${esc(name)}" aria-label="Remove ${esc(name)}" title="Remove">✕</button></span>`).join('');
     tagInput.placeholder = on.length ? '' : 'Tag';
     tagInput.setAttribute('aria-label', on.length ? `Tag, now ${on.join(', ')}` : 'Tag');
     tagBox.scrollTop = tagBox.scrollHeight;

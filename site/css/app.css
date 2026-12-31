@@ -616,9 +616,7 @@ html .rate-off .thumbs, #vote-strip button[data-level]:not([aria-pressed="true"]
 .tag { --point: 8px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }
 .tag::before, .tag-icon { border-radius: 3px; background: var(--tag); clip-path: polygon(0 50%, var(--point) 0, 100% 0, 100% 100%, var(--point) 100%); mask: radial-gradient(circle at calc(var(--point) + 1px) 50%, transparent var(--hole, 1.6px), black calc(var(--hole, 1.6px) + 0.5px)); }
 .tag::before { content: ''; position: absolute; z-index: -1; inset: 0; }
-.tag:not(.on)::before { background: color-mix(in srgb, var(--text) 11%, transparent); }
-.tag-icon { --point: 6px; --hole: 1.3px; display: inline-block; flex: none; width: 18px; height: 12px; vertical-align: -1px; }
-#theme-bar .tag-icon { background: #f1e0c0; }
+.tag-icon { --point: 6px; --hole: 1.3px; display: inline-block; flex: none; width: 18px; height: 12px; background: var(--tag-icon); vertical-align: -1px; }
 .tags-cell .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
 @media (hover: hover) {
   :is(.entry-row, .tuple-row):hover .clue-cell:empty::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
