@@ -8,8 +8,8 @@ import { signal } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 
 const OPTIONS = {
-  themeCols: ['Theme columns', { near: 'After Score', split: 'Left and right', right: 'Far right' }],
-  comments: ['Comments', { own: 'Own column', hidden: 'Hidden', shared: 'Share with Clue' }],
+  themeCols: ['Theme columns', { right: 'Together on the right', split: 'Left and right' }],
+  comments: ['Comments', { hidden: 'Hidden', own: 'Own column', shared: 'Share with Clue' }],
   sources: ['Sources', { hidden: 'Hidden', shown: 'Shown' }],
   markHead: ['Header of the theme columns', { tab: 'Blue tab', quiet: 'Bulb and underline', none: 'Plain' }],
   markBand: ['Blue band behind them', { on: 'On', off: 'Off' }],

@@ -353,14 +353,13 @@ mark.find-hit:last-child,
   --count-track: [count] var(--count-w, 2ch);
   --tool-track: ;
   --comment-track: ;
-  --near-track: ;
   --clue-track: ;
   --source-track: ;
   --end-track: ;
   display: grid;
   grid-template-columns:
     var(--count-track) [entry] minmax(0, var(--entry-w, 12ch)) [len] var(--len-w, 3ch)
-    [score] var(--score-w, calc(5ch + 12px)) var(--tool-track) var(--near-track) var(--comment-track) var(--clue-track) var(--source-track) var(--end-track);
+    [score] var(--score-w, calc(5ch + 12px)) var(--tool-track) var(--comment-track) var(--clue-track) var(--source-track) var(--end-track);
   grid-auto-rows: var(--row-height, 24px);
   align-items: center;
   column-gap: 14px;
@@ -633,24 +632,23 @@ mark.find-hit:last-child,
 }
 
 /* ─── Theme columns ───────────────────────────────────────────── */
-.starring:is([data-theme-cols="near"], [data-theme-cols="right"]) :is(.entry-row, .entry-headers) {
+.starring[data-theme-cols="right"] :is(.entry-row, .entry-headers) {
   --row-gutter: 16px;
   --rate-w: 72px;
   --theme-tracks: [rate] var(--rate-w);
 }
 /* Cells aren't in column order, and without this each one that's behind starts a new line. */
 .starring :is(.entry-row, .entry-headers) { grid-auto-flow: row dense; }
-.starring[data-theme-cols="near"] :is(.entry-row, .entry-headers) { --near-track: var(--theme-tracks); }
 .starring[data-theme-cols="right"] :is(.entry-row, .entry-headers) { --end-track: var(--theme-tracks); }
-.starring:is([data-theme-cols="near"], [data-theme-cols="right"]) .entry-row > .rate { position: static; grid-column: rate; grid-row: 1; }
-.starring:is([data-theme-cols="near"], [data-theme-cols="right"]) .entry-headers .col-rate { display: block; grid-column: rate; }
+.starring[data-theme-cols="right"] .entry-row > .rate { position: static; grid-column: rate; grid-row: 1; }
+.starring[data-theme-cols="right"] .entry-headers .col-rate { display: block; grid-column: rate; }
 @media (hover: hover) {
-  .starring:is([data-theme-cols="near"], [data-theme-cols="right"]) :is(.entry-row, .entry-headers) { --rate-w: 94px; }
+  .starring[data-theme-cols="right"] :is(.entry-row, .entry-headers) { --rate-w: 94px; }
 }
 @media (min-width: 760px) {
   .starring :is(.entry-row, .entry-headers) { --comment-track: ; }
   .starring[data-theme-cols="split"] :is(.entry-row, .entry-headers) { --clue-track: [clue] minmax(0, 1fr); }
-  .starring:is([data-theme-cols="near"], [data-theme-cols="right"]) :is(.entry-row, .entry-headers) { --theme-tracks: [rate] var(--rate-w) [clue] minmax(0, 1fr); }
+  .starring[data-theme-cols="right"] :is(.entry-row, .entry-headers) { --theme-tracks: [rate] var(--rate-w) [clue] minmax(0, 1fr); }
   .starring .row-tags { display: block; grid-column: clue; grid-row: 1; align-self: stretch; overflow: hidden; text-overflow: ellipsis; min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
   .starring .col-clue { display: block; grid-column: clue; }
   .starring :is(.entry-row .atom-comment, .entry-headers .col-comment) { display: none; }
@@ -673,8 +671,7 @@ mark.find-hit:last-child,
 html.starring { --theme-end: auto; --mark-gold: #e5ac00; --mark-blue: var(--theme-blue); --mark-tint: color-mix(in srgb, var(--theme-blue) 7%, transparent); }
 html.starring.dark-mode { --mark-gold: #ffd54f; --mark-blue: #4f9cff; --mark-tint: color-mix(in srgb, var(--theme-blue) 20%, transparent); }
 @media (min-width: 960px) {
-  html.starring:not([data-theme-cols="right"])[data-sources="shown"] { --theme-end: source; }
-  html.starring[data-theme-cols="near"][data-comments="own"] { --theme-end: comment; }
+  html.starring[data-theme-cols="split"][data-sources="shown"] { --theme-end: source; }
 }
 .starring .entry-row { isolation: isolate; }
 .starring :is(.entry-row, .entry-headers)::after { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -8px; grid-column: rate / var(--theme-end); pointer-events: none; }
