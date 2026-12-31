@@ -667,6 +667,7 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 .theme-on :is(.entry-row, .tuple-row)::after { background: var(--mark-tint); }
 
 /* ─── Tag popup ─────────────────────────────────────────────────────────────── */
+#tag-popup, #vote-strip, .theme-filter-menu { touch-action: manipulation; }   /* or iOS drops a quick second tap */
 #tag-popup { position: fixed; z-index: 610; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 8px 28px rgba(0,0,0,0.28); }
 .tag-popup-head { display: flex; align-items: center; gap: 8px; }
 .tag-popup-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--font-mono); }

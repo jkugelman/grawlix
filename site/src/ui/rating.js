@@ -162,22 +162,24 @@ function describe(btn, what, states) {
   btn.setAttribute('aria-label', lines.join('. '));
 }
 
-let filterMenu;
+let filterMenu, drawnMenu;
 let menuFor = null;   // the button that opened it
 
 function renderFilterMenu() {
   const counts = levelCounts(), tags = tagChoices(), allTags = tags.every(c => c.shown);
   const item = (key, on, label, count) =>
     `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${esc(key)}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
-  keepFocus(filterMenu, () => {
-    const forTags = menuFor.matches('.theme-bar-tags');
-    filterMenu.setAttribute('aria-label', forTags ? 'Show tags' : tagsApart() ? 'Show ratings' : 'Show ratings and tags');
-    filterMenu.innerHTML = (forTags ? '' : '<div class="split-btn-menu-header">Show ratings</div>'
-      + shownLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), levelCount(counts, n))).join(''))
-      + (!forTags && tagsApart() ? '' : `<div class="split-btn-menu-header">Show tags${tags.length ? `<button type="button" role="menuitem" data-key="all-tags">${allTags ? 'Hide all' : 'Show all'}</button>` : ''}</div>`
-      + (tags.map(c => item(`tag:${c.tag}`, c.shown, `<span class="theme-filter-tag">${esc(tagName(c.tag))}</span>`, c.count)).join('')
-        || `<p>None yet. Click ${buildTagIconHTML()} beside a result to add one.</p>`));
-  });
+  const forTags = menuFor.matches('.theme-bar-tags');
+  filterMenu.setAttribute('aria-label', forTags ? 'Show tags' : tagsApart() ? 'Show ratings' : 'Show ratings and tags');
+  const html = (forTags ? '' : '<div class="split-btn-menu-header">Show ratings</div>'
+    + shownLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), levelCount(counts, n))).join(''))
+    + (!forTags && tagsApart() ? '' : `<div class="split-btn-menu-header">Show tags${tags.length ? `<button type="button" role="menuitem" data-key="all-tags">${allTags ? 'Hide all' : 'Show all'}</button>` : ''}</div>`
+    + (tags.map(c => item(`tag:${c.tag}`, c.shown, `<span class="theme-filter-tag">${esc(tagName(c.tag))}</span>`, c.count)).join('')
+      || `<p>None yet. Click ${buildTagIconHTML()} beside a result to add one.</p>`));
+  // Drawing it again as results arrive would lose a click that's under way.
+  if (html === drawnMenu) return;
+  drawnMenu = html;
+  keepFocus(filterMenu, () => { filterMenu.innerHTML = html; });
 }
 
 function onFilterMenu(e) {
