@@ -738,7 +738,7 @@ html {
   --theme-bar-h: 0px; --bulb-right: 24px; --theme-bar: color-mix(in srgb, black 20%, var(--theme-color));
   --bulb-off-bg: var(--theme-bar); --bulb-off-fg: white; --bulb-off-edge: transparent; --bulb-on-bg: #fff8dc; --bulb-on-fg: #7a5200;
 }
-html[data-theme-color="purple"] { --theme-color: color-mix(in srgb, black 5%, var(--accent)); }
+html[data-theme-color="purple"] { --theme-color: var(--accent); --theme-bar: var(--accent); }
 html[data-bulb-color="stays"] { --bulb-on-bg: var(--theme-bar); --bulb-on-fg: white; }
 html[data-bulb-color="pale"] { --bulb-off-bg: var(--bg); --bulb-off-fg: var(--muted); --bulb-off-edge: color-mix(in srgb, var(--muted) 45%, transparent); }
 html[data-bulb-color="accent"] { --bulb-off-bg: var(--accent); --bulb-off-fg: white; }
