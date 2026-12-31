@@ -608,16 +608,22 @@ html.dark-mode .thumbs { stroke: #6e4700; }
 .thumbs-down { transform: scaleY(-1); fill: #f0545c; stroke: #8c1822; }
 html.dark-mode .thumbs-down { fill: #ff6b70; stroke: #5e0f16; }
 .emoji { position: relative; display: inline-block; font-size: calc(var(--thumb, 17px) * 0.8); line-height: 1; }
-.emoji i { position: absolute; left: calc(var(--back) * var(--thumb, 17px) * 0.354); bottom: calc(var(--back) * var(--thumb, 17px) * 0.1875 + var(--thumb, 17px) * 0.08); font-style: normal; }
-:is(.thumbs-2, .thumbs-3).emoji i { filter: url(#emoji-edge); }
-#emoji-edge feFlood { flood-color: #96600a; }
-html.dark-mode #emoji-edge feFlood { flood-color: #6e4700; }
-.emoji-down i { filter: url(#red-emoji); }
-:is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .emoji { filter: grayscale(1); }
-#vote-strip button[data-level]:not([aria-pressed="true"]) .emoji-down i { filter: none; }
+.emoji i { position: absolute; left: calc(var(--back) * var(--thumb, 17px) * 0.354); bottom: calc(var(--back) * var(--thumb, 17px) * 0.1875 + var(--thumb, 17px) * 0.08); margin: -3px; padding: 3px; font-style: normal; }
+.rate-off .emoji i { opacity: 0.45; }
+.emoji-ink { flood-color: black; }
+[data-emoji-edge="brown"] .emoji-ink { flood-color: #96600a; }
+[data-emoji-edge="brown"].dark-mode .emoji-ink { flood-color: #6e4700; }
+.emoji i { filter: url(#emoji-edge); }
+.emoji-down i { filter: url(#red-emoji) url(#emoji-edge); }
+:is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .emoji i { filter: url(#emoji-edge) grayscale(1); }
+@media (min-resolution: 1.5dppx) {
+  .emoji i { filter: url(#emoji-edge-thin); }
+  .emoji-down i { filter: url(#red-emoji) url(#emoji-edge-thin); }
+  :is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .emoji i { filter: url(#emoji-edge-thin) grayscale(1); }
+}
 html .rate-off .thumbs, #vote-strip button[data-level]:not([aria-pressed="true"]) .thumbs { fill: none; stroke: var(--text); }
 .no-vote { width: 17px; height: 17px; fill: none; stroke: var(--text); stroke-width: 2; }
-.rate-off { opacity: 0.45; }
+.rate-off:not(:has(.emoji)) { opacity: 0.45; }
 .rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tags-cell, .clue-cell, .atom-comment, .atom-source) { opacity: 0.45; }
 
 .tag { --point: 8px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }

@@ -31,6 +31,7 @@ const RESULTS = [
 const GROUPS = {
   Rating: {
     thumbs: ['👍', 'Thumbs', { drawn: 'Drawn', emoji: 'Emoji' }],
+    emojiEdge: ['✏️', 'Emoji outline', { black: 'Black', brown: 'Brown' }],
   },
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
@@ -80,6 +81,8 @@ export function mountThemeOptions({ showOpenTheme }) {
       label.textContent = form.replace('%', form.startsWith('%') ? name : name.toLowerCase());
     }
     Object.assign(document.documentElement.dataset, now);
+    const edges = el.querySelector('[data-key="emojiEdge"]'), edgeLabel = edges.previousElementSibling;
+    for (const part of [edges, edgeLabel, edgeLabel.previousElementSibling]) part.hidden = now.thumbs !== 'emoji';
     for (const btn of el.querySelectorAll('[data-value]')) btn.setAttribute('aria-pressed', String(now[btn.parentElement.dataset.key] === btn.dataset.value));
   };
   el.addEventListener('click', e => {
