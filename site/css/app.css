@@ -600,7 +600,7 @@ mark.find-hit:last-child,
 }
 .rate-face { display: inline-flex; align-items: center; vertical-align: middle; white-space: nowrap; }
 .rate-face small { margin-left: 2px; color: var(--text); font: 700 11px/1 var(--font-sans); }
-.thumbs { flex: none; width: calc(var(--thumb, 17px) * var(--wide, 1)); height: calc(var(--thumb, 17px) * var(--tall, 1)); overflow: visible; fill: #ffc93c; stroke: #96600a; stroke-width: 2; stroke-linejoin: round; }
+.thumbs { flex: none; width: calc(var(--thumb, 17px) * var(--wide, 1)); height: calc(var(--thumb, 17px) * var(--tall, 1)); overflow: visible; fill: var(--gold); stroke: #96600a; stroke-width: 2; stroke-linejoin: round; }
 html.dark-mode .thumbs { stroke: #6e4700; }
 .thumb-shapes { position: absolute; }
 .thumbs-2 { --wide: 1.3542; --tall: 1.1875; }
