@@ -17,8 +17,7 @@ const dot = color => `<i class="look-dot" style="background:${color}"></i>`;
 const dots = (off, on = '#fff8dc') => `${dot(off)}<i class="look-dot on" style="background:${on}"></i>`;
 
 const THEME_COLORS = [
-  ['blue', 'Blue', '#1c6bc9'], ['violet', 'Blue-violet', '#4a5cc9'], ['purple', 'Purple', 'var(--accent)'],
-  ['plum', 'Plum', '#a8407f'], ['green', 'Green', '#2f7d57'], ['gold', 'Gold', '#e3ab35'],
+  ['purple', 'Purple', 'var(--accent)'], ['blue', 'Blue', '#1c6bc9'],
 ];
 
 const RESULTS = [
@@ -44,9 +43,10 @@ const GROUPS = {
       pale: `${dots('var(--border2)')}Pale, then lit`,
       accent: `${dots('var(--accent)')}Purple, then lit`,
     }],
+    glow: ['✨', 'Glow', { on: 'On', off: 'Off' }],
   },
 };
-const FAVORITES = { themeColor: 'violet' };   // the rest are the first choice
+const FAVORITES = { glow: 'off' };   // the rest are the first choice
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
 const OPTION_KEYS = Object.keys(OPTIONS);
 const storedAs = key => `themeOption2_${key}`;
