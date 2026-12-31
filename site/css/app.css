@@ -742,9 +742,10 @@ html[data-theme-color="purple"] { --theme-color: color-mix(in srgb, black 5%, va
 html[data-bulb-color="stays"] { --bulb-on-bg: var(--theme-bar); --bulb-on-fg: white; }
 html[data-bulb-color="pale"] { --bulb-off-bg: var(--bg); --bulb-off-fg: var(--muted); --bulb-off-edge: color-mix(in srgb, var(--muted) 45%, transparent); }
 html[data-bulb-color="accent"] { --bulb-off-bg: var(--accent); --bulb-off-fg: white; }
-[data-glow="off"] #theme-dock { --halo: 0 0 0 0 transparent; }
-[data-glow="off"] #theme-bar { border-color: var(--theme-bar); }
-.theme-on[data-glow="off"] #themes-fab { border-color: transparent; }
+html:not([data-light-up="both"]) #theme-bar { --halo: 0 0 0 0 transparent; border-color: var(--theme-bar); }
+[data-light-up="off"] #themes-fab { --halo: 0 0 0 0 transparent; }
+html:not([data-light-up="both"]) #themes-fab { --bulb-on-edge: transparent; }
+[data-light-up="bulb"] #themes-fab { --halo: 0 0 9px 2px rgba(255,214,79,0.95), 0 0 26px 9px rgba(255,190,40,0.6); --halo-off: 0 0 9px 2px transparent, 0 0 26px 9px transparent; --fab-shade: transparent; }
 html[data-plus-spot="beside"] { --bulb-right: 80px; }
 [data-plus-spot="beside"] #add-fab { left: auto; right: 24px; }
 html.theme-on { --theme-note-h: 0px; --theme-bar-h: calc(64px + var(--theme-note-h)); }   /* what the bubble takes up, gap and all */
@@ -757,7 +758,7 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 }
 #theme-dock > * { pointer-events: auto; }
 
-#themes-fab { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bulb-off-edge); background: var(--bulb-off-bg); color: var(--bulb-off-fg); box-shadow: 0 0 20px 4px transparent, 0 4px 14px rgba(0,0,0,0.32); }
+#themes-fab { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bulb-off-edge); background: var(--bulb-off-bg); color: var(--bulb-off-fg); box-shadow: var(--halo-off, 0 0 20px 4px transparent), 0 4px 14px rgba(0,0,0,0.32); }
 #themes-fab:hover:not(:disabled) { background: var(--bulb-off-bg); filter: brightness(1.08); }
 .themes-fab-badge { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--gold); color: #3a2d00; font: 700 12px/20px var(--font-sans); text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.35); }
 
@@ -766,7 +767,7 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 .bulb-rays { opacity: 0; }
 .help-bulb .bulb-rays, .theme-on #themes-fab .bulb-rays { opacity: 1; }
 .help-bulb .bulb-glass, .theme-on #themes-fab .bulb-glass { fill: var(--gold); }
-.theme-on #themes-fab, .theme-on #themes-fab:hover:not(:disabled) { border-color: var(--gold); background: var(--bulb-on-bg); color: var(--bulb-on-fg); box-shadow: var(--halo), 0 4px 14px rgba(0,0,0,0.32); }
+.theme-on #themes-fab, .theme-on #themes-fab:hover:not(:disabled) { border-color: var(--bulb-on-edge, var(--gold)); background: var(--bulb-on-bg); color: var(--bulb-on-fg); box-shadow: var(--halo), 0 4px 14px var(--fab-shade, rgba(0,0,0,0.32)); }
 @media (prefers-reduced-motion: no-preference) {
   #themes-fab, #themes-fab :is(.bulb-glass, .bulb-rays) { transition: background 0.3s, color 0.3s, border-color 0.3s, box-shadow 0.3s, fill 0.3s, opacity 0.3s; }
 }

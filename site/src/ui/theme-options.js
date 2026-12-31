@@ -44,10 +44,9 @@ const GROUPS = {
       pale: `${dots('var(--border2)')}Pale, then lit`,
       accent: `${dots('var(--accent)')}Purple, then lit`,
     }],
-    glow: ['✨', 'Glow', { on: 'On', off: 'Off' }],
+    lightUp: ['✨', 'Glow', { bulb: 'Bulb only', both: 'Bulb and bar', off: 'Off' }],
   },
 };
-const FAVORITES = { glow: 'off' };   // the rest are the first choice
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
 const OPTION_KEYS = Object.keys(OPTIONS);
 const storedAs = key => `themeOption2_${key}`;
@@ -61,7 +60,7 @@ const picked = key => {
 
 const optionHTML = ([key, [icon, label, choices]]) => `<div class="look-icon">${icon}</div><div>${label}</div>
   <div class="look-choices" role="group" aria-label="${label}" data-key="${key}">${
-    Object.entries(choices).map(([value, name], i) => `<button type="button" data-value="${value}">${name}${(FAVORITES[key] ? value === FAVORITES[key] : !i) ? '<small>★</small>' : ''}</button>`).join('')}</div>`;
+    Object.entries(choices).map(([value, name], i) => `<button type="button" data-value="${value}">${name}${!i ? '<small>★</small>' : ''}</button>`).join('')}</div>`;
 
 const resultsHTML = () => `<h4>Results</h4><div class="look-results" role="group" aria-label="Results">${
   RESULTS.map(([shape, tool, query]) => `<button type="button" data-query="${query}">${shape}<small>${tool}</small></button>`).join('')}</div>`;
