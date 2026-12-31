@@ -5,11 +5,11 @@
 // tags and notes show in the results. Turning it off goes back to plain Grawlix and the tools
 // that were up there, and the button opens the last theme again.
 
-import { esc } from '../core/util.js';
+import { esc, pluralize } from '../core/util.js';
 import { effect } from '../core/signals.js';
 import { isMobile } from '../core/platform.js';
 import {
-  themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, ratingFilter, nextThemeName,
+  themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, onViewportMove } from './components.js';
 import { paintCountButton, syncThemeFilter } from './rating.js';
@@ -100,9 +100,17 @@ export const ThemeBar = (() => {
     else if (action) openPanel(action);
   }
 
+  function lossHTML(theme) {
+    const { up, down, tagged, noted } = contentCounts();
+    const on = (what, n) => n && `${what} on ${pluralize(n, 'entry', 'entries')}`;
+    const lost = [up && `${up.toLocaleString()}&nbsp;👍`, down && `${down.toLocaleString()}&nbsp;👎`,
+      on('tags', tagged), on('notes', noted), theme.notes.trim() && 'the theme’s own notes'].filter(Boolean);
+    return lost.length ? `<br>You’ll lose ${new Intl.ListFormat('en').format(lost)}.` : '';
+  }
+
   async function remove() {
     const theme = currentTheme(), label = theme.name;
-    const html = `Delete <strong>${esc(label)}</strong>? Its ratings, tags and notes go with it.`;
+    const html = `Delete <strong>${esc(label)}</strong>?${lossHTML(theme)}`;
     if (!await showConfirm('', { confirmText: 'Delete', html })) return;
     const restore = deleteTheme(theme.id);
     if (!restore) return;

@@ -232,6 +232,16 @@ export function tagCounts() {
   return counts;
 }
 
+export function contentCounts() {
+  const count = { up: 0, down: 0, tagged: 0, noted: 0 };
+  for (const [stars, n] of levelCounts()) count[stars > 0 ? 'up' : 'down'] += n;
+  for (const { tags, note } of openRatings().rated.values()) {
+    if (tags?.length) count.tagged++;
+    if (note) count.noted++;
+  }
+  return count;
+}
+
 export const UNTAGGED = '';
 export function tagChoices() {
   const counts = tagCounts(), { hiddenTags } = currentTheme();
