@@ -688,11 +688,27 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--theme-color) 20%
 .rate-clue { padding: 5px 8px; }
 .tags-only :is(.rate-stepper, .rate-clue) { display: none; }
 
+.no-votes .rate-stepper, .just-tags :is(.rate-head, .rate-clue) { display: none; }
+#rate-popup.just-tags { width: 230px; padding: 0; border: none; border-radius: 4px; }
+#vote-strip { position: fixed; z-index: 611; display: flex; box-sizing: border-box; height: 26px; max-width: calc(100vw - 8px); border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,0.28); }
+#vote-strip[hidden] { display: none; }
+#vote-strip > div { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#vote-strip button { flex: none; justify-content: center; width: 32px; height: 24px; padding: 0; border: none; border-radius: 5px; background: none; font-size: 14px; line-height: 1; }
+#vote-strip .rate-icon { width: 18px; }
+#vote-strip small { margin-left: 0; line-height: 1; }
+#vote-strip button[data-level]:not([aria-pressed="true"], :hover, :focus-visible) { filter: grayscale(1); opacity: 0.6; }
+#vote-strip button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+#vote-strip button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#vote-strip i { flex: none; width: 1px; margin: 4px 3px; background: var(--border); }
+#vote-strip .vote-tag { display: none; }
+#clue-field { position: fixed; z-index: 60; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--accent); border-radius: 3px; font: 12px var(--font-sans); }
+
 .selection-bar { position: fixed; z-index: 73; left: 50%; bottom: calc(16px + var(--theme-bar-h)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 16px; border: 1px solid var(--border); border-radius: 26px; background: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,0.3); white-space: nowrap; }
 .selection-count { margin-right: 6px; font-weight: 600; }
 .selection-bar button { gap: 6px; height: 34px; padding: 0 13px; border-radius: 17px; }
 .selection-bar .selection-clear { width: 34px; padding: 0; border: none; background: none; color: var(--muted); }
 .selecting #notify-stack { bottom: calc(80px + var(--theme-bar-h)); }
+.rating-selection #notify-stack { bottom: calc(114px + var(--theme-bar-h)); }
 
 .theme-filter-menu { min-width: 190px; max-width: min(320px, calc(100vw - 16px)); }
 .theme-filter-menu .split-btn-menu-header { display: flex; align-items: center; }
@@ -870,6 +886,9 @@ html:not(.theme-on) #theme-panel { --panel-bottom: 78px; }
   #rate-popup { left: 8px; right: 8px; bottom: max(8px + var(--theme-bar-h), var(--keyboard, 0px) + 8px); width: auto; }
   .rate-popup-open #add-fab { visibility: hidden; }
   html.rate-popup-open #notify-stack { bottom: calc(182px + var(--theme-bar-h)); }
+  #vote-strip { height: 38px; }
+  #vote-strip button { height: 36px; }
+  #vote-strip .vote-tag { display: flex; border-left: 1px solid var(--border); border-radius: 0; }
   .rate-stepper button, .rate-close { display: block; width: 40px; height: 36px; }
   #rate-popup .tag { --point: 12px; padding-block: 3px; }
   .rate-tags .tag button { width: 30px; height: 24px; }

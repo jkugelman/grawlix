@@ -290,15 +290,7 @@ async function editRows(rows, next) {
   };
 }
 
-// Moves ratings by one, up or down. Among several, the ones without a rating go first, and
-// the rest stay put: picking out a few and then rating everything down spares the few.
-export function rate(rows, by) {
-  const firsts = rows.some(row => !ratingOf(row));
-  return editRows(rows, was => {
-    const rating = was?.stars ?? 0;
-    return firsts && rating ? was : { ...was, stars: rating + by };
-  });
-}
+export const rate = (rows, next) => editRows(rows, was => ({ ...was, stars: next(was?.stars ?? 0) }));
 
 export const setClue = (row, clue) => editRows([row], was => ({ stars: 0, ...was, clue }));
 

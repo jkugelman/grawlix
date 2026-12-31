@@ -30,9 +30,10 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { isHidden, ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
-import { buildThemeCellsHTML, paintRate, clickRate, rateRows } from './rating.js';
+import { ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
+import { buildThemeCellsHTML, paintRate, clickRate, pressThumb, togglesVotes } from './rating.js';
 import { RatePopup } from './rate-popup.js';
+import { ClueField } from './clue-field.js';
 import { SelectionBar } from './selection-bar.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
 import {
@@ -316,7 +317,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const rateBtn = e.target.closest('.rate button');
       if (rateBtn) {
         const row = this._ratedRow(rateBtn);
-        if (row) clickRate(rateBtn, row, e.target);
+        if (row) clickRate(rateBtn, row, e);
         return;
       }
       if (this._isTouchSelecting() && e.target.closest('.entry-row')) {
@@ -326,6 +327,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const cell = markCell(e);
       if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
+        if (row && togglesVotes()) { cell.matches('.tags-cell') ? RatePopup.open([row], cell, { focus: 'tags' }) : ClueField.open(row, cell); return; }
         if (row) RatePopup.open([row], cell.closest('.entry-row, .tuple-row').querySelector('.rate-up'), { focus: cell.matches('.tags-cell') ? 'tags' : 'clue' });
         return;
       }
@@ -418,6 +420,11 @@ export class EntriesScroller extends BaseVirtualScroller {
   selectionCount() { return this._flat ? this._selection.size : 0; }
   clearSelection() { this._clearSelection(); }
 
+  _cursorTags() {
+    const cell = this._selection.size < 2 && this._mounted.get(this._cursorIndex)?.node.querySelector('.tags-cell');
+    return cell?.checkVisibility() ? cell : null;
+  }
+
   _cursorButton() {
     return SelectionBar.tagButton() ?? this._mounted.get(this._cursorIndex)?.node.querySelector('.rate-up') ?? this.sizer;
   }
@@ -439,20 +446,17 @@ export class EntriesScroller extends BaseVirtualScroller {
     GroupMorePopover.close();
   }
 
-  rateSelection(by) {
+  rateSelection(by, stripAt = null) {
     if (this.ratingsHeld) return;
     const rows = this._targets();
     if (!rows.length) return;
     // The cursor keeps its place and lets go of its row, so it lands on the next one.
-    const gone = isHidden(rows.length > 1 ? by : ratingOf(rows[0]) + by);
-    if (gone) { this._selection.clear(); this._cursor = this._anchor = null; }
-    const opens = by > 0 && rows.length === 1 && !gone && !isMobile();
-    rateRows(rows, by);
-    if (opens) RatePopup.open(rows, this._cursorButton()); else if (gone || rows.length > 1 || !RatePopup.isFor(rows[0])) RatePopup.close();
+    const letGo = () => { this._selection.clear(); this._cursor = this._anchor = null; SelectionBar.refresh(); };
+    if (pressThumb(rows, by, { popupAt: isMobile() ? null : this._cursorButton(), stripAt, hidden: letGo })) letGo();
     SelectionBar.refresh();
   }
 
-  tagSelection(from = this._cursorButton()) {
+  tagSelection(from = (togglesVotes() && this._cursorTags()) || this._cursorButton()) {
     if (this.ratingsHeld) return;
     const rows = this._targets();
     if (rows.length) RatePopup.open(rows, from, { focus: 'tags' });

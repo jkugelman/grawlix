@@ -16,6 +16,7 @@ import { paintFilterButtons, syncFilterMenu } from './rating.js';
 import { mountThemeOptions } from './theme-options.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
+import { VoteStrip } from './vote-strip.js';
 import { groupingTools$ } from './entries-table.js';
 import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
 import { announce } from './announce.js';
@@ -247,6 +248,7 @@ export const ThemeBar = (() => {
       syncFilterMenu();
       getEntriesScroller()?.refreshRatings();
       RatePopup.refresh();
+      VoteStrip.refresh();
       SelectionBar.refresh();
       // Opening another theme runs its tools, which brings its filter along.
       const keys = ratingFilter(), { id } = currentTheme();
@@ -255,7 +257,7 @@ export const ThemeBar = (() => {
     });
     effect(() => { themeQuery$.get(); render(); });
     effect(() => {
-      if (groupingTools$.get()) RatePopup.close();
+      if (groupingTools$.get()) { RatePopup.close(); VoteStrip.close(); }
       awaiting = false;
       render();
       syncFilterMenu();

@@ -14,6 +14,7 @@ import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML, buildTagIconHTM
 import { keepFocus } from './focus.js';
 import { RatePopup } from './rate-popup.js';
 import { ThemeBar } from './theme-bar.js';
+import { VoteStrip } from './vote-strip.js';
 import { getEntriesScroller } from './rendering.js';
 import { showUndoToast } from './toasts.js';
 
@@ -53,26 +54,66 @@ export function offerUndo(msg, undo) {
   dismissLast = showUndoToast(msg, undo);
 }
 
-export async function rateRows(rows, by) {
-  const fresh = rows.filter(row => !ratingOf(row)).length;
-  const undo = await rate(rows, by);
+// Temporary: the Voting switch in Options.
+export const togglesVotes = () => document.documentElement.dataset.voting === 'toggle';
+
+// Among several, 👎 spares the ones already rated while any aren't, so that picking out a few
+// and then weeding out everything doesn't lose the few.
+function toggled(rows, by) {
+  const ratings = rows.map(ratingOf), firsts = ratings.includes(0);
+  if (ratings.every(rating => rating * by > 0)) return () => 0;
+  return rating => (rating * by > 0 || (rating && firsts && by < 0) ? rating : by);
+}
+
+const thumbName = rating => `${rating > 0 ? '👍' : '👎'}${Math.abs(rating) > 1 ? ` ${Math.abs(rating)}` : ''}`;
+
+// `careful`: a single press may lose a rating above one, so there's an Undo for that.
+export async function rateRows(rows, next, { careful = false } = {}) {
+  const was = rows.map(ratingOf), changed = was.filter(rating => next(rating) !== rating);
+  if (!changed.length) return;
+  const to = next(changed[0]), face = to > changed[0] ? '👍' : '👎';
+  const undo = await rate(rows, next);
   if (!undo) return;
-  if (rows.length > 1) offerUndo(`${by > 0 ? '👍' : '👎'} ${pluralize(fresh || rows.length, 'result', 'results')}`, undo);
-  else if (isHidden(ratingOf(rows[0]))) offerUndo(`${by > 0 ? '👍' : '👎'} <b>${esc(themeRowLabel(rows[0]))}</b> is hidden`, undo);
-  else announce('rating', `${themeRowLabel(rows[0])}, ${ratingOf(rows[0]) || 'not rated'}`);
+  const label = themeRowLabel(rows[0]), [from] = was, cleared = !to && togglesVotes();
+  if (rows.length > 1) {
+    const results = pluralize(changed.length, 'result', 'results');
+    offerUndo(cleared ? `Cleared the ratings from ${results}` : togglesVotes() ? `Rated ${results} ${thumbName(to)}` : `${face} ${results}`, undo);
+  }
+  else if (isHidden(to)) offerUndo(`${cleared ? '' : `${face} `}<b>${esc(label)}</b> is hidden`, undo);
+  else if (careful && Math.abs(from) > 1) offerUndo(cleared ? `Cleared ${thumbName(from)} from <b>${esc(label)}</b>` : `<b>${esc(label)}</b> went from ${thumbName(from)} to ${thumbName(to)}`, undo);
+  else announce('rating', `${label}, ${to || 'not rated'}`);
+}
+
+// Among several, the ones without a rating go first, and the rest stay put: picking out a few
+// and then rating everything down spares the few. Returns whether that hides them.
+function countThumb(rows, by, anchor) {
+  const firsts = rows.some(row => !ratingOf(row)), next = rating => (firsts && rating ? rating : rating + by);
+  const single = rows.length === 1, to = next(ratingOf(rows[0])), gone = isHidden(single ? to : by);
+  rateRows(rows, next);
+  if (anchor && single && !gone && by > 0 && to > 0) RatePopup.open(rows, anchor);
+  else if (gone || !single || !RatePopup.isFor(rows[0])) RatePopup.close();
+  return gone;
+}
+
+function toggleThumb(rows, by, anchor, stripOpts) {
+  const asks = anchor && rows.length === 1 && Math.abs(ratingOf(rows[0])) > 1;
+  const next = asks ? rating => rating : toggled(rows, by), gone = rows.some(row => isHidden(next(ratingOf(row))));
+  RatePopup.close();
+  rateRows(rows, next, { careful: true });
+  if (anchor && !gone) VoteStrip.open(rows, anchor, stripOpts); else VoteStrip.close();
+  return gone;
+}
+
+export function pressThumb(rows, by, { popupAt = null, stripAt = null, ...stripOpts } = {}) {
+  return togglesVotes() ? toggleThumb(rows, by, stripAt, stripOpts) : countThumb(rows, by, popupAt);
 }
 
 // The thumbs always rate, so the number on one is what opens the popup by itself.
-export function clickRate(btn, row, target) {
+export function clickRate(btn, row, { target, detail }) {
   if (getEntriesScroller()?.ratingsHeld) return;
-  const rating = ratingOf(row);
   if (btn.matches('.rate-tag')) { RatePopup.open([row], btn, { focus: 'tags' }); return; }
-  if (target.closest('small')) { RatePopup.open([row], btn); return; }
-  const by = btn.classList.contains('rate-up') ? 1 : -1;
-  rateRows([row], by);
-  if (isHidden(rating + by)) RatePopup.close();
-  else if (by > 0 && rating + by > 0) RatePopup.open([row], btn);
-  else if (!RatePopup.isFor(row)) RatePopup.close();
+  if (target.closest('small') && !togglesVotes()) { RatePopup.open([row], btn); return; }
+  pressThumb([row], btn.matches('.rate-up') ? 1 : -1, { popupAt: btn, stripAt: btn, focus: !detail });
 }
 
 // ── The filter ──

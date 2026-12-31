@@ -13,7 +13,7 @@ import { announce } from './announce.js';
 import { keyboardHeight, onViewportMove } from './components.js';
 import { moveFocus } from './focus.js';
 import { SuggestField, placeSuggestions } from './query-editor.js';
-import { buildFaceHTML, offerUndo, rateRows } from './rating.js';
+import { buildFaceHTML, offerUndo, rateRows, togglesVotes } from './rating.js';
 
 const LINGER_MS = 8000;
 const isDocked = () => matchMedia('(max-width: 759px)').matches;
@@ -30,6 +30,8 @@ export const RatePopup = (() => {
     const single = rows.length === 1;
     const kept = single ? rowOf(rows[0]) : null;
     el.classList.toggle('tags-only', !single);
+    el.classList.toggle('no-votes', togglesVotes());
+    el.classList.toggle('just-tags', togglesVotes() && !isDocked());
     el.querySelector('.rate-title').textContent = single ? themeRowLabel(rows[0]) : pluralize(rows.length, 'result', 'results');
     el.querySelector('.rate-now').innerHTML = buildFaceHTML(kept?.stars ?? 0);
     if (document.activeElement !== clueInput) clueInput.value = kept?.clue ?? '';
@@ -111,7 +113,7 @@ export const RatePopup = (() => {
 
   async function lower() {
     const [row] = rows;
-    await rateRows(rows, -1);
+    await rateRows(rows, was => was - 1);
     if (isFor(row) && isHidden(ratingOf(row))) close();
   }
 
@@ -129,6 +131,13 @@ export const RatePopup = (() => {
     if (row.bottom < 0 || row.top > innerHeight) { if (!el.contains(document.activeElement)) close(); return; }
     const last = rowEl?.querySelector('.rate') ?? rowEl ?? anchor;
     const { width, height } = el.getBoundingClientRect();
+    if (anchor.matches('.tags-cell')) {
+      const at = anchor.getBoundingClientRect();
+      el.style.left = `${at.left - 5}px`;
+      el.style.top = `${at.top - 3}px`;
+      placeSuggestions();
+      return;
+    }
     const fit = (at, size, room) => Math.max(8, Math.min(at, room - size - 8));
     el.style.left = `${fit(last.getBoundingClientRect().right + 20, width, document.documentElement.clientWidth)}px`;
     el.style.top = `${anchor.closest('.selection-bar') ? row.top - height - 8 : fit(row.top - 8, height, innerHeight)}px`;
@@ -207,7 +216,7 @@ export const RatePopup = (() => {
     });
 
     el.addEventListener('click', e => {
-      if (e.target.closest('.rate-more')) rateRows(rows, 1);
+      if (e.target.closest('.rate-more')) rateRows(rows, was => was + 1);
       else if (e.target.closest('.rate-less')) lower();
       else if (e.target.closest('.rate-close')) close();
       linger();

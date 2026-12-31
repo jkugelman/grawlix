@@ -4,6 +4,7 @@
 
 import { esc } from '../core/util.js';
 import { currentTheme, lastTheme, themeOpen, themesIntroDue, endThemesIntro } from '../data/themes.js';
+import { togglesVotes } from './rating.js';
 import { HoverCard, buildTagIconHTML, positionPopover } from './components.js';
 
 const BULB = 'M15 14c.2-1 .7-1.700 1.500-2.500 1-.9 1.500-2.200 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500z';
@@ -13,7 +14,7 @@ export const NOTES_ICON = '<svg class="note-icon" viewBox="0 0 24 24" aria-hidde
 const listHTML = items => `<ul class="help-list">${items.map(([icon, title, body]) => `<li><span>${icon}</span><div><b>${title}</b><br>${body}</div></li>`).join('')}</ul>`;
 
 export const themeListHTML = () => listHTML([
-  ['👍', 'Mark your favorite entries', 'Click again to rate one even higher.'],
+  ['👍', 'Mark your favorite entries', togglesVotes() ? 'Click again to take it back.' : 'Click again to rate one even higher.'],
   ['👎', 'Hide the rest', 'They stay out of your way in this theme.'],
   [buildTagIconHTML(), 'Tag entries', 'Sort them into groups of your own.'],
   ['💡', 'Switch it off and on', 'Click the bulb. Ratings and tags are saved.'],
@@ -23,7 +24,7 @@ export const THEMES_HEADING = 'Keep track of your theme ideas';
 
 const CARDS = {
   rate: () => `<h3>Rate it for this theme</h3>${listHTML([
-    ['👍', 'Thumbs up keeps it', 'Click again for 👍 2, 👍 3 and so on.'],
+    ['👍', 'Thumbs up keeps it', togglesVotes() ? 'Click again to take it back, or pick 👍 2 or higher from the thumbs beside it.' : 'Click again for 👍 2, 👍 3 and so on.'],
     ['👎', 'Thumbs down hides it', 'Changed your mind? Show 👎 in the theme’s filter.'],
   ])}<p class="help-keys">Keys: <kbd>L</kbd> up <kbd>D</kbd> down</p>`,
   tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own.</p>

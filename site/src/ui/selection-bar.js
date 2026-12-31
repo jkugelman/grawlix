@@ -45,8 +45,8 @@ export const SelectionBar = (() => {
     el.addEventListener('click', e => {
       const btn = e.target.closest('button'), scroller = getEntriesScroller();
       if (!btn) return;
-      if (btn.matches('.selection-up')) scroller.rateSelection(1);
-      else if (btn.matches('.selection-down')) scroller.rateSelection(-1);
+      if (btn.matches('.selection-up')) scroller.rateSelection(1, btn);
+      else if (btn.matches('.selection-down')) scroller.rateSelection(-1, btn);
       else if (btn.matches('.selection-tag')) scroller.tagSelection(btn);
       else scroller.clearSelection();
     });

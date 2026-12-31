@@ -30,6 +30,9 @@ const RESULTS = [
 ];
 
 const GROUPS = {
+  Rating: {
+    voting: ['👍', 'Voting', { counts: 'Counts up', toggle: 'On and off' }],
+  },
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
   },
