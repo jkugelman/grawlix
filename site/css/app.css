@@ -620,7 +620,8 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 .tag::before { content: ''; position: absolute; z-index: -1; inset: 0; }
 .tag-icon { --point: 6px; --hole: 1.3px; display: inline-block; flex: none; width: 18px; height: 12px; background: var(--tag-icon); vertical-align: -1px; }
 .tags-cell .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
-.row-clue { cursor: text; }
+.row-clue { cursor: pointer; }
+.selected .row-clue { cursor: text; }
 .mark-add { display: inline-flex; align-items: center; gap: 6px; visibility: hidden; color: color-mix(in srgb, var(--text) 45%, var(--muted)); font-style: italic; cursor: pointer; }
 .mark-add kbd { display: none; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; font: 10px/14px var(--font-sans); }
 .takes-keys .mark-add { visibility: visible; }
