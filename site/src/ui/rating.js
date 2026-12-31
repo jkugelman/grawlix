@@ -86,26 +86,14 @@ export async function rateRows(rows, next) {
   else announce('rating', `${label}, ${levelLabel(to)}`);
 }
 
-// Only a pick from the strip changes a rating that already goes this way, or a stack of thumbs.
-export function pressThumb(rows, by, anchor, { choices = false, ...opts } = {}) {
-  const ratings = rows.map(ratingOf);
-  TagPopup.close();
-  if (ratings.every(rating => rating * by > 0) || (rows.length === 1 && ratings[0] > 1)) {
-    VoteStrip.open(rows, anchor, opts);
-    return false;
-  }
-  const next = rating => (rating * by > 0 ? rating : by), gone = ratings.some(rating => isHidden(next(rating)));
-  rateRows(rows, next);
-  if (choices && !gone) VoteStrip.open(rows, anchor, opts); else VoteStrip.close();
-  return gone;
-}
-
 export function clickRate(btn, row, { detail, byMouse }) {
   if (getEntriesScroller()?.ratingsHeld) return;
   const clicked = byMouse && detail > 0;
   if (btn.matches('.rate-tag') || (!clicked && usesSheet())) { TagPopup.open([row], btn); return; }
   if (!clicked || ratingOf(row)) { VoteStrip.open([row], btn, { focus: !detail }); return; }
-  pressThumb([row], 1, btn);
+  TagPopup.close();
+  VoteStrip.close();
+  pickLevel([row], 1);
   VoteStrip.rest(btn);
 }
 

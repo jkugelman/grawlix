@@ -30,8 +30,8 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
-import { buildThemeCellsHTML, paintRate, clickRate, pressThumb, ratingStep, stepRows } from './rating.js';
+import { isHidden, ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
+import { buildThemeCellsHTML, paintRate, clickRate, pickLevel, ratingStep, stepRows } from './rating.js';
 import { TagPopup, usesSheet } from './tag-popup.js';
 import { ClueField } from './clue-field.js';
 import { VoteStrip } from './vote-strip.js';
@@ -222,6 +222,7 @@ class WindowCache {
 }
 
 const LONG_PRESS_MS = 450;
+const MOST_ROWS_SHOWN = 1000;
 const CHAIN_GAP = 18;   // .group-chains in app.css
 
 // How many tools made the grouped results on screen, or 0 if they aren't grouped. Undefined
@@ -439,6 +440,10 @@ export class EntriesScroller extends BaseVirtualScroller {
   selectionCount() { return this._flat ? this._selection.size : 0; }
   clearSelection() { this._clearSelection(); }
 
+  // Drawn on every scroll, so a huge selection doesn't get its shared rating looked up.
+  selectedRowsToShow() { return this._selection.size > MOST_ROWS_SHOWN ? [] : this._targets(); }
+  selectedRects() { return [...this.sizer.querySelectorAll('.entry-row.selected')].map(row => row.getBoundingClientRect()); }
+
   _keyedCell(selector) {
     if (this._selection.size > 1) return null;
     const rowEl = this._selection.size ? this.sizer.querySelector('.entry-row.selected') : this._mounted.get(this._cursorIndex)?.node;
@@ -476,10 +481,11 @@ export class EntriesScroller extends BaseVirtualScroller {
     SelectionBar.refresh();
   }
 
-  rateSelection(by, barButton) {
+  rateSelection(level) {
     if (this.ratingsHeld) return;
-    const rows = this._targets(), letGo = () => this._letGoOfRows();
-    if (rows.length && pressThumb(rows, by, barButton, { choices: true, hidden: letGo })) letGo();
+    TagPopup.close();
+    pickLevel(this._targets(), level);
+    if (isHidden(level)) this._letGoOfRows();
   }
 
   // With nothing selected, the cursor's row only counts while the table has the focus and shows it.

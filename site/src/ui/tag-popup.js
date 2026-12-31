@@ -173,8 +173,14 @@ export const TagPopup = (() => {
       return;
     }
     const fit = (at, size, room) => Math.max(8, Math.min(at, room - size - 8));
+    const bar = anchor.closest('.selection-bar')?.getBoundingClientRect();
+    if (bar) {
+      el.style.left = `${fit(row.left, width, document.documentElement.clientWidth)}px`;
+      el.style.top = `${bar.top - height - 6 >= 8 ? bar.top - height - 6 : bar.bottom + 6}px`;
+      return;
+    }
     el.style.left = `${fit(last.getBoundingClientRect().right + 20, width, document.documentElement.clientWidth)}px`;
-    el.style.top = `${anchor.closest('.selection-bar') ? row.top - height - 8 : fit(row.top - 8, height, innerHeight)}px`;
+    el.style.top = `${fit(row.top - 8, height, innerHeight)}px`;
   }
 
   // Which way it opens is settled once: the choices get shorter while typing, and it would
