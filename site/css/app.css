@@ -862,23 +862,15 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 
 /* ─── Theme options ─────────────────────────────────────────────────────────── */
 /* Temporary: the tag colors to try in the sample. */
-[data-tag-color="gold"] { --tag-fill: var(--gold); --tag-edge: var(--gold-line); --icon-fill: var(--gold); }
-[data-tag-color="yellow"] { --tag-fill: var(--hl2); --tag-edge: var(--gold-line); --icon-fill: #fde68a; }
-[data-tag-color="cream"] { --tag-fill: var(--callout-bg); --tag-edge: var(--gold-line); --icon-fill: #fff3cd; }
-[data-tag-color="outline"] { --tag-fill: var(--bg); --tag-edge: var(--gold-line); --icon-fill: #ffffff; }
-[data-tag-color="lavender"] { --tag-fill: var(--hl0); --tag-edge: var(--accent); --icon-fill: #ddd6fe; --icon-edge: var(--accent); }
-[data-tag-color="tan"] { --tag-fill: var(--tag); --tag-edge: var(--gold-line); --icon-fill: var(--tag-icon); }
-[data-tag-color]:not([data-tag-color="lavender"]) { --icon-edge: var(--gold-line); }
-[data-tag-color] { --tag-ink: var(--text); }
-:is(html.dark-mode, .dark-mode *):is([data-tag-color="yellow"], [data-tag-color="cream"], [data-tag-color="outline"]) { --tag-edge: var(--callout-fg); }
+[data-tag-color] { --tag-edge: var(--gold-line); }
+[data-tag-color="cream"] { --tag-fill: var(--callout-bg); --icon-fill: #fff3cd; }
+[data-tag-color="outline"] { --tag-fill: var(--bg); --icon-fill: #ffffff; }
+[data-tag-color="purple"] { --tag-fill: linear-gradient(var(--mark-tint), var(--mark-tint)), var(--bg); --icon-fill: color-mix(in srgb, var(--accent) 7%, white); }
+:is(html.dark-mode, .dark-mode *)[data-tag-color] { --tag-edge: var(--callout-fg); }
 :is(html.dark-mode, .dark-mode *)[data-tag-color="cream"] { --tag-fill: var(--callout-border); }
-:is(html.dark-mode, .dark-mode *)[data-tag-color="gold"] { --tag-ink: var(--bg); }
-[data-tag-color] .tag { color: var(--tag-ink); }
-.dark-mode[data-tag-color="gold"] .tag-popup-box .tag button { color: inherit; }
 [data-tag-color] .tag::after { background: var(--tag-fill); }
 [data-tag-color] .tag::before { background: var(--tag-edge); }
 [data-tag-color] .tag-icon::after { background: var(--icon-fill); }
-[data-tag-color] .tag-icon::before { background: var(--icon-edge); }
 #theme-options { position: fixed; right: 16px; bottom: calc(88px + var(--theme-note-h, 0px)); z-index: 70; box-sizing: border-box; padding: 8px 12px; border: 1px dashed var(--muted); border-radius: 8px; background: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,0.25); font-size: 13px; }
 #theme-options summary { cursor: grab; font-weight: 600; touch-action: none; user-select: none; }
 #theme-options h4 { margin: 8px 0 5px; color: var(--muted); font-size: 11px; font-weight: 600; }
