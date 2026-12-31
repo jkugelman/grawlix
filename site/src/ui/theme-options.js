@@ -19,6 +19,7 @@ const RESULTS = [
 const GROUPS = {
   Rating: {
     thumbs: ['👍', 'Thumbs', { drawn: 'Drawn', emoji: 'Emoji' }],
+    upvotes: ['🎨', 'Upvotes', { gold: 'Gold', green: 'Green' }],
   },
 };
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));

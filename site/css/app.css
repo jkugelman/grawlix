@@ -605,22 +605,29 @@ html.dark-mode .thumbs { stroke: #6e4700; }
 .thumb-shapes { position: absolute; }
 .thumbs-2 { --wide: 1.3542; --tall: 1.1875; }
 .thumbs-3 { --wide: 1.7083; --tall: 1.375; }
-.thumbs-down { transform: scaleY(-1); fill: #f0545c; stroke: #8c1822; }
-html.dark-mode .thumbs-down { fill: #ff6b70; stroke: #5e0f16; }
+html[data-upvotes="green"] .thumbs { fill: #7fd14a; stroke: #2f6b12; }
+html[data-upvotes="green"].dark-mode .thumbs { stroke: #1f4a0a; }
+.thumbs-down { transform: scaleY(-1); }
+html[data-thumbs] .thumbs.thumbs-down { fill: #f0545c; stroke: #8c1822; }
+html[data-thumbs].dark-mode .thumbs.thumbs-down { fill: #ff6b70; stroke: #5e0f16; }
 .emoji { position: relative; display: inline-block; font-size: calc(var(--thumb, 17px) * 0.8); line-height: 1; }
 .emoji i { position: absolute; left: calc(var(--back) * var(--thumb, 17px) * 0.354); bottom: calc(var(--back) * var(--thumb, 17px) * 0.1875 + var(--thumb, 17px) * 0.08); margin: -3px; padding: 3px; font-style: normal; }
 .rate-off .emoji i { opacity: 0.45; }
 .emoji-ink { flood-color: #96600a; }
 html.dark-mode .emoji-ink { flood-color: #6e4700; }
+.green-ink { flood-color: #2f6b12; }
+html.dark-mode .green-ink { flood-color: #1f4a0a; }
 .emoji i { filter: url(#emoji-edge); }
-.emoji-down i { filter: url(#red-emoji) url(#emoji-edge); }
-:is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .emoji i { filter: url(#emoji-edge) grayscale(1); }
+[data-upvotes="green"] .emoji i { filter: url(#green-emoji) url(#green-edge); }
+[data-thumbs] .emoji.emoji-down i { filter: url(#red-emoji) url(#emoji-edge); }
+html :is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .emoji i { filter: url(#emoji-edge) grayscale(1); }
 @media (min-resolution: 1.5dppx) {
   .emoji i { filter: url(#emoji-edge-thin); }
-  .emoji-down i { filter: url(#red-emoji) url(#emoji-edge-thin); }
-  :is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .emoji i { filter: url(#emoji-edge-thin) grayscale(1); }
+  [data-upvotes="green"] .emoji i { filter: url(#green-emoji) url(#green-edge-thin); }
+  [data-thumbs] .emoji.emoji-down i { filter: url(#red-emoji) url(#emoji-edge-thin); }
+  html :is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .emoji i { filter: url(#emoji-edge-thin) grayscale(1); }
 }
-html .rate-off .thumbs, #vote-strip button[data-level]:not([aria-pressed="true"]) .thumbs { fill: none; stroke: var(--text); }
+html:root :is(.rate-off, #vote-strip button[data-level]:not([aria-pressed="true"])) .thumbs.thumbs { fill: none; stroke: var(--text); }
 .no-vote { width: 17px; height: 17px; fill: none; stroke: var(--text); stroke-width: 2; }
 .rate-off:not(:has(.emoji)) { opacity: 0.45; }
 .rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tags-cell, .clue-cell, .atom-comment, .atom-source) { opacity: 0.45; }
