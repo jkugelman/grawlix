@@ -1492,7 +1492,7 @@ export class EntriesScroller extends BaseVirtualScroller {
         activeNorm, columns, hasAnchor,
         monoCh: this._groupMonoCh || measureMonoChPx(),
         glyphPx: this._groupGlyphPx || 0,
-        slot: Math.max(0, this.host.clientWidth - (this._groupChromeWidth || 0)),
+        slot: this._groupSlotWidth(),
       }),
       buildRow: (g, i, ctx) => ({
         html: this._renderGroupRowHTML(g, i, ctx.columns, ctx.hasAnchor, ctx),
@@ -1504,6 +1504,15 @@ export class EntriesScroller extends BaseVirtualScroller {
       skeletonHTML: i => `<span class="group-rownum">${i + 1}.</span>`,
       decorateRow: () => {},
     };
+  }
+
+  // The width a row's `.group-chains` gets once the rest of the row is laid out.
+  _groupSlotWidth() {
+    // Matches where app.css hides `.group-rownum`; read per render, since rotating a
+    // phone crosses it.
+    const rownumHidden = window.matchMedia('(max-width: 480px)').matches;
+    const chrome = (this._groupChromeWidth || 0) + (rownumHidden ? 0 : this._groupRownumWidth || 0);
+    return Math.max(0, this.host.clientWidth - chrome);
   }
 
   // A tuple shares the grouped result's window machinery (cache, fetch, count) but
@@ -1655,7 +1664,9 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (visibleCount === chains.length && chains.length < total && leftEdge < ctx.slot) {
       _groupWindowUnderfill++;
     }
-    const hidden = total - visibleCount;
+    // The last chain laid out can straddle the slot's edge. With none hidden after it,
+    // it still needs the chip, or it's cut off with no sign and no way to read it.
+    const hidden = total - visibleCount || (leftEdge > ctx.slot ? 1 : 0);
     const rowMatches = this._find?.byRow.get(rowIdx) || null;
     const chainsHTML = [];
     for (let ci = 0; ci < visibleCount; ci++) {
@@ -1733,8 +1744,9 @@ export class EntriesScroller extends BaseVirtualScroller {
       target.style.setProperty(`--group-col-${col.key}-w`, `${colW}px`);
       columnsW += colW;
     }
-    const flexChildren = 2 + (anchorLabel ? 1 : 0) + columns.length;
-    this._groupChromeWidth = 32 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
+    const gaps = 1 + (anchorLabel ? 1 : 0) + columns.length;
+    this._groupChromeWidth = 32 + countW + anchorW + columnsW + 14 * gaps;
+    this._groupRownumWidth = rownumW + 14;
     this._groupMonoCh = monoCh;
     this._groupGlyphPx = measureAtomGlyphPx();
   }

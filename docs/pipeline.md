@@ -599,6 +599,7 @@ There is no Length, Comment, or Source column on group chains — a cluster is a
 
 **Overflow truncates rather than scrolls.**
 A row wider than its `.group-chains` slot clips at the slot's right edge, ending in a `+N more` chip — `N` the count of chains past the edge — with a fade gradient ramping the last visible chain out beneath the chip.
+When only the last chain is cut off, with none past it, the chip reads `+1 more` for that chain.
 Clicking the chip opens a popover with all of the row's chains, the same chain shape, wrap-stacked.
 A group member is editable wherever it shows — a visible chain's atom or a hidden chain's atom in the popover — through the EntryPanel.
 The popover dismisses on Escape, an outside click, or a re-click of its chip; it renders in chunks (200 chains at a time, more loaded as the user scrolls to the bottom via an `IntersectionObserver` sentinel) so a multi-thousand-chain cluster opens without a freeze.

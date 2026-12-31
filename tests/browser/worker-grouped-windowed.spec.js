@@ -291,6 +291,50 @@ test('collapsed group rows paint from the resident window with no under-fill', a
   expect(shown + visibleChains).toBe(70);
 });
 
+// Groups of 1 to 12 members with lengthening keys, so at any width some rows fit
+// exactly, some end on a cut-off member, and some run well past the edge.
+function raggedGroupsFixture() {
+  const entries = [], scores = [];
+  for (const [n, letter] of [...'abcdefghijkl'].entries()) {
+    const key = letter + 'q'.repeat(n % 5 + 1);
+    entries.push(key); scores.push(50);
+    for (let i = 0; i <= n; i++) { entries.push(key + 'x'.repeat(i % 4) + i); scores.push(50); }
+  }
+  return { name: 'Ragged', entries, scores };
+}
+
+test('a group row shows "+N more" exactly when a member is cut off, at any width', async ({ page }) => {
+  await gotoApp(page);
+  await seedScoped(page, raggedGroupsFixture());
+  for (const tool of ['prefix_group', 'prefix_group_anchored']) {
+    await runGrouped(page, [{ tool, grouped: true }]);
+    let lastMemberCut = 0;
+    // Phones both ways up, either side of the width that hides row numbers, and a computer.
+    for (const [width, height] of [[320, 568], [360, 740], [390, 844], [430, 932], [480, 900],
+                                   [481, 900], [568, 320], [844, 390], [932, 430], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      const rows = () => page.evaluate(() =>
+        [...document.querySelectorAll('#vs-host .group-row:not(.skeleton)')].map(row => {
+          const slot = row.querySelector('.group-chains');
+          const members = slot.querySelectorAll('.group-chain');
+          const total = parseInt(row.querySelector('.group-count').textContent, 10);
+          const cut = members[members.length - 1].getBoundingClientRect().right
+            > slot.getBoundingClientRect().right + 0.5;
+          return {
+            chip: row.querySelector('.group-more:not([hidden])')?.textContent ?? null,
+            expected: members.length < total ? `+${total - members.length} more` : cut ? '+1 more' : null,
+          };
+        }));
+      await expect.poll(async () => {
+        const all = await rows();
+        return all.length > 0 && all.filter(r => r.chip !== r.expected);
+      }, { message: `${tool} at ${width}x${height}` }).toEqual([]);
+      lastMemberCut += (await rows()).filter(r => r.expected === '+1 more').length;
+    }
+    expect(lastMemberCut).toBeGreaterThan(0);
+  }
+});
+
 // ─── Scroll-fetch: later group ROWS fill in (skeleton → real) ─────────────────
 
 // 80 two-member groups plus one 70-member group keyed "xyz", which sorts after
