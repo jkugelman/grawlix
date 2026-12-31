@@ -70,7 +70,7 @@ export const ThemeBar = (() => {
   function paintRatingsOff(starring) {
     const tools = awaiting ? undefined : groupingTools$.peek();
     if (starring && tools === undefined) return;
-    const why = starring && tools ? `Ratings aren’t available with the current ${tools > 1 ? 'tools' : 'tool'}` : '';
+    const why = starring && tools ? `Ratings and tags aren’t available with the current ${tools > 1 ? 'tools' : 'tool'}` : '';
     if (why === ratingsOff) return;
     ratingsOff = why;
     document.documentElement.classList.toggle('ratings-off', !!why);

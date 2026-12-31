@@ -800,6 +800,11 @@ html:not(.starring) #theme-options { display: none; }
   :is(.theme-bar-notes, .theme-bar-filter) > span { display: none; }
 }
 
+@media (max-width: 359px) {
+  html.ratings-off { --theme-note-h: 54px; }
+  #theme-note { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; white-space: normal; text-wrap: balance; text-align: center; }
+}
+
 .theme-help { width: 360px; max-width: calc(100vw - 16px); padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; white-space: normal; }
 .theme-help:not(:popover-open) { display: none; }
 .theme-help h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 11px; font-size: 16px; }
