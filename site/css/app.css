@@ -664,7 +664,7 @@ button.tag:hover::before { background: color-mix(in srgb, var(--accent) 48%, tra
 @media (min-width: 960px) {
   .starring[data-comments="own"] :is(.entry-row, .entry-headers) { --comment-track: [comment] minmax(0, min(300px, 22vw)); }
   .starring[data-comments="own"] :is(.entry-row .atom-comment, .entry-headers .col-comment) { display: block; }
-  .starring[data-tags="own"] :is(.entry-row, .entry-headers) { --theme-tracks: [rate] var(--rate-w) [tags] minmax(0, min(190px, 17vw)) [clue] minmax(100px, 1fr); }
+  .starring[data-tags="own"] :is(.entry-row, .entry-headers) { --theme-tracks: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
   .starring .tags-cell { grid-column: tags; grid-row: 1; align-self: stretch; overflow: hidden; mask: linear-gradient(to left, transparent, black 24px); min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
   .starring[data-tags="own"] :is(.tags-cell, .col-tags) { display: block; grid-column: tags; }
   .starring[data-tags="own"] .row-tags .tag { display: none; }

@@ -8,7 +8,7 @@ import { signal } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 
 const OPTIONS = {
-  tags: ['Tags', { own: 'Own column', shared: 'Share with Clue' }],
+  tags: ['Tag', { own: 'Own column', shared: 'Share with Clue' }],
   comments: ['Comments', { hidden: 'Hidden', own: 'Own column', shared: 'Share with Clue' }],
   sources: ['Sources', { hidden: 'Hidden', shown: 'Shown' }],
   markHead: ['Header of the theme columns', { tab: 'Blue tab', quiet: 'Bulb and underline', none: 'Plain' }],

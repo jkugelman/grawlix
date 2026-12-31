@@ -26,7 +26,7 @@ const CARDS = {
     ['👍', 'Thumbs up keeps it', 'Click again for 👍 2, 👍 3 and so on.'],
     ['👎', 'Thumbs down hides it', 'Changed your mind? Show 👎 in the theme’s filter.'],
   ])}<p class="help-keys">Keys: <kbd>L</kbd> up <kbd>D</kbd> down</p>`,
-  tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own. One result can have several tags.</p>
+  tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own.</p>
     <p><span class="tag on">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>
     <p class="help-keys">Key: <kbd>T</kbd></p>`,
 };
