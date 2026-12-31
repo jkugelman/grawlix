@@ -611,6 +611,7 @@ mark.find-hit:last-child,
 .rate-face small { margin-left: 2px; color: var(--text); font: 700 11px/var(--row-height, 24px) var(--font-sans); }
 .rate-off { filter: grayscale(1); opacity: 0.45; }
 :is(.entry-row, .group-row) > .rate { position: absolute; left: 10px; top: 0; }
+.rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .row-tags, .atom-comment, .atom-source) { opacity: 0.45; }
 /* A tuple's buttons are in the gutter, so its lanes have none to space them out. */
 .tuple-row .group-chains { gap: 18px; }
 .tuple-row .group-chain { grid-template-columns: max-content max-content; }

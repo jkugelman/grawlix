@@ -396,6 +396,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const row = this._ratedRow(el);
       if (!row) continue;
       paintRate(el, row);
+      (el.closest('.group-chain') ?? rowEl).classList.toggle('rated-down', starsOf(row) < 0);
       const tags = rowEl.querySelector('.row-tags');
       if (tags) tags.innerHTML = buildTagsHTML(rowOf(row));
     }
