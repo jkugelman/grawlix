@@ -909,5 +909,5 @@ export const ToolStack = (() => {
     });
   }
 
-  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseState, toggleReverse, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
+  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseState, toggleReverse, moveQueryTo, getStack, setStack, rerenderAll, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
 })();

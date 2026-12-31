@@ -129,6 +129,7 @@ export const allThemes = () => held().themes;
 export const currentTheme = () => held().themes.find(t => t.id === (tabLoad(OPEN_KEY) ?? held().current)) ?? plain();
 export const lastTheme = () => allThemes().find(t => t.id === held().last) ?? allThemes()[0];
 
+export const ratingsReady = () => openRatings().ready.catch(() => {});
 export const starsOf = row => openRatings().starsOf(themeRowKey(row));
 
 // The tools change on every keystroke, and nothing about the rows does, so this has a

@@ -13,6 +13,7 @@ import { PARAM_HELP } from '../engine/tools.js';
 import { streamPlan } from '../engine/executor.js';
 import {
   sources$, cacheVersion$, pipelineVersion$, configSummary$, errorMarks$, resultsStale$, bumpCacheVersion, state,
+  bumpPipelineVersion,
 } from '../data/state.js';
 import { lsSave } from '../data/storage.js';
 import {
@@ -269,7 +270,8 @@ export async function refreshMergedScroller() {
 export async function reprojectMergedScroller(recomputeHistogram = false) {
   const stack = ToolStack.getStack();
   reconcileSort(stack);
-  if (!entriesScroller) return;
+  // The rows up are the old stack's, and the run to come covers this change too.
+  if (!entriesScroller || _nextStack) return;
   const { stale } = await reprojectPipeline(currentSort(), activeScoreRange() || null, activeLengthRange() || null, recomputeHistogram);
   if (stale) refreshMergedScroller();
 }
@@ -406,9 +408,13 @@ export function syncResultsStaleChip() {
 // mid-keystroke can't drop the user's focus and typing the way a rebuild-every-time
 // would. The stack is the source of truth, so this stays correct wherever it's called.
 function syncLengthFilterControl() {
+  const input = document.querySelector('#stats .length-range-label input');
+  if (input && input.disabled !== lengthFilterDisabled()) rebuildLengthFilterControl();
+}
+
+function rebuildLengthFilterControl() {
   const label = document.querySelector('#stats .length-range-label');
-  const input = label?.querySelector('input');
-  if (!input || input.disabled === lengthFilterDisabled()) return;
+  if (!label) return;
   const tmp = document.createElement('div');
   tmp.innerHTML = _buildLengthRangeInputHTML('length-range-input', AppView.lengthRange, 'AppView');
   label.replaceWith(tmp.firstElementChild);
@@ -519,6 +525,21 @@ export function attachHelpPopups() {
     _helpPopups.push(new PopupHelp(input, content, { placement, describe: input.type === 'range' }));
   }
   paintPatternFields();
+}
+
+let _nextStack = null;   // the promise a new stack's run is waiting for
+
+export async function showNewStack(ready) {
+  EntryPanel.close();
+  GroupMorePopover.close();
+  ToolStack.rerenderAll();
+  ToolIndex.refresh();
+  rebuildLengthFilterControl();
+  _nextStack = ready;
+  await ready;
+  if (_nextStack !== ready) return;
+  _nextStack = null;
+  bumpPipelineVersion();
 }
 
 export async function renderMergedDetail() {

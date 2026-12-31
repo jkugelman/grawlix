@@ -7,8 +7,8 @@ import { defaultSortFor, isValidSortAxis } from '../engine/sort.js';
 import { EntryPanel, entryPanelRouteValue } from '../ui/entry-panel.js';
 import { ToolStack } from '../ui/tool-stack.js';
 import { encodeRow, decodeRows } from './url-codec.js';
-import { openThemeFor, saveThemeQuery, selectTheme, createTheme, currentTheme } from '../data/themes.js';
-import { renderMergedDetail } from '../ui/rendering.js';
+import { openThemeFor, saveThemeQuery, selectTheme, createTheme, currentTheme, ratingsReady } from '../data/themes.js';
+import { showNewStack } from '../ui/rendering.js';
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 // Keeps the URL in sync with the tool stack via history.replaceState. URL shape:
@@ -149,10 +149,11 @@ export const Router = (() => {
   }
 
   function showOpenTheme() {
+    const shown = buildQuery({ withEntry: false });
     showQuery(currentTheme().query);
     applyURL();
-    window.scrollTo(0, 0);
-    renderMergedDetail();
+    if (buildQuery({ withEntry: false }) !== shown) window.scrollTo(0, 0);
+    showNewStack(ratingsReady());
   }
 
   function openTheme(id) { if (selectTheme(id)) showOpenTheme(); }
