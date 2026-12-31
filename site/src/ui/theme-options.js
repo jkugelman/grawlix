@@ -25,7 +25,7 @@ const RESULTS = [
 
 const GROUPS = {
   'Bottom of the window': {
-    bulbSpot: [bulb, 'Bulb and +', { beside: `${bulb}${plus}Together`, left: `${bulb}${corner}${plus}Apart`, swapped: `${plus}${corner}${bulb}Swapped` }],
+    plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
   },
   Header: {
     headBulb: [bulb, 'Light bulb', { none: 'None', rating: `${bulb}Rating only`, all: `${bulb}${bulb}${bulb}All three` }],

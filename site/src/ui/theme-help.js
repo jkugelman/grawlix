@@ -66,9 +66,8 @@ export const ThemeHelp = (() => {
         el.innerHTML = html;
       },
       place: a => {
-        const { left, right } = a.getBoundingClientRect();
-        const onRight = a === button && left + right > innerWidth;
-        positionPopover(el, a, { placement: a === button ? 'above' : 'below', offset: 10, align: onRight ? 'right' : 'left' });
+        const onBulb = a === button;
+        positionPopover(el, a, { placement: onBulb ? 'above' : 'below', offset: 10, align: onBulb ? 'right' : 'left' });
       },
     });
   }
