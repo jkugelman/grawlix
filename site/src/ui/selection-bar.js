@@ -5,6 +5,7 @@
 
 import { currentTheme } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
+import { buildTagIconHTML } from './components.js';
 import { getEntriesScroller } from './rendering.js';
 import { buildFaceHTML } from './rating.js';
 import { RatePopup } from './rate-popup.js';
@@ -37,7 +38,7 @@ export const SelectionBar = (() => {
     el.innerHTML = `<span class="selection-count"></span>
       <button type="button" class="selection-down" title="Thumbs down (D)"></button>
       <button type="button" class="selection-up" title="Thumbs up (L)"></button>
-      <button type="button" class="selection-tag" title="Tag (T)">🏷️ Tag</button>
+      <button type="button" class="selection-tag" title="Tag (T)">${buildTagIconHTML()} Tag</button>
       <button type="button" class="selection-clear" aria-label="Clear the selection" title="Clear (Esc)">✕</button>`;
     document.body.append(el);
     el.addEventListener('mousedown', e => e.preventDefault());   // the results keep focus, and their keys

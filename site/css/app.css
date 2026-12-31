@@ -389,8 +389,7 @@ mark.find-hit:last-child,
 }
 .entry-headers > * { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .entry-headers .col-len, .entry-headers .col-score { text-align: right; }
-:is(.entry-headers, .entry-row) :is(.col-notes, .atom-notes) { display: contents; }
-.entry-headers :is(.col-comment, .col-tags, .col-clue, .col-source, .col-rate), .tags-cell, .row-tags { display: none; }
+.entry-headers :is(.col-comment, .col-tags, .col-clue, .col-source, .col-rate), .tags-cell, .clue-cell { display: none; }
 .entry-headers :is(.col-comment, .col-clue) { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .entry-headers .col-sort, .group-headers .col-sort { cursor: pointer; border-radius: 3px; }
 .entry-headers .col-sort:hover, .group-headers .col-sort:hover { color: var(--text); }
@@ -590,8 +589,8 @@ mark.find-hit:last-child,
 .rate { display: inline-flex; align-items: center; }
 .rate button { display: flex; align-items: center; justify-content: flex-start; height: var(--row-height, 24px); padding: 0; border: none; background: none; font-size: 13px; line-height: 1; white-space: nowrap; }
 .rate button:hover:not(:disabled) { background: none; transform: scale(1.2); }
-.ratings-held :is(.rate, .tags-cell, .row-tags) { animation: ratings-held 0.15s ease 0.1s forwards; }
-.ratings-held :is(.rate button, .tags-cell, .row-tags) { cursor: default; }
+.ratings-held :is(.rate, .tags-cell, .clue-cell) { animation: ratings-held 0.15s ease 0.1s forwards; }
+.ratings-held :is(.rate button, .tags-cell, .clue-cell) { cursor: default; }
 .ratings-held .rate button:hover { transform: none; }
 @keyframes ratings-held { to { opacity: 0.2; } }
 .rate button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -609,7 +608,7 @@ mark.find-hit:last-child,
 .rate-face small { margin-left: 2px; color: var(--text); font: 700 11px/var(--row-height, 24px) var(--font-sans); }
 .rate-off { filter: grayscale(1); opacity: 0.45; }
 :is(.entry-row, .group-row) > .rate { position: absolute; left: 10px; top: 0; }
-.rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tags-cell, .row-tags, .atom-comment, .atom-source) { opacity: 0.45; }
+.rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tags-cell, .clue-cell, .atom-comment, .atom-source) { opacity: 0.45; }
 /* A tuple's buttons are in the gutter, so its lanes have none to space them out. */
 .tuple-row .group-chains { gap: 18px; }
 .tuple-row .group-chain { grid-template-columns: max-content max-content; }
@@ -622,15 +621,21 @@ mark.find-hit:last-child,
 .rate-fly { position: fixed; left: 0; top: 0; z-index: 1001; font-size: 20px; pointer-events: none; }
 
 .tag, button.tag:hover:not(:disabled) { --point: 8px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }
-.tag::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 3px; background: color-mix(in srgb, var(--text) 11%, transparent); clip-path: polygon(0 50%, var(--point) 0, 100% 0, 100% 100%, var(--point) 100%); mask: radial-gradient(circle at calc(var(--point) + 1px) 50%, transparent 1.6px, black 2.1px); }
-.tag.on::before { background: color-mix(in srgb, var(--accent) 34%, transparent); }
-button.tag:hover::before { background: color-mix(in srgb, var(--accent) 48%, transparent); }
+html { --tag: #cdc5e8; --tag-lit: #cdc5e8; }
+html.dark-mode { --tag: #584f82; }
+html[data-tag-color="tan"] { --tag: #e6c795; --tag-lit: #e6c795; }
+html.dark-mode[data-tag-color="tan"] { --tag: #7d6440; }
+.tag::before, .tag-icon { border-radius: 3px; background: var(--tag); clip-path: polygon(0 50%, var(--point) 0, 100% 0, 100% 100%, var(--point) 100%); mask: radial-gradient(circle at calc(var(--point) + 1px) 50%, transparent var(--hole, 1.6px), black calc(var(--hole, 1.6px) + 0.5px)); }
+.tag::before { content: ''; position: absolute; z-index: -1; inset: 0; }
+.tag:not(.on)::before { background: color-mix(in srgb, var(--text) 11%, transparent); }
+button.tag:hover::before { background: color-mix(in srgb, var(--tag) 85%, var(--text)); }
+.tag-icon { --point: 6px; --hole: 1.3px; display: inline-block; flex: none; width: 18px; height: 12px; vertical-align: -1px; }
+#theme-bar .tag-icon { background: var(--tag-lit); }
 .tag small { color: var(--muted); }
-:is(.tags-cell, .row-tags) .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
+:is(.tags-cell, .clue-cell) .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
 .row-clue { color: var(--muted); font-style: italic; }
 @media (hover: hover) {
-  .entry-row:hover .row-tags:empty::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
-  .starring[data-comments="shared"] .row-tags:has(+ .atom-comment:not(:empty))::before { content: none; }
+  .entry-row:hover .clue-cell:empty::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
   .entry-row:hover .tags-cell:empty::before { content: 'Add a tag'; color: var(--faint); font-style: italic; }
 }
 
@@ -651,25 +656,22 @@ button.tag:hover::before { background: color-mix(in srgb, var(--accent) 48%, tra
 @media (min-width: 760px) {
   .starring :is(.entry-row, .entry-headers) { --comment-track: ; }
   .starring :is(.entry-row, .entry-headers) { --theme-tracks: [rate] var(--rate-w) [clue] minmax(0, 1fr); }
-  .starring .row-tags { display: block; grid-column: clue; grid-row: 1; align-self: stretch; overflow: hidden; mask: linear-gradient(to left, transparent, black 24px); min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
+  .starring .clue-cell { display: block; }
+  .starring :is(.tags-cell, .clue-cell) { grid-row: 1; align-self: stretch; overflow: hidden; min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
+  .starring :is(.tags-cell, .clue-cell) { mask: linear-gradient(to left, transparent, black 24px); }
+  .starring .clue-cell { grid-column: clue; }
   .starring .col-clue { display: block; grid-column: clue; }
   .starring :is(.entry-row .atom-comment, .entry-headers .col-comment) { display: none; }
 
-  .starring[data-comments="shared"] :is(.col-notes, .atom-notes) { display: block; grid-column: clue; align-self: stretch; overflow: hidden; mask: linear-gradient(to left, transparent, black 24px); min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
-  .starring[data-comments="shared"] :is(.row-tags, .entry-row .atom-comment, .col-clue, .entry-headers .col-comment) { display: inline; mask: none; }
-  .starring[data-comments="shared"] .row-tags:not(:empty) { margin-right: 8px; }
-  .starring[data-comments="shared"] .col-clue::after { content: ' · '; }
-  .starring[data-comments="shared"] .col-notes { cursor: auto; }
 }
 @media (min-width: 960px) {
   .starring[data-comments="own"] :is(.entry-row, .entry-headers) { --comment-track: [comment] minmax(0, min(300px, 22vw)); }
   .starring[data-comments="own"] :is(.entry-row .atom-comment, .entry-headers .col-comment) { display: block; }
   .starring[data-tags="own"] :is(.entry-row, .entry-headers) { --theme-tracks: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
-  .starring .tags-cell { grid-column: tags; grid-row: 1; align-self: stretch; overflow: hidden; mask: linear-gradient(to left, transparent, black 24px); min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
   .starring[data-tags="own"] :is(.tags-cell, .col-tags) { display: block; grid-column: tags; }
-  .starring[data-tags="own"] .row-tags .tag { display: none; }
-  .starring[data-tags="own"] :is(.row-tags, .atom-notes) { text-overflow: ellipsis; mask: none; }
-  .starring[data-tags="own"]:not([data-comments="shared"]) .entry-row:hover .row-tags:not(:has(.row-clue))::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
+  .starring[data-tags="own"] .clue-cell { text-overflow: ellipsis; mask: none; }
+  .starring[data-tags="own"] .clue-cell .tag { display: none; }
+  .starring[data-tags="own"] .entry-row:hover .clue-cell:not(:has(.row-clue))::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
   .starring[data-sources="hidden"] :is(.entry-row, .entry-headers) { --source-track: ; }
   .starring[data-sources="hidden"] :is(.entry-row .atom-source, .entry-headers .col-source) { display: none; }
 }
@@ -692,7 +694,6 @@ html.starring.dark-mode { --mark-gold: #ffd54f; --mark-blue: #4f9cff; --mark-tin
 .starring[data-mark-head="tab"] .entry-headers::after { border-left: none; border-radius: 6px 6px 0 0; background: var(--theme-blue); }
 .starring[data-mark-head="tab"][data-mark-border="on"] .entry-headers::after { border: 1px solid var(--mark-gold); border-bottom: none; }
 .starring[data-mark-head="tab"] .entry-headers :is(.col-rate, .col-tags, .col-clue) { color: white; }
-.starring[data-comments="shared"][data-mark-head="tab"] .entry-headers :is(.col-comment, .col-sort) { color: white; }
 
 
 #rate-popup { position: fixed; z-index: 610; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 8px 28px rgba(0,0,0,0.28); }

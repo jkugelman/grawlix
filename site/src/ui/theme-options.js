@@ -9,7 +9,8 @@ import { lsLoad, lsSave } from '../data/storage.js';
 
 const OPTIONS = {
   tags: ['Tag', { own: 'Own column', shared: 'Share with Clue' }],
-  comments: ['Comments', { hidden: 'Hidden', own: 'Own column', shared: 'Share with Clue' }],
+  tagColor: ['Tag color', { tan: 'Tan', purple: 'Purple' }],
+  comments: ['Comments', { hidden: 'Hidden', own: 'Own column' }],
   sources: ['Sources', { hidden: 'Hidden', shown: 'Shown' }],
   markHead: ['Header of the theme columns', { tab: 'Blue tab', quiet: 'Bulb and underline', none: 'Plain' }],
   markBorder: ['Gold border on the blue tab', { off: 'Off', on: 'On' }],

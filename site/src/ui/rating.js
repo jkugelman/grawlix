@@ -10,7 +10,7 @@ import {
   starsOf, rate, isHidden, levelCounts, ratingLevels, showLevel, UNTAGGED, tagChoices, showTags,
 } from '../data/themes.js';
 import { announce } from './announce.js';
-import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML } from './components.js';
+import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML, buildTagIconHTML } from './components.js';
 import { keepFocus } from './focus.js';
 import { RatePopup } from './rate-popup.js';
 import { ThemeBar } from './theme-bar.js';
@@ -29,7 +29,7 @@ export function buildRateHTML({ inListbox = false, tag = true } = {}) {
   const tab = inListbox ? ' tabindex="-1"' : '';
   return `<span class="rate"><button type="button" class="rate-down"${tab}></button>`
     + `<button type="button" class="rate-up"${tab}></button>`
-    + (tag ? `<button type="button" class="rate-tag"${tab}>🏷️</button>` : '') + '</span>';
+    + (tag ? `<button type="button" class="rate-tag"${tab}>${buildTagIconHTML()}</button>` : '') + '</span>';
 }
 
 export function paintRate(el, row) {
@@ -132,10 +132,10 @@ const chipHTML = text => (text ? `<span class="theme-bar-filter">${FUNNEL}<span>
 export function paintFilterButtons(count, tagsBtn, starred) {
   const levels = levelSummary(), tags = esc(tagSummary() ?? ''), apart = tagsApart();
   const own = levels && levels !== HIDE_DOWN_LABEL ? levels : '';
-  count.innerHTML = `${buildFaceHTML(1)} ${starred.toLocaleString()}${chipHTML(own + (tags && !apart ? ` 🏷️ ${tags}` : ''))}${buildMenuCaretHTML()}`;
+  count.innerHTML = `${buildFaceHTML(1)} ${starred.toLocaleString()}${chipHTML(own + (tags && !apart ? ` ${tags}` : ''))}${buildMenuCaretHTML()}`;
   count.setAttribute('aria-label', `${starred.toLocaleString()} rated thumbs up. ${filterLabel(hiddenLevels().concat(apart ? [] : hiddenTagNames()))}`);
   tagsBtn.hidden = !apart || !tagChoices().length;
-  tagsBtn.innerHTML = `<span>🏷️</span>${chipHTML(tags) || 'Tags'}${buildMenuCaretHTML()}`;
+  tagsBtn.innerHTML = `${buildTagIconHTML()}${chipHTML(tags) || 'Tags'}${buildMenuCaretHTML()}`;
   tagsBtn.setAttribute('aria-label', `Tags. ${filterLabel(hiddenTagNames())}`);
 }
 const FUNNEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 9v7l-4-2.500V13z"/></svg>';
@@ -158,7 +158,7 @@ function renderFilterMenu() {
       + ratingLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), counts.get(n))).join(''))
       + (!forTags && tagsApart() ? '' : `<div class="split-btn-menu-header">Tags${tags.length ? `<button type="button" role="menuitem" data-key="all-tags">${allTags ? 'Uncheck all' : 'Check all'}</button>` : ''}</div>`
       + (tags.map(c => item(`tag:${c.tag}`, c.shown, `<span class="theme-filter-tag">${esc(tagName(c.tag))}</span>`, c.count)).join('')
-        || '<p>None yet. Click 🏷️ beside a result to add one.</p>'));
+        || `<p>None yet. Click ${buildTagIconHTML()} beside a result to add one.</p>`));
   });
 }
 

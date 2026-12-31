@@ -559,6 +559,8 @@ export function buildEditHintHTML(extraClass, onclick) {
   return `<span class="edit-hint${extraClass ? ' ' + extraClass : ''}" onclick="${onclick}" aria-hidden="true" title="Click to edit">✏️</span>`;
 }
 
+export const buildTagIconHTML = () => '<span class="tag-icon" aria-hidden="true"></span>';
+
 export function buildTrashIconHTML() {
   return `<svg class="icon-trash"><use href="#icon-trash"/></svg>`;
 }
