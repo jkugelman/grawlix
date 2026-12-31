@@ -1710,6 +1710,8 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .choice-arrow .more-menu-caret { width: 8px; height: 5px; display: block; }
 .choice-menu button::before { content: ""; display: inline-block; width: 1.2em; }
 .choice-menu button[aria-checked="true"]::before { content: "✓"; }
+.choice-menu button:has(> svg)::before { content: none; }
+.choice-menu button > svg { margin: 0 calc(1.2em - 11px) 0 -3px; }
 .tool-row-param-text { width: 200px; max-width: 100%; min-width: 0; justify-self: start; }
 .tool-row-param-text .clearable-input { flex: 1 1 auto; }
 /* Must be an explicit width, not a max-width bump: the grid column is content-sized,
