@@ -19,6 +19,7 @@ import { SelectionBar } from './selection-bar.js';
 import { GroupMorePopover } from './group-more-popover.js';
 import { getEntriesScroller, refreshStatsBarOverflow, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
+import { showConfirm } from './dialogs/confirm.js';
 import { showToast, showUndoToast } from './toasts.js';
 import { NOTES_ICON, THEMES_HEADING, ThemeHelp, buildBulbHTML, buildHelpBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
 
@@ -99,8 +100,10 @@ export const ThemeBar = (() => {
     else if (action) openPanel(action);
   }
 
-  function remove() {
+  async function remove() {
     const theme = currentTheme(), label = theme.name;
+    const html = `Delete <strong>${esc(label)}</strong>? Its ratings, tags and notes go with it.`;
+    if (!await showConfirm('', { confirmText: 'Delete', html })) return;
     const restore = deleteTheme(theme.id);
     if (!restore) return;
     _open('');
