@@ -16,9 +16,10 @@ export function getBrowser() {
   return _browser = { id: 'other', icon: 'icon-globe', name: 'your browser' };
 }
 
+// An iPhone reports a fine, hovering pointer when one is paired, or in the Simulator.
 export const isMobile = () =>
   navigator.userAgentData?.mobile
-  ?? !window.matchMedia('(any-pointer: fine) and (any-hover: hover)').matches;
+  ?? (/iPhone/.test(navigator.userAgent) || !window.matchMedia('(any-pointer: fine) and (any-hover: hover)').matches);
 
 let _hoverCapable = null;
 export function hoverCapable() { return _hoverCapable ??= window.matchMedia('(hover: hover)'); }
