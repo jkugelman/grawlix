@@ -56,7 +56,11 @@ export const ThemeHelp = (() => {
         if (!html) return false;
         el.innerHTML = html;
       },
-      place: a => positionPopover(el, a, { placement: a.id === 'themes-fab' ? 'above' : 'below', offset: 10 }),
+      place: a => {
+        const { left, right } = a.getBoundingClientRect();
+        const onRight = a === button && left + right > innerWidth;
+        positionPopover(el, a, { placement: a === button ? 'above' : 'below', offset: 10, align: onRight ? 'right' : 'left' });
+      },
     });
   }
 

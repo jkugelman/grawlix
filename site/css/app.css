@@ -683,8 +683,8 @@ html.starring.dark-mode { --mark-gold: #ffd54f; --mark-tint: color-mix(in srgb, 
 .starring .entry-headers::after { bottom: -1px; }
 .starring[data-mark-line="blue"] :is(.entry-row, .entry-headers)::after { border-left: 1px solid var(--theme-blue); }
 .starring[data-mark-line="blue"] .entry-headers::after { bottom: -2px; }
-.starring[data-mark-line="blue"][data-mark-band="off"] .entry-row::after { top: -1px; }
-.starring[data-mark-band="on"] .entry-row::after { background: var(--mark-tint); }
+.starring .entry-row::after { background: linear-gradient(var(--mark-tint), var(--mark-tint)) bottom / 100% calc(100% - var(--seam, 0px)) no-repeat; }
+.starring[data-mark-line="blue"] .entry-row::after { --seam: 1px; top: -1px; }
 
 .entry-headers .bulb { display: none; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .entry-headers .bulb-glass { fill: #ffd54f; }
@@ -788,8 +788,9 @@ html:not(.starring) #theme-options { display: none; }
 .look-choices small { color: #e0a100; font-size: 11px; }
 .look-grid .bulb { width: 15px; height: 15px; }
 .look-grid .bulb-glass { fill: #ffd54f; }
-.look-head, .look-band { width: 24px; height: 13px; border-radius: 4px 4px 0 0; background: var(--theme-blue); }
-.look-band { border-radius: 0; background: color-mix(in srgb, var(--theme-blue) 25%, transparent); }
+.look-head { width: 24px; height: 13px; border-radius: 4px 4px 0 0; background: var(--theme-blue); }
+.look-plus { width: 15px; height: 15px; border-radius: 50%; background: var(--accent); color: white; font: 600 13px/15px var(--font-sans); text-align: center; }
+.look-space { width: 7px; }
 .look-gold-border { box-shadow: 0 0 0 2px #e5ac00; }
 .look-tab { padding: 3px 7px; border-radius: 4px 4px 0 0; background: var(--theme-blue); color: white; }
 .look-quiet { padding-bottom: 1px; border-bottom: 2px solid #e5ac00; }
@@ -808,6 +809,30 @@ html.dark-mode .look-purple { --tag: #584f82; }
   #theme-dock { left: 12px; }
   #add-fab { bottom: calc(24px + var(--theme-bar-h)); }
   :is(.theme-bar-notes, .theme-bar-filter) > span { display: none; }
+}
+
+html:not([data-bulb-spot="left"]) {
+  --bulb-right: 24px;
+  #theme-dock { left: auto; right: var(--bulb-right); flex-direction: row-reverse; }
+  #theme-bar { justify-content: flex-end; max-width: min(660px, calc(100vw - 104px)); margin: 0 -52px 0 0; padding: 0 48px 0 7px; }
+  #add-fab { bottom: 24px; }
+  #theme-balloon { left: auto; right: 20px; }
+  #theme-balloon::after { left: auto; right: calc(var(--bulb-right) - 6px); }
+  #theme-panel { left: auto; right: 12px; }
+}
+html[data-bulb-spot="beside"] { --bulb-right: 80px; }
+html[data-bulb-spot="swapped"] #add-fab { right: auto; left: 24px; }
+@media (max-width: 759px) {
+  html:not([data-bulb-spot="left"]) {
+    --bulb-right: 12px;
+    #theme-bar { max-width: calc(100vw - 80px); padding: 0 46px 0 3px; }
+    #add-fab { right: 12px; }
+  }
+  html[data-bulb-spot="beside"] { --bulb-right: 64px; }
+  html[data-bulb-spot="beside"]:not(.starring) #notify-stack { bottom: 80px; }
+  #theme-options { bottom: 140px; }
+  html[data-bulb-spot="beside"] #theme-bar { max-width: calc(100vw - 76px); }
+  html[data-bulb-spot="swapped"] #add-fab { right: auto; left: 12px; }
 }
 
 .theme-help { width: 360px; max-width: calc(100vw - 16px); padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; white-space: normal; }
@@ -844,7 +869,10 @@ html:not(.starring) #theme-panel { --panel-bottom: 78px; }
 .starting .theme-panel-head { margin-bottom: 11px; }
 .starting .theme-panel-head h2 { gap: 9px; font-size: 16px; }
 .starting .theme-panel-row { margin-top: 15px; }
-@media (min-width: 760px) { #theme-panel.starting { left: 24px; width: 360px; } }
+@media (min-width: 760px) {
+  #theme-panel.starting { left: 24px; width: 360px; }
+  html:not([data-bulb-spot="left"]) #theme-panel.starting { left: auto; right: 24px; }
+}
 .theme-panel-head { display: flex; align-items: center; justify-content: space-between; }
 .theme-panel-head h2 { display: flex; align-items: center; gap: 7px; font-size: 15px; }
 .theme-panel-close { width: 28px; height: 28px; padding: 0; border: none; background: none; color: var(--muted); }

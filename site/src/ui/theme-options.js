@@ -12,7 +12,13 @@ const bulb = buildBulbHTML();
 const tag = (color, name) => `<span class="tag on look-${color}">${name}</span>`;
 const line = '<i class="look-line"></i>';
 
+const plus = '<i class="look-plus">+</i>';
+const corner = '<i class="look-space"></i>';
+
 const GROUPS = {
+  'Bottom of the window': {
+    bulbSpot: [bulb, 'Bulb and +', { beside: `${bulb}${plus}Together`, left: `${bulb}${corner}${plus}Apart`, swapped: `${plus}${corner}${bulb}Swapped` }],
+  },
   Columns: {
     tags: [tag('now', 'a'), 'Tag', { own: 'Own column', shared: 'Share with Clue' }],
     comments: ['💬', 'Comments', { hidden: 'Hidden', own: 'Own column' }],
@@ -24,7 +30,6 @@ const GROUPS = {
     bulb: [bulb, 'Light bulb', { rating: `${bulb}Rating only`, all: `${bulb}${bulb}${bulb}All three`, none: 'None' }],
   },
   Rows: {
-    markBand: ['<i class="look-band"></i>', 'Blue band', { off: 'Off', on: 'On' }],
     markLine: [line, 'Left line', { none: 'None', blue: `${line}Blue` }],
   },
   Tags: {
