@@ -13,7 +13,8 @@ const bulb = buildBulbHTML();
 const plus = '<i class="look-plus">+</i>';
 const corner = '<i class="look-space"></i>';
 
-const dots = (off, on = '#fff8dc') => `<i class="look-dot" style="background:${off}"></i><i class="look-dot on" style="background:${on}"></i>`;
+const dot = color => `<i class="look-dot" style="background:${color}"></i>`;
+const dots = (off, on = '#fff8dc') => `${dot(off)}<i class="look-dot on" style="background:${on}"></i>`;
 
 const RESULTS = [
   ['Plain', '🔍 No tools', ''],
@@ -26,11 +27,14 @@ const RESULTS = [
 const GROUPS = {
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
+  },
+  Colors: {
+    themeColor: ['🎨', 'Theme color', { blue: `${dot('#1c6bc9')}Blue`, purple: `${dot('var(--accent)')}Purple` }],
     bulbColor: [bulb, 'Bulb colors', {
-      blue: `${dots('var(--bar-blue)')}Blue, then lit`,
-      stays: `${dots('var(--bar-blue)', 'var(--bar-blue)')}Stays blue`,
+      bar: `${dots('var(--theme-bar)')}<span data-blue="Blue, then lit" data-purple="Purple, then lit"></span>`,
+      stays: `${dots('var(--theme-bar)', 'var(--theme-bar)')}<span data-blue="Stays blue" data-purple="Stays purple"></span>`,
       pale: `${dots('var(--border2)')}Pale, then lit`,
-      purple: `${dots('var(--accent)')}Purple`,
+      accent: `${dots('var(--accent)')}Purple, then lit`,
     }],
   },
 };
@@ -60,6 +64,8 @@ export function mountThemeOptions({ showOpenTheme }) {
   const el = document.getElementById('theme-options');
   const apply = () => {
     const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));
+    if (now.themeColor === 'purple' && now.bulbColor === 'accent') now.bulbColor = 'bar';
+    for (const name of el.querySelectorAll('[data-blue]')) name.textContent = name.dataset[now.themeColor];
     Object.assign(document.documentElement.dataset, now);
     for (const btn of el.querySelectorAll('[data-value]')) btn.setAttribute('aria-pressed', String(now[btn.parentElement.dataset.key] === btn.dataset.value));
   };
