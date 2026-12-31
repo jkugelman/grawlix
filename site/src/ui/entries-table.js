@@ -430,7 +430,8 @@ export class EntriesScroller extends BaseVirtualScroller {
   clearSelection() { this._clearSelection(); }
 
   _cursorTags() {
-    const cell = this._selection.size < 2 && this._mounted.get(this._cursorIndex)?.node.querySelector('.tags-cell');
+    if (this._selection.size > 1) return null;
+    const cell = this._mounted.get(this._cursorIndex)?.node.querySelector('.tags-cell');
     return cell?.checkVisibility() ? cell : null;
   }
 

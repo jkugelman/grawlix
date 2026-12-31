@@ -13,18 +13,18 @@ import { FOLDED } from '../ui/theme-options.js';
 
 // entry | score | lists it's in | wordlist comment | thumbs | tags | clue
 const ROWS = `
-Atticus Finch|60|AB|Lawyer in "To Kill a Mockingbird"|3|end, name|He had a mockingbird on his mind
-albatross|50|ABC||0||
+Atticus Finch|60|AB|Lawyer in "To Kill a Mockingbird"|5|end, name|He had a mockingbird on his mind
+albatross|50|ABC||4|bird|
 as the crow flies|60|AB|Idiom: in a straight line|2|middle|Without any detours
 bald eagle|50|ABC||1|end|Bird that's not really bald
-barnstorm|40|B|Verb, 1920s stunt flying|0||
+barnstorm|40|B|Verb, 1920s stunt flying|-2||
 bird's-eye view|60|AB|Possessive, needs the apostrophe|1|revealer?|What this puzzle offers of its theme answers
 booby prize|50|AC||1|start|
 booby trap|50|ABC||2|start|Nasty surprise for a nesting seabird?
 chicken out|50|ABC||1|start|Lose one's nerve, or leave the coop
 clay pigeon|50|AB|Skeet shooting target|0|end|
 cold turkey|60|ABC|Quitting abruptly; also a 1971 film|3|end, food|Way to quit, or a day-after-Thanksgiving lunch
-crane operator|40|B||-1|start|
+crane operator|40|B||-3|start|
 crowbar|50|ABC||0|start|
 crow's feet|50|AB|Eye wrinkles, always plural|2|start|Lines that aren't on a scarecrow
 cuckoo clock|50|ABC||1|start|
