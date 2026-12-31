@@ -790,20 +790,14 @@ html:not(.starring) #theme-options { display: none; }
 #theme-options p { margin: 8px 0 0; color: var(--muted); }
 #theme-bar .note-icon { width: 19px; height: 19px; }
 .theme-bar-notes.has-notes::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
-#theme-bar .help-mark { justify-content: center; width: 20px; height: 20px; margin: 0 6px; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 700; }
-
 
 @media (max-width: 759px) {
   #theme-bar { gap: 0; max-width: calc(100vw - 24px); padding: 0 3px 0 46px; }
   #theme-bar button { padding: 0 8px; }
-  #theme-bar .help-mark { margin: 0 6px 0 4px; }
   #theme-dock { left: 12px; }
   #add-fab { bottom: calc(24px + var(--theme-bar-h)); }
   :is(.theme-bar-notes, .theme-bar-filter) > span { display: none; }
 }
-
-.stat-label .help-mark { display: inline-flex; justify-content: center; vertical-align: 1px; width: 14px; height: 14px; margin: -2px 0 -2px 4px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: none; color: var(--accent); font-size: 9px; font-weight: 700; letter-spacing: 0; position: relative; }
-.stat-label .help-mark::after { content: ""; position: absolute; inset: -9px; }
 
 .theme-help { width: 360px; max-width: calc(100vw - 16px); padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; white-space: normal; }
 .theme-help:not(:popover-open) { display: none; }
@@ -816,15 +810,8 @@ html:not(.starring) #theme-options { display: none; }
 .help-list li { display: flex; gap: 12px; }
 .help-list li > span { flex: none; width: 24px; font-size: 18px; line-height: 22px; text-align: center; }
 .note-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.help-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
-.help-foot button { max-width: 100%; height: 32px; }
 .help-keys { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border2); color: var(--muted); }
 .theme-help kbd { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); font: 12px/18px var(--font-sans); text-align: center; }
-@media (max-width: 759px) {
-  .theme-help-card { inset: auto 0 0 0 !important; width: 100%; max-width: none; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 18px 18px 0 0; }
-  .theme-help-card::backdrop { background: rgba(0,0,0,0.4); }
-  .theme-help-card .help-foot button { flex: 1; height: 44px; font-size: 15px; }
-}
 
 #theme-balloon { position: fixed; left: 20px; bottom: 84px; z-index: 73; width: min(290px, calc(100vw - 40px)); padding: 15px 16px; border: 1px solid var(--border3); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 1.4; }
 #theme-balloon::after { content: ""; position: absolute; left: 18px; bottom: -8px; width: 14px; height: 14px; transform: rotate(45deg); border: solid var(--border3); border-width: 0 1px 1px 0; background: var(--bg); }

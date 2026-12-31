@@ -21,7 +21,7 @@ import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
 import { showConfirm } from './dialogs/confirm.js';
 import { showToast, showUndoToast } from './toasts.js';
-import { NOTES_ICON, THEMES_HEADING, ThemeHelp, buildBulbHTML, buildHelpBulbHTML, buildHelpButtonHTML, themeListHTML } from './theme-help.js';
+import { NOTES_ICON, THEMES_HEADING, ThemeHelp, buildBulbHTML, buildHelpBulbHTML, themeListHTML } from './theme-help.js';
 
 let _open, _create;
 export function configureThemeBar({ open, create }) {
@@ -189,7 +189,8 @@ export const ThemeBar = (() => {
   function mount() {
     document.body.insertAdjacentHTML('beforeend', `
       <div id="theme-dock">
-        <button type="button" id="themes-fab" aria-label="Themes"></button>
+        <button type="button" id="themes-fab" aria-label="Themes" aria-describedby="themes-fab-state"></button>
+        <span id="themes-fab-state" hidden></span>
         <section id="theme-bar" aria-label="Open theme" hidden inert>
           <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">
             <span class="theme-bar-line"><b class="theme-bar-name"></b>${buildMenuCaretHTML()}</span>
@@ -197,7 +198,6 @@ export const ThemeBar = (() => {
           <button type="button" class="theme-bar-count" aria-haspopup="menu" aria-expanded="false"></button>
           <button type="button" class="theme-bar-tags" aria-haspopup="menu" aria-expanded="false" hidden></button>
           <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes" title="Notes">${NOTES_ICON}<span>Notes</span></button>
-          ${buildHelpButtonHTML('themes', 'What are themes?')}
         </section>
       </div>
       <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
