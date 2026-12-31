@@ -30,6 +30,9 @@ const RESULTS = [
 ];
 
 const GROUPS = {
+  Rating: {
+    thumbs: ['👍', 'Thumbs', { drawn: 'Drawn', emoji: 'Emoji' }],
+  },
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
   },
@@ -82,7 +85,7 @@ export function mountThemeOptions({ showOpenTheme }) {
   el.addEventListener('click', e => {
     const btn = e.target.closest('button');
     if (btn?.dataset.query !== undefined) { saveThemeQuery(btn.dataset.query); showOpenTheme(); }
-    else if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); }
+    else if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); themes$.set(themes$.peek() + 1); }
   });
   el.addEventListener('toggle', () => { lsSave(FOLDED, el.open ? 'no' : 'yes'); keepInView(); });
   addEventListener('resize', () => keepInView());
