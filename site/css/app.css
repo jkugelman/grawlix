@@ -587,13 +587,13 @@ mark.find-hit:last-child,
 
 /* ─── Ratings ───────────────────────────────────────────────────────────────── */
 .rate { display: inline-flex; align-items: center; }
-.rate button { display: flex; align-items: center; justify-content: flex-start; width: 36px; height: var(--row-height, 24px); padding: 0 0 0 2px; border: none; background: none; line-height: 1; white-space: nowrap; }
+.rate button { display: flex; align-items: center; justify-content: flex-start; min-width: 36px; height: var(--row-height, 24px); padding: 0 0 0 2px; border: none; background: none; line-height: 1; white-space: nowrap; }
 .rate button:hover:not(:disabled) { background: none; }
 .ratings-held :is(.rate, .tags-cell, .clue-cell) { animation: ratings-held 0.15s ease 0.1s forwards; }
 .ratings-held :is(.rate button, .tags-cell, .clue-cell) { cursor: default; }
 @keyframes ratings-held { to { opacity: 0.2; } }
 .rate button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.rate .rate-tag { display: none; width: 22px; }
+.rate .rate-tag { display: none; min-width: 0; width: 22px; }
 @media (hover: hover) and (max-width: 759px) {
   .rate .rate-tag { display: flex; }
   :is(.entry-row, .tuple-row):not(:hover, .active) .rate-tag:not(:focus-visible) { opacity: 0; }
@@ -710,8 +710,9 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 #vote-strip { position: fixed; z-index: 611; display: flex; box-sizing: border-box; height: 26px; max-width: calc(100vw - 8px); border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: 0 2px 10px rgba(0,0,0,0.28); }
 #vote-strip[hidden] { display: none; }
 #vote-strip > div { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-#vote-strip button { flex: none; justify-content: center; width: 32px; height: 24px; padding: 0; border: none; border-radius: 5px; background: none; font-size: 14px; line-height: 1; }
+#vote-strip button { flex: none; justify-content: center; min-width: 32px; height: 24px; padding: 0; border: none; border-radius: 5px; background: none; font-size: 14px; line-height: 1; }
 #vote-strip button[data-level]:not([aria-pressed="true"], :hover, :focus-visible) { opacity: 0.6; }
+#vote-strip button[data-level]:has(small) { padding: 0 5px; }
 #vote-strip button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 #vote-strip button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #vote-strip .vote-tag { display: none; }

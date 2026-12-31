@@ -26,7 +26,7 @@ export const VoteStrip = (() => {
     const lit = current(), key = k => (rowKeysWork() ? ` (${k})` : '');
     const titles = { '-1': `Thumbs down${key('-')}`, 0: 'No vote', 1: `Thumbs up${key('+')}` };
     const button = n => `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${titles[n] ? ` title="${titles[n]}"` : ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`;
-    el.querySelector('div').innerHTML = Array.from({ length: TOP_LEVEL + 2 }, (_, i) => button(i - 1)).join('');
+    el.querySelector('div').innerHTML = Array.from({ length: TOP_LEVEL + 2 }, (_, i) => i - 1).concat(lit > TOP_LEVEL ? lit : []).map(button).join('');
   }
 
   function current() {

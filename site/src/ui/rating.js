@@ -48,7 +48,7 @@ export function paintRate(el, row) {
   tag.setAttribute('aria-label', `Tag ${label}`);
 }
 
-const stepped = (rating, by) => (by > 0 ? Math.max(rating, Math.min(TOP_LEVEL, Math.max(rating, -1) + 1)) : Math.min(rating, Math.max(-1, rating - 1)));
+const stepped = (rating, by) => (by > 0 ? Math.max(rating, -1) + 1 : Math.min(rating, Math.max(-1, rating - 1)));
 
 export function stepRows(rows, by) {
   const next = rating => stepped(rating, by), hides = rows.some(row => isHidden(next(ratingOf(row))));

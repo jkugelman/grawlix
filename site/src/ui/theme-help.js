@@ -13,7 +13,7 @@ export const buildBulbHTML = () => `<svg class="bulb" viewBox="0 0 24 24" aria-h
 export const NOTES_ICON = '<svg class="note-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6"/></svg>';
 const listHTML = items => `<ul class="help-list">${items.map(([icon, title, body]) => `<li><span>${icon}</span><div><b>${title}</b><br>${body}</div></li>`).join('')}</ul>`;
 
-const RATE_KEYS = ' Or select a result and press <kbd>+</kbd> or <kbd>-</kbd>.';
+const RATE_KEYS = ' Or select a result and press <kbd>+</kbd> or <kbd>-</kbd>. <kbd>+</kbd> can go past three.';
 export const themeListHTML = ({ keys = false } = {}) => listHTML([
   [buildFaceHTML(1), 'Mark your favorite entries', `Point at a thumb to pick from one to three.${keys ? RATE_KEYS : ''}`],
   [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
