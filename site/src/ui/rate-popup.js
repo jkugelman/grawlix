@@ -195,7 +195,7 @@ export const RatePopup = (() => {
         <span class="rate-stepper">
           <button type="button" class="rate-less" aria-label="Rate lower" title="Lower">−</button><span class="rate-now"></span><button type="button" class="rate-more" aria-label="Rate higher" title="Higher">+</button>
         </span>
-        <button type="button" class="rate-close" aria-label="Close" title="Close">✕</button>
+        <button type="button" class="dialog-close-btn" aria-label="Close" title="Close">✕</button>
       </div>
       <div class="rate-tags"><span class="rate-tags-on"></span><input type="text" class="rate-tag-input" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
       <input type="text" class="rate-clue" aria-label="Clue" placeholder="Clue" autocomplete="off" enterkeyhint="done">`;
@@ -218,7 +218,7 @@ export const RatePopup = (() => {
     el.addEventListener('click', e => {
       if (e.target.closest('.rate-more')) rateRows(rows, was => was + 1);
       else if (e.target.closest('.rate-less')) lower();
-      else if (e.target.closest('.rate-close')) close();
+      else if (e.target.closest('.dialog-close-btn')) close();
       linger();
     });
     clueInput.addEventListener('change', saveClue);

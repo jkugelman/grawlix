@@ -1887,7 +1887,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       columnsW += colW;
     }
     const flexChildren = 2 + (anchorLabel ? 1 : 0) + columns.length;
-    this._groupChromeWidth = 32 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
+    this._groupChromeWidth = 48 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
     this._groupMonoCh = monoCh;
     if (hints.maxTupleLanes) {
       const lane = 5 + badgeWidthPx(3) + CHAIN_GAP;

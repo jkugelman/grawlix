@@ -145,7 +145,7 @@ export const ThemeBar = (() => {
       <button type="submit" class="primary">${action}</button></div>`;
     panel.classList.toggle('starting', kind === 'start');
     panel.setAttribute('aria-label', title);
-    panel.innerHTML = `<div class="theme-panel-head"><h2>${{ start: buildHelpBulbHTML(), notes: NOTES_ICON }[kind] ?? ''}${title}</h2><button type="button" class="theme-panel-close" aria-label="Close" title="Close">✕</button></div>`
+    panel.innerHTML = `<div class="theme-panel-head"><h2>${{ start: buildHelpBulbHTML(), notes: NOTES_ICON }[kind] ?? ''}${title}</h2><button type="button" class="dialog-close-btn" aria-label="Close" title="Close">✕</button></div>`
       + { start: () => `<div class="theme-intro">${themeListHTML()}</div>` + nameHTML('', 'Start', nextThemeName()),
         rename: () => nameHTML(theme.name, 'Rename', theme.name),
         notes: () => `<textarea class="theme-notes" rows="5" aria-label="Notes" placeholder="Puns, title ideas, a revealer…">${esc(theme.notes)}</textarea>`,
@@ -204,7 +204,7 @@ export const ThemeBar = (() => {
   function mount() {
     document.body.insertAdjacentHTML('beforeend', `
       <div id="theme-dock">
-        <button type="button" id="themes-fab" aria-label="Themes" aria-describedby="themes-fab-state">${buildBulbHTML()}<span class="themes-fab-badge"></span></button>
+        <button type="button" id="themes-fab" class="fab" aria-label="Themes" aria-describedby="themes-fab-state">${buildBulbHTML()}<span class="themes-fab-badge"></span></button>
         <span id="themes-fab-state" hidden></span>
         <section id="theme-bar" aria-label="Open theme" hidden inert>
           <button type="button" class="theme-bar-pick" aria-haspopup="menu" aria-expanded="false" title="Switch, rename or delete">
@@ -235,7 +235,7 @@ export const ThemeBar = (() => {
     bar.querySelector('.theme-bar-notes').addEventListener('click', () => togglePanel('notes'));
     menu.addEventListener('click', onMenuPick);
     panel.addEventListener('submit', onSubmit);
-    panel.addEventListener('click', e => { if (e.target.closest('.theme-panel-close')) closePanel(); });
+    panel.addEventListener('click', e => { if (e.target.closest('.dialog-close-btn')) closePanel(); });
     panel.addEventListener('input', e => { if (panelKind === 'notes') updateTheme(panelFor, { notes: e.target.value }); });
     panel.addEventListener('keydown', e => {
       e.stopPropagation();
