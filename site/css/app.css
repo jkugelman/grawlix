@@ -661,16 +661,16 @@ button.tag:hover::before { background: color-mix(in srgb, var(--tag) 85%, var(--
   .starring .clue-cell { grid-column: clue; }
   .starring .col-clue { display: block; grid-column: clue; }
   .starring :is(.entry-row .atom-comment, .entry-headers .col-comment) { display: none; }
-
-}
-@media (min-width: 960px) {
-  .starring[data-comments="own"] :is(.entry-row, .entry-headers) { --comment-track: [comment] minmax(0, min(300px, 22vw)); }
-  .starring[data-comments="own"] :is(.entry-row .atom-comment, .entry-headers .col-comment) { display: block; }
-  .starring[data-tags="own"] :is(.entry-row, .entry-headers) { --theme-tracks: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
+  .starring[data-tags="own"] :is(.entry-row, .entry-headers) { --rate-w: 72px; --theme-tracks: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
   .starring[data-tags="own"] :is(.tags-cell, .col-tags) { display: block; grid-column: tags; }
   .starring[data-tags="own"] .clue-cell { text-overflow: ellipsis; mask: none; }
   .starring[data-tags="own"] .clue-cell .tag { display: none; }
   .starring[data-tags="own"] .entry-row:hover .clue-cell:not(:has(.row-clue))::before { content: 'Add a clue'; color: var(--faint); font-style: italic; }
+  .starring[data-tags="own"] .entry-row .rate-tag { display: none; }
+}
+@media (min-width: 960px) {
+  .starring[data-comments="own"] :is(.entry-row, .entry-headers) { --comment-track: [comment] minmax(0, min(300px, 22vw)); }
+  .starring[data-comments="own"] :is(.entry-row .atom-comment, .entry-headers .col-comment) { display: block; }
   .starring[data-sources="hidden"] :is(.entry-row, .entry-headers) { --source-track: ; }
   .starring[data-sources="hidden"] :is(.entry-row .atom-source, .entry-headers .col-source) { display: none; }
 }
@@ -781,6 +781,10 @@ html:not(.starring) #theme-options { display: none; }
 #theme-options summary { cursor: grab; font-weight: 600; touch-action: none; user-select: none; }
 .look-grid { display: grid; grid-template-columns: 26px auto auto; align-items: center; gap: 5px 8px; }
 .look-grid h4 { grid-column: 1 / -1; margin: 8px 0 0; padding-top: 7px; border-top: 1px solid var(--border2); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.look-results { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; }
+.look-results button { display: grid; justify-items: start; gap: 1px; padding: 4px 9px; border: 2px solid var(--border2); border-radius: 6px; background: none; text-align: left; }
+.look-results button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.look-results small { color: var(--muted); }
 .look-icon { display: flex; justify-content: center; }
 .look-choices { display: flex; flex-wrap: wrap; gap: 5px; }
 .look-choices button { gap: 5px; height: 28px; padding: 0 9px; border: 2px solid var(--border2); border-radius: 6px; background: none; }
@@ -806,6 +810,8 @@ html.dark-mode .look-purple { --tag: #584f82; }
 @media (max-width: 759px) {
   #theme-bar { gap: 0; max-width: calc(100vw - 24px); padding: 0 3px 0 46px; }
   #theme-bar button { padding: 0 8px; }
+  .starring #detail-panel.has-tool-col :is(.entry-row, .entry-headers) { --tool-track: ; }
+  .starring #detail-panel.has-tool-col :is(.entry-row .atom-tool, .entry-headers .col-tool) { display: none; }
   #theme-dock { left: 12px; }
   #add-fab { bottom: calc(24px + var(--theme-bar-h)); }
   :is(.theme-bar-notes, .theme-bar-filter) > span { display: none; }
@@ -846,6 +852,7 @@ html[data-bulb-spot="swapped"] #add-fab { right: auto; left: 24px; }
 .help-list li { display: flex; gap: 12px; }
 .help-list li > span { flex: none; width: 24px; font-size: 18px; line-height: 22px; text-align: center; }
 .note-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.help-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .help-keys { margin-top: 12px !important; padding-top: 10px; border-top: 1px solid var(--border2); color: var(--muted); }
 .theme-help kbd { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); font: 12px/18px var(--font-sans); text-align: center; }
 

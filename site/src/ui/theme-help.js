@@ -29,7 +29,16 @@ const CARDS = {
   tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own.</p>
     <p><span class="tag on">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>
     <p class="help-keys">Key: <kbd>T</kbd></p>`,
+  clue: () => '<h3>Write a clue</h3><p>Jot one down while it’s fresh.</p>',
 };
+
+function cellCardHTML(cell) {
+  if (cell.matches('.tags-cell')) {
+    return cell.childElementCount ? `<div class="help-tags">${cell.innerHTML}</div><p class="help-keys">Key: <kbd>T</kbd></p>` : CARDS.tag();
+  }
+  const clue = cell.querySelector('.row-clue');
+  return clue ? cell.scrollWidth > cell.clientWidth && `<p>${clue.innerHTML}</p>` : CARDS.clue();
+}
 
 function clickHTML() {
   const { starring } = currentTheme();
@@ -88,7 +97,13 @@ export const ThemeHelp = (() => {
     button.addEventListener('blur', () => tip.hide());
 
     tip = newTip('#themes-fab', 400, () => !panelOpen() && buttonCardHTML());
-    rowTip = newTip('.rate button', 900, a => Date.now() - lastRated > 15000 && CARDS[a.matches('.rate-tag') ? 'tag' : 'rate']());
+    rowTip = newTip('.rate button, .tags-cell, .clue-cell', 900, a => {
+      if (!currentTheme().starring) return false;
+      const read = a.matches('.tags-cell, .clue-cell') && a.childElementCount;
+      if (!read && Date.now() - lastRated < 15000) return false;
+      if (a.matches('.tags-cell, .clue-cell')) return cellCardHTML(a);
+      return CARDS[a.matches('.rate-tag') ? 'tag' : 'rate']();
+    });
 
     document.body.insertAdjacentHTML('beforeend', `<div id="theme-balloon" role="status" hidden>
       <button type="button" class="dialog-close-btn" aria-label="Dismiss">✕</button>
@@ -98,7 +113,7 @@ export const ThemeHelp = (() => {
     balloon.querySelector('button').addEventListener('click', endIntro);
 
     document.addEventListener('pointerdown', e => {
-      if (e.target.closest('.rate')) lastRated = Date.now();
+      if (e.target.closest('.rate, .tags-cell, .clue-cell')) lastRated = Date.now();
       if (!e.target.closest('#themes-fab')) tip.hide();
       rowTip.hide();
     }, true);

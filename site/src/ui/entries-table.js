@@ -222,7 +222,7 @@ class WindowCache {
 const LONG_PRESS_MS = 450;
 
 const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
-const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue" title="${esc(kept.clue)}">${esc(kept.clue)}</span>` : '');
+const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : '');
 
 const markCell = e => currentTheme().starring && e.target.closest('.tags-cell, .clue-cell');
 
@@ -401,7 +401,6 @@ export class EntriesScroller extends BaseVirtualScroller {
       if (!cell) continue;
       const kept = rowOf(row), tags = buildTagsHTML(kept);
       cell.innerHTML = tags;
-      cell.title = (kept?.tags ?? []).join(', ');
       rowEl.querySelector('.clue-cell').innerHTML = tags + buildClueHTML(kept);
     }
   }
