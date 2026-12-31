@@ -614,11 +614,20 @@ html.dark-mode .thumbs-down { fill: #ff9080; stroke: #5e0f16; }
 .rate-off { opacity: 0.45; }
 .rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tag, .row-clue, .atom-comment, .atom-source) { opacity: 0.45; }
 
-.tag { --point: 8px; --line: 0.5px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }
-:is(.tag, .tag-icon)::before, :is(.tag, .tag-icon)::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 3px; mask: radial-gradient(circle at calc(var(--point) + 1px) 50%, transparent var(--cut), black calc(var(--cut) + 0.5px)); }
-:is(.tag, .tag-icon)::before { --cut: var(--hole, 1.6px); background: var(--gold-line); clip-path: polygon(0 50%, var(--point) 0, 100% 0, 100% 100%, var(--point) 100%); }
-:is(.tag, .tag-icon)::after { --slant: calc(var(--point) + 0.45 * var(--line)); --cut: calc(var(--hole, 1.6px) + var(--line)); background: var(--fill, var(--tag)); clip-path: polygon(calc(1.35 * var(--line)) 50%, var(--slant) var(--line), calc(100% - var(--line)) var(--line), calc(100% - var(--line)) calc(100% - var(--line)), var(--slant) calc(100% - var(--line))); }
+.tag { --point: 8px; --line: 0.5px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/16px var(--font-sans); white-space: nowrap; }
+/* The boxes reach a pixel past the shape. Browsers round a box to whole pixels, which would lose the outline on some sides. */
+:is(.tag, .tag-icon)::before, :is(.tag, .tag-icon)::after {
+  content: ''; position: absolute; z-index: -1; inset: -1px;
+  --t: calc(1px + var(--in)); --b: calc(100% - var(--t)); --slant: calc(1px + var(--point) + 0.45 * var(--in)); --r: calc(3px - var(--in)); --c: calc(0.3 * var(--r));
+  clip-path: polygon(calc(1px + 1.35 * var(--in)) 50%, var(--slant) var(--t),
+    calc(var(--b) - var(--r)) var(--t), calc(var(--b) - var(--c)) calc(var(--t) + var(--c)), var(--b) calc(var(--t) + var(--r)),
+    var(--b) calc(var(--b) - var(--r)), calc(var(--b) - var(--c)) calc(var(--b) - var(--c)), calc(var(--b) - var(--r)) var(--b), var(--slant) var(--b));
+  mask: radial-gradient(circle at calc(var(--point) + 2px) 50%, transparent calc(var(--hole, 1.6px) + var(--in)), black calc(var(--hole, 1.6px) + var(--in) + 0.5px));
+}
+:is(.tag, .tag-icon)::before { --in: 0px; background: var(--gold-line); }
+:is(.tag, .tag-icon)::after { --in: var(--line); background: var(--fill, var(--tag)); }
 .tag-icon { --point: 6px; --line: 1px; --hole: 1.3px; --fill: var(--tag-icon); position: relative; isolation: isolate; display: inline-block; flex: none; width: 18px; height: 12px; vertical-align: -1px; }
+@media (max-resolution: 1.4dppx) { .tag { --line: 1px; } }
 .tags-cell .tag { margin-right: 4px; padding-block: 1px; cursor: pointer; }
 .row-clue { cursor: pointer; }
 .selected .row-clue { cursor: text; }
@@ -729,7 +738,7 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
   #tag-popup .votes { order: -3; }
   .tag-popup-box { min-height: 42px; }
   #tag-choices { max-height: 112px; }
-  #tag-popup .tag { --point: 12px; padding-block: 6px; font-size: 14px; }
+  #tag-popup .tag { --point: 12px; padding-block: 6px; font-size: 14px; line-height: 18px; }
   .tag-popup-box .tag button { width: 32px; height: 28px; margin-block: -4px; }
   .tag-popup-clue { height: 42px; box-sizing: border-box; }
   .tag-popup-open #notify-stack { bottom: calc(var(--sheet-h) + var(--keyboard, 0px) + 10px); }
