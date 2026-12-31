@@ -20,12 +20,12 @@ import { VoteStrip } from './vote-strip.js';
 import { getEntriesScroller } from './rendering.js';
 import { showUndoToast } from './toasts.js';
 
-const MOST_THUMBS = 3;   // drawn in a stack; more than that take a number
+const MOST_THUMBS = 3;   // drawn in a stack; more than that are one and a number
 const levelLabel = rating => (!rating ? 'not rated' : rating < 0 ? 'thumbs down' : `thumbs up${rating > 1 ? ` ${rating}` : ''}`);
 
 export function buildFaceHTML(rating) {
-  const size = Math.min(Math.max(rating, 1), MOST_THUMBS);
-  return `<span class="rate-face${rating ? '' : ' rate-off'}"><svg class="thumbs thumbs-${size}${rating < 0 ? ' thumbs-down' : ''}" aria-hidden="true"><use href="#icon-thumb-${size}"/></svg>${rating > MOST_THUMBS ? `<small>${rating}</small>` : ''}</span>`;
+  const size = rating > MOST_THUMBS ? 1 : Math.max(rating, 1);
+  return `<span class="rate-face${rating ? '' : ' rate-off'}"><svg class="thumbs thumbs-${size}${rating < 0 ? ' thumbs-down' : ''}" aria-hidden="true"><use href="#icon-thumb-${size}"/></svg>${rating > MOST_THUMBS ? `<small>×${rating}</small>` : ''}</span>`;
 }
 
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
