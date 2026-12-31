@@ -34,11 +34,6 @@ const CARDS = {
   tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own. One result can have several tags.</p>
     <p><span class="tag on">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>
     <p class="help-keys">Key: <kbd>T</kbd></p>`,
-  filter: () => `<h3>Pick what shows</h3>${listHTML([
-    ['👍', 'By rating', 'Only your favorites, or only what you haven’t rated yet.'],
-    ['🏷️', 'By tag', 'Only one group, or only what you haven’t tagged yet.'],
-    ['👎', 'Thumbs down starts out hidden', 'So rating something down clears it out of the way.'],
-  ])}`,
 };
 
 function buttonCardHTML() {

@@ -8,11 +8,12 @@ import { signal } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
 
 const OPTIONS = {
-  themeCols: ['Theme columns', { near: 'Together after Score', split: 'Left and right', right: 'Together on the far right' }],
-  comments: ['Comments', { own: 'Own column', hidden: 'Hidden', shared: 'Share the Clue column' }],
+  themeCols: ['Theme columns', { near: 'After Score', split: 'Left and right', right: 'Far right' }],
+  comments: ['Comments', { own: 'Own column', hidden: 'Hidden', shared: 'Share with Clue' }],
   sources: ['Sources', { hidden: 'Hidden', shown: 'Shown' }],
-  mark: ['Mark the theme columns', { band: 'Blue header and band', header: 'Blue header', quiet: 'Bulb and underline', line: 'Gold line', none: 'None' }],
-  filterPlace: ['Theme filter', { bottom: 'Bottom', top: 'Top' }],
+  markHead: ['Header of the theme columns', { tab: 'Blue tab', quiet: 'Bulb and underline', none: 'Plain' }],
+  markBand: ['Blue band behind them', { on: 'On', off: 'Off' }],
+  markLine: ['Line on their left', { gold: 'Gold', blue: 'Blue', none: 'None' }],
 };
 const OPTION_KEYS = Object.keys(OPTIONS);
 const storedAs = key => `themeOption2_${key}`;

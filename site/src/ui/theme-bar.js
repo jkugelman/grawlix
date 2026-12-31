@@ -12,12 +12,12 @@ import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, onViewportMove } from './components.js';
-import { paintCountButton, syncThemeFilter } from './rating.js';
-import { themeOptions$, mountThemeOptions } from './theme-options.js';
+import { paintFilterButtons, syncFilterMenu } from './rating.js';
+import { mountThemeOptions } from './theme-options.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { GroupMorePopover } from './group-more-popover.js';
-import { getEntriesScroller, refreshStatsBarOverflow, reprojectMergedScroller } from './rendering.js';
+import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
 import { showConfirm } from './dialogs/confirm.js';
 import { showToast, showUndoToast } from './toasts.js';
@@ -54,9 +54,7 @@ export const ThemeBar = (() => {
       endOffToast?.();
       endOffToast = null;
       bar.querySelector('.theme-bar-name').textContent = theme.name;
-      const count = bar.querySelector('.theme-bar-count');
-      count.inert = themeOptions$.peek().filterPlace === 'top';
-      paintCountButton(count, theme.starred);
+      paintFilterButtons(bar.querySelector('.theme-bar-count'), bar.querySelector('.theme-bar-tags'), theme.starred);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
     }
     if (bar.inert === starring) swap(starring);
@@ -197,6 +195,7 @@ export const ThemeBar = (() => {
             <span class="theme-bar-line"><b class="theme-bar-name"></b>${buildMenuCaretHTML()}</span>
           </button>
           <button type="button" class="theme-bar-count" aria-haspopup="menu" aria-expanded="false"></button>
+          <button type="button" class="theme-bar-tags" aria-haspopup="menu" aria-expanded="false" hidden></button>
           <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes" title="Notes">${NOTES_ICON}<span>Notes</span></button>
           ${buildHelpButtonHTML('themes', 'What are themes?')}
         </section>
@@ -228,7 +227,7 @@ export const ThemeBar = (() => {
     effect(() => {
       themes$.get();
       render();
-      syncThemeFilter();
+      syncFilterMenu();
       getEntriesScroller()?.refreshRatings();
       GroupMorePopover.refreshRatings();
       RatePopup.refresh();
@@ -238,9 +237,9 @@ export const ThemeBar = (() => {
       if (filteredBy?.id === id && filteredBy.keys !== keys) reprojectMergedScroller();
       filteredBy = { id, keys };
     });
-    effect(() => { themeQuery$.get(); themeOptions$.get(); render(); refreshStatsBarOverflow(); });
+    effect(() => { themeQuery$.get(); render(); });
     mounted = true;
   }
 
-  return { mount, toggle, likeTarget };
+  return { mount, toggle, likeTarget, refresh() { render(); syncFilterMenu(); } };
 })();
