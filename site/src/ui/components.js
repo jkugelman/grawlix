@@ -221,6 +221,11 @@ export function fitPopover(el, anchor, { placement = 'above', offset = 6, align 
   return side;
 }
 
+export function keyboardHeight() {
+  const { height, offsetTop, scale } = window.visualViewport;
+  return scale === 1 ? Math.max(0, innerHeight - height - offsetTop) : 0;
+}
+
 export function onViewportMove(el, fn) {
   const ctl = new AbortController();
   const { signal } = ctl;

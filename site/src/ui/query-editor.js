@@ -34,7 +34,7 @@ const SuggestList = (() => {
     });
     el.addEventListener('mousemove', e => {
       const li = e.target.closest('.score-picker-opt');
-      if (li && +li.dataset.i !== active) setActive(+li.dataset.i, false);
+      if (li && owner?.hoverPicks && +li.dataset.i !== active) setActive(+li.dataset.i, false);
     });
     onViewportMove(el, () => { if (owner) place(); });
     return el;
@@ -42,7 +42,7 @@ const SuggestList = (() => {
 
   function place() {
     const anchor = owner.anchor;
-    el.style.width = Math.min(Math.max(anchor.offsetWidth, 300), window.innerWidth - 16) + 'px';
+    el.style.width = Math.min(Math.max(anchor.offsetWidth, owner.minListWidth), window.innerWidth - 16) + 'px';
     positionPopover(el, anchor, { placement: 'below', offset: 4 });
   }
 
@@ -66,7 +66,7 @@ const SuggestList = (() => {
     let html = statusHTML(field);
     for (const g of groups) {
       if (!g.items.length) continue;
-      html += `<li class="rule-suggest-group" role="presentation"><span>${esc(g.label)}</span>${g.counts ? '<span>Matches</span>' : ''}</li>`;
+      if (g.label) html += `<li class="rule-suggest-group" role="presentation"><span>${esc(g.label)}</span>${g.counts ? '<span>Matches</span>' : ''}</li>`;
       for (const it of g.items) {
         const i = items.push(it) - 1;
         html += `<li class="score-picker-opt" role="option" id="rule-suggest-${i}" data-i="${i}" aria-selected="false">`
@@ -82,8 +82,9 @@ const SuggestList = (() => {
     if (owner && owner !== field) owner.listClosed();
     owner = field;
     el.innerHTML = html;
+    el.setAttribute('aria-label', field.listLabel);
     // A modal dialog makes everything outside it inert, so the list lives inside it.
-    const host = field.anchor.closest('dialog') ?? document.body;
+    const host = field.anchor.closest('dialog, #rate-popup') ?? document.body;
     if (el.parentNode !== host) host.append(el);
     if (!el.matches(':popover-open')) el.showPopover();
     place();
@@ -144,7 +145,7 @@ const SuggestList = (() => {
   }
 
   return {
-    show, hide, move, fillCounts, refreshFooter, refreshStatus,
+    show, hide, move, place: () => { if (owner) place(); }, fillCounts, refreshFooter, refreshStatus,
     isOpenFor: field => owner === field,
     current: () => items[active],
     items: () => items,
@@ -157,6 +158,10 @@ export function hideSuggestions() {
   SuggestList.hide();
 }
 
+export function placeSuggestions() {
+  SuggestList.place();
+}
+
 export function refreshSuggestionFooter() {
   SuggestList.refreshFooter();
 }
@@ -164,6 +169,10 @@ export function refreshSuggestionFooter() {
 // ─── Fields ───────────────────────────────────────────────────────────────────
 
 export class SuggestField {
+  hoverPicks = true;
+  minListWidth = 300;
+  listLabel = 'Suggestions';
+
   constructor(input, { suggest, countProbes = null, onCommit = null, footer = () => null, format = null }) {
     this.input = input;
     this.format = format;
@@ -188,6 +197,12 @@ export class SuggestField {
     input.addEventListener('input', () => { this.dismissed = false; this.lastKey = null; this.changed(); this.refresh(); });
     input.addEventListener('keydown', e => this.onKeydown(e));
   }
+
+  get isListOpen() { return SuggestList.isOpenFor(this); }
+  get picked() { return SuggestList.isOpenFor(this) ? SuggestList.current() : undefined; }
+  get topItem() { return this.picked ?? SuggestList.items()[0]; }
+  reopen() { this.dismissed = false; this.lastKey = null; this.refresh(); }
+  dismiss() { SuggestList.hide(this); this.dismissed = true; }
 
   get text() { return this.input.value; }
   sel() { return [this.input.selectionStart, this.input.selectionEnd]; }

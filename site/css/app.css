@@ -698,16 +698,21 @@ html.starring.dark-mode { --mark-gold: #ffd54f; --mark-blue: #4f9cff; --mark-tin
 #rate-popup { position: fixed; z-index: 610; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 8px 28px rgba(0,0,0,0.28); }
 .rate-head { display: flex; align-items: center; gap: 8px; }
 .rate-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--font-mono); }
-.rate-stepper { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 15px; }
+.rate-stepper { display: flex; align-items: center; }
 .rate-stepper button { width: 30px; height: 28px; padding: 0; border: none; border-radius: 15px; background: none; font-size: 17px; line-height: 1; }
-.rate-now { min-width: 38px; padding-left: 8px; font-size: 16px; }
+.rate-now { min-width: 38px; padding-left: 4px; font-size: 16px; }
 .rate-now .rate-icon { width: 19px; }
 .rate-now small { font-size: 13px; }
-.rate-close { width: 24px; height: 28px; padding: 0; border: none; background: none; color: var(--muted); }
-.rate-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.rate-tags-on, .rate-tags-more { display: flex; flex-wrap: wrap; gap: 5px; }
-:is(.rate-tags-on, .rate-tags-more):empty { display: none; }
-.rate-tag-input { flex: 1; min-width: 90px; padding: 5px 8px; }
+.rate-close { display: none; padding: 0; border: none; background: none; color: var(--muted); }
+.rate-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 28px; max-height: 84px; box-sizing: border-box; overflow-y: auto; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); cursor: text; }
+.rate-tags:focus-within { border-color: var(--accent); }
+.rate-tags-on { display: contents; }
+.rate-tags .tag { max-width: 100%; box-sizing: border-box; padding-right: 2px; cursor: default; }
+.rate-tag-name { overflow: hidden; text-overflow: ellipsis; }
+.rate-tags .tag button { flex: none; width: 18px; height: 18px; padding: 0; border: none; background: none; color: var(--muted); font-size: 10px; }
+.rate-tags .tag button:hover { color: var(--text); }
+#rate-popup .rate-tag-input { flex: 1; min-width: 60px; padding: 2px 4px; border: none; outline: none; background: none; }
+#rate-popup .rule-suggest { max-height: 200px; }
 .rate-clue { padding: 5px 8px; }
 .tags-only :is(.rate-stepper, .rate-clue) { display: none; }
 
@@ -851,11 +856,12 @@ html:not(.starring) #theme-panel { --panel-bottom: 78px; }
   .selecting #add-fab { display: none; }
   .selection-bar { gap: 4px; padding-left: 14px; }
   .selection-bar button { height: 40px; padding: 0 11px; }
-  #rate-popup { left: 8px; right: 8px; bottom: calc(8px + var(--theme-bar-h)); width: auto; }
+  #rate-popup { left: 8px; right: 8px; bottom: max(8px + var(--theme-bar-h), var(--keyboard, 0px) + 8px); width: auto; }
   .rate-popup-open #add-fab { visibility: hidden; }
   html.rate-popup-open #notify-stack { bottom: calc(182px + var(--theme-bar-h)); }
-  .rate-stepper button, .rate-close { width: 40px; height: 36px; }
-  #rate-popup .tag { --point: 12px; padding-block: 6px; padding-right: 11px; }
+  .rate-stepper button, .rate-close { display: block; width: 40px; height: 36px; }
+  #rate-popup .tag { --point: 12px; padding-block: 3px; }
+  .rate-tags .tag button { width: 30px; height: 24px; }
   :is(.theme-notes, .theme-panel-title, #rate-popup input) { font-size: 16px; }   /* or iOS zooms in on focus */
 }
 
@@ -1559,6 +1565,7 @@ dialog h2 { font-size: 16px; margin-bottom: 14px; padding-right: 24px; }
 .rule-suggest-group { display: flex; justify-content: space-between; padding: 7px 8px 2px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .rule-suggest-label { flex: none; min-width: 84px; font-family: var(--font-mono); white-space: nowrap; }
 .rule-suggest-label b { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.rule-suggest-tag { font-family: inherit; }
 .rule-suggest-field { color: var(--q-field); }
 .rule-suggest-value { color: var(--q-value); }
 .rule-suggest-op { color: var(--q-op); }

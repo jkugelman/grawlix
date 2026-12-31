@@ -11,7 +11,7 @@ import { isMobile } from '../core/platform.js';
 import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName,
 } from '../data/themes.js';
-import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, onViewportMove } from './components.js';
+import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, keyboardHeight, onViewportMove } from './components.js';
 import { paintFilterButtons, syncFilterMenu } from './rating.js';
 import { mountThemeOptions } from './theme-options.js';
 import { RatePopup } from './rate-popup.js';
@@ -145,8 +145,7 @@ export const ThemeBar = (() => {
   }
 
   function clearKeyboard() {
-    const { height, offsetTop, scale } = window.visualViewport;
-    panel.style.setProperty('--keyboard', `${scale === 1 ? Math.max(0, innerHeight - height - offsetTop) : 0}px`);
+    panel.style.setProperty('--keyboard', `${keyboardHeight()}px`);
   }
 
   function closePanel() {
