@@ -9,6 +9,7 @@
   --pinned-h: 179px;
   --entry-panel-w: 500px;
   --gold: #ffd54f;
+  --tag-icon: #fff9e6;
 }
 html.dark-mode {
   color-scheme: dark;
@@ -54,9 +55,8 @@ html.dark-mode {
   --q-field: #b9acf5; --q-value: #72d6c3; --q-op: #f2a866; --q-punct: #8e8b98; --q-err: #ff7f76;
   --meter-special: #b9acf5;
   --star: #ffc83d;
-  --tag: color-mix(in srgb, var(--callout-border), var(--bg));
+  --tag: #332e1c;
   --tag-line: var(--callout-fg);
-  --tag-icon: color-mix(in srgb, var(--hl2-fg), white);
   --gold-line: #6e4700;
 }
 html.light-mode {
@@ -103,8 +103,7 @@ html.light-mode {
   --q-field: #5b49b8; --q-value: #0b6f61; --q-op: #b0520b; --q-punct: #8a8796; --q-err: #cf2f27;
   --meter-special: #463a8c;
   --star: #eeab00;
-  --tag: color-mix(in srgb, var(--callout-bg), var(--bg));
+  --tag: #fff9e6;
   --tag-line: var(--gold-line);
-  --tag-icon: var(--tag);
   --gold-line: #96600a;
 }
