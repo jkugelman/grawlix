@@ -678,7 +678,7 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 .tag-popup-name { overflow: hidden; text-overflow: ellipsis; }
 .tag-popup-box .tag button { flex: none; width: 18px; height: 18px; padding: 0; border: none; background: none; color: var(--muted); font-size: 10px; }
 .tag-popup-box .tag button:hover { color: var(--text); }
-#tag-popup .tag-popup-input { flex: 1; min-width: 60px; padding: 2px 4px; border: none; outline: none; background: none; }
+#tag-popup .tag-popup-input { flex: 1; min-width: 40px; padding: 2px 4px; border: none; outline: none; background: none; }
 #tag-choices { display: flex; flex-wrap: wrap; gap: 2px; max-height: 150px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: 12px; }
 #tag-choices[hidden] { display: none; }
 #tag-choices li { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; box-sizing: border-box; padding: 2px; border-radius: 5px; color: var(--muted); cursor: pointer; }
@@ -776,16 +776,6 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 #theme-dock:has(.theme-bar-pick[aria-expanded="true"]) #theme-note { visibility: hidden; transition: none; }
 @media (prefers-reduced-motion: reduce) { #theme-note { transition: none; } }
 
-/* ─── Theme options ─────────────────────────────────────────────────────────── */
-#theme-options { position: fixed; right: 16px; bottom: calc(88px + var(--theme-note-h, 0px)); z-index: 70; max-width: calc(100vw - 32px); max-height: 80dvh; overflow: auto; box-sizing: border-box; padding: 8px 12px; border: 1px dashed var(--muted); border-radius: 8px; background: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,0.25); font-size: 13px; }
-#theme-options:not([open]) { border-radius: 18px; }
-#theme-options summary { cursor: grab; font-weight: 600; touch-action: none; user-select: none; }
-#theme-options h4 { margin: 8px 0 5px; padding-top: 7px; border-top: 1px solid var(--border2); color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
-.look-results { display: flex; flex-wrap: wrap; gap: 5px; }
-.look-results button { display: grid; justify-items: start; gap: 1px; padding: 4px 9px; border: 2px solid var(--border2); border-radius: 6px; background: none; text-align: left; }
-.look-results button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.look-results small { color: var(--muted); }
-#theme-options p { width: 0; min-width: 100%; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
 #theme-bar .note-icon { width: 19px; height: 19px; }
 .theme-bar-notes.has-notes::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 
@@ -797,7 +787,6 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
   html { --bulb-right: 12px; }
   #add-fab { left: 12px; }
   html:not(.theme-on) #notify-stack { bottom: 80px; }
-  #theme-options { bottom: calc(140px + var(--theme-note-h, 0px)); }
   #theme-note { left: auto; right: 0; padding-inline: 9px; font-size: 12px; transform: translateY(12px); }
   .ratings-off #theme-note { transform: none; }
   :is(.theme-bar-notes, .theme-bar-filter) > span { display: none; }

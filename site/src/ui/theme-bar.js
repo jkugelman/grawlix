@@ -13,7 +13,6 @@ import {
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, keyboardHeight, onViewportMove } from './components.js';
 import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
-import { mountThemeOptions } from './theme-options.js';
 import { TagPopup } from './tag-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { VoteStrip } from './vote-strip.js';
@@ -218,7 +217,6 @@ export const ThemeBar = (() => {
       </div>
       <form id="theme-panel" role="dialog" tabindex="-1" hidden></form>
       <div class="split-btn-menu choice-menu theme-menu" popover="manual" role="menu" aria-label="Themes"></div>`);
-    mountThemeOptions({ showOpenTheme: () => _open(currentTheme().id) });
     button = document.getElementById('themes-fab');
     badge = button.querySelector('.themes-fab-badge');
     bar = document.getElementById('theme-bar');
