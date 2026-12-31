@@ -502,7 +502,7 @@ export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FO
   return { text: out.join('\r\n') + '\r\n', excluded };
 }
 
-const openRatingOf = () => (currentTheme().starring ? rowOf : null);
+const openRatingOf = tier => (currentTheme().starring && tier !== 'group' ? rowOf : null);
 
 export async function exportCSV() {
   const scroller = getEntriesScroller();
@@ -511,7 +511,7 @@ export async function exportCSV() {
   const rows = await rowsToExport(scroller);
   if (!rows) return;
   const fmt = getOutputFormat();
-  const { text, excluded } = buildCSVText(rows, isMultiLaneTier(tier), ToolStack.getStack(), tier === 'tuple', fmt, openRatingOf());
+  const { text, excluded } = buildCSVText(rows, isMultiLaneTier(tier), ToolStack.getStack(), tier === 'tuple', fmt, openRatingOf(tier));
   triggerDownload(text, exportFilename(ToolStack.getStack(), 'csv'));
   let msg = `Downloaded ${exportCountPhrase(rows, tier, excluded)}`;
   if (excluded) msg += ` (${tierCountPhrase(excluded, tier)} with ${excludedKinds(fmt)} skipped)`;
@@ -575,7 +575,7 @@ export async function exportJSON() {
   const grouped = isMultiLaneTier(scroller.sortTier);
   const rows = await rowsToExport(scroller);
   if (!rows) return;
-  const obj = buildExportJSONObject(rows, grouped, ToolStack.getStack(), scroller.sortTier === 'tuple', openRatingOf());
+  const obj = buildExportJSONObject(rows, grouped, ToolStack.getStack(), scroller.sortTier === 'tuple', openRatingOf(scroller.sortTier));
   triggerDownload(JSON.stringify(obj, null, 2) + '\n', exportFilename(ToolStack.getStack(), 'json'));
   showToast(`Downloaded ${exportCountPhrase(rows, scroller.sortTier)}`);
 }

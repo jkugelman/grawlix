@@ -519,7 +519,7 @@ mark.find-hit:last-child,
 .group-rownum { min-width: var(--group-rownum-w, 2ch); color: var(--faint); }
 .group-count  { min-width: var(--group-count-w, 2ch); }
 .group-chains {
-  flex: 1; display: flex; gap: 6px;
+  flex: 1; display: flex; gap: 18px;
   min-width: 0; overflow: hidden;
   position: relative;
 }
@@ -530,14 +530,14 @@ mark.find-hit:last-child,
 .group-chain {
   flex: none;
   display: grid;
-  grid-template-columns: max-content max-content 64px;
+  grid-template-columns: max-content max-content;
   grid-auto-rows: var(--row-height, 24px);
   column-gap: 5px;
   align-items: center;
 }
 .group-chain .atom { display: contents; }
-.group-chain .atom-entry { grid-column: 1; cursor: pointer; }
-.group-chain .atom-score { grid-column: 2; cursor: pointer; }
+.group-chain .atom-entry { cursor: pointer; }
+.group-chain .atom-score { cursor: pointer; }
 .group-chain .atom-noedit { cursor: default; }
 .group-chain.skeleton {
   display: flex; align-items: center;
@@ -607,14 +607,6 @@ mark.find-hit:last-child,
 .rate-face small { margin-left: 2px; color: var(--text); font: 700 11px/var(--row-height, 24px) var(--font-sans); }
 .rate-off { filter: grayscale(1); opacity: 0.45; }
 .rated-down :is(.atom-count, .group-rownum, .atom-entry, .atom-len, .atom-score, .atom-tool, .tags-cell, .clue-cell, .atom-comment, .atom-source) { opacity: 0.45; }
-.tuple-row .group-chains { gap: 18px; }
-.tuple-row .group-chain { grid-template-columns: max-content max-content; }
-.group-chain > .rate { grid-column: 3; grid-row: 1; }
-.group-chain .rate button { width: 32px; }
-/* In a group there's a pair per entry, so they show only where they're wanted. */
-@media (hover: hover) {
-  .group-chain:not(:hover) .rate button:not([aria-pressed="true"], :focus-visible) { opacity: 0; }
-}
 .rate-fly { position: fixed; left: 0; top: 0; z-index: 1001; font-size: 20px; pointer-events: none; }
 
 .tag, button.tag:hover:not(:disabled) { --point: 8px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px calc(var(--point) + 8px); border: none; border-radius: 3px; background: none; color: var(--text); font: 12px/1.3 var(--font-sans); white-space: nowrap; }
@@ -719,8 +711,6 @@ html:not(.starring) .rate { display: none; }
 .theme-filter-menu button > small { margin-left: auto; padding-left: 14px; color: var(--muted); }
 .theme-filter-menu button { height: 28px; padding-block: 0; }
 .theme-filter-menu .rate-face small { margin-left: 2px; padding: 0; color: inherit; line-height: 1; }
-html:not(.starring) .group-chains { gap: 18px; }
-html:not(.starring) .group-chain { grid-template-columns: max-content max-content; }
 /* ─── Theme bar ───────────────────────────────────────────────────────────── */
 html { --theme-bar-h: 0px; --bulb-right: 24px; }
 html[data-plus-spot="beside"] { --bulb-right: 80px; }
@@ -747,7 +737,8 @@ body { padding-bottom: 64px; }
 
 #theme-bar { position: relative; flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; max-width: min(660px, calc(100vw - 104px)); margin-right: -52px; padding: 0 48px 0 7px; overflow: hidden; border: 2px solid var(--gold); border-radius: 22px; background: linear-gradient(var(--dim), var(--dim)), var(--theme-blue); color: white; box-shadow: var(--halo), 0 4px 14px rgba(0,0,0,0.32); white-space: nowrap; }
 #theme-bar button { flex: none; display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px; border: none; border-radius: 16px; background: none; color: inherit; font-size: 14px; }
-#theme-bar button:is(:hover, [aria-expanded="true"]):not(:disabled) { background: var(--dim); }
+#theme-bar button[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+#theme-bar button:is(:hover, [aria-expanded="true"]):not([aria-disabled="true"]) { background: var(--dim); }
 #theme-bar button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 #theme-bar svg:not(.more-menu-caret, .note-icon) { width: 16px; height: 16px; fill: currentColor; }
 #theme-bar .theme-bar-pick { flex: 0 1 auto; min-width: 0; }

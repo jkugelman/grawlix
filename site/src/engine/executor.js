@@ -1002,7 +1002,7 @@ export function applyViewFilterToRows(rows, filter, laneKind, oneWord = null) {
       // the cluster was found from, not a candidate answer, so gating it would drop
       // every cluster whenever the seed's own length missed the filter.
       if (g.anchor && filter.score && !matchesRange(g.anchor.score, filter.score)) continue;
-      const chains = g.chains.filter(c => chainOk(c) && (!byRating || byRating.chain(c)));
+      const chains = g.chains.filter(chainOk);
       if (chains.length < 2) continue;
       if (chains.length < g.chains.length && oneWord?.(chains)) continue;
       // A grouped filter tags its matches; once the range trims members, the

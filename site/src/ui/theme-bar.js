@@ -16,7 +16,7 @@ import { paintFilterButtons, syncFilterMenu } from './rating.js';
 import { mountThemeOptions } from './theme-options.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
-import { GroupMorePopover } from './group-more-popover.js';
+import { resultTier$ } from './entries-table.js';
 import { getEntriesScroller, reprojectMergedScroller } from './rendering.js';
 import { moveFocus } from './focus.js';
 import { showConfirm } from './dialogs/confirm.js';
@@ -54,7 +54,7 @@ export const ThemeBar = (() => {
       endOffToast?.();
       endOffToast = null;
       bar.querySelector('.theme-bar-name').textContent = theme.name;
-      paintFilterButtons(bar.querySelector('.theme-bar-count'), bar.querySelector('.theme-bar-tags'), theme.starred);
+      paintFilterButtons(bar.querySelector('.theme-bar-count'), bar.querySelector('.theme-bar-tags'), theme.starred, resultTier$.peek() === 'group');
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
     }
     if (bar.inert === starring) swap(starring);
@@ -228,7 +228,6 @@ export const ThemeBar = (() => {
       render();
       syncFilterMenu();
       getEntriesScroller()?.refreshRatings();
-      GroupMorePopover.refreshRatings();
       RatePopup.refresh();
       SelectionBar.refresh();
       // Opening another theme runs its tools, which brings its filter along.
@@ -237,6 +236,11 @@ export const ThemeBar = (() => {
       filteredBy = { id, keys };
     });
     effect(() => { themeQuery$.get(); render(); });
+    effect(() => {
+      if (resultTier$.get() === 'group') RatePopup.close();
+      render();
+      syncFilterMenu();
+    });
     mounted = true;
   }
 

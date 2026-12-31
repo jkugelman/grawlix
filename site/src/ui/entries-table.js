@@ -10,6 +10,7 @@
 // class. The router callback can't be imported (it lives in app/main), so it
 // arrives via configureEntriesTable.
 
+import { signal } from '../core/signals.js';
 import { ROW_HEIGHT, VS_BUFFER, MERGED_ID, MERGED_NAME } from '../core/constants.js';
 import { esc, pluralize } from '../core/util.js';
 import { isMobile, hasShortcutMod } from '../core/platform.js';
@@ -219,7 +220,9 @@ class WindowCache {
 }
 
 const LONG_PRESS_MS = 450;
-const TUPLE_LANE_GAP = 18;   // .tuple-row .group-chains in app.css
+const CHAIN_GAP = 18;   // .group-chains in app.css
+
+export const resultTier$ = signal('single');
 
 const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag on">${esc(tag)}</span>`).join('');
 const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : '');
@@ -386,23 +389,17 @@ export class EntriesScroller extends BaseVirtualScroller {
   _ratedRow(node) {
     const cached = this._groupAt(node.closest('.entry-row, .group-row')?.dataset.idx);
     if (!cached) return null;
-    if (cached.atoms) return chainThemeRow(cached);
-    const chainEl = node.closest('.group-chain');
-    return chainEl ? chainThemeRow(cached.chains[chainEl.dataset.chain]) : tupleThemeRow(cached);
+    return cached.atoms ? chainThemeRow(cached) : tupleThemeRow(cached);
   }
 
   _paintRatings(rowEl) {
-    for (const el of rowEl.querySelectorAll('.rate')) {
-      const row = this._ratedRow(el);
-      if (!row) continue;
-      paintRate(el, row);
-      (el.closest('.group-chain') ?? rowEl).classList.toggle('rated-down', starsOf(row) < 0);
-      const cell = rowEl.querySelector('.tags-cell');
-      if (!cell) continue;
-      const kept = rowOf(row);
-      cell.innerHTML = buildTagsHTML(kept);
-      rowEl.querySelector('.clue-cell').innerHTML = buildClueHTML(kept);
-    }
+    const el = rowEl.querySelector('.rate'), row = el && this._ratedRow(el);
+    if (!row) return;
+    const kept = rowOf(row);
+    paintRate(el, row);
+    rowEl.classList.toggle('rated-down', starsOf(row) < 0);
+    rowEl.querySelector('.tags-cell').innerHTML = buildTagsHTML(kept);
+    rowEl.querySelector('.clue-cell').innerHTML = buildClueHTML(kept);
   }
 
   refreshRatings() {
@@ -972,7 +969,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const seq = ++this._findSeq;
     const reply = await findInResult(this._currentStreamRunId(), query);
     if (seq !== this._findSeq) return;                     // superseded by a newer keystroke or close
-    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || !currentTheme().starring);
+    const matches = (reply?.matches ?? []).filter(m => m.field !== 'comment' || this.sortTier === 'group' || !currentTheme().starring);
     const byRow = new Map();
     for (const m of matches) {
       const arr = byRow.get(m.row);
@@ -1334,6 +1331,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.lengthRange = activeLengthRange();
     this._resolved = true;
     if (tierChanged) rebuildEntryHeaders();
+    resultTier$.set(sortTier);
   }
 
   // Sort and score-range are VIEW ops: the worker re-derives the view over its retained
@@ -1678,7 +1676,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   _renderTupleRowHTML(tuple, rowIdx) {
     const rowMatches = this._find?.byRow.get(rowIdx) || null;
     const chainsHTML = tuple.chains
-      .map((c, ci) => buildGroupChainHTML(c, ci, this._groupMemberFind(rowMatches, ci), { rate: false })).join('');
+      .map((c, ci) => buildGroupChainHTML(c, ci, this._groupMemberFind(rowMatches, ci))).join('');
     return buildRateHTML() + `<span class="group-rownum">${rowIdx + 1}.</span>` +
       `<div class="group-chains">${chainsHTML}</div><span class="tags-cell"></span><span class="clue-cell"></span>`;
   }
@@ -1791,7 +1789,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     let visibleCount = 0;
     for (let ci = 0; ci < chains.length; ci++) {
       if (visibleCount > 0 && leftEdge >= ctx.slot) break;
-      leftEdge += (ci > 0 ? 6 : 0) + estimateChainWidth(chains[ci], ctx);
+      leftEdge += (ci > 0 ? CHAIN_GAP : 0) + estimateChainWidth(chains[ci], ctx);
       visibleCount = ci + 1;
     }
     // Tripwire: GROUP_FIRST_WINDOW must over-cover the slot. If the layout runs the
@@ -1832,7 +1830,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // _renderResult's reveal timer un-parks it on the typing pause.
     if (empty && existing && this._isReservationActive() && !this._revealEmpty) return;
 
-    const rated = !!ratingFilter();
+    const rated = this.sortTier !== 'group' && !!ratingFilter();
     const key = `${empty}|${scoped}|${rated}`;
     if (existing && existing.dataset.key === key) return;
 
@@ -1884,7 +1882,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._groupChromeWidth = 48 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
     this._groupMonoCh = monoCh;
     if (hints.maxTupleLanes) {
-      const lane = 5 + badgeWidthPx(3) + TUPLE_LANE_GAP;
+      const lane = 5 + badgeWidthPx(3) + CHAIN_GAP;
       const lanesW = Math.ceil((hints.maxTupleDisplayLen + hints.maxTupleLanes) * monoCh + hints.maxTupleLanes * lane);
       target.style.setProperty('--tuple-w', `${Math.max(lanesW, sortableHeaderPx('Entries'))}px`);
     }
