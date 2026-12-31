@@ -16,10 +16,6 @@ const corner = '<i class="look-space"></i>';
 const dot = color => `<i class="look-dot" style="background:${color}"></i>`;
 const dots = (off, on = '#fff8dc') => `${dot(off)}<i class="look-dot on" style="background:${on}"></i>`;
 
-const THEME_COLORS = [
-  ['purple', 'Purple', 'var(--accent)'], ['blue', 'Blue', '#1c6bc9'],
-];
-
 const RESULTS = [
   ['Plain', '🔍 No tools', ''],
   ['Extra column', '📖 Bookends', 'bookends=hen'],
@@ -31,18 +27,15 @@ const RESULTS = [
 const GROUPS = {
   Rating: {
     thumbs: ['👍', 'Thumbs', { drawn: 'Drawn', emoji: 'Emoji' }],
-    emojiEdge: ['✏️', 'Emoji outline', { brown: 'Brown', black: 'Black' }],
   },
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
   },
   Colors: {
-    themeColor: ['🎨', 'Theme color', Object.fromEntries(THEME_COLORS.map(([key, name, color]) => [key, `${dot(color)}${name}`]))],
     bulbColor: [bulb, 'Bulb colors', {
-      bar: `${dots('var(--theme-bar)')}<span data-form="%, then lit"></span>`,
-      stays: `${dots('var(--theme-bar)', 'var(--theme-bar)')}<span data-form="Stays %"></span>`,
+      bar: `${dots('var(--accent)')}Purple, then lit`,
+      stays: `${dots('var(--accent)', 'var(--accent)')}Stays purple`,
       pale: `${dots('var(--border2)')}Pale, then lit`,
-      accent: `${dots('var(--accent)')}Purple, then lit`,
     }],
   },
 };
@@ -72,15 +65,7 @@ export function mountThemeOptions({ showOpenTheme }) {
   const el = document.getElementById('theme-options');
   const apply = () => {
     const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));
-    if (now.themeColor === 'purple' && now.bulbColor === 'accent') now.bulbColor = 'bar';
-    const [, name] = THEME_COLORS.find(([key]) => key === now.themeColor);
-    for (const label of el.querySelectorAll('[data-form]')) {
-      const { form } = label.dataset;
-      label.textContent = form.replace('%', form.startsWith('%') ? name : name.toLowerCase());
-    }
     Object.assign(document.documentElement.dataset, now);
-    const edges = el.querySelector('[data-key="emojiEdge"]'), edgeLabel = edges.previousElementSibling;
-    for (const part of [edges, edgeLabel, edgeLabel.previousElementSibling]) part.hidden = now.thumbs !== 'emoji';
     for (const btn of el.querySelectorAll('[data-value]')) btn.setAttribute('aria-pressed', String(now[btn.parentElement.dataset.key] === btn.dataset.value));
   };
   el.addEventListener('click', e => {
