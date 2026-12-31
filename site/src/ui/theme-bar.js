@@ -87,8 +87,8 @@ export const ThemeBar = (() => {
     menu.innerHTML = allThemes().map(t => `<button type="button" role="menuitemradio" aria-checked="${t.id === id}" data-id="${esc(t.id)}">`
       + `<span class="theme-menu-name">${esc(t.name)}</span>${t.starred ? `<small>${t.starred.toLocaleString()} 👍</small>` : ''}</button>`).join('')
       + `<div class="theme-menu-line" role="separator"></div>`
-      + item('start', 'New theme…')
-      + item('rename', 'Rename…') + item('remove', `${buildTrashIconHTML()}Delete`);
+      + item('start', 'New theme')
+      + item('rename', 'Rename') + item('remove', `${buildTrashIconHTML()}Delete`);
     toggleMenu(menu, trigger, { align: 'left', offset: 6, flip: true });
   }
 
