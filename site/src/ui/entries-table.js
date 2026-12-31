@@ -31,7 +31,7 @@ import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
 import { isHidden, ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
-import { buildRateHTML, paintRate, clickRate, rateRows } from './rating.js';
+import { buildThemeCellsHTML, paintRate, clickRate, rateRows } from './rating.js';
 import { RatePopup } from './rate-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
@@ -404,6 +404,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   refreshRatings() {
+    if (this._mounted.size && this._hasThemeCells !== themeOpen()) { this._render(); return; }
     for (const { node } of this._mounted.values()) this._paintRatings(node);
   }
 
@@ -1518,6 +1519,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _render() {
+    this._hasThemeCells = themeOpen();
     const plan = this._renderPlan();
     const n = this._view.total;
     this._renderFooter(n);
@@ -1679,8 +1681,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     const rowMatches = this._find?.byRow.get(rowIdx) || null;
     const chainsHTML = tuple.chains
       .map((c, ci) => buildGroupChainHTML(c, ci, this._groupMemberFind(rowMatches, ci))).join('');
-    return buildRateHTML() + `<span class="group-rownum">${rowIdx + 1}.</span>` +
-      `<div class="group-chains">${chainsHTML}</div><span class="tags-cell"></span><span class="clue-cell"></span>`;
+    return `<span class="group-rownum">${rowIdx + 1}.</span>` +
+      `<div class="group-chains">${chainsHTML}</div>${buildThemeCellsHTML()}`;
   }
 
   // Reads each row's runStart flag off the cached chain (worker-stamped under a
@@ -1746,7 +1748,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const atoms = chainRow.atoms;
     const rowMatches = this._find?.byRow.get(i) || null;
     let active = false;
-    let html = buildRateHTML({ inListbox: this._flat }) + `<span class="atom-count">${i + 1}.</span>`;
+    let html = `<span class="atom-count">${i + 1}.</span>`;
     atoms.forEach((atom, ai) => {
       const { highlights, glyph } = atom;
       const { wlEntry } = atom;
@@ -1770,7 +1772,7 @@ export class EntriesScroller extends BaseVirtualScroller {
         `<span class="atom-len">${norm.length}</span>` +
         `<span class="atom-score">${scoreInner}</span>` +
         (ai === 0 && chainRow.columnValue !== undefined ? toolCellHTML(chainRow.columnValue) : '') +
-        `${ai === 0 ? '<span class="tags-cell"></span><span class="clue-cell"></span>' : ''}<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span>` +
+        `${ai === 0 ? buildThemeCellsHTML({ inListbox: this._flat }) : ''}<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span>` +
         sourceCell +
         `</span>`;
     });

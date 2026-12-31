@@ -86,7 +86,7 @@ Small, stable, cross-cutting — reuse rather than reimplement:
   `showProgressToast(msg)` says that slow work is under way: it appears after 300 ms and stays until you call the function it returns, so quick work never flashes it.
   Toasts are announced, stay up while hovered or focused, and give focus back when they go; Alt-U focuses the newest one's action, except from a text field on Apple platforms.
   `showNotice(id, msg, actionLabel, onAction)` looks the same but stays until `clearNotice(id)`, for a problem that lasts, such as edits that aren't being saved.
-- **Ratings** — [`ui/rating.js`](../site/src/ui/rating.js): `buildRateHTML` for the thumbs up and down on a result, `paintRate` for their state, `buildFaceHTML` for a rating's icon and number alone, `clickRate` and `rateRows` to rate, and `buildDownFilterHTML` for the filter that hides what's rated down.
+- **Ratings** — [`ui/rating.js`](../site/src/ui/rating.js): `buildThemeCellsHTML` for the thumbs, tags and clue on a result, `paintRate` for their state, `buildFaceHTML` for a rating's icon and number alone, `clickRate` and `rateRows` to rate, and `buildDownFilterHTML` for the filter that hides what's rated down.
   `offerUndo` is the Undo toast that replaces the one before it, for actions people repeat quickly.
 - **Tool tips** — [`ui/tool-tip.js`](../site/src/ui/tool-tip.js): `ToolTip`, the hover card explaining a tool, on stack-row names and favorites, with Add on a favorite, the Favorite star, and Invert results or the ⇄ switch.
   `buildToolInfoHTML(slug, { action, descId })` ([`ui/tool-index.js`](../site/src/ui/tool-index.js)) fills both it and the index's card: description, examples, and buttons, styled by `.tool-info`.
@@ -105,7 +105,7 @@ If you're styling one of these, the rule already exists — extend it rather tha
 | `.split-btn`, `.split-btn-main`, `.split-btn-arrow`, `.split-btn-menu`, `.split-btn-menu-header` | `buildSplitBtn`, `buildMoreMenuHTML` |
 | `.more-menu-btn`, `.more-menu-caret` | `buildMoreMenuHTML` |
 | `.bar-btn` | Nothing: put it on a `<button>` that sits on a toolbar. Borderless, fills on hover and while `aria-expanded="true"`. The wordlist selector, the Tools button, the favorites, and the theme button use it. |
-| `.rate` | `buildRateHTML` ([`ui/rating.js`](../site/src/ui/rating.js)) |
+| `.rate` | `buildThemeCellsHTML` ([`ui/rating.js`](../site/src/ui/rating.js)) |
 | `.choice-arrow`, `.choice-menu` | `buildChoiceArrowHTML`, `toggleChoiceMenu` |
 | `.badge` | `buildBadgeHTML` |
 | `.clearable-input`, `.clear-btn` | `buildClearableInputHTML` |

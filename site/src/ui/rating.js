@@ -7,7 +7,7 @@
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
-  ratingOf, rate, isHidden, levelCounts, ratingLevels, showLevel, UNTAGGED, tagChoices, showTags,
+  ratingOf, rate, isHidden, levelCounts, ratingLevels, showLevel, UNTAGGED, tagChoices, showTags, themeOpen,
 } from '../data/themes.js';
 import { announce } from './announce.js';
 import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML, buildTagIconHTML } from './components.js';
@@ -25,11 +25,12 @@ export function buildFaceHTML(rating, { down = rating < 0 } = {}) {
 }
 
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
-export function buildRateHTML({ inListbox = false } = {}) {
+export function buildThemeCellsHTML({ inListbox = false } = {}) {
+  if (!themeOpen()) return '';
   const tab = inListbox ? ' tabindex="-1"' : '';
   return `<span class="rate"><button type="button" class="rate-down"${tab}></button>`
     + `<button type="button" class="rate-up"${tab}></button>`
-    + `<button type="button" class="rate-tag"${tab}>${buildTagIconHTML()}</button></span>`;
+    + `<button type="button" class="rate-tag"${tab}>${buildTagIconHTML()}</button></span><span class="tags-cell"></span><span class="clue-cell"></span>`;
 }
 
 export function paintRate(el, row) {
