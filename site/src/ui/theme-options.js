@@ -16,6 +16,11 @@ const corner = '<i class="look-space"></i>';
 const dot = color => `<i class="look-dot" style="background:${color}"></i>`;
 const dots = (off, on = '#fff8dc') => `${dot(off)}<i class="look-dot on" style="background:${on}"></i>`;
 
+const THEME_COLORS = [
+  ['blue', 'Blue', '#1c6bc9'], ['violet', 'Blue-violet', '#4a5cc9'], ['purple', 'Purple', 'var(--accent)'],
+  ['plum', 'Plum', '#a8407f'], ['green', 'Green', '#2f7d57'], ['gold', 'Gold', '#e3ab35'],
+];
+
 const RESULTS = [
   ['Plain', '🔍 No tools', ''],
   ['Extra column', '📖 Bookends', 'bookends=hen'],
@@ -29,15 +34,16 @@ const GROUPS = {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
   },
   Colors: {
-    themeColor: ['🎨', 'Theme color', { blue: `${dot('#1c6bc9')}Blue`, purple: `${dot('var(--accent)')}Purple` }],
+    themeColor: ['🎨', 'Theme color', Object.fromEntries(THEME_COLORS.map(([key, name, color]) => [key, `${dot(color)}${name}`]))],
     bulbColor: [bulb, 'Bulb colors', {
-      bar: `${dots('var(--theme-bar)')}<span data-blue="Blue, then lit" data-purple="Purple, then lit"></span>`,
-      stays: `${dots('var(--theme-bar)', 'var(--theme-bar)')}<span data-blue="Stays blue" data-purple="Stays purple"></span>`,
+      bar: `${dots('var(--theme-bar)')}<span data-form="%, then lit"></span>`,
+      stays: `${dots('var(--theme-bar)', 'var(--theme-bar)')}<span data-form="Stays %"></span>`,
       pale: `${dots('var(--border2)')}Pale, then lit`,
       accent: `${dots('var(--accent)')}Purple, then lit`,
     }],
   },
 };
+const FAVORITES = { themeColor: 'violet' };   // the rest are the first choice
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
 const OPTION_KEYS = Object.keys(OPTIONS);
 const storedAs = key => `themeOption2_${key}`;
@@ -51,7 +57,7 @@ const picked = key => {
 
 const optionHTML = ([key, [icon, label, choices]]) => `<div class="look-icon">${icon}</div><div>${label}</div>
   <div class="look-choices" role="group" aria-label="${label}" data-key="${key}">${
-    Object.entries(choices).map(([value, name], i) => `<button type="button" data-value="${value}">${name}${i ? '' : '<small>★</small>'}</button>`).join('')}</div>`;
+    Object.entries(choices).map(([value, name], i) => `<button type="button" data-value="${value}">${name}${(FAVORITES[key] ? value === FAVORITES[key] : !i) ? '<small>★</small>' : ''}</button>`).join('')}</div>`;
 
 const resultsHTML = () => `<h4>Results</h4><div class="look-results" role="group" aria-label="Results">${
   RESULTS.map(([shape, tool, query]) => `<button type="button" data-query="${query}">${shape}<small>${tool}</small></button>`).join('')}</div>`;
@@ -65,7 +71,11 @@ export function mountThemeOptions({ showOpenTheme }) {
   const apply = () => {
     const now = Object.fromEntries(OPTION_KEYS.map(key => [key, picked(key)]));
     if (now.themeColor === 'purple' && now.bulbColor === 'accent') now.bulbColor = 'bar';
-    for (const name of el.querySelectorAll('[data-blue]')) name.textContent = name.dataset[now.themeColor];
+    const [, name] = THEME_COLORS.find(([key]) => key === now.themeColor);
+    for (const label of el.querySelectorAll('[data-form]')) {
+      const { form } = label.dataset;
+      label.textContent = form.replace('%', form.startsWith('%') ? name : name.toLowerCase());
+    }
     Object.assign(document.documentElement.dataset, now);
     for (const btn of el.querySelectorAll('[data-value]')) btn.setAttribute('aria-pressed', String(now[btn.parentElement.dataset.key] === btn.dataset.value));
   };
