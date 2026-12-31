@@ -24,13 +24,13 @@ export const VoteStrip = (() => {
   function refresh() {
     if (!isOpen()) return;
     const lit = current(), key = k => (rowKeysWork() ? ` (${k})` : '');
-    const titles = { '-1': `Thumbs down${key('-')}`, 0: 'No vote', 1: `Thumbs up${key('+')}` };
+    const titles = { [Math.min(lit, -1)]: `Thumbs down${key('-')}`, 0: 'No vote', 1: `Thumbs up${key('+')}` };
     const button = n => `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${titles[n] ? ` title="${titles[n]}"` : ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`;
-    el.querySelector('div').innerHTML = Array.from({ length: TOP_LEVEL + 2 }, (_, i) => i - 1).concat(lit > TOP_LEVEL ? lit : []).map(button).join('');
+    el.querySelector('div').innerHTML = [Math.min(lit, -1), ...Array(TOP_LEVEL + 1).keys(), ...(lit > TOP_LEVEL ? [lit] : [])].map(button).join('');
   }
 
   function current() {
-    const levels = new Set(rows.map(row => Math.max(-1, ratingOf(row))));
+    const levels = new Set(rows.map(ratingOf));
     return levels.size === 1 ? [...levels][0] : null;
   }
 
@@ -77,7 +77,7 @@ export const VoteStrip = (() => {
     const picked = rows, hidden = onHidden;
     rest(anchor);
     close();
-    rateRows(picked, () => level);
+    rateRows(picked, level < 0 ? rating => Math.min(rating, level) : () => level);
     if (isHidden(level)) hidden?.();
   }
 

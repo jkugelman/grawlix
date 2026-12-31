@@ -2,7 +2,7 @@
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
 // The thumbs up and down on a result, and the filter that picks which ratings and tags show.
-// A rating is a number: -1 is a thumb down, 1 and up are that many thumbs up, and 0 is unrated.
+// A rating is a number: that many thumbs up, or down if it's below 0, and 0 is unrated.
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
@@ -20,11 +20,11 @@ import { getEntriesScroller } from './rendering.js';
 import { showUndoToast } from './toasts.js';
 
 export const TOP_LEVEL = 3;
-export const levelLabel = rating => (!rating ? 'not rated' : rating < 0 ? 'thumbs down' : `thumbs up${rating > 1 ? ` ${rating}` : ''}`);
+export const levelLabel = rating => (!rating ? 'not rated' : `thumbs ${rating < 0 ? 'down' : 'up'}${Math.abs(rating) > 1 ? ` ${Math.abs(rating)}` : ''}`);
 
 export function buildFaceHTML(rating) {
-  const size = Math.min(Math.max(rating, 1), TOP_LEVEL);
-  return `<span class="rate-face${rating ? '' : ' rate-off'}"><svg class="thumbs thumbs-${size}${rating < 0 ? ' thumbs-down' : ''}" aria-hidden="true"><use href="#icon-thumb-${size}"/></svg>${rating > TOP_LEVEL ? `<small>${rating}</small>` : ''}</span>`;
+  const count = Math.abs(rating), size = Math.min(Math.max(count, 1), TOP_LEVEL);
+  return `<span class="rate-face${rating ? '' : ' rate-off'}"><svg class="thumbs thumbs-${size}${rating < 0 ? ' thumbs-down' : ''}" aria-hidden="true"><use href="#icon-thumb-${size}"/></svg>${count > TOP_LEVEL ? `<small>${count}</small>` : ''}</span>`;
 }
 
 // `inListbox`: the results listbox keeps focus on itself, and has its own keys for these.
@@ -43,10 +43,8 @@ export function paintRate(el, row) {
   tag.setAttribute('aria-label', `Tag ${label}`);
 }
 
-const stepped = (rating, by) => (by > 0 ? Math.max(rating, -1) + 1 : Math.min(rating, Math.max(-1, rating - 1)));
-
 export function stepRows(rows, by) {
-  const next = rating => stepped(rating, by), hides = rows.some(row => isHidden(next(ratingOf(row))));
+  const next = rating => rating + by, hides = rows.some(row => isHidden(next(ratingOf(row))));
   TagPopup.close();
   VoteStrip.close();
   rateRows(rows, next);
@@ -111,7 +109,6 @@ export function clickRate(btn, row, { detail, pointerType }) {
 
 // ── The filter ──
 
-// The strip has a single thumb down, but older ratings can go lower, and count as one here.
 const shownLevels = () => ratingLevels().filter(n => n >= -1);
 function levelCount(counts, level) {
   if (level >= 0) return counts.get(level);

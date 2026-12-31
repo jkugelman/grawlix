@@ -647,7 +647,7 @@ html.dark-mode .thumbs-down { fill: #ff6b70; stroke: #5e0f16; }
   .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 74px; }
 }
 @media (min-width: 760px) {
-  .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --end-track: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
+  .theme-on :is(.entry-row, .entry-headers, .tuple-row, .tuple-headers) { --rate-w: 62px; --end-track: [rate] var(--rate-w) [tags] minmax(0, 120px) [clue] minmax(100px, 1fr); }
   .theme-on :is(.tags-cell, .clue-cell) { display: block; grid-row: 1; align-self: stretch; overflow: hidden; min-width: 0; font: 12px/var(--row-height, 24px) var(--font-sans); cursor: text; }
   .theme-on .tags-cell { grid-column: tags; mask: linear-gradient(to left, transparent, black 24px); }
   .theme-on .clue-cell { grid-column: clue; text-overflow: ellipsis; }

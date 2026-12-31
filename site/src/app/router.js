@@ -157,6 +157,7 @@ export const Router = (() => {
     const shown = buildQuery({ withEntry: false });
     showQuery(currentTheme().query);
     applyURL();
+    showQuery(withoutThemeSort(currentTheme().query));
     if (buildQuery({ withEntry: false }) !== shown) window.scrollTo(0, 0);
     showNewStack(ratingsReady());
   }
