@@ -312,22 +312,6 @@ export function tagRows(rows, name, on = true) {
   });
 }
 
-// ── Other lists ──
-
-// Resolves to whether it was new there.
-export async function addToTheme(id, row) {
-  const list = ratingsFor(allThemes().find(t => t.id === id));
-  await list.ready;
-  if (list.starsOf(themeRowKey(row)) > 0) return false;
-  await list.edit(l => { const was = l.rowOf(themeRowKey(row)); if (!(was?.stars > 0)) l.put({ ...was, atoms: row.atoms, stars: 1 }); });
-  return true;
-}
-
-export function addToNewTheme(name, row) {
-  const theme = { ...blankTheme(newDbKey()), name };
-  if (change(data => { data.themes.push(theme); })) addToTheme(theme.id, row);
-}
-
 export function deleteTheme(id) {
   const at = allThemes().findIndex(t => t.id === id);
   const theme = allThemes()[at];

@@ -445,7 +445,7 @@ export function buildChoiceArrowHTML(title) {
 
 let _choiceMenu = null, _choicePick = null;
 
-export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, flip, onPick }) {
+export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, onPick }) {
   if (!_choiceMenu) {
     _choiceMenu = document.createElement('div');
     _choiceMenu.className = 'split-btn-menu choice-menu';
@@ -466,7 +466,7 @@ export function toggleChoiceMenu(trigger, { choices, current, anchor = trigger, 
   _choiceMenu.innerHTML = choices.map(c =>
     `<button type="button" role="menuitemradio" aria-checked="${c.value === current}"`
     + ` data-value="${esc(c.value)}">${esc(c.label)}</button>`).join('');
-  openMenu(_choiceMenu, trigger, { anchor, align: 'left', offset: 4, flip });
+  openMenu(_choiceMenu, trigger, { anchor, align: 'left', offset: 4 });
 }
 
 export function openMenu(menu, trigger, { anchor = trigger, align = 'right', offset = 3, margin, flip = false, stayOpen = false } = {}) {

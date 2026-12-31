@@ -708,10 +708,8 @@ html.starring.dark-mode { --mark-gold: #ffd54f; --mark-blue: #4f9cff; --mark-tin
 .rate-tags-on, .rate-tags-more { display: flex; flex-wrap: wrap; gap: 5px; }
 :is(.rate-tags-on, .rate-tags-more):empty { display: none; }
 .rate-tag-input { flex: 1; min-width: 90px; padding: 5px 8px; }
-.rate-foot, .rate-new-list { display: flex; gap: 6px; }
-:is(.rate-clue, .rate-new-list input) { flex: 1; min-width: 0; padding: 5px 8px; }
-.rate-add-to .more-menu-caret { width: 8px; height: 5px; }
-.tags-only :is(.rate-stepper, .rate-foot) { display: none; }
+.rate-clue { padding: 5px 8px; }
+.tags-only :is(.rate-stepper, .rate-clue) { display: none; }
 
 .selection-bar { position: fixed; z-index: 73; left: 50%; bottom: calc(16px + var(--theme-bar-h)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 16px; border: 1px solid var(--border); border-radius: 26px; background: var(--bg); box-shadow: 0 6px 24px rgba(0,0,0,0.3); white-space: nowrap; }
 .selection-count { margin-right: 6px; font-weight: 600; }
