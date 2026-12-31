@@ -84,7 +84,7 @@ const SuggestList = (() => {
     el.innerHTML = html;
     el.setAttribute('aria-label', field.listLabel);
     // A modal dialog makes everything outside it inert, so the list lives inside it.
-    const host = field.anchor.closest('dialog, #rate-popup') ?? document.body;
+    const host = field.anchor.closest('dialog, #tag-popup') ?? document.body;
     if (el.parentNode !== host) host.append(el);
     if (!el.matches(':popover-open')) el.showPopover();
     place();

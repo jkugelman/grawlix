@@ -8,7 +8,7 @@ import { isMobile } from '../core/platform.js';
 import { buildTagIconHTML } from './components.js';
 import { getEntriesScroller } from './rendering.js';
 import { buildFaceHTML } from './rating.js';
-import { RatePopup } from './rate-popup.js';
+import { TagPopup } from './tag-popup.js';
 
 export const SelectionBar = (() => {
   let el, shown = false;
@@ -26,7 +26,7 @@ export const SelectionBar = (() => {
     shown = show;
     el.hidden = !show;
     document.documentElement.classList.toggle('selecting', show);
-    if (show) RatePopup.close();
+    if (show) TagPopup.close();
   }
 
   function mount() {

@@ -1,26 +1,23 @@
 'use strict';
 
-// ─── Rate popup ───────────────────────────────────────────────────────────────
-// It never takes focus, and goes away by itself if it's left alone.
-// Opened for several rows at once, it only has the tags.
+// ─── Tag popup ────────────────────────────────────────────────────────────────
+// A row's tag box, over its Tag cell. Where there's no room for the Tag and Clue columns
+// it docks at the bottom, with the clue too.
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowKey, themeRowLabel } from '../engine/theme-rows.js';
-import {
-  rowOf, ratingOf, isHidden, tagCounts, tagRows, setClue,
-} from '../data/themes.js';
+import { rowOf, tagCounts, tagRows, setClue } from '../data/themes.js';
 import { announce } from './announce.js';
 import { keyboardHeight, onViewportMove } from './components.js';
 import { moveFocus } from './focus.js';
 import { SuggestField, placeSuggestions } from './query-editor.js';
-import { buildFaceHTML, offerUndo, rateRows, togglesVotes } from './rating.js';
+import { offerUndo } from './rating.js';
 
-const LINGER_MS = 8000;
 const isDocked = () => matchMedia('(max-width: 759px)').matches;
 
-export const RatePopup = (() => {
+export const TagPopup = (() => {
   let el, tagBox, tagInput, tagField, clueInput, shownTags;
-  let rows = null, anchor = null, timer = 0, stopFollowing = null, returnTo = null;
+  let rows = null, anchor = null, stopFollowing = null, returnTo = null;
 
   const isOpen = () => !!rows;
   const isFor = row => isOpen() && rows.length === 1 && themeRowKey(rows[0]) === themeRowKey(row);
@@ -30,10 +27,8 @@ export const RatePopup = (() => {
     const single = rows.length === 1;
     const kept = single ? rowOf(rows[0]) : null;
     el.classList.toggle('tags-only', !single);
-    el.classList.toggle('no-votes', togglesVotes());
-    el.classList.toggle('just-tags', togglesVotes() && !isDocked());
-    el.querySelector('.rate-title').textContent = single ? themeRowLabel(rows[0]) : pluralize(rows.length, 'result', 'results');
-    el.querySelector('.rate-now').innerHTML = buildFaceHTML(kept?.stars ?? 0);
+    el.classList.toggle('just-tags', !isDocked());
+    el.querySelector('.tag-popup-title').textContent = single ? themeRowLabel(rows[0]) : pluralize(rows.length, 'result', 'results');
     if (document.activeElement !== clueInput) clueInput.value = kept?.clue ?? '';
     renderTags();
   }
@@ -48,8 +43,8 @@ export const RatePopup = (() => {
     const on = tagsOn(), key = JSON.stringify([rows.map(themeRowKey), on, [...tagCounts()]]);
     if (key === shownTags) return;
     shownTags = key;
-    tagBox.querySelector('.rate-tags-on').innerHTML = on.map(name =>
-      `<span class="tag"><span class="rate-tag-name">${esc(name)}</span><button type="button" data-tag="${esc(name)}" aria-label="Remove ${esc(name)}" title="Remove">✕</button></span>`).join('');
+    tagBox.querySelector('.tag-popup-on').innerHTML = on.map(name =>
+      `<span class="tag"><span class="tag-popup-name">${esc(name)}</span><button type="button" data-tag="${esc(name)}" aria-label="Remove ${esc(name)}" title="Remove">✕</button></span>`).join('');
     tagInput.placeholder = on.length ? '' : 'Tag';
     tagInput.setAttribute('aria-label', on.length ? `Tag, now ${on.join(', ')}` : 'Tag');
     tagBox.scrollTop = tagBox.scrollHeight;
@@ -111,12 +106,6 @@ export const RatePopup = (() => {
     blurred() { if (document.activeElement !== tagInput) addTyped(); }
   }
 
-  async function lower() {
-    const [row] = rows;
-    await rateRows(rows, was => was - 1);
-    if (isFor(row) && isHidden(ratingOf(row))) close();
-  }
-
   function saveClue() {
     if (rows?.length === 1 && (rowOf(rows[0])?.clue ?? '') !== clueInput.value.trim()) setClue(rows[0], clueInput.value.trim());
   }
@@ -144,27 +133,19 @@ export const RatePopup = (() => {
     placeSuggestions();
   }
 
-  function linger() {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (el.matches(':hover') || el.contains(document.activeElement)) linger();
-      else close();
-    }, LINGER_MS);
-  }
-
-  function open(forRows, from, { focus = null } = {}) {
+  function open(forRows, from) {
     if (isOpen()) { saveClue(); addTyped(); }
     const same = forRows.length === 1 && isFor(forRows[0]);
     rows = forRows;
     anchor = from;
     if (!same) { tagInput.blur(); clueInput.blur(); }
     el.hidden = false;
-    document.documentElement.classList.add('rate-popup-open');
+    document.documentElement.classList.add('tag-popup-open');
     refresh();
     place();
-    linger();
     stopFollowing ??= onViewportMove(el, place);
-    if (focus) { returnTo = document.activeElement; (focus === 'clue' ? clueInput : tagInput).focus(); }
+    returnTo = document.activeElement;
+    tagInput.focus();
   }
 
   function close() {
@@ -172,37 +153,33 @@ export const RatePopup = (() => {
     saveClue();
     addTyped();
     tagField.dismiss();
-    clearTimeout(timer);
     stopFollowing?.();
     stopFollowing = null;
     const hadFocus = el.contains(document.activeElement);
     rows = anchor = null;
     el.hidden = true;
-    document.documentElement.classList.remove('rate-popup-open');
+    document.documentElement.classList.remove('tag-popup-open');
     if (hadFocus && returnTo?.isConnected) moveFocus(returnTo);
     returnTo = null;
   }
 
   function mount() {
     el = document.createElement('div');
-    el.id = 'rate-popup';
+    el.id = 'tag-popup';
     el.hidden = true;
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'About this entry');
     el.innerHTML = `
-      <div class="rate-head">
-        <span class="rate-title"></span>
-        <span class="rate-stepper">
-          <button type="button" class="rate-less" aria-label="Rate lower" title="Lower">−</button><span class="rate-now"></span><button type="button" class="rate-more" aria-label="Rate higher" title="Higher">+</button>
-        </span>
+      <div class="tag-popup-head">
+        <span class="tag-popup-title"></span>
         <button type="button" class="dialog-close-btn" aria-label="Close" title="Close">✕</button>
       </div>
-      <div class="rate-tags"><span class="rate-tags-on"></span><input type="text" class="rate-tag-input" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
-      <input type="text" class="rate-clue" aria-label="Clue" placeholder="Clue" autocomplete="off" enterkeyhint="done">`;
+      <div class="tag-popup-box"><span class="tag-popup-on"></span><input type="text" class="tag-popup-input" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+      <input type="text" class="tag-popup-clue" aria-label="Clue" placeholder="Clue" autocomplete="off" enterkeyhint="done">`;
     document.body.append(el);
-    tagBox = el.querySelector('.rate-tags');
-    tagInput = el.querySelector('.rate-tag-input');
-    clueInput = el.querySelector('.rate-clue');
+    tagBox = el.querySelector('.tag-popup-box');
+    tagInput = el.querySelector('.tag-popup-input');
+    clueInput = el.querySelector('.tag-popup-clue');
     tagField = new TagField(tagInput, { suggest: suggestTags });
     tagField.anchor = tagBox;
 
@@ -215,12 +192,7 @@ export const RatePopup = (() => {
       tagField.reopen();
     });
 
-    el.addEventListener('click', e => {
-      if (e.target.closest('.rate-more')) rateRows(rows, was => was + 1);
-      else if (e.target.closest('.rate-less')) lower();
-      else if (e.target.closest('.dialog-close-btn')) close();
-      linger();
-    });
+    el.querySelector('.dialog-close-btn').addEventListener('click', close);
     clueInput.addEventListener('change', saveClue);
     el.addEventListener('keydown', e => {
       if (e.target === clueInput && e.key === 'Enter') { e.preventDefault(); close(); }
@@ -230,9 +202,9 @@ export const RatePopup = (() => {
       if (isOpen() && e.key === 'Escape' && !tagField.isListOpen && !document.querySelector('.choice-menu:popover-open')) { e.preventDefault(); e.stopPropagation(); tagInput.value = ''; close(); }
     }, true);
     document.addEventListener('pointerdown', e => {
-      if (isOpen() && !e.target.closest?.('#rate-popup, .rate, #notify-stack')) close();
+      if (isOpen() && !e.target.closest?.('#tag-popup, .rate, #notify-stack')) close();
     }, true);
   }
 
-  return { mount, open, close, refresh, isFor, isOpen };
+  return { mount, open, close, refresh };
 })();

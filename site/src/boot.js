@@ -30,7 +30,7 @@ import { ToolStack, configureToolStack, mountGroupColumnStyle } from './ui/tool-
 import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
 import { ThemeBar, configureThemeBar } from './ui/theme-bar.js';
-import { RatePopup } from './ui/rate-popup.js';
+import { TagPopup } from './ui/tag-popup.js';
 import { VoteStrip } from './ui/vote-strip.js';
 import { ClueField } from './ui/clue-field.js';
 import { mountRatings } from './ui/rating.js';
@@ -246,7 +246,7 @@ export function boot({ workerURL, siteRoot }) {
     create: (query, name) => Router.newTheme(query, name),
   });
   mountRatings();
-  RatePopup.mount();
+  TagPopup.mount();
   VoteStrip.mount();
   ClueField.mount();
   SelectionBar.mount();

@@ -9,6 +9,7 @@ import {
   activeGroupColumns, activeGroupAnchorLabel, activeToolColumn, sortAxes, chainSortTier,
   defaultSortFor, firstSortDir,
 } from '../engine/sort.js';
+import { themeOpen } from '../data/themes.js';
 import { AppView } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { positionMenu } from './components.js';
@@ -255,9 +256,9 @@ export function buildEntryHeadersHTML() {
     return `<span class="col-sort" data-sort-axes="${ownedAxes.join(' ')}" data-sort-col="${esc(colKind)}"`
       + ` role="button" tabindex="0"${aria}>${esc(label)}${arrow}${badge}</span>`;
   };
-  const themeHeads = `<span class="col-rate">Rating</span>
+  const themeHeads = themeOpen() ? `<span class="col-rate">Rating</span>
       <span class="col-tags">Tag</span>
-      <span class="col-clue">Clue</span>`;
+      <span class="col-clue">Clue</span>` : '';
   if (tier === 'tuple') {
     return `<div class="group-headers tuple-headers entry-headers-font">
       <span class="group-rownum"></span>

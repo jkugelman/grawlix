@@ -1,33 +1,31 @@
 'use strict';
 
 // ─── Vote strip ───────────────────────────────────────────────────────────────
-// The thumbs to pick a rating from, beside the ones in the results or above the selection bar.
+// The ratings to pick from. It opens over a row's own thumb, with 👍 right under the mouse, or
+// above the selection bar.
 
 import { isHidden, ratingOf } from '../data/themes.js';
 import { buildTagIconHTML, onViewportMove } from './components.js';
 import { moveFocus } from './focus.js';
-import { TOP_LEVEL, buildFaceHTML, clearsInStrip, hasOneThumb, rateRows } from './rating.js';
-import { RatePopup } from './rate-popup.js';
+import { TOP_LEVEL, buildFaceHTML, levelLabel, rateRows } from './rating.js';
+import { TagPopup } from './tag-popup.js';
 
-const AWAY_MS = 600, HOVER_MS = 100, HOVER_AWAY_MS = 250;
+const HOVER_MS = 100, AWAY_MS = 250, BAR_AWAY_MS = 600;
 // The strip opens with 👍 under the mouse, so the second click of a pair would turn a 👍👍👍 into it.
 const SETTLE_MS = 400;
 const NO_VOTE = '<svg class="no-vote" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>';
 
 export const VoteStrip = (() => {
   let el, rows = null, anchor = null, onHidden = null, away = 0, stopFollowing = null;
-  let hoverTimer = 0, settled = 0, stays = false, quiet = null;
+  let hoverTimer = 0, settled = 0, quiet = null;
 
   const isOpen = () => !!rows;
 
   function refresh() {
     if (!isOpen()) return;
-    const lit = current();
-    const button = n => {
-      const name = `Thumbs ${n > 0 ? 'up' : 'down'}${n > 1 ? ` ${n}` : ''}`;
-      return `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${name}">${buildFaceHTML(n)}</button>`;
-    };
-    el.querySelector('div').innerHTML = `${button(-1)}${clearsInStrip() ? `<button type="button" data-level="0" aria-pressed="${lit === 0}" aria-label="No vote" title="No vote">${NO_VOTE}</button>` : '<i></i>'}${Array.from({ length: TOP_LEVEL }, (_, i) => button(i + 1)).join('')}`;
+    const lit = current(), titles = { '-1': 'Thumbs down (D)', 0: 'No vote', 1: 'Thumbs up (L)' };
+    const button = n => `<button type="button" data-level="${n}" aria-pressed="${n === lit}" aria-label="${n ? levelLabel(n) : 'No vote'}"${titles[n] ? ` title="${titles[n]}"` : ''}>${n ? buildFaceHTML(n) : NO_VOTE}</button>`;
+    el.querySelector('div').innerHTML = Array.from({ length: TOP_LEVEL + 2 }, (_, i) => button(i - 1)).join('');
   }
 
   function current() {
@@ -38,11 +36,9 @@ export const VoteStrip = (() => {
   function place() {
     const bar = anchor.closest('.selection-bar'), at = (bar ?? anchor.closest('.rate')).getBoundingClientRect();
     const { width, height } = el.getBoundingClientRect(), room = document.documentElement.clientWidth;
-    const right = at.right + 2;
-    const left = bar ? at.left + (at.width - width) / 2 : right + width + 8 <= room ? right : at.left - width - 2;
-    const mark = !bar && hasOneThumb() && anchor.querySelector('.thumbs');
-    const lined = mark ? mark.getBoundingClientRect().left - (el.querySelector('[data-level="1"] .thumbs').getBoundingClientRect().left - el.getBoundingClientRect().left) : left;
-    el.style.left = `${Math.max(4, Math.min(lined, room - width - 4))}px`;
+    const thumbAt = within => within.querySelector('.thumbs').getBoundingClientRect().left;
+    const left = bar ? at.left + (at.width - width) / 2 : thumbAt(anchor.closest('.rate')) - (thumbAt(el.querySelector('[data-level="1"]')) - el.getBoundingClientRect().left);
+    el.style.left = `${Math.max(4, Math.min(left, room - width - 4))}px`;
     el.style.top = `${bar ? at.top - height - 8 : at.top + (at.height - height) / 2}px`;
   }
 
@@ -53,10 +49,10 @@ export const VoteStrip = (() => {
     rows = forRows;
     anchor = from;
     onHidden = hidden;
-    stays = hasOneThumb() && !focus && !from.closest('.selection-bar') && matchMedia('(hover: hover)').matches;
-    settled = stays && ratingOf(rows[0]) ? performance.now() + SETTLE_MS : 0;
+    const bar = !!from.closest('.selection-bar');
+    settled = !bar && !focus && ratingOf(rows[0]) ? performance.now() + SETTLE_MS : 0;
     el.hidden = false;
-    document.documentElement.classList.toggle('rating-selection', !!from.closest('.selection-bar'));
+    document.documentElement.classList.toggle('rating-selection', bar);
     refresh();
     place();
     stopFollowing ??= onViewportMove(el, close);
@@ -76,17 +72,21 @@ export const VoteStrip = (() => {
   }
 
   function pick(level) {
-    const was = current(), picked = rows, hidden = onHidden;
     if (level === 1 && performance.now() < settled) return;
-    settled = 0;
-    const to = was === level && !clearsInStrip() ? 0 : level;
-    if (!stays || isHidden(to)) close();
-    rateRows(picked, () => to);
-    if (isHidden(to)) hidden?.();
+    const picked = rows, hidden = onHidden;
+    rest(anchor);
+    close();
+    rateRows(picked, () => level);
+    if (isHidden(level)) hidden?.();
+  }
+
+  function rest(btn) {
+    clearTimeout(hoverTimer);
+    quiet = btn;
   }
 
   function hover(btn, getRow) {
-    if (!hasOneThumb() || btn === quiet || (isOpen() && anchor === btn)) return;
+    if (btn === quiet || (isOpen() && anchor === btn)) return;
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(() => {
       const row = btn.matches(':hover') && getRow();
@@ -104,7 +104,7 @@ export const VoteStrip = (() => {
       if (btn.dataset.level) { pick(Number(btn.dataset.level)); return; }
       const tagged = rows, from = anchor;
       close();
-      RatePopup.open(tagged, from, { focus: 'tags' });
+      TagPopup.open(tagged, from);
     });
     document.addEventListener('pointerdown', e => {
       clearTimeout(hoverTimer);
@@ -113,7 +113,7 @@ export const VoteStrip = (() => {
     document.addEventListener('keydown', e => {
       if (!isOpen() || (el.contains(e.target) && e.key !== 'Escape')) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
-      quiet = anchor;
+      rest(anchor);
       close();
     }, true);
     document.addEventListener('pointermove', e => {
@@ -121,9 +121,9 @@ export const VoteStrip = (() => {
       if (!isOpen() || e.pointerType === 'touch') return;
       const near = el.contains(e.target) || (anchor.closest('.selection-bar') ?? anchor.closest('.rate')).contains(e.target);
       if (near) { clearTimeout(away); away = 0; }
-      else away ||= setTimeout(close, stays ? HOVER_AWAY_MS : AWAY_MS);
+      else away ||= setTimeout(close, anchor.closest('.selection-bar') ? BAR_AWAY_MS : AWAY_MS);
     });
   }
 
-  return { mount, open, close, refresh, hover };
+  return { mount, open, close, refresh, hover, rest };
 })();

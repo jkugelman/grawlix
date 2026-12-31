@@ -287,9 +287,9 @@ const SECTIONS = [
         slug: 'themes',
         q: 'How do I keep track of theme ideas?',
         a: `
-          <p>Click the bookmark to the left of any result you like. It goes into your current <strong>theme</strong>, whose name and count are at the right end of the tool bar. Click that to see the list beside your results.</p>
-          <p>There you can name the theme, jot down notes, type in entries of your own, or copy the whole list. Working on several ideas? Click the arrow by the name to switch themes or start a new one.</p>
-          <p>If a tool turned one entry into another, the bookmark keeps the pair together. In results that come in groups, point at an entry to see its bookmark.</p>`,
+          <p>Click the light bulb in the corner to start a <strong>theme</strong>. Then point at the thumb beside any result to rate it from one to three thumbs up, or thumbs down to hide it. Click it once for a quick thumbs up. To take a rating back, pick the crossed-out circle.</p>
+          <p>Each result has room for tags and a clue, too, and the bar by the light bulb has a place for notes. Use that bar to choose which ratings and tags to show, or click the theme's name to switch to another one.</p>
+          <p>Click the light bulb again to put the theme away. Everything is saved for next time.</p>`,
       },
       {
         slug: 'umiaq',

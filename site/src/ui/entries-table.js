@@ -31,8 +31,8 @@ import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
 import { ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
-import { buildThemeCellsHTML, paintRate, clickRate, pressThumb, togglesVotes } from './rating.js';
-import { RatePopup } from './rate-popup.js';
+import { buildThemeCellsHTML, paintRate, clickRate, pressThumb } from './rating.js';
+import { TagPopup } from './tag-popup.js';
 import { ClueField } from './clue-field.js';
 import { VoteStrip } from './vote-strip.js';
 import { SelectionBar } from './selection-bar.js';
@@ -313,7 +313,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._installLongPress();
 
     this.sizer.addEventListener('pointerover', e => {
-      const btn = e.pointerType === 'mouse' && !e.buttons && !this.ratingsHeld && e.target.closest('.rate-up');
+      const btn = e.pointerType === 'mouse' && !e.buttons && !this.ratingsHeld && e.target.closest('.rate-thumb');
       if (btn) VoteStrip.hover(btn, () => this._ratedRow(btn));
     });
 
@@ -333,8 +333,8 @@ export class EntriesScroller extends BaseVirtualScroller {
       const cell = markCell(e);
       if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
-        if (row && togglesVotes()) { cell.matches('.tags-cell') ? RatePopup.open([row], cell, { focus: 'tags' }) : ClueField.open(row, cell); return; }
-        if (row) RatePopup.open([row], cell.closest('.entry-row, .tuple-row').querySelector('.rate-up'), { focus: cell.matches('.tags-cell') ? 'tags' : 'clue' });
+        if (row && cell.matches('.tags-cell')) TagPopup.open([row], cell);
+        else if (row) ClueField.open(row, cell);
         return;
       }
       const moreBtn = e.target.closest('.group-more');
@@ -412,7 +412,10 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   refreshRatings() {
-    if (this._mounted.size && this._hasThemeCells !== themeOpen()) { this._render(); return; }
+    if (this._hasThemeCells !== themeOpen()) {
+      rebuildEntryHeaders();
+      if (this._mounted.size) { this._render(); return; }
+    }
     for (const { node } of this._mounted.values()) this._paintRatings(node);
   }
 
@@ -432,7 +435,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _cursorButton() {
-    return SelectionBar.tagButton() ?? this._mounted.get(this._cursorIndex)?.node.querySelector('.rate-up') ?? this.sizer;
+    return SelectionBar.tagButton() ?? this._mounted.get(this._cursorIndex)?.node.querySelector('.rate-thumb') ?? this.sizer;
   }
 
   // Another theme is open, but these are still the last one's rows, and rating or tagging
@@ -452,20 +455,20 @@ export class EntriesScroller extends BaseVirtualScroller {
     GroupMorePopover.close();
   }
 
-  rateSelection(by, stripAt = null) {
+  rateSelection(by, barButton = null) {
     if (this.ratingsHeld) return;
     const rows = this._targets();
     if (!rows.length) return;
     // The cursor keeps its place and lets go of its row, so it lands on the next one.
     const letGo = () => { this._selection.clear(); this._cursor = this._anchor = null; SelectionBar.refresh(); };
-    if (pressThumb(rows, by, { popupAt: isMobile() ? null : this._cursorButton(), stripAt, hidden: letGo })) letGo();
+    if (pressThumb(rows, by, barButton ?? this._cursorButton(), { choices: !!barButton, focus: !barButton, hidden: letGo })) letGo();
     SelectionBar.refresh();
   }
 
-  tagSelection(from = (togglesVotes() && this._cursorTags()) || this._cursorButton()) {
+  tagSelection(from = this._cursorTags() || this._cursorButton()) {
     if (this.ratingsHeld) return;
     const rows = this._targets();
-    if (rows.length) RatePopup.open(rows, from, { focus: 'tags' });
+    if (rows.length) TagPopup.open(rows, from);
   }
 
   // Press and hold starts selecting on a phone, where a tap opens the entry. After that a
@@ -1893,7 +1896,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       columnsW += colW;
     }
     const flexChildren = 2 + (anchorLabel ? 1 : 0) + columns.length;
-    this._groupChromeWidth = 48 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
+    this._groupChromeWidth = 32 + rownumW + countW + anchorW + columnsW + 14 * flexChildren;
     this._groupMonoCh = monoCh;
     if (hints.maxTupleLanes) {
       const lane = 5 + badgeWidthPx(3) + CHAIN_GAP;

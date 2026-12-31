@@ -6,7 +6,7 @@
 import { SAMPLE } from '../core/constants.js';
 import { effect } from '../core/signals.js';
 import { lsLoad, lsSave } from '../data/storage.js';
-import { currentTheme, saveThemeQuery, themeQuery$, themes$ } from '../data/themes.js';
+import { currentTheme, saveThemeQuery, themeOpen, themeQuery$, themes$ } from '../data/themes.js';
 import { buildBulbHTML } from './theme-help.js';
 
 const bulb = buildBulbHTML();
@@ -30,9 +30,6 @@ const RESULTS = [
 ];
 
 const GROUPS = {
-  Rating: {
-    voting: ['👍', 'Voting', { counts: 'Counts up', toggle: 'On and off', strip: 'Strip to clear', one: 'One button' }],
-  },
   'Bottom of the window': {
     plusSpot: [bulb, 'Bulb and +', { swapped: `${plus}${corner}${bulb}Swapped`, beside: `${bulb}${plus}Together` }],
   },
@@ -46,7 +43,7 @@ const GROUPS = {
     }],
   },
 };
-const FAVORITES = { themeColor: 'violet', voting: 'one' };   // the rest are the first choice
+const FAVORITES = { themeColor: 'violet' };   // the rest are the first choice
 const OPTIONS = Object.assign({}, ...Object.values(GROUPS));
 const OPTION_KEYS = Object.keys(OPTIONS);
 const storedAs = key => `themeOption2_${key}`;
@@ -67,7 +64,7 @@ const resultsHTML = () => `<h4>Results</h4><div class="look-results" role="group
 
 export function mountThemeOptions({ showOpenTheme }) {
   const open = lsLoad(FOLDED) ? lsLoad(FOLDED) === 'no' : matchMedia('(min-width: 760px)').matches;
-  document.body.insertAdjacentHTML('beforeend', `<details id="theme-options"${open ? ' open' : ''}><summary>Options</summary><div class="look-grid">${SAMPLE ? resultsHTML() : ''}${
+  document.body.insertAdjacentHTML('beforeend', `<details id="theme-options" hidden${open ? ' open' : ''}><summary>Options</summary><div class="look-grid">${SAMPLE ? resultsHTML() : ''}${
     Object.entries(GROUPS).map(([name, options]) => `<h4>${name}</h4>${Object.entries(options).map(optionHTML).join('')}`).join('')
   }</div><p>★ Claude’s favorite. Drag the title to move this, or click it to fold.${SAMPLE ? ' Made-up data: reload to start over.' : ''}</p></details>`);
   const el = document.getElementById('theme-options');
@@ -85,7 +82,7 @@ export function mountThemeOptions({ showOpenTheme }) {
   el.addEventListener('click', e => {
     const btn = e.target.closest('button');
     if (btn?.dataset.query !== undefined) { saveThemeQuery(btn.dataset.query); showOpenTheme(); }
-    else if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); themes$.set(themes$.peek() + 1); }
+    else if (btn) { lsSave(storedAs(btn.parentElement.dataset.key), btn.dataset.value); apply(); }
   });
   el.addEventListener('toggle', () => { lsSave(FOLDED, el.open ? 'no' : 'yes'); keepInView(); });
   addEventListener('resize', () => keepInView());
@@ -94,6 +91,7 @@ export function mountThemeOptions({ showOpenTheme }) {
   effect(() => {
     themes$.get();
     themeQuery$.get();
+    if (themeOpen()) el.hidden = false;
     const shown = String(new URLSearchParams(currentTheme().query));
     for (const btn of el.querySelectorAll('[data-query]')) btn.setAttribute('aria-pressed', String(String(new URLSearchParams(btn.dataset.query)) === shown));
   });

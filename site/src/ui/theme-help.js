@@ -4,7 +4,7 @@
 
 import { esc } from '../core/util.js';
 import { currentTheme, lastTheme, themeOpen, themesIntroDue, endThemesIntro } from '../data/themes.js';
-import { clearsInStrip, hasOneThumb, togglesVotes } from './rating.js';
+import { buildFaceHTML } from './rating.js';
 import { HoverCard, buildTagIconHTML, positionPopover } from './components.js';
 
 const BULB = 'M15 14c.2-1 .7-1.700 1.500-2.500 1-.9 1.500-2.200 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500z';
@@ -14,8 +14,8 @@ export const NOTES_ICON = '<svg class="note-icon" viewBox="0 0 24 24" aria-hidde
 const listHTML = items => `<ul class="help-list">${items.map(([icon, title, body]) => `<li><span>${icon}</span><div><b>${title}</b><br>${body}</div></li>`).join('')}</ul>`;
 
 export const themeListHTML = () => listHTML([
-  ['👍', 'Mark your favorite entries', hasOneThumb() ? 'Point at the thumb for more choices.' : clearsInStrip() ? 'Click again to change it or take it back.' : togglesVotes() ? 'Click again to take it back.' : 'Click again to rate one even higher.'],
-  ['👎', 'Hide the rest', 'They stay out of your way in this theme.'],
+  [buildFaceHTML(1), 'Mark your favorite entries', 'Point at a thumb to pick from one to three.'],
+  [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
   [buildTagIconHTML(), 'Tag entries', 'Sort them into groups of your own.'],
   ['💡', 'Switch it off and on', 'Click the bulb. Ratings and tags are saved.'],
 ]);
@@ -23,10 +23,6 @@ export const buildHelpBulbHTML = () => `<span class="help-bulb">${buildBulbHTML(
 export const THEMES_HEADING = 'Keep track of your theme ideas';
 
 const CARDS = {
-  rate: () => `<h3>Rate it for this theme</h3>${listHTML([
-    ['👍', 'Thumbs up keeps it', clearsInStrip() ? 'Click again to change it or take it back.' : togglesVotes() ? 'Click again to take it back, or pick 👍👍 or 👍👍👍 beside it.' : 'Click again for 👍 2, 👍 3 and so on.'],
-    ['👎', 'Thumbs down hides it', 'Changed your mind? Show 👎 in the theme’s filter.'],
-  ])}<p class="help-keys">Keys: <kbd>L</kbd> up <kbd>D</kbd> down</p>`,
   tag: () => `<h3>Tag it</h3><p>Sort results into groups of your own.</p>
     <p><span class="tag">rides</span> <span class="tag">fishing</span> <span class="tag">too obscure</span></p>
     <p class="help-keys">Key: <kbd>T</kbd></p>`,
@@ -96,12 +92,12 @@ export const ThemeHelp = (() => {
     button.addEventListener('blur', () => tip.hide());
 
     tip = newTip('#themes-fab', 400, () => !panelOpen() && buttonCardHTML());
-    rowTip = newTip('.rate button, .tags-cell, .clue-cell', 900, a => {
-      if (!themeOpen() || (hasOneThumb() && a.matches('.rate-up'))) return false;
+    rowTip = newTip('.rate-tag, .tags-cell, .clue-cell', 900, a => {
+      if (!themeOpen()) return false;
       const read = a.matches('.tags-cell, .clue-cell') && a.childElementCount;
       if (!read && Date.now() - lastRated < 15000) return false;
       if (a.matches('.tags-cell, .clue-cell')) return cellCardHTML(a);
-      return CARDS[a.matches('.rate-tag') ? 'tag' : 'rate']();
+      return CARDS.tag();
     });
 
     document.body.insertAdjacentHTML('beforeend', `<div id="theme-balloon" role="status" hidden>

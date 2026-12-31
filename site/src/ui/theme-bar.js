@@ -12,9 +12,9 @@ import {
   themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName, themeOpen,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, keyboardHeight, onViewportMove } from './components.js';
-import { paintFilterButtons, syncFilterMenu } from './rating.js';
+import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
 import { mountThemeOptions } from './theme-options.js';
-import { RatePopup } from './rate-popup.js';
+import { TagPopup } from './tag-popup.js';
 import { SelectionBar } from './selection-bar.js';
 import { VoteStrip } from './vote-strip.js';
 import { groupingTools$ } from './entries-table.js';
@@ -100,7 +100,7 @@ export const ThemeBar = (() => {
     const { id } = currentTheme();
     const item = (action, label) => `<button type="button" role="menuitem" data-do="${action}">${label}</button>`;
     menu.innerHTML = allThemes().map(t => `<button type="button" role="menuitemradio" aria-checked="${t.id === id}" data-id="${esc(t.id)}">`
-      + `<span class="theme-menu-name">${esc(t.name)}</span>${t.starred ? `<small>${t.starred.toLocaleString()} 👍</small>` : ''}</button>`).join('')
+      + `<span class="theme-menu-name">${esc(t.name)}</span>${t.starred ? `<small>${buildFaceHTML(1)} ${t.starred.toLocaleString()}</small>` : ''}</button>`).join('')
       + `<div class="theme-menu-line" role="separator"></div>`
       + item('start', 'New theme')
       + item('rename', 'Rename') + item('remove', `${buildTrashIconHTML()}Delete`);
@@ -247,7 +247,7 @@ export const ThemeBar = (() => {
       render();
       syncFilterMenu();
       getEntriesScroller()?.refreshRatings();
-      RatePopup.refresh();
+      TagPopup.refresh();
       VoteStrip.refresh();
       SelectionBar.refresh();
       // Opening another theme runs its tools, which brings its filter along.
@@ -257,7 +257,7 @@ export const ThemeBar = (() => {
     });
     effect(() => { themeQuery$.get(); render(); });
     effect(() => {
-      if (groupingTools$.get()) { RatePopup.close(); VoteStrip.close(); }
+      if (groupingTools$.get()) { TagPopup.close(); VoteStrip.close(); }
       awaiting = false;
       render();
       syncFilterMenu();
