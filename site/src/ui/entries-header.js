@@ -9,6 +9,7 @@ import {
   activeGroupColumns, activeGroupAnchorLabel, activeToolColumn, sortAxes, chainSortTier,
   defaultSortFor, firstSortDir,
 } from '../engine/sort.js';
+import { isThemeColumn } from '../engine/theme-sort.js';
 import { themeOpen } from '../data/themes.js';
 import { AppView } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
@@ -75,6 +76,7 @@ export function reconcileSort(stack) {
   const out = [];
   const seen = new Set();
   for (let { key, dir } of AppView.sortPicked ? AppView.sortPick : []) {
+    if (isThemeColumn(key) && !themeOpen()) continue;
     if (!(key in axes)) {
       const mapped = SORT_AXIS_TIER_MAP[key];
       if (mapped && mapped in axes) key = mapped;
@@ -256,9 +258,9 @@ export function buildEntryHeadersHTML() {
     return `<span class="col-sort" data-sort-axes="${ownedAxes.join(' ')}" data-sort-col="${esc(colKind)}"`
       + ` role="button" tabindex="0"${aria}>${esc(label)}${arrow}${badge}</span>`;
   };
-  const themeHeads = themeOpen() ? `<span class="col-rate">Rating</span>
-      <span class="col-tags">Tag</span>
-      <span class="col-clue">Clue</span>` : '';
+  const themeHeads = themeOpen() ? `<span class="col-rate">${hdr('Rating', ['rating'], 'col-rate')}</span>
+      <span class="col-tags">${hdr('Tag', ['tag'], 'col-tags')}</span>
+      <span class="col-clue">${hdr('Clue', ['clue'], 'col-clue')}</span>` : '';
   if (tier === 'tuple') {
     return `<div class="group-headers tuple-headers entry-headers-font">
       <span class="group-rownum"></span>

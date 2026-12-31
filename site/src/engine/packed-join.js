@@ -26,6 +26,7 @@ import { composeSortAxis, compareItems, compareKeys } from './sort.js';
 import { displayOf } from './norm.js';
 import { parseViewFilter } from './range.js';
 import { cacheGroupStats, entryPredicate } from './executor.js';
+import { keptForRecord, themeAxes } from './theme-sort.js';
 
 // `length` is the logical count; `a` keeps spare capacity, so never read at or
 // past `length` — it holds stale slots the doubling left behind.
@@ -157,9 +158,11 @@ function recordSortAxes(join, corpus) {
   const minLen = ord => { let m = Infinity; for (let k = 0; k < arity; k++) { const l = laneEntry(ord, k).norm.length; if (l < m) m = l; } return m; };
   const maxLen = ord => { let m = -Infinity; for (let k = 0; k < arity; k++) { const l = laneEntry(ord, k).norm.length; if (l > m) m = l; } return m; };
   const count = () => arity;
+  const lanes = ord => Array.from({ length: arity }, (_, k) => laneEntry(ord, k));
   const displays = ord => { const a = new Array(arity); for (let k = 0; k < arity; k++) a[k] = displayOf(laneEntry(ord, k)); return a; };
   const key = ord => join.keyOf(corpus, ord);
   return {
+    ...themeAxes(ord => keptForRecord(join, ord, lanes)),
     entry:        { primary: displays,  tiebreakers: [{ project: count, dir: 'desc' }] },
     count:        { primary: count,     tiebreakers: [{ project: key, dir: 'asc' }] },
     'min-score':  { primary: minScore,  tiebreakers: [{ project: count, dir: 'desc' }, { project: key, dir: 'asc' }] },

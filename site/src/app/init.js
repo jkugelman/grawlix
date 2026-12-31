@@ -11,7 +11,7 @@ import { pendingNewTools, markToolsRevealed } from '../data/new-tools.js';
 import { NewToolsReveal } from '../ui/new-tools-reveal.js';
 import { ThemeHelp } from '../ui/theme-help.js';
 import { sources$, state, wrapWordlist, newDbKey, getEditsWordlist } from '../data/state.js';
-import { tidyRatings, scheduleThemesIntro, selectTheme } from '../data/themes.js';
+import { tidyRatings, scheduleThemesIntro, selectTheme, ratingsReady } from '../data/themes.js';
 import { lsLoad, lsSave, lsDel, Storage, requestPersistentStorage, resetAllDataAndReload } from '../data/storage.js';
 import { idbGet, idbGetAllKeys, openDB } from '../core/idb.js';
 import { SCHEMA_VERSION, canMigrate, migrateLocalStorage, migrateIdbRecords, remapStoredUrls } from '../data/migrations.js';
@@ -163,6 +163,8 @@ export async function init() {
     const text = await Storage.readWordlist(m) ?? await idbGet('data_' + m.id);
     if (!wordlist.populated) parseInto(wordlist, text, m);   // else adoptStoredEdits has filled it with newer text
   })));
+
+  await ratingsReady();
 
   AppView.show();
   Router.navigate();

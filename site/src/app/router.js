@@ -5,6 +5,7 @@ import { toNorm } from '../engine/norm.js';
 import { showToast } from '../ui/toasts.js';
 import { AppView, normalizeRangeInput } from '../ui/app-view.js';
 import { defaultSortFor, isValidSortAxis } from '../engine/sort.js';
+import { withoutThemeSort } from '../engine/theme-sort.js';
 import { EntryPanel, entryPanelRouteValue } from '../ui/entry-panel.js';
 import { ToolStack } from '../ui/tool-stack.js';
 import { encodeRow, decodeRows } from './url-codec.js';
@@ -70,7 +71,7 @@ export const Router = (() => {
   }
 
   function buildSearch() {
-    return searchOf(buildQuery());
+    return searchOf(withoutThemeSort(buildQuery()));
   }
 
   function navigate({ push = false } = {}) {
@@ -141,10 +142,11 @@ export const Router = (() => {
   // Before the first applyURL.
   function restoreTheme() {
     const params = new URLSearchParams(location.search);
+    const entry = params.get('entry');
     params.delete('entry');
     params.delete('sample');
     const theme = openThemeFor(params.toString());
-    if ((SAMPLE || !location.search) && theme.query) showQuery(theme.query);
+    if (theme.query && (SAMPLE || theme.id || !location.search)) showQuery([entry && `entry=${encodeURIComponent(entry)}`, theme.query].filter(Boolean).join('&'));
   }
 
   function showQuery(query) {

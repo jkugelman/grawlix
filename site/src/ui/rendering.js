@@ -27,7 +27,7 @@ import { EntriesScroller, buildEntriesTablePanelHTML } from './entries-table.js'
 import { EntryPanel } from './entry-panel.js';
 import { GroupMorePopover } from './group-more-popover.js';
 import { reconcileSort, buildEntryHeadersHTML, onSortHeaderActivate } from './entries-header.js';
-import { chainSortTier } from '../engine/sort.js';
+import { chainSortTier, fullSort } from '../engine/sort.js';
 import { ToolStack, runPipeline } from './tool-stack.js';
 import { ToolIndex } from './tool-index.js';
 import { ToolTip } from './tool-tip.js';
@@ -246,7 +246,7 @@ export function createScroller() {
 }
 
 function currentSort() {
-  return AppView.sortList;
+  return fullSort(AppView.sortList, ToolStack.getStack());
 }
 
 const activeToolCount = stack => stack.filter(row => !row.isInert()).length;

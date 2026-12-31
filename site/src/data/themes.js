@@ -9,7 +9,8 @@
 
 import { LS_PREFIX } from '../core/constants.js';
 import { signal } from '../core/signals.js';
-import { themeRowKey, isThemeRow } from '../engine/theme-rows.js';
+import { themeRowKey, isThemeRow, ratingCells } from '../engine/theme-rows.js';
+import { withoutThemeSort } from '../engine/theme-sort.js';
 import { lsLoad, lsSave } from './storage.js';
 import { newDbKey } from './state.js';
 import { ThemeRatings, sweepRatings } from './ratings.js';
@@ -67,6 +68,7 @@ let _held = null;       // what's stored, parsed
 let _ratings = null;    // the open one's
 let _ratingsRev = null; // the last version of them this tab has heard of
 let _filter = null;
+let _sortData = null;
 
 const held = () => _held ??= read();
 
@@ -78,7 +80,7 @@ export function reloadThemes() {
 }
 
 function changed() {
-  _filter = null;
+  _filter = _sortData = null;
   themes$.set(themes$.peek() + 1);
 }
 
@@ -171,7 +173,7 @@ export const selectTheme = id => {
 // goes back to the last one open. A link brings its own tools, so it opens in plain Grawlix.
 export function openThemeFor(query) {
   const theme = currentTheme();
-  const same = new URLSearchParams(query).toString() === new URLSearchParams(theme.query).toString();
+  const same = new URLSearchParams(query).toString() === new URLSearchParams(withoutThemeSort(theme.query)).toString();
   setOpenId(theme.id && query && !same ? '' : theme.id);
   if (!themeOpen()) saveThemeQuery(query);
   return currentTheme();
@@ -226,6 +228,20 @@ function findRatingFilter() {
   for (const [key, rating] of bare) add(key, rating);
   for (const [key, row] of rated) add(key, row.stars, row.tags);
   return only || keys.length ? (only ? '+' : '-') + keys.join('\n') : '';
+}
+
+export function sortData() {
+  return _sortData ??= findSortData();
+}
+
+function findSortData() {
+  const { rated, bare } = openRatings();
+  const keys = new Map();
+  for (const [key, rating] of bare) { if (!keys.has(rating)) keys.set(rating, []); keys.get(rating).push(key); }
+  return {
+    bare: Array.from(keys, ([rating, of]) => [rating, of.join('\n')]),
+    rated: Array.from(rated, ([key, row]) => { const [, tags, clue] = ratingCells(row); return [key, row.stars, tags, clue]; }),
+  };
 }
 
 export function tagCounts() {

@@ -8,6 +8,7 @@
 import { rowLastEntry, rowAtoms, isGroupChain, isTupleChain, isFilterOnlyChain, currentAtomCount } from './executor.js';
 import { displayOf } from './norm.js';
 import { TOOLS } from './tools.js';
+import { isThemeAxis, isThemeColumn, keptForChain, keptForTuple, themeAxes, withThemeTies } from './theme-sort.js';
 
 // ─── Chain-tier sort axes (single / multi) ───────────────────────────────────
 //
@@ -199,9 +200,11 @@ export function defaultSortFor(stack) {
   return col?.defaultSort ? { key: col.key, dir: col.defaultSort } : { key: DEFAULT_SORT_BY_TIER[tier], dir: 'asc' };
 }
 
+export const fullSort = (sortList, stack) => withThemeTies(sortList, defaultSortFor(stack));
+
 // Never use this to decode a URL: a `sort=` level with no `:dir` means ascending
 // on every axis, and shared links would silently change order.
-const DESC_FIRST_AXES = new Set(['score', 'min-score', 'max-score', 'max-length', 'count']);
+const DESC_FIRST_AXES = new Set(['score', 'min-score', 'max-score', 'max-length', 'count', 'rating']);
 export function firstSortDir(key) {
   if (DESC_FIRST_AXES.has(key)) return 'desc';
   for (const tool of Object.values(TOOLS)) {
@@ -225,9 +228,10 @@ export function chainSortTier(stack) {
   if (isTupleChain(stack)) return 'tuple';
   return isFilterOnlyChain(stack) || currentAtomCount(stack) === 1 ? 'single' : 'multi';
 }
+const CHAIN_THEME_AXES = themeAxes(keptForChain), TUPLE_THEME_AXES = themeAxes(keptForTuple);
 export function sortAxes(tier, stack, anchors = null) {
   if (isMultiLaneTier(tier)) return groupSortAxes(stack);
-  let axes = SORT_AXES[tier];
+  let axes = { ...SORT_AXES[tier], ...CHAIN_THEME_AXES };
   const col = tier === 'single' ? activeFlatColumn(stack) : null;
   if (col) axes = { ...axes, [col.key]: { label: col.label } };
   const chainCol = activeChainColumn(stack);
@@ -246,7 +250,7 @@ export function sortAxes(tier, stack, anchors = null) {
 }
 export function isValidSortAxis(key) {
   if (key in SORT_AXES.single || key in SORT_AXES.multi
-      || key in GROUP_SORT_AXES) return true;
+      || key in GROUP_SORT_AXES || isThemeColumn(key)) return true;
   if (Object.values(TOOLS).some(tool => tool.column?.key === key)) return true;
   for (const tool of Object.values(TOOLS)) {
     for (const col of tool.group?.columns || []) {
@@ -400,21 +404,23 @@ export function groupSortAxes(stack) {
     if (baseAxes[col.key]) continue;
     columnAxes[col.key] = buildColumnAxis(col);
   }
-  return { ...baseAxes, ...columnAxes };
+  return { ...baseAxes, ...columnAxes, ...(isTupleChain(stack) && TUPLE_THEME_AXES) };
 }
 
 // Each non-primary sort pick rides as a fixed-direction tiebreaker — its own dir,
 // never flipped by primaryDir — ahead of the primary axis's built-in tiebreakers.
 // Get that order or those directions wrong and ties resolve subtly off, no error.
+// Those tiebreakers are the first pick's, past any of the open theme's columns.
+export const tieBase = list => list.find(s => !isThemeAxis(s.key)) ?? list[0];
 export function composeSortAxis(sortList, axes) {
   const list = (sortList || []).filter(s => s && axes[s.key]);
   if (!list.length) return null;
-  const base = axes[list[0].key];
+  const base = tieBase(list);
   return {
-    primary: base.primary,
+    primary: axes[list[0].key].primary,
     tiebreakers: [
       ...list.slice(1).map(s => ({ project: axes[s.key].primary, dir: s.dir })),
-      ...base.tiebreakers,
+      ...axes[base.key].tiebreakers.map(tb => (base === list[0] ? tb : { ...tb, dir: tb.dir ?? base.dir })),
     ],
   };
 }

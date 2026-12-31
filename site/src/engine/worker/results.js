@@ -6,8 +6,9 @@ import { MERGED_ID } from '../../core/constants.js';
 import { needsPredicate, bottomLineAtoms, applyViewFilterToRows, isOneWord, entryPredicate, rowLastEntry } from '../executor.js';
 import {
   sortGroups, sortChainRows, activeGroupRow, entrySortKey, foldAnchor, chainAnchors, usesEntryAxis,
-  compareValues, collationKey,
+  compareValues, collationKey, tieBase,
 } from '../sort.js';
+import { keptForEntry, themeAxes } from '../theme-sort.js';
 import {
   PackedRecordJoin, packRecordJoin, recordView, PackedGroupJoin, tryPackGroupJoin,
   buildGroupFlyweights,
@@ -431,6 +432,7 @@ export function serveCacheHit(runId, entry, stack, sort, scoreRange, lengthRange
 // Native (norm.localeCompare) order ties differently from the `entry` axis,
 // which falls to score — so even `entry`/asc is sorted, never left as-is, or the
 // main thread (which no longer sorts) would show a subtly wrong order.
+const FLAT_THEME_AXES = themeAxes(keptForEntry);
 const FLAT_SORT_AXES = {
   entry: {
     // display omits dir → follows the primary toggle (see sort.js's entry axis):
@@ -458,12 +460,13 @@ const cmpVal = compareValues;
 // not cosmetic: without a total order the streaming emitter's incremental merge
 // is batch-order dependent, so the rendered sort would shift with scan timing.
 export function flatComparator(sort, runCorpus, anchors = null, column = null) {
-  const axisOf = key => FLAT_SORT_AXES[key] ?? (column && key === column.key ? columnAxis(column) : null);
+  const axisOf = key => FLAT_SORT_AXES[key] ?? FLAT_THEME_AXES[key] ?? (column && key === column.key ? columnAxis(column) : null);
   const picks = (sort || []).filter(s => s && axisOf(s.key));
   const list = picks.length ? picks : [{ key: 'entry', dir: 'asc' }];
   const keyed = list.map(s => ({ p: axisOf(s.key).primary, dir: s.dir === 'desc' ? -1 : 1 }));
-  const primaryDir = list[0].dir === 'desc' ? -1 : 1;
-  const tiebreakers = axisOf(list[0].key).tiebreakers;
+  const base = tieBase(list);
+  const primaryDir = base.dir === 'desc' ? -1 : 1;
+  const tiebreakers = axisOf(base.key).tiebreakers;
   const entries = runCorpus.entries;
   return (ia, ib) => {
     const a = entryAt(entries, ia), b = entryAt(entries, ib);

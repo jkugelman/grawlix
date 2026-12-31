@@ -4,7 +4,8 @@
 // site/ serves it from src/ui/, so a literal relative to it would resolve to
 // different places in the two builds.
 
-import { ratingFilter } from '../data/themes.js';
+import { ratingFilter, sortData } from '../data/themes.js';
+import { isThemeAxis } from '../engine/theme-sort.js';
 import { currentAtomCount } from '../engine/executor.js';
 import { prerollContext } from '../engine/preroll.js';
 import { anyAssetAutoUpdates } from '../engine/assets.js';
@@ -285,6 +286,19 @@ function sendRatingFilter() {
   w.postMessage({ type: 'ratingFilter', keys });
 }
 
+// Only for a run or a new sort. Any other reproject keeps the ratings the rows were last
+// sorted by: rating a row can cause one, and would move it out from under the mouse.
+let themeSortSentTo = null, themeSortSent = null, themeSortFor = '';
+function sendThemeSort(sort) {
+  const w = getWorker();
+  const data = sort?.some(s => isThemeAxis(s.key)) ? sortData() : null;
+  themeSortFor = JSON.stringify(sort);
+  if (w === themeSortSentTo && data === themeSortSent) return;
+  themeSortSentTo = w;
+  themeSortSent = data;
+  w.postMessage({ type: 'themeSort', data });
+}
+
 function dispatchRun(stack, sort, scope) {
   const serialized = serializeStack(stack);
   const runId = ++runCounter;
@@ -299,6 +313,7 @@ function dispatchRun(stack, sort, scope) {
   if (pendingRun) pendingRun.resolve({ aborted: true });
 
   sendRatingFilter();
+  sendThemeSort(sort);
   const w = getWorker();
   return new Promise(resolve => {
     pendingRun = { runId, resolve, stack, scope, sort };
@@ -342,6 +357,7 @@ export function reprojectPipeline(sort, scoreRange, lengthRange, recomputeHistog
   if (pendingReproject) { pendingReproject.resolve({ stale: false }); pendingReproject = null; }
   const reprojectId = ++reprojectCounter;
   sendRatingFilter();
+  if (JSON.stringify(sort) !== themeSortFor) sendThemeSort(sort);
   return new Promise(resolve => {
     pendingReproject = { reprojectId, resolve };
     getWorker().postMessage({ type: 'reproject', runId, reprojectId, sort, scoreRange, lengthRange, recomputeHistogram });

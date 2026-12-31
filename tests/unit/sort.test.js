@@ -170,7 +170,7 @@ test('chainSortTier: a transform showing both sides earns the multi-atom axes', 
 test('chainSortTier: a transform hiding its input stays single -- min/max would be one number', () => {
   const stack = [transformRow('hidden')];
   assert.equal(chainSortTier(stack), 'single');
-  assert.deepEqual(Object.keys(sortAxes('single', stack)), ['entry', 'length', 'score', 'comment']);
+  assert.deepEqual(Object.keys(sortAxes('single', stack)).filter(key => /^(min|max)-/.test(key)), []);
 });
 
 test('chainSortTier: repeat highlight atoms still do not promote a filter-only chain', () => {
