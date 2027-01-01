@@ -7,7 +7,7 @@
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
-  ratingOf, rate, isHidden, leavesView, levelCounts, ratingLevels, showLevel, themeColumns, columnFilter, showCells, BLANK, FILLED, themeOpen,
+  ratingOf, rate, isHidden, leavesView, levelCounts, ratingLevels, showLevel, themeColumns, columnFilter, showCells, showOnlyCells, showAllCells, showOnlyLevel, showAllLevels, BLANK, FILLED, themeOpen,
 } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
 import { announce } from './announce.js';
@@ -166,19 +166,21 @@ let unfolded = null;  // the id of the one column whose values show, or RATINGS
 let query = '';       // typed to narrow those down
 const SEARCH_FROM = 9;
 
-const filterItem = (key, on, label, count) =>
-  `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${esc(key)}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
+const filterItem = (key, on, label, count, name, alone) =>
+  `<div class="theme-filter-row" role="none"><button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${esc(key)}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`
+  + `<button type="button" class="menu-aside" role="menuitem" tabindex="-1" data-just="${alone ? 'all' : 'only'}" data-key="${esc(key)}" aria-label="${alone ? 'Show all' : `Show only ${esc(name)}`}">${alone ? 'all' : 'only'}</button></div>`;
 
-function buildValuesHTML({ id, values }) {
+function buildValuesHTML(c) {
+  const { id, values, blank } = c, one = !blank && shownCount(c) === 1;
   const found = values.filter(v => v.value.toLowerCase().includes(query.trim().toLowerCase()));
-  return found.map(v => filterItem(`cell:${id}:${v.value}`, v.shown, `<span class="theme-filter-value" title="${esc(v.value)}">${esc(v.value)}</span>`, v.count)).join('')
+  return found.map(v => filterItem(`cell:${id}:${v.value}`, v.shown, `<span class="theme-filter-value" title="${esc(v.value)}">${esc(v.value)}</span>`, v.count, v.value, one && v.shown)).join('')
     || '<p>No matches</p>';
 }
 
 function buildChoicesHTML(c) {
   const shown = shownCount(c), filled = shown === c.values.length || (shown ? 'mixed' : false);
   return `<div class="theme-filter-choices" role="group" aria-label="${esc(c.name)}">`
-    + filterItem(`cell:${c.id}:${FILLED}`, filled, 'Filled in', c.filled) + filterItem(`cell:${c.id}:${BLANK}`, c.blank, 'Blank')
+    + filterItem(`cell:${c.id}:${FILLED}`, filled, 'Filled in', c.filled, 'filled in', filled === true && !c.blank) + filterItem(`cell:${c.id}:${BLANK}`, c.blank, 'Blank', 0, 'blank', c.blank && !shown)
     + (c.values.length >= SEARCH_FROM ? `<input type="text" class="menu-search" aria-label="Find in ${esc(c.name)}" placeholder="Find" value="${esc(query)}" autocomplete="off" autocapitalize="off" spellcheck="false">` : '')
     + `<div class="theme-filter-values" role="group" aria-label="Values">${buildValuesHTML(c)}</div></div>`;
 }
@@ -192,7 +194,7 @@ const buildColumnFoldHTML = c => buildFoldHTML(c.id, c.name, shownLabel(c), isFi
 
 function buildFilterMenuHTML() {
   const counts = levelCounts(), levels = ratingLevels(), shown = levels.filter(n => !isHidden(n)).length, columns = filterColumns();
-  const levelsHTML = () => levels.map(n => filterItem(`level:${n}`, !isHidden(n), levelName(n), counts.get(n))).join('');
+  const levelsHTML = () => levels.map(n => filterItem(`level:${n}`, !isHidden(n), levelName(n), counts.get(n), levelLabel(n), shown === 1 && !isHidden(n))).join('');
   const header = what => `<div class="split-btn-menu-header">Show ${esc(what)}</div>`;
   if (menuFor.matches('.theme-bar-columns')) return columns.length === 1 ? header(columns[0].name) + buildChoicesHTML(columns[0]) : columns.map(buildColumnFoldHTML).join('');
   if (columnsApart() || !columns.length) return header('ratings') + levelsHTML();
@@ -226,11 +228,13 @@ function unfold(id) {
 function onFilterMenu(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
-  const { key } = btn.dataset, on = btn.getAttribute('aria-checked') !== 'true';
-  const [kind, id] = key.split(':', 2);
-  if (kind === 'column') unfold(unfolded === id ? null : id);
-  else if (kind === 'cell') showCells(id, key.slice(id.length + 6), on);
-  else showLevel(Number(key.slice(6)), on);
+  const { just, key } = btn.dataset, on = btn.getAttribute('aria-checked') !== 'true';
+  const [kind, id] = key.split(':', 2), value = key.slice(kind.length + id.length + 2);
+  if (just === 'all') kind === 'cell' ? showAllCells(id) : showAllLevels();
+  else if (just) kind === 'cell' ? showOnlyCells(id, value) : showOnlyLevel(Number(id));
+  else if (kind === 'column') unfold(unfolded === id ? null : id);
+  else if (kind === 'cell') showCells(id, value, on);
+  else showLevel(Number(id), on);
 }
 
 function onFilterSearch(e) {
@@ -259,7 +263,7 @@ export function mountRatings() {
     const btn = e.target.closest?.('.theme-bar-ratings, .theme-bar-columns');
     if (!btn || isOff(btn)) return;
     menuFor = btn;
-    if (!isMenuOpen(filterMenu)) { unfolded = btn.matches('.theme-bar-ratings') ? RATINGS : null; query = ''; }
+    if (!isMenuOpen(filterMenu)) { unfolded = btn.matches('.theme-bar-ratings') ? RATINGS : filterColumns()[0]?.id; query = ''; }
     renderFilterMenu();
     toggleMenu(filterMenu, btn, { align: 'right', offset: 4, flip: true, stayOpen: true });
   });

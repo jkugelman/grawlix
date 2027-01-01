@@ -752,6 +752,21 @@ html.dark-mode .theme-filter-column.filtering > small { color: var(--gold); }
 .theme-filter-value { min-width: 0; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
 .theme-filter-menu button > small { margin-left: auto; padding-left: 14px; color: var(--muted); }
 .theme-filter-menu button { height: 28px; padding-block: 0; }
+.theme-filter-row { position: relative; }
+.theme-filter-menu .menu-aside { position: absolute; top: 0; right: 0; width: auto; padding: 0 13px 0 10px; color: var(--accent); font-size: 12px; opacity: 0; }
+html.dark-mode .theme-filter-menu .menu-aside { color: var(--gold); }
+.theme-filter-menu .menu-aside::before { content: none; }
+.theme-filter-menu .menu-aside:hover { background: none; text-decoration: underline; }
+.theme-filter-row:is(:hover, :has(:focus-visible)) > .menu-aside { opacity: 1; }
+@media (hover: hover) {
+  .theme-filter-row:is(:hover, :has(:focus-visible)) > button > small { visibility: hidden; }
+  .theme-filter-menu .theme-filter-row:hover > button:not(.menu-aside) { background: var(--hover); }
+}
+@media (hover: none) {
+  .theme-filter-menu .theme-filter-row > button:first-child { padding-right: 52px; }
+  .theme-filter-menu .theme-filter-row > .menu-aside { opacity: 1; }
+  .theme-filter-menu .theme-filter-row > .menu-aside[data-just="only"] { color: var(--muted); }
+}
 .theme-filter-menu .rate-face small { margin-left: 2px; padding: 0; color: inherit; }
 
 /* ─── Theme bar ─────────────────────────────────────────────────────────────── */

@@ -473,7 +473,7 @@ export function toggleSplitMenu(event) {
 
 let _openMenu = null;   // { menu, trigger, anchor, align, offset, margin, stayOpen }
 
-const MENU_ITEMS = '[role^="menuitem"], [role="option"], .menu-search';
+const MENU_ITEMS = '[role^="menuitem"]:not(.menu-aside), [role="option"], .menu-search';
 const menuItems = menu => [...menu.querySelectorAll(MENU_ITEMS)].filter(b => !b.disabled);
 
 export function placeOpenMenu() {
@@ -562,12 +562,15 @@ function onMenuKey(e) {
     return;
   }
   const { menu } = _openMenu;
-  const item = e.target.closest?.(MENU_ITEMS);
+  const aside = e.target.closest?.('.menu-aside');
+  const item = aside?.previousElementSibling ?? e.target.closest?.(MENU_ITEMS);
   if (!item || !menu.contains(item) || e.altKey || e.ctrlKey || e.metaKey) return;
   if (item.matches('.menu-search') && !['ArrowDown', 'ArrowUp', 'Tab'].includes(e.key)) return;
   // Closing returns focus to the trigger, so the browser's own Tab moves on from there.
   if (e.key === 'Tab' && item.closest('[role="menu"]')) { closeMenus(); return; }
-  const to = listTarget(e.key, menuItems(menu), item);
+  const to = aside && e.key === 'ArrowLeft' ? item
+    : e.key === 'ArrowRight' && item.nextElementSibling?.matches('.menu-aside') ? item.nextElementSibling
+    : listTarget(e.key, menuItems(menu), item);
   if (to) { to.focus({ focusVisible: true }); to.scrollIntoView({ block: 'nearest' }); }
   else if ((e.key === 'Enter' || e.key === ' ') && !item.matches('button')) item.click();
   else return;

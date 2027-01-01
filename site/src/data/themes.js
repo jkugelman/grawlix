@@ -215,6 +215,10 @@ export function showLevel(level, on) {
   updateTheme(currentTheme().id, { hidden: { levels: on ? others : [...others, level], chosen: true } });
 }
 
+export const showOnlyLevel = level =>
+  updateTheme(currentTheme().id, { hidden: { levels: ratingLevels().filter(n => n !== level), chosen: true } });
+export const showAllLevels = () => updateTheme(currentTheme().id, { hidden: { levels: [], chosen: true } });
+
 // For the worker: '-' and the rows to leave out, or '+' and the only ones to show, one key
 // a line. Empty leaves none out.
 export function ratingFilter() {
@@ -317,13 +321,20 @@ export function columnFilter(id) {
   return { values, filled: sum(counts), blank: !hidden.has(BLANK) };
 }
 
+const hideCells = (id, hidden) => updateTheme(currentTheme().id, { hiddenCells: { ...currentTheme().hiddenCells, [id]: hidden } });
+
 export function showCells(id, value, on) {
   const { values, blank } = columnFilter(id);
   const stays = v => (value === BLANK ? v.shown : value === FILLED || v.value === value ? on : v.shown);
   const hide = values.filter(v => !stays(v)).map(v => v.value);
-  const hidden = [...(hide.length === values.length ? [FILLED] : hide), ...((value === BLANK ? on : blank) ? [] : [BLANK])];
-  updateTheme(currentTheme().id, { hiddenCells: { ...currentTheme().hiddenCells, [id]: hidden } });
+  hideCells(id, [...(hide.length === values.length ? [FILLED] : hide), ...((value === BLANK ? on : blank) ? [] : [BLANK])]);
 }
+
+export function showOnlyCells(id, value) {
+  const others = () => columnFilter(id).values.map(v => v.value).filter(v => v !== value);
+  hideCells(id, value === BLANK ? [FILLED] : value === FILLED ? [BLANK] : [BLANK, ...others()]);
+}
+export const showAllCells = id => hideCells(id, []);
 
 export const contentCounts = () => ({
   rated: sum(levelCounts()),
