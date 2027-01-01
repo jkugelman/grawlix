@@ -270,7 +270,9 @@ export function makeTransformStreamEmitter(runId, viewSpec, scope, stack, signal
               seen.set(fwd, { ...row, atoms: promoteMirror(row.atoms) });
               swapped = true;
             } else {
+              const shown = !chainOk || chainOk(mirror);
               mirror.atoms = promoteMirror(mirror.atoms);
+              if (!shown && chainOk(mirror)) swapped = true;   // the length filter wants its other end
             }
             folded = true;
           }

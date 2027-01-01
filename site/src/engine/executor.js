@@ -933,12 +933,14 @@ export function bottomLineAtoms(rows) {
 // Score judges EVERY atom in a chain — a chain is only as good as its worst entry.
 // Length judges the LAST atom alone: a length-changing tool (Head off,
 // Kangaroos) can't have its seed share the output's length, so an every-atom rule
-// would empty the view for those tools instead of filtering it.
+// would empty the view for those tools instead of filtering it. A ↔ row stands for both
+// directions, so either end will do: which one is last is only alphabetical.
 export function chainPredicate({ score, length }) {
   return chain => {
     if (score && !rowAtoms(chain).every(a => matchesRange(a.wlEntry.score, score))) return false;
-    if (length && !matchesRange(rowLastEntry(chain).norm.length, length)) return false;
-    return true;
+    if (!length) return true;
+    const atoms = rowAtoms(chain), fits = a => matchesRange(a.wlEntry.norm.length, length);
+    return fits(atoms.at(-1)) || (atoms.some(a => a.glyph === '↔') && fits(atoms[0]));
   };
 }
 

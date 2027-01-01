@@ -26,6 +26,14 @@ test('a chain whose last atom misses the length drops', () => {
   assert.deepEqual(applyViewFilterToRows([headOff], lengthFilter(5, 5), 'single'), []);
 });
 
+test('a ↔ row passes when either end fits', () => {
+  const pair = glyph => chain(atom('barmitts'), { ...atom('marbits'), glyph });
+  assert.equal(applyViewFilterToRows([pair('↔')], lengthFilter(8, 8), 'single').length, 1);
+  assert.equal(applyViewFilterToRows([pair('↔')], lengthFilter(7, 7), 'single').length, 1);
+  assert.equal(applyViewFilterToRows([pair('↔')], lengthFilter(6, 6), 'single').length, 0);
+  assert.equal(applyViewFilterToRows([pair('→')], lengthFilter(8, 8), 'single').length, 0);
+});
+
 test('score and length both apply, each by its own rule', () => {
   // Both end at a length-4 atom; only the seed's score differs.
   const goodSeed = chain(atom('swing', 60), atom('wing', 60));
