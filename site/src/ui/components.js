@@ -622,7 +622,6 @@ export function closeOnClickOutside(inside, isOpen, close) {
   }, true);
 }
 
-export const buildTagIconHTML = () => '<span class="tag-icon" aria-hidden="true"></span>';
 
 export function buildTrashIconHTML() {
   return `<svg class="icon-trash"><use href="#icon-trash"/></svg>`;

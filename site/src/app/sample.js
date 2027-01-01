@@ -140,6 +140,17 @@ const MORE_RATED = [
 ];
 const MORE_ENTRIES = [...new Set(Object.keys(MORE).flatMap(moreOf).flatMap(r => r.entries))];
 
+const SAMPLE_COLUMNS = [{ id: 'col-where', name: 'Where' }, { id: 'col-kind', name: 'Kind' }, { id: 'col-bird', name: 'Bird' }, { id: 'clue', name: 'Clue' }];
+const BIRDS = /finch|albatross|crow|eagle|booby|chicken|pigeon|turkey|crane|cuckoo|dove|duck|hawk|kiwi|lark|owl|ostrich|parrot|peacock|penguin|raven|robin|sparrow|snipe|swallow|swan|goose|gull|brook|drake|grouse|plover|stern|stilt|condor|egret|heron|kestrel|kite|teal/i;
+const WHERE = ['start', 'middle', 'end', 'hidden'];
+function cellsFor({ atoms, tags, clue }) {
+  const cells = {
+    'col-where': tags.find(t => WHERE.includes(t)), 'col-kind': tags.filter(t => !WHERE.includes(t)).join(', '),
+    'col-bird': BIRDS.exec(atoms.map(a => a.entry).join(' '))?.[0].toLowerCase(), clue,
+  };
+  return Object.fromEntries(Object.entries(cells).filter(([, value]) => value));
+}
+
 const LISTS = [['A', 'Main list', '🦉'], ['B', 'Long phrases', '📏'], ['C', 'Everyday words', '☕']];
 
 export async function seedSample() {
@@ -160,12 +171,12 @@ export async function seedSample() {
     meta.push({ dbKey: `sample${id}`, name, icon: { type: 'emoji', value }, url: null, enabled: true, populated: true, lastUpdated: Date.now(), rescoreRules: [], originalFilename: `${name}.txt` });
   }
   const rated = [...new Map([...MORE_RATED, ...ROWS].filter(r => r.stars || r.tags.length || r.clue).map(r => [themeRowKey(r), r])).values()]
-    .map(({ atoms, stars, tags, clue }) => ({ atoms, stars, ...(tags.length && { tags }), ...(clue && { clue }) }));
+    .map(row => ({ atoms: row.atoms, stars: row.stars, cells: cellsFor(row) }));
   await idbPut('stars_sample', { rev: 'sample', rated, bare: {} });
 
   const theme = {
     id: 'sample', name: 'Bird watching', notes: 'Birds hiding in everyday phrases.\nTitle ideas: Winging It, For the Birds', query: params.toString(),
-    hidden: { levels: [], chosen: true }, hiddenTags: [], starred: rated.filter(r => r.stars > 0).length, rev: 'sample',
+    hidden: { levels: [], chosen: true }, columns: SAMPLE_COLUMNS, hiddenCells: {}, starred: rated.filter(r => r.stars > 0).length, rev: 'sample',
   };
   lsSave('themes', JSON.stringify({ current: theme.id, last: theme.id, themes: [theme] }));
   lsSave('themesIntro', 'done');

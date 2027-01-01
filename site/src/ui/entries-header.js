@@ -11,6 +11,7 @@ import {
 } from '../engine/sort.js';
 import { isThemeColumn } from '../engine/theme-sort.js';
 import { themeOpen } from '../data/themes.js';
+import { buildColumnHeadsHTML } from './theme-columns.js';
 import { AppView } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { positionMenu } from './components.js';
@@ -259,8 +260,7 @@ export function buildEntryHeadersHTML() {
       + ` role="button" tabindex="0"${aria}>${esc(label)}${arrow}${badge}</span>`;
   };
   const themeHeads = themeOpen() ? `<span class="col-rate">${hdr('Rating', ['rating'], 'col-rate')}</span>
-      <span class="col-tags">${hdr('Tag', ['tag'], 'col-tags')}</span>
-      <span class="col-clue">${hdr('Clue', ['clue'], 'col-clue')}</span>` : '';
+      ${buildColumnHeadsHTML(hdr)}` : '';
   if (tier === 'tuple') {
     return `<div class="group-headers tuple-headers entry-headers-font">
       <span class="group-rownum"></span>

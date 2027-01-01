@@ -1,20 +1,20 @@
 'use strict';
 
 // ─── Ratings ──────────────────────────────────────────────────────────────────
-// The thumbs up and down on a result, and the filter that picks which ratings and tags show.
+// The thumbs up and down on a result, and the filter that picks which results show.
 // A rating is a number: that many thumbs up, -1 for thumbs down, or 0 for unrated.
 
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
-  ratingOf, rate, isHidden, levelCounts, ratingLevels, showLevel, UNTAGGED, tagChoices, showTags, themeOpen,
+  ratingOf, rate, isHidden, levelCounts, ratingLevels, showLevel, themeColumns, columnChoices, showCells, BLANK, FILLED, themeOpen,
 } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
 import { announce } from './announce.js';
 import { buildTipAttrs } from './control-tip.js';
-import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML, buildTagIconHTML } from './components.js';
+import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML } from './components.js';
 import { keepFocus } from './focus.js';
-import { TagPopup, usesSheet } from './tag-popup.js';
+import { RowSheet, usesSheet } from './row-sheet.js';
 import { ThemeBar } from './theme-bar.js';
 import { VoteStrip } from './vote-strip.js';
 import { getEntriesScroller } from './rendering.js';
@@ -32,21 +32,19 @@ export function buildFaceHTML(rating) {
 export function buildThemeCellsHTML({ inListbox = false } = {}) {
   if (!themeOpen()) return '';
   const tab = inListbox ? ' tabindex="-1"' : '';
-  return `<span class="rate"><button type="button" class="rate-thumb"${tab}></button>`
-    + `<button type="button" class="rate-tag"${tab}>${buildTagIconHTML()}</button></span><span class="tags-cell"></span><span class="clue-cell"></span>`;
+  return `<span class="rate"><button type="button" class="rate-thumb"${tab}></button></span><span class="cols"><span class="cols-in"></span></span>`;
 }
 
 export function paintRate(el, row) {
   const rating = ratingOf(row), label = themeRowLabel(row);
-  const [thumb, tag] = el.children;
+  const [thumb] = el.children;
   thumb.innerHTML = buildFaceHTML(rating);
   thumb.setAttribute('aria-label', `Rate ${label}, ${levelLabel(rating)}`);
-  tag.setAttribute('aria-label', `Tag ${label}`);
 }
 
 export function stepRows(rows, by) {
   const next = rating => Math.max(rating + by, -1), hides = rows.some(row => isHidden(next(ratingOf(row))));
-  TagPopup.close();
+  RowSheet.close();
   VoteStrip.close();
   rateRows(rows, next);
   return hides;
@@ -89,9 +87,8 @@ export async function rateRows(rows, next) {
 export function clickRate(btn, row, { detail, byMouse }) {
   if (getEntriesScroller()?.ratingsHeld) return;
   const clicked = byMouse && detail > 0;
-  if (btn.matches('.rate-tag') || (!clicked && usesSheet())) { TagPopup.open([row], btn); return; }
+  if (!clicked && usesSheet()) { RowSheet.open(row); return; }
   if (!clicked || ratingOf(row)) { VoteStrip.open([row], btn, { focus: !detail }); return; }
-  TagPopup.close();
   VoteStrip.close();
   pickLevel([row], 1);
   VoteStrip.rest(btn);
@@ -114,7 +111,7 @@ export const pickLevel = (rows, level) => rateRows(rows, () => level);
 // ── The filter ──
 
 const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
-const tagName = tag => (tag === UNTAGGED ? 'Untagged' : tag);
+const valueName = value => ({ [BLANK]: 'Blank', [FILLED]: 'Filled in' })[value] ?? value;
 
 const buildLevelHTML = (rating, on) => `<span class="bar-level${on ? '' : ' hides'}">${buildFaceHTML(rating)}</span>`;
 
@@ -127,30 +124,25 @@ function buildUpHTML() {
 
 const buildShownHTML = () => buildLevelHTML(-1, !isHidden(-1)) + buildLevelHTML(0, !isHidden(0)) + buildUpHTML();
 
-function tagSummary() {
-  const choices = tagChoices(), shown = choices.filter(c => c.shown);
-  if (shown.length === choices.length) return null;
-  if (shown.length === 1) return tagName(shown[0].tag);
-  const tags = choices.length - 1, tagsShown = shown.filter(c => c.tag !== UNTAGGED).length;
-  return tagsShown === tags && !choices.at(-1).shown ? 'Tagged' : `${tagsShown} of ${pluralize(tags, 'tag', 'tags')}`;
-}
+const filterColumns = () => themeColumns().map(c => ({ ...c, choices: columnChoices(c.id) })).filter(c => c.choices.length);
+const isFiltering = c => c.choices.some(v => !v.shown);
 
 const wide = globalThis.matchMedia?.('(min-width: 640px)');
-const tagsApart = () => wide.matches;
+const columnsApart = () => wide.matches;
 
 const isOff = btn => btn.getAttribute('aria-disabled') === 'true';
 
-export function paintFilterButtons(ratingsBtn, tagsBtn, off) {
-  const tags = tagSummary(), apart = tagsApart();
-  ratingsBtn.innerHTML = buildShownHTML() + (tags && !apart ? buildTagIconHTML() : '') + buildMenuCaretHTML();
-  describe(ratingsBtn, apart ? 'Show ratings' : 'Show ratings and tags', ratingLevels().map(n => [levelLabel(n), !isHidden(n)]).concat(apart ? [] : tagStates()));
-  tagsBtn.hidden = !apart || !tagChoices().length;
-  tagsBtn.innerHTML = `${buildTagIconHTML()}${tags ? `<span class="theme-bar-subset">${esc(tags)}</span>` : 'Tags'}${buildMenuCaretHTML()}`;
-  describe(tagsBtn, 'Show tags', tagStates());
-  for (const btn of [ratingsBtn, tagsBtn]) btn.setAttribute('aria-disabled', String(off));
+export function paintFilterButtons(ratingsBtn, columnsBtn, off) {
+  const columns = filterColumns(), by = columns.filter(isFiltering), apart = columnsApart();
+  const named = by.length ? `<span class="theme-bar-subset">${by.length > 1 ? by.length : esc(by[0].name)}</span>` : '';
+  const states = columns.flatMap(c => c.choices.map(v => [`${c.name} ${valueName(v.value)}`, v.shown]));
+  ratingsBtn.innerHTML = buildShownHTML() + (apart ? '' : named) + buildMenuCaretHTML();
+  describe(ratingsBtn, apart ? 'Show ratings' : 'Show ratings and columns', ratingLevels().map(n => [levelLabel(n), !isHidden(n)]).concat(apart ? [] : states));
+  columnsBtn.hidden = !apart || !columns.length;
+  columnsBtn.innerHTML = `Columns${named}${buildMenuCaretHTML()}`;
+  describe(columnsBtn, 'Filter by column', states);
+  for (const btn of [ratingsBtn, columnsBtn]) btn.setAttribute('aria-disabled', String(off));
 }
-
-const tagStates = () => tagChoices().map(c => [c.tag === UNTAGGED ? 'untagged' : c.tag, c.shown]);
 
 function describe(btn, what, states) {
   const [shown, hidden] = [true, false].map(on => states.filter(s => s[1] === on).map(s => s[0]).join(', '));
@@ -163,16 +155,15 @@ let filterMenu, drawnMenu;
 let menuFor = null;   // the button that opened it
 
 function renderFilterMenu() {
-  const counts = levelCounts(), tags = tagChoices(), allTags = tags.every(c => c.shown);
+  const counts = levelCounts(), forColumns = menuFor.matches('.theme-bar-columns');
   const item = (key, on, label, count) =>
     `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${esc(key)}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
-  const forTags = menuFor.matches('.theme-bar-tags');
-  filterMenu.setAttribute('aria-label', forTags ? 'Show tags' : tagsApart() ? 'Show ratings' : 'Show ratings and tags');
-  const html = (forTags ? '' : '<div class="split-btn-menu-header">Show ratings</div>'
+  const columnHTML = c => `<div class="split-btn-menu-header"><span>Show ${esc(c.name)}</span><button type="button" role="menuitem" data-key="all:${esc(c.id)}">${isFiltering(c) ? 'Show all' : 'Hide all'}</button></div>`
+    + c.choices.map(v => item(`cell:${c.id}:${v.value}`, v.shown, `<span class="theme-filter-value">${esc(valueName(v.value))}</span>`, v.count)).join('');
+  filterMenu.setAttribute('aria-label', forColumns ? 'Filter by column' : 'Show ratings');
+  const html = (forColumns ? '' : '<div class="split-btn-menu-header">Show ratings</div>'
     + ratingLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), counts.get(n))).join(''))
-    + (!forTags && tagsApart() ? '' : `<div class="split-btn-menu-header">Show tags${tags.length ? `<button type="button" role="menuitem" data-key="all-tags">${allTags ? 'Hide all' : 'Show all'}</button>` : ''}</div>`
-    + (tags.map(c => item(`tag:${c.tag}`, c.shown, `<span class="theme-filter-tag">${esc(tagName(c.tag))}</span>`, c.count)).join('')
-      || `<p>None yet. Click ${buildTagIconHTML()} beside a result to add one.</p>`));
+    + (!forColumns && columnsApart() ? '' : filterColumns().map(columnHTML).join(''));
   // Drawing it again as results arrive would lose a click that's under way.
   if (html === drawnMenu) return;
   drawnMenu = html;
@@ -183,8 +174,9 @@ function onFilterMenu(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
   const { key } = btn.dataset, on = btn.getAttribute('aria-checked') !== 'true';
-  if (key === 'all-tags') { const tags = tagChoices(); showTags(tags.map(c => c.tag), !tags.every(c => c.shown)); }
-  else if (key.startsWith('tag:')) showTags([key.slice(4)], on);
+  const [kind, id] = key.split(':', 2);
+  if (kind === 'all') { const choices = columnChoices(id); showCells(id, choices.map(c => c.value), !choices.every(c => c.shown)); }
+  else if (kind === 'cell') showCells(id, [key.slice(id.length + 6)], on);
   else showLevel(Number(key.slice(6)), on);
 }
 
@@ -202,7 +194,7 @@ export function mountRatings() {
   document.body.append(filterMenu);
   wide.addEventListener('change', () => ThemeBar.refresh());
   document.addEventListener('click', e => {
-    const btn = e.target.closest?.('.theme-bar-ratings, .theme-bar-tags');
+    const btn = e.target.closest?.('.theme-bar-ratings, .theme-bar-columns');
     if (!btn || isOff(btn)) return;
     menuFor = btn;
     renderFilterMenu();

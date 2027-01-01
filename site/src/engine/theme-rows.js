@@ -27,8 +27,17 @@ export const themeRowOfKey = key => ({
 export const themeRowLabel = row => row.atoms.map(a => a.entry).join(', ');
 
 // How a rating reads in a spreadsheet: above 0 for thumbs up, below for thumbs down, blank for neither.
-export const RATING_COLUMNS = ['rating', 'tags', 'clue'];
-export const ratingCells = kept => [kept?.stars || '', kept?.tags?.join(', ') ?? '', kept?.clue ?? ''];
+export const ratingHeads = columns => ['rating', ...columns.map(c => c.name)];
+export const ratingCells = (kept, columns) => [kept?.stars || '', ...columns.map(c => cellsOf(kept)[c.id] ?? '')];
+
+// What's in a row's columns, by column id. Before there were columns, a row had tags and a
+// clue. Those stay stored as they were, and read as columns until one of its cells changes.
+export const TAG_COLUMN = { id: 'tag', name: 'Tag' }, CLUE_COLUMN = { id: 'clue', name: 'Clue' };
+const NO_CELLS = {};
+export function cellsOf(kept) {
+  if (!kept) return NO_CELLS;
+  return kept.cells ?? { ...(kept.tags?.length && { tag: kept.tags.join(', ') }), ...(kept.clue && { clue: kept.clue }) };
+}
 
 export function isThemeRow(row) {
   return Array.isArray(row?.atoms) && row.atoms.length > 0 && row.atoms.every(a => typeof a?.entry === 'string' && toNorm(a.entry));

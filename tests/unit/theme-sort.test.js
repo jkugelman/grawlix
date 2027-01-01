@@ -9,7 +9,8 @@ const entry = (norm, score = 50) => ({ norm, display: null, score, family: norm 
 const rows = [entry('ant'), entry('bee', 90), entry('cat'), entry('dog'), entry('eel'), entry('fox', 10)];
 const keep = kept => configureThemeSort({ data: {
   bare: [[-1, entryRowKey('ant')]],
-  rated: Object.entries(kept).map(([name, [rating, tag = '', clue = '']]) => [entryRowKey(name), rating, tag, clue]),
+  columns: [{ id: 'tag', name: 'Tag' }, { id: 'clue', name: 'Clue' }, { id: 'col-1', name: 'Keyword' }],
+  rated: Object.entries(kept).map(([name, [rating, tag, clue, keyword]]) => [entryRowKey(name), rating, { ...(tag && { tag }), ...(clue && { clue }), ...(keyword && { 'col-1': keyword }) }]),
 } });
 const order = (...sort) => sortChainRows(rows, fullSort(sort, []), []).map(r => r.norm).join(' ');
 const by = (key, dir) => ({ key, dir });
@@ -22,16 +23,17 @@ test('ratings sort best first, with unrated above thumbs down and ties alphabeti
   assert.equal(order(by('rating', 'desc'), by('score', 'asc')), 'cat dog eel fox bee ant');
 });
 
-test('blank tags and clues come last in either direction', () => {
-  keep({ cat: [0, 'zoo'], eel: [1, 'art', 'Slippery one'], dog: [0, 'zoo'] });
+test('blank cells come last in either direction', () => {
+  keep({ cat: [0, 'zoo'], eel: [1, 'art', 'Slippery one'], dog: [0, 'zoo', '', 'bark'] });
   assert.equal(order(by('tag', 'asc')), 'eel cat dog ant bee fox');
   assert.equal(order(by('tag', 'desc')), 'cat dog eel ant bee fox');
   assert.equal(order(by('clue', 'desc')), 'eel ant bee cat dog fox');
+  assert.equal(order(by('col-1', 'asc')), 'dog ant bee cat eel fox');
 });
 
 test('a tuple sorts by the rating of all its lanes together', () => {
   const lanes = (...names) => ({ key: names.join('\0'), _count: names.length, chains: names.map(n => ({ atoms: [{ wlEntry: entry(n) }] })) });
-  configureThemeSort({ data: { bare: [], rated: [['\0dog\0\0\0eel', 2, '', '']] } });
+  configureThemeSort({ data: { bare: [], rated: [['\0dog\0\0\0eel', 2, {}]] } });
   const stack = [makeToolRow('umiaq', { pattern: 'A;B' })];
   const sorted = sortGroups([lanes('ant', 'bee'), lanes('dog', 'eel')], fullSort([by('rating', 'desc')], stack), stack);
   assert.equal(sorted[0].key, 'dog\0eel');

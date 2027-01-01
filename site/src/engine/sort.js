@@ -228,10 +228,9 @@ export function chainSortTier(stack) {
   if (isTupleChain(stack)) return 'tuple';
   return isFilterOnlyChain(stack) || currentAtomCount(stack) === 1 ? 'single' : 'multi';
 }
-const CHAIN_THEME_AXES = themeAxes(keptForChain), TUPLE_THEME_AXES = themeAxes(keptForTuple);
 export function sortAxes(tier, stack, anchors = null) {
   if (isMultiLaneTier(tier)) return groupSortAxes(stack);
-  let axes = { ...SORT_AXES[tier], ...CHAIN_THEME_AXES };
+  let axes = { ...SORT_AXES[tier], ...themeAxes(keptForChain) };
   const col = tier === 'single' ? activeFlatColumn(stack) : null;
   if (col) axes = { ...axes, [col.key]: { label: col.label } };
   const chainCol = activeChainColumn(stack);
@@ -404,7 +403,7 @@ export function groupSortAxes(stack) {
     if (baseAxes[col.key]) continue;
     columnAxes[col.key] = buildColumnAxis(col);
   }
-  return { ...baseAxes, ...columnAxes, ...(isTupleChain(stack) && TUPLE_THEME_AXES) };
+  return { ...baseAxes, ...columnAxes, ...(isTupleChain(stack) && themeAxes(keptForTuple)) };
 }
 
 // Each non-primary sort pick rides as a fixed-direction tiebreaker — its own dir,

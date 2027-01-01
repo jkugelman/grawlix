@@ -32,8 +32,9 @@ import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
 import { isHidden, ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
 import { buildThemeCellsHTML, paintRate, clickRate, pickLevel, ratingStep, stepRows } from './rating.js';
-import { TagPopup, usesSheet } from './tag-popup.js';
-import { ClueField } from './clue-field.js';
+import { RowSheet, usesSheet } from './row-sheet.js';
+import { FloatField } from './float-field.js';
+import { buildCellsHTML, editCell, refreshColumns } from './theme-columns.js';
 import { VoteStrip } from './vote-strip.js';
 import { SelectionBar } from './selection-bar.js';
 import { getEntriesScroller, reprojectMergedScroller, setScope } from './rendering.js';
@@ -229,10 +230,6 @@ const CHAIN_GAP = 18;   // .group-chains in app.css
 // while they're still the last theme's: 0 there would say the new theme's can be rated.
 export const groupingTools$ = signal(undefined);
 
-const buildAddHTML = (what, key) => `<span class="mark-add" aria-hidden="true">Add a ${what}<kbd>${key}</kbd></span>`;
-const buildTagsHTML = kept => (kept?.tags ?? []).map(tag => `<span class="tag">${esc(tag)}</span>`).join('') || buildAddHTML('tag', 'T');
-const buildClueHTML = kept => (kept?.clue ? `<span class="row-clue">${esc(kept.clue)}</span>` : buildAddHTML('clue', 'C'));
-
 // The theme bar covers the bottom of the window.
 const viewBottom = () => (themeOpen() ? document.getElementById('theme-bar').getBoundingClientRect().top : window.innerHeight);
 
@@ -314,7 +311,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
     this.sizer.addEventListener('pointerover', e => {
       const btn = e.pointerType === 'mouse' && !e.buttons && !this.ratingsHeld && e.target.closest('.rate-thumb');
-      if (btn && (TagPopup.isOpen() || ClueField.isOpen())) VoteStrip.rest(btn);
+      if (btn && FloatField.isOpen()) VoteStrip.rest(btn);
       else if (btn) VoteStrip.hover(btn, () => this._ratedRow(btn));
     });
 
@@ -322,7 +319,11 @@ export class EntriesScroller extends BaseVirtualScroller {
     let byMouse = false;
     this.sizer.addEventListener('pointerdown', e => { byMouse = e.pointerType === 'mouse'; }, true);
     // With a mouse only what's written counts, so the rest of the cell selects the row.
-    const markCell = e => themeOpen() && (!byMouse || e.target.closest('.tag, .row-clue, .mark-add')) && e.target.closest('.tags-cell, .clue-cell');
+    const markCell = e => {
+      const cell = themeOpen() && e.target.closest('.theme-cell');
+      const counts = !byMouse || e.target.closest('.cell-text, .mark-add') || (this._selection.size > 1 && e.target.closest('.selected'));
+      return counts ? cell : null;
+    };
 
     this.sizer.addEventListener('click', e => {
       // A click that ends a drag-select must not fall through and re-select one row.
@@ -342,9 +343,12 @@ export class EntriesScroller extends BaseVirtualScroller {
       const cell = markCell(e);
       if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
-        if (row && this._flat && byMouse) this._selectSingleAt(parseInt(cell.closest('.entry-row').dataset.idx, 10));
-        if (row && (cell.matches('.tags-cell') || usesSheet())) TagPopup.open([row], cell);
-        else if (row) ClueField.open(row, cell);
+        if (!row) return;
+        const rowEl = cell.closest('.entry-row, .group-row');
+        const several = this._flat && this._selection.size > 1 && rowEl.matches('.selected');
+        if (this._flat && byMouse && !several) this._selectSingleAt(parseInt(rowEl.dataset.idx, 10));
+        if (usesSheet()) RowSheet.open(row);
+        else editCell(several ? this._targets() : [row], row, rowEl, cell.dataset.col);
         return;
       }
       const moreBtn = e.target.closest('.group-more');
@@ -417,14 +421,20 @@ export class EntriesScroller extends BaseVirtualScroller {
     const kept = rowOf(row);
     paintRate(el, row);
     rowEl.classList.toggle('rated-down', ratingOf(row) < 0);
-    rowEl.classList.toggle('has-marks', !!(kept?.tags?.length || kept?.clue));
-    rowEl.querySelector('.tags-cell').innerHTML = buildTagsHTML(kept);
-    rowEl.querySelector('.clue-cell').innerHTML = buildClueHTML(kept);
+    const cells = rowEl.querySelector('.cols-in'), html = buildCellsHTML(kept);
+    if (cells._drawn !== html) cells.innerHTML = cells._drawn = html;
+  }
+
+  previewCells(id, text) {
+    for (const cells of this.sizer.querySelectorAll('.entry-row.selected .cols-in')) {
+      cells.querySelector(`[data-col="${CSS.escape(id)}"]`).innerHTML = `<i class="cell-preview">${esc(text)}</i>`;
+      cells._drawn = null;
+    }
   }
 
   refreshRatings() {
+    refreshColumns();
     if (this._hasThemeCells !== themeOpen()) {
-      rebuildEntryHeaders();
       if (this._mounted.size) { this._render(); return; }
     }
     for (const { node } of this._mounted.values()) this._paintRatings(node);
@@ -443,17 +453,6 @@ export class EntriesScroller extends BaseVirtualScroller {
   // Drawn on every scroll, so a huge selection doesn't get its shared rating looked up.
   selectedRowsToShow() { return this._selection.size > MOST_ROWS_SHOWN ? [] : this._targets(); }
   selectedRects() { return [...this.sizer.querySelectorAll('.entry-row.selected')].map(row => row.getBoundingClientRect()); }
-
-  _keyedCell(selector) {
-    if (this._selection.size > 1) return null;
-    const rowEl = this._selection.size ? this.sizer.querySelector('.entry-row.selected') : this._mounted.get(this._cursorIndex)?.node;
-    const cell = rowEl?.querySelector(selector);
-    return cell?.checkVisibility() ? cell : null;
-  }
-
-  _cursorButton() {
-    return SelectionBar.tagButton() ?? this._mounted.get(this._cursorIndex)?.node.querySelector('.rate-thumb') ?? this.sizer;
-  }
 
   // Another theme is open, but these are still the last one's rows, and rating or tagging
   // one would silently save it to the wrong theme.
@@ -483,7 +482,6 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   rateSelection(level) {
     if (this.ratingsHeld) return;
-    TagPopup.close();
     pickLevel(this._targets(), level);
     if (isHidden(level)) this._letGoOfRows();
   }
@@ -495,19 +493,17 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (rows.length && stepRows(rows, by)) this._letGoOfRows();
   }
 
-  tagSelection(from = this._keyedCell('.tags-cell') || this._cursorButton()) {
-    if (this.ratingsHeld) return;
+  cellSelection() {
     const rows = this._targets();
-    if (rows.length) TagPopup.open(rows, from);
-  }
-
-  clueSelection() {
-    const rows = this._targets();
-    if (this.ratingsHeld || rows.length !== 1) return;
-    if (usesSheet()) { TagPopup.open(rows, this._cursorButton(), { toClue: true }); return; }
-    if (!this._keyedCell('.clue-cell')) { this._scrollCursorIntoView(); this._render(); }
-    const cell = this._keyedCell('.clue-cell');
-    if (cell) ClueField.open(rows[0], cell);
+    if (this.ratingsHeld || !rows.length) return;
+    if (usesSheet()) { if (rows.length === 1) RowSheet.open(rows[0], { toField: true }); return; }
+    const onScreen = () => {
+      const at = this._mounted.get(this._cursorIndex)?.node;
+      return at?.matches(this._selection.size ? '.selected' : '*') ? at : this.sizer.querySelector('.entry-row.selected');
+    };
+    if (!onScreen()) { this._scrollCursorIntoView(); this._render(); }
+    const rowEl = onScreen(), row = rowEl && this._ratedRow(rowEl);
+    if (row) editCell(rows, row, rowEl);
   }
 
   // Press and hold starts selecting on a phone, where a tap opens the entry. After that a
@@ -1205,8 +1201,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const by = ratingStep(e);
       // A held key would thumb down one row after another, as each one hides.
       if (by) { e.preventDefault(); if (!e.repeat) this.stepSelection(by); return; }
-      if (e.key.toLowerCase() === 't') { e.preventDefault(); this.tagSelection(); return; }
-      if (e.key.toLowerCase() === 'c') { e.preventDefault(); this.clueSelection(); return; }
+      if (e.key.toLowerCase() === 'c') { e.preventDefault(); this.cellSelection(); return; }
     }
     if (e.key === 'Delete') { if (this._deleteAllowed()) { e.preventDefault(); this._deleteSelection(); } return; }
 
@@ -1456,6 +1451,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // .sticky-stack, a sibling of the scroller's host) inherit the same values.
   _computeSlotWidths() {
     applyToolColumnLayout();
+    refreshColumns();
     if (!this._view.widthHints) return;   // errored, or nothing streamed yet
     if (isMultiLaneTier(this.sortTier)) this._computeGroupSlotWidths();
     else this._computeRowSlotWidths();

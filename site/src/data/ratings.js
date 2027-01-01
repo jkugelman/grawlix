@@ -70,15 +70,15 @@ export class ThemeRatings {
 
   // `stars` is above 0 for thumbs up and -1 for thumbs down, which the prototypes also counted.
   // A row with neither is kept only for what's written on it. One it already has keeps its place.
-  put({ atoms, stars: given, clue, tags }) {
+  put({ atoms, stars: given, clue, tags, cells }) {
     const key = themeRowKey({ atoms }), stars = Math.max(given, -1);
     this.bare.delete(key);
-    if (stars <= 0 && !clue && !tags?.length) {
+    if (stars <= 0 && !clue && !tags?.length && !Object.keys(cells ?? {}).length) {
       this.rated.delete(key);
       if (stars) this.bare.set(key, stars);
       return;
     }
-    this.rated.set(key, { atoms, stars, ...(clue && { clue }), ...(tags?.length && { tags }) });
+    this.rated.set(key, { atoms, stars, ...(clue && { clue }), ...(tags?.length && { tags }), ...(cells && { cells }) });
   }
 
   // Resolves to whether it was saved. `change` may run again, over what another tab saved

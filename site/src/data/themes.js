@@ -1,15 +1,15 @@
 'use strict';
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
-// Stored as { current, last, themes: [{ id, name, notes, query, hidden, hiddenTags, starred, rev }] },
+// Stored as { current, last, themes: [{ id, name, notes, query, hidden, columns, hiddenCells, starred, rev }] },
 // where `current` is '' for plain Grawlix, `last` is the one to open again, and `starred` is how
-// many results are rated up.
+// many results are rated up. `columns` is [{ id, name }], or null until they're changed.
 // Each one's rated rows are apart (ratings.js). Every change starts from what's stored, not
 // from what this tab last read, so two tabs don't undo each other.
 
 import { LS_PREFIX } from '../core/constants.js';
 import { signal } from '../core/signals.js';
-import { themeRowKey, isThemeRow, ratingCells } from '../engine/theme-rows.js';
+import { themeRowKey, isThemeRow, cellsOf, TAG_COLUMN, CLUE_COLUMN } from '../engine/theme-rows.js';
 import { withoutThemeSort } from '../engine/theme-sort.js';
 import { lsLoad, lsSave } from './storage.js';
 import { newDbKey } from './state.js';
@@ -45,6 +45,8 @@ function read() {
     return {
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
       hidden: hiddenOf(t), hiddenTags: Array.isArray(t.hiddenTags) ? t.hiddenTags.filter(tag => typeof tag === 'string') : [],
+      columns: Array.isArray(t.columns) ? t.columns.filter(c => typeof c?.id === 'string').map(({ id, name }) => ({ id, name: text(name) })) : null,
+      hiddenCells: t.hiddenCells && typeof t.hiddenCells === 'object' ? t.hiddenCells : {},
       starred: t.starred ?? 0, rev: t.rev ?? null,
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
     };
@@ -57,7 +59,7 @@ function read() {
 export const nextThemeName = (themes = allThemes()) =>
   `Theme ${1 + Math.max(0, ...themes.map(t => Number(/^theme (\d{1,9})$/i.exec(t.name.trim())?.[1] ?? 0)))}`;
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', hidden: null, hiddenTags: [], starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', query: '', hidden: null, hiddenTags: [], columns: null, hiddenCells: {}, starred: 0, rev: null });
 
 // Which one is open belongs to the browser tab, like the URL, and so do the tools up in plain
 // Grawlix. The stored `current` is for a new visit to start from.
@@ -73,6 +75,7 @@ let _ratings = null;    // the open one's
 let _ratingsRev = null; // the last version of them this tab has heard of
 let _filter = null;
 let _sortData = null;
+let _cellCounts = null;
 
 const held = () => _held ??= read();
 
@@ -84,7 +87,7 @@ export function reloadThemes() {
 }
 
 function changed() {
-  _filter = _sortData = null;
+  _filter = _sortData = _cellCounts = null;
   themes$.set(themes$.peek() + 1);
 }
 
@@ -216,14 +219,16 @@ export function ratingFilter() {
 function findRatingFilter() {
   if (!themeOpen()) return '';
   const { rated, bare } = openRatings();
-  const { levels } = hiddenNow(), hiddenTags = new Set(tagChoices().filter(c => !c.shown).map(c => c.tag));
-  const hidesRow = (rating, tags = []) => levels.includes(rating) || (tags.length ? tags.every(t => hiddenTags.has(t)) : hiddenTags.has(UNTAGGED));
-  // Rows with no rating or tags aren't stored, so hiding them takes listing the others.
+  const { levels } = hiddenNow();
+  const hides = themeColumns().map(({ id }) => ({ id, off: new Set(columnChoices(id).filter(c => !c.shown).map(c => c.value)) })).filter(h => h.off.size);
+  const hidesRow = (rating, cells = {}) => levels.includes(rating)
+    || hides.some(({ id, off }) => off.has(cells[id] ?? BLANK) || (cells[id] && off.has(FILLED)));
+  // Rows with nothing kept on them aren't stored, so hiding them takes listing the others.
   const only = hidesRow(0);
   const keys = [];
-  const add = (key, rating, tags) => { if (hidesRow(rating, tags) !== only) keys.push(key); };
+  const add = (key, rating, cells) => { if (hidesRow(rating, cells) !== only) keys.push(key); };
   for (const [key, rating] of bare) add(key, rating);
-  for (const [key, row] of rated) add(key, row.stars, row.tags);
+  for (const [key, row] of rated) add(key, row.stars, cellsOf(row));
   return only || keys.length ? (only ? '+' : '-') + keys.join('\n') : '';
 }
 
@@ -237,47 +242,91 @@ function findSortData() {
   for (const [key, rating] of bare) { if (!keys.has(rating)) keys.set(rating, []); keys.get(rating).push(key); }
   return {
     bare: Array.from(keys, ([rating, of]) => [rating, of.join('\n')]),
-    rated: Array.from(rated, ([key, row]) => { const [, tags, clue] = ratingCells(row); return [key, row.stars, tags, clue]; }),
+    columns: themeColumns(),
+    rated: Array.from(rated, ([key, row]) => [key, row.stars, cellsOf(row)]),
   };
 }
 
-export function tagCounts() {
-  const counts = new Map();
-  for (const { tags } of openRatings().rated.values()) for (const tag of tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-  return counts;
+// ── Columns ──
+
+export function themeColumns() {
+  const { id, columns } = currentTheme();
+  if (!id) return [];
+  if (columns) return columns;
+  return [...openRatings().rated.values()].some(row => row.tags?.length) ? [TAG_COLUMN, CLUE_COLUMN] : [CLUE_COLUMN];
 }
 
-export function contentCounts() {
-  const count = { rated: 0, tagged: 0, clued: 0 };
-  for (const n of levelCounts().values()) count.rated += n;
-  for (const { tags, clue } of openRatings().rated.values()) {
-    if (tags?.length) count.tagged++;
-    if (clue) count.clued++;
+const setColumns = columns => updateTheme(currentTheme().id, { columns });
+
+export function addColumn(name) {
+  const column = { id: `col-${newDbKey()}`, name };
+  setColumns([...themeColumns(), column]);
+  return column;
+}
+
+export const renameColumn = (id, name) => setColumns(themeColumns().map(c => (c.id === id ? { id, name } : c)));
+
+export function moveColumn(id, to) {
+  const columns = themeColumns().filter(c => c.id !== id);
+  columns.splice(to, 0, themeColumns().find(c => c.id === id));
+  setColumns(columns);
+}
+
+// What was typed in it stays stored, so it can come back.
+export function deleteColumn(id) {
+  const theme = currentTheme().id, was = themeColumns();
+  setColumns(was.filter(c => c.id !== id));
+  return () => updateTheme(theme, { columns: was });
+}
+
+export function cellCounts(id) {
+  if (!_cellCounts) {
+    _cellCounts = new Map();
+    for (const row of openRatings().rated.values()) {
+      for (const [column, value] of Object.entries(cellsOf(row))) {
+        if (!_cellCounts.has(column)) _cellCounts.set(column, new Map());
+        const counts = _cellCounts.get(column);
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
+    }
   }
-  return count;
+  return _cellCounts.get(id) ?? new Map();
 }
 
-export const UNTAGGED = '';
-export function tagChoices() {
-  const counts = tagCounts(), { hiddenTags } = currentTheme();
+const sum = counts => [...counts.values()].reduce((a, n) => a + n, 0);
+
+export function isProse(id) {
+  const values = [...cellCounts(id).keys()];
+  return values.length > 50 || values.reduce((n, v) => n + v.length, 0) > 20 * values.length;
+}
+
+export const BLANK = '', FILLED = '\n';   // FILLED can't be typed in a cell
+export function columnChoices(id) {
+  const counts = cellCounts(id), hidden = currentTheme().hiddenCells[id] ?? [];
   if (!counts.size) return [];
-  const tags = [...counts.keys()].sort((a, b) => a.localeCompare(b));
-  return [...tags, UNTAGGED].map(tag => ({ tag, count: counts.get(tag) ?? 0, shown: !hiddenTags.includes(tag) }));
+  const values = isProse(id) ? [FILLED] : [...counts.keys()].sort((a, b) => a.localeCompare(b));
+  return [...values, BLANK].map(value => ({ value, count: value === FILLED ? sum(counts) : counts.get(value) ?? 0, shown: !hidden.includes(value) }));
 }
 
-export function showTags(tags, on) {
-  const hide = new Set(tagChoices().filter(c => !c.shown).map(c => c.tag));
-  for (const tag of tags) if (on) hide.delete(tag); else hide.add(tag);
-  updateTheme(currentTheme().id, { hiddenTags: [...hide] });
+export function showCells(id, values, on) {
+  const hide = new Set(columnChoices(id).filter(c => !c.shown).map(c => c.value));
+  for (const value of values) if (on) hide.delete(value); else hide.add(value);
+  updateTheme(currentTheme().id, { hiddenCells: { ...currentTheme().hiddenCells, [id]: [...hide] } });
 }
+
+export const contentCounts = () => ({
+  rated: sum(levelCounts()),
+  columns: themeColumns().map(({ id, name }) => ({ name, count: sum(cellCounts(id)) })),
+});
 
 // ── Rating ──
 // Each resolves to a way back, or to null if nothing changed or it couldn't be saved.
 
 export const rowOf = row => openRatings().rowOf(themeRowKey(row));
 
-const sameRating = (a, b) => (a?.stars ?? 0) === (b?.stars ?? 0) && (a?.clue ?? '') === (b?.clue ?? '')
-  && (a?.tags ?? []).join('\0') === (b?.tags ?? []).join('\0');
+const sameRating = (a, b) => (a?.stars ?? 0) === (b?.stars ?? 0)
+ && sameCells(cellsOf(a), cellsOf(b));
+const sameCells = (a, b) => [...Object.keys(a), ...Object.keys(b)].every(id => a[id] === b[id]);
 
 // Past this many it takes long enough to save to be worth waiting for; see ThemeRatings.edit.
 const HELD_FROM = 1000;
@@ -305,17 +354,10 @@ async function editRows(rows, next) {
 
 export const rate = (rows, next) => editRows(rows, was => ({ ...was, stars: next(was?.stars ?? 0) }));
 
-export const setClue = (row, clue) => editRows([row], was => ({ stars: 0, ...was, clue }));
-
-export function tagRows(rows, name, on = true) {
-  // However it's typed, a tag already in use keeps its spelling.
-  const tag = [...tagCounts().keys()].find(t => t.toLowerCase() === name.toLowerCase()) ?? name;
-  return editRows(rows, was => {
-    const tags = (was?.tags ?? []).filter(t => t !== tag);
-    if (on) return { stars: 0, ...was, tags: was?.tags?.includes(tag) ? was.tags : [...tags, tag] };
-    return was && { ...was, tags };
-  });
-}
+export const setCells = (rows, id, value) => editRows(rows, was => {
+  const { [id]: _, ...cells } = cellsOf(was);
+  return { stars: 0, ...was, cells: value ? { ...cells, [id]: value } : cells };
+});
 
 export function deleteTheme(id) {
   const at = allThemes().findIndex(t => t.id === id);

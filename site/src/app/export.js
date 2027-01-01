@@ -10,8 +10,8 @@ import { isReplacing } from '../engine/tools/shared.js';
 import { serializeEntries, formatEntryText, AS_IS_FORMAT } from '../engine/serialize.js';
 import { getOutputFormat, getTrashScore, DEFAULT_TRASH_SCORE } from '../data/serialize.js';
 import { contentAtoms } from '../engine/executor.js';
-import { chainThemeRow, tupleThemeRow, RATING_COLUMNS, ratingCells } from '../engine/theme-rows.js';
-import { themeOpen, rowOf } from '../data/themes.js';
+import { chainThemeRow, tupleThemeRow, ratingHeads, ratingCells, cellsOf } from '../engine/theme-rows.js';
+import { themeOpen, rowOf, themeColumns } from '../data/themes.js';
 import { showToast } from '../ui/toasts.js';
 import { positionMenu, onViewportMove, closeMenus, buildMenuCaretHTML } from '../ui/components.js';
 import { moveFocus } from '../ui/focus.js';
@@ -427,7 +427,7 @@ export function buildTupleCSV(rows, fmt = AS_IS_FORMAT, ratingOf = null) {
   const laneCount = rows[0]?.chains.length ?? 0;
   const header = [];
   for (let i = 1; i <= laneCount; i++) header.push(`entry_${i}`, `length_${i}`, `score_${i}`, `comment_${i}`, `source_${i}`);
-  if (ratingOf) header.push(...RATING_COLUMNS);
+  if (ratingOf) header.push(...ratingHeads(themeColumns()));
   const out = [csvRow(header)];
   let excluded = 0;
   for (const tuple of rows) {
@@ -439,7 +439,7 @@ export function buildTupleCSV(rows, fmt = AS_IS_FORMAT, ratingOf = null) {
       if (!wlE) cells.push('', '', '', '', '');
       else cells.push(texts[i], wlE.norm.length, wlE.score, wlE.comment || '', wlE.wordlist?.name ?? '');
     });
-    if (ratingOf) cells.push(...ratingCells(ratingOf(tupleThemeRow(tuple))));
+    if (ratingOf) cells.push(...ratingCells(ratingOf(tupleThemeRow(tuple)), themeColumns()));
     out.push(csvRow(cells));
   }
   return { text: out.join('\r\n') + '\r\n', excluded };
@@ -467,7 +467,7 @@ export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FO
       if (!grouped) header.push(`comment_${i}`, `source_${i}`);
     }
   }
-  if (ratingOf) header.push(...RATING_COLUMNS);
+  if (ratingOf) header.push(...ratingHeads(themeColumns()));
 
   const out = [csvRow(header)];
   let excluded = 0;
@@ -496,7 +496,7 @@ export function buildCSVText(rows, grouped, stack, tuple = false, fmt = AS_IS_FO
         if (!grouped) cells.push(wlE.comment || '', wlE.wordlist?.name ?? '');
       }
     }
-    if (ratingOf) cells.push(...ratingCells(ratingOf(chainThemeRow(chain))));
+    if (ratingOf) cells.push(...ratingCells(ratingOf(chainThemeRow(chain)), themeColumns()));
     out.push(csvRow(cells));
   }
   return { text: out.join('\r\n') + '\r\n', excluded };
@@ -530,7 +530,7 @@ export function buildExportJSONObject(rows, grouped, stack, tuple = false, ratin
 
   function ratingObj(row) {
     const kept = ratingOf?.(row);
-    return kept ? { rating: kept.stars || null, tags: kept.tags ?? [], clue: kept.clue ?? '' } : {};
+    return kept ? { rating: kept.stars || null, columns: Object.fromEntries(themeColumns().map(c => [c.name, cellsOf(kept)[c.id] ?? ''])) } : {};
   }
 
   function chainObj(chain, includeProvenance) {

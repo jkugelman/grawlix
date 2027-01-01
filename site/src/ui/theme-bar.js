@@ -2,7 +2,7 @@
 
 // ─── Theme bar ────────────────────────────────────────────────────────────────
 // Working on a theme is a mode: a bubble beside the button names the open one, and ratings,
-// tags and clues show in the results. Turning it off goes back to plain Grawlix and the tools
+// its own columns show in the results. Turning it off goes back to plain Grawlix and the tools
 // that were up there, and the button opens the last theme again.
 
 import { esc, pluralize } from '../core/util.js';
@@ -14,7 +14,8 @@ import {
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, followKeyboard } from './components.js';
 import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
 import { buildTipAttrs } from './control-tip.js';
-import { TagPopup } from './tag-popup.js';
+import { RowSheet } from './row-sheet.js';
+import { FloatField } from './float-field.js';
 import { SelectionBar } from './selection-bar.js';
 import { VoteStrip } from './vote-strip.js';
 import { groupingTools$ } from './entries-table.js';
@@ -58,7 +59,7 @@ export const ThemeBar = (() => {
     paintRatingsOff(open);
     if (open) {
       bar.querySelector('.theme-bar-name').textContent = theme.name;
-      paintFilterButtons(bar.querySelector('.theme-bar-ratings'), bar.querySelector('.theme-bar-tags'), !!ratingsOff);
+      paintFilterButtons(bar.querySelector('.theme-bar-ratings'), bar.querySelector('.theme-bar-columns'), !!ratingsOff);
       bar.querySelector('.theme-bar-notes').classList.toggle('has-notes', !!theme.notes.trim());
     }
     if (bar.inert === open) swap(open);
@@ -68,7 +69,7 @@ export const ThemeBar = (() => {
   function paintRatingsOff(open) {
     const tools = awaiting ? undefined : groupingTools$.peek();
     if (open && tools === undefined) return;
-    const why = open && tools ? `Ratings and tags aren’t available with the current ${tools > 1 ? 'tools' : 'tool'}` : '';
+    const why = open && tools ? `Ratings and columns aren’t available with the current ${tools > 1 ? 'tools' : 'tool'}` : '';
     if (why === ratingsOff) return;
     ratingsOff = why;
     document.documentElement.classList.toggle('ratings-off', !!why);
@@ -112,9 +113,9 @@ export const ThemeBar = (() => {
   }
 
   function lossHTML(theme) {
-    const { rated, tagged, clued } = contentCounts();
+    const { rated, columns } = contentCounts();
     const on = (what, n) => n && `${what} on ${pluralize(n, 'entry', 'entries')}`;
-    const lost = [on('ratings', rated), on('tags', tagged), on('clues', clued), theme.notes.trim() && 'the theme’s notes'].filter(Boolean);
+    const lost = [on('ratings', rated), ...columns.map(c => on(esc(c.name), c.count)), theme.notes.trim() && 'the theme’s notes'].filter(Boolean);
     return lost.length ? `<br>You’ll lose ${new Intl.ListFormat('en').format(lost)}.` : '';
   }
 
@@ -201,7 +202,7 @@ export const ThemeBar = (() => {
             <b class="theme-bar-name"></b>${buildMenuCaretHTML()}
           </button>
           <button type="button" class="theme-bar-ratings" aria-haspopup="menu" aria-expanded="false"></button>
-          <button type="button" class="theme-bar-tags" aria-haspopup="menu" aria-expanded="false" hidden></button>
+          <button type="button" class="theme-bar-columns" aria-haspopup="menu" aria-expanded="false" hidden></button>
           <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes"${buildTipAttrs('Notes')}>${NOTES_ICON}<span>Notes</span></button>
         </section>
         <div id="theme-note"></div>
@@ -236,7 +237,7 @@ export const ThemeBar = (() => {
       render();
       syncFilterMenu();
       getEntriesScroller()?.refreshRatings();
-      TagPopup.refresh();
+      RowSheet.refresh();
       VoteStrip.refresh();
       SelectionBar.refresh();
       // Opening another theme runs its tools, which brings its filter along.
@@ -246,7 +247,7 @@ export const ThemeBar = (() => {
     });
     effect(() => { themeQuery$.get(); render(); });
     effect(() => {
-      if (groupingTools$.get()) { TagPopup.close(); VoteStrip.close(); }
+      if (groupingTools$.get()) { RowSheet.close(); FloatField.close(); VoteStrip.close(); }
       awaiting = false;
       render();
       syncFilterMenu();

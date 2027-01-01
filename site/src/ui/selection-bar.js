@@ -1,16 +1,14 @@
 'use strict';
 
 // ─── Selection bar ────────────────────────────────────────────────────────────
-// Pops up while several results are selected, to rate or tag them all at once.
+// Pops up while several results are selected, to rate them all at once. Typing in one's cell fills in the rest.
 
 import { themeOpen } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
-import { buildTagIconHTML } from './components.js';
 import { buildTipAttrs } from './control-tip.js';
 import { keepFocus } from './focus.js';
 import { getEntriesScroller } from './rendering.js';
 import { buildVotesHTML } from './rating.js';
-import { TagPopup } from './tag-popup.js';
 
 const ROW_GAP = 4, TOAST_ROOM = 48;
 
@@ -25,7 +23,6 @@ export const SelectionBar = (() => {
       shown = show;
       el.hidden = !show;
       document.documentElement.classList.toggle('selecting', show);
-      if (show) TagPopup.close();
     }
     if (!show) return;
     el.querySelector('.selection-count').textContent = `${n.toLocaleString()} selected`;
@@ -54,7 +51,6 @@ export const SelectionBar = (() => {
     el.setAttribute('aria-label', 'Selected results');
     el.innerHTML = `<span class="selection-count"></span>
       <div class="votes" role="group" aria-label="Rating"></div>
-      <button type="button" class="selection-tag" aria-label="Tag"${buildTipAttrs('Tag', 'T')}>${buildTagIconHTML()}</button>
       <button type="button" class="selection-clear" aria-label="Clear the selection"${buildTipAttrs('Clear', 'Esc')}>✕</button>`;
     document.body.append(el);
     el.addEventListener('mousedown', e => e.preventDefault());   // the results keep focus, and their keys
@@ -62,12 +58,9 @@ export const SelectionBar = (() => {
       const btn = e.target.closest('button'), scroller = getEntriesScroller();
       if (!btn) return;
       if (btn.dataset.level) scroller.rateSelection(Number(btn.dataset.level));
-      else if (btn.matches('.selection-tag')) scroller.tagSelection(btn);
       else scroller.clearSelection();
     });
   }
 
-  const tagButton = () => (shown ? el.querySelector('.selection-tag') : null);
-
-  return { mount, refresh, tagButton };
+  return { mount, refresh };
 })();

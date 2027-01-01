@@ -10,7 +10,8 @@ import { EntryPanel, entryPanelRouteValue } from '../ui/entry-panel.js';
 import { ToolStack } from '../ui/tool-stack.js';
 import { encodeRow, decodeRows } from './url-codec.js';
 import { openThemeFor, saveThemeQuery, selectTheme, createTheme, currentTheme, ratingsReady } from '../data/themes.js';
-import { TagPopup } from '../ui/tag-popup.js';
+import { RowSheet } from '../ui/row-sheet.js';
+import { FloatField } from '../ui/float-field.js';
 import { showNewStack } from '../ui/rendering.js';
 
 // ─── Router ───────────────────────────────────────────────────────────────────
@@ -162,9 +163,10 @@ export const Router = (() => {
     showNewStack(ratingsReady());
   }
 
-  // Closing the popup saves its clue, which belongs to the theme that's still open.
-  function openTheme(id) { TagPopup.close(); if (selectTheme(id)) showOpenTheme(); }
-  function newTheme(query, name) { TagPopup.close(); if (createTheme(query, name)) showOpenTheme(); }
+  // Closing one saves what's typed, which belongs to the theme that's still open.
+  const saveOpenFields = () => { RowSheet.close(); FloatField.close(); };
+  function openTheme(id) { saveOpenFields(); if (selectTheme(id)) showOpenTheme(); }
+  function newTheme(query, name) { saveOpenFields(); if (createTheme(query, name)) showOpenTheme(); }
 
   return { navigate, applyURL, openPendingEntry, restoreTheme, openTheme, newTheme };
 })();
