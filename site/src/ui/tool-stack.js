@@ -851,16 +851,8 @@ export const ToolStack = (() => {
         row.params[key] = v ? (input.checked ? v : '') : input.checked;
       } else if (input.type === 'range' && input.dataset.rangeValues) {
         const values = input.dataset.rangeValues.split(',');
-        const before = row.params[key];
         row.params[key] = values[parseInt(input.value, 10)] || '';
-        if (row.grouped && stack.some(r => r !== row && r.grouped)) {
-          row.params[key] = before;
-          input.value = values.indexOf(before);
-          showToast(allModeTooltip({ blocked: true }));
-          return;
-        }
         syncRangeText(input);
-        refreshOtherAllToggles(stack.indexOf(row));
       } else {
         row.params[key] = input.value;
       }

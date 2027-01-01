@@ -372,8 +372,9 @@ CMU's own wrinkles come through: it lists ELEVEN, EMOTION, and ERODE with an EE-
 ## Spoonerisms
 
 Spoonerisms ([`engine/tools/spoonerisms.js`](../site/src/engine/tools/spoonerisms.js)) finds pairs of entries where trading two consonant runs of one gives the sounds of the other: LIGHT RAIN / RIGHT LANE, TREE POSE / PETE ROSE, MACH ONE / WALKMAN.
-It lists every pair in the wordlist, one group each, holding every spelling of the two entries.
-It is group-only, with no typed input ([`pipeline.md`](pipeline.md) § *Group-only tools*): on the full list fewer than one entry in a thousand has a Strict partner and under 2% a Loose one, so nearly every typed entry would come up empty.
+It lists every pair in the wordlist, one row each (`light rain ↔ right lane`), with a row for each spelling of either entry.
+It's a transform that emits both directions of a pair, which fold into one row as Semordnilap's do, so an entry with several partners has a row for each.
+It takes no typed input: on the full list fewer than one entry in a thousand has a Strict partner and under 2% a Loose one, so nearly every typed entry would come up empty.
 A Search after it finds a listed entry's pairs.
 Unlike Twins, it doesn't rank its pairs: two entries either make a spoonerism or don't.
 A **Match** slider picks **Strict**, **Loose** or **DIY** (the default, below).
@@ -434,7 +435,7 @@ On entries scored 40 and up it finds 1,647 pairs; Twins' gate loses a handful of
 **A trade keeps a reading's phones, only in another order.**
 So two entries can pair only when some reading of each holds the same phones, its *bag*, and the search starts there.
 `prepare` reads every entry once and buckets the readings by a hash of their sorted phones.
-It then tries trades only within the buckets holding two different readings, keys each pair by its two norms, and finds both sliders' pairs in one pass.
+It then tries trades only within the buckets holding two different readings, keeps each pair under both its norms, and finds both sliders' pairs in one pass.
 Only the pairs are cached.
 On the full 752k-row merge, reading takes about 9 seconds in Node, and pairing takes 3 seconds more and finds 6,194 pairs.
 An edit purges them, since a new entry can pair with any other.

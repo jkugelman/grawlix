@@ -77,21 +77,23 @@ test('an edit made while the table is on disk is read into it', async ({ page })
   await expectSaved(page, 2);
 });
 
-test('both indexes come back from disk with the same groups', async ({ page }) => {
-  for (const [stack, expected] of [
-    [[{ tool: 'spoonerisms', params: { match: 'loose' } }], ['pie tin', 'tie pin']],
-    [[{ tool: 'stress_shift', params: { show: 'heteronyms' } }], ['permit']],
+test('both indexes come back from disk with the same results', async ({ page }) => {
+  const spoonerisms = [{ tool: 'spoonerisms', params: { match: 'loose' } }];
+  const showsPair = () => expectVisible(page, [['pie tin', 'tie pin']]);
+  for (const [stack, shown] of [
+    [spoonerisms, showsPair],
+    [[{ tool: 'stress_shift', params: { show: 'heteronyms' } }], () => expectGroups(page, gs => [...new Set(members(gs))], ['permit'])],
   ]) {
     const saves = (await state(page)).saves;
     await setStack(page, stack);
-    await expectGroups(page, gs => [...new Set(members(gs))], expected);
+    await shown();
     await expectSaved(page, saves + 1);
     await setStack(page, []);
     await expectReleased(page);
   }
   await reloadApp(page);
   await saveOn(page);
-  await setStack(page, [{ tool: 'spoonerisms', params: { match: 'loose' } }]);
-  await expectGroups(page, gs => [...new Set(members(gs))], ['pie tin', 'tie pin']);
+  await setStack(page, spoonerisms);
+  await showsPair();
   expect((await state(page)).loads).toBeGreaterThanOrEqual(2);
 });

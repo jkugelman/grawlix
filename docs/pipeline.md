@@ -165,7 +165,7 @@ How repeated rows select and edit is in [`design.md`](design.md) § *Keyboard na
 ## The group-row model
 
 A **group row** clusters the merged wordlist rather than transforming it entry by entry, then runs the rest of the pipeline as a *per-group* sub-pipeline.
-Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter set — POST, STOP, SPOT, TOPS cluster under `opst`), Same consonants (consonant skeleton), Same vowels (vowel skeleton), Caesar shift (shift-invariant key — STEEDS and TUFFET cluster), Cryptogram (letter-pattern key — LEVEL and ROTOR cluster), Dead center (the centered core), Rhymes (the rhyming part), Assonance and Consonance (the vowel or consonant sounds in order), Stress shift (a clique of readings alike but for stress), and Spoonerisms (a pair whose sounds trade).
+Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter set — POST, STOP, SPOT, TOPS cluster under `opst`), Same consonants (consonant skeleton), Same vowels (vowel skeleton), Caesar shift (shift-invariant key — STEEDS and TUFFET cluster), Cryptogram (letter-pattern key — LEVEL and ROTOR cluster), Dead center (the centered core), Rhymes (the rhyming part), Assonance and Consonance (the vowel or consonant sounds in order), and Stress shift (a clique of readings alike but for stress).
 
 **All-mode is a flag on the stack row, not a separate tool.**
 A flat tool declares groupability by adding a `group: { key, columns }` sub-object — `key(entry)` returns the equivalence's canonical string — or an array of them, when one entry reads several ways (Rhymes' pronunciations, Dead center's cores) — and `columns` declares the per-group attributes that surface in the row.
@@ -242,11 +242,6 @@ A tool whose static `kind` is `'group'` (Stress shift) has no flat mode, so it s
 `makeToolRow` marks its rows `grouped` unconditionally, which keeps every one-at-a-time gate that reads `row.grouped` working unchanged: the index and tool bar grey it out while another `✱` row is active, adding it is refused, and the URL decoder drops it past the first group row.
 Its URL carries no `all`, since the slug alone means grouped (`?stress_shift=homophones`).
 
-**Grouping by params.**
-A tool that declares `groupedWhen(params)` groups or not by its params, with no `✱`.
-Spoonerisms does: Strict and Loose group pairs, while DIY is a filter.
-The row's `grouped` reads the declaration live, so the gates above follow the slider; moving it to a grouping stop while another `✱` row is active is refused.
-
 **At most one group tool per pipeline.**
 A second has nothing well-defined to cluster — the first already replaced the entries with group rows — so the `✱` toggle on every other groupable row greys out once one is active, the toggle handler refuses to flip a second on, and the URL decoder ignores group tools past the first.
 
@@ -259,12 +254,12 @@ Unlike the score range it rides the URL (`length=`), since a length means the sa
 **It judges the bottom line, where the score range judges every atom.**
 This asymmetry is the design, not an oversight.
 Score's "every atom in range" rule reads as *this row is fully valid under the current range*, and a chain that relied on an out-of-range source word genuinely isn't.
-A `↔` row stands for both directions, and which entry is on the bottom is only alphabetical, so it passes when either end fits: Spoonerisms' `Bar Mitts ↔ marbits` shows under 8 and under 7.
 Length can't work that way, because a large class of tools **change length** on purpose: Head off, Back off, Remove string, Kangaroos, Joeys, Hidden anagram, Dead center, Interrupting letter, Changed letter, Weave, Rebus, Optional letters.
 Under an every-atom rule, `Head off "s"` with a length of 4 asks the 5-letter seed `swing` to also be 4 letters and returns nothing — the filter would read as broken on precisely the tools worth filtering.
 Judging the last atom instead asks the question the user is actually asking: *does the thing this row produced fit my slot?*
 Length-preserving tools (Anagrams, Caesar, Cryptogram, Space out) behave identically under either rule, so the divergence costs nothing where the rules agree.
 Chain rows render one line per atom with its own length, so a Head-off row showing `swing 5` above `wing 4` under a length-4 filter is self-explaining rather than surprising.
+A `↔` row stands for both directions, and which entry is on the bottom is only alphabetical, so it passes when either end fits: Spoonerisms' `Bar Mitts ↔ marbits` shows under 8 and under 7.
 
 **Cluster rows trim; tuple rows opt out.**
 A `'set'` cluster (Anagrams, Rhymes, Same consonants in all-mode) is a set of **alternatives** — any member could go in the slot — so filtering its members by length is exactly what the filter means, and it trims per member and drops the cluster once its survivors are all one word, mirroring score.
