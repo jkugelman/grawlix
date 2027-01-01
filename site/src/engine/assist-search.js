@@ -17,19 +17,21 @@ export const SEARCH_CHEAT = [
   { code: '[abc]', desc: 'any of a, b, c', insert: '[]', caret: 1 },
   { code: '[^abc]', desc: 'none of a, b, c', insert: '[^]', caret: 2 },
   { code: '[a-m]', desc: 'character range', insert: '[-]', caret: 1 },
+  { code: 'a|b', desc: 'either a or b', insert: '|' },
 ];
 
 const REGEXY = /\.[*+]|^\^|\$$|\\[dwsb]|\{\d+(,\d*)?\}|\([^)]*\|[^)]*\)/;
 
 export function analyzeSearch(text, { mode = '' } = {}) {
-  const tokens = [], parts = [];
+  const tokens = [], alts = [[]];
   let error = null;
   for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
+    const ch = text[i], parts = alts.at(-1);
     if (ch === '*') { tokens.push({ s: i, e: i + 1, kind: 'wild' }); parts.push('anything'); }
     else if (ch === '?') { tokens.push({ s: i, e: i + 1, kind: 'wild' }); parts.push('any letter'); }
     else if (ch === '#') { tokens.push({ s: i, e: i + 1, kind: 'wild' }); parts.push('a consonant'); }
     else if (ch === '@') { tokens.push({ s: i, e: i + 1, kind: 'wild' }); parts.push('a vowel'); }
+    else if (ch === '|') { tokens.push({ s: i, e: i + 1, kind: 'op' }); alts.push([]); }
     else if (ch === '[' && text.indexOf(']', i) >= 0) {
       const end = text.indexOf(']', i), body = text.slice(i + 1, end);
       const neg = body[0] === '^', inner = neg ? body.slice(1) : body;
@@ -52,15 +54,16 @@ export function analyzeSearch(text, { mode = '' } = {}) {
       parts.push({ lit: ch });
     }
   }
-  const ok = !!text && !error;
+  const readings = alts.filter(parts => parts.length).map(joinParts);
+  const ok = readings.length > 0 && !error;
   const hints = [];
   if (ok && REGEXY.test(text)) {
-    hints.push({ msg: `This looks like a regular expression. Search reads only ${code('*')} ${code('?')} ${code('#')} ${code('@')} and ${code('[ ]')} as wildcards; everything else is matched as typed.`, fixes: [{ label: 'Use Regex', tool: 'regex', text }] });
+    hints.push({ msg: `This looks like a regular expression. Search reads only ${code('*')} ${code('?')} ${code('#')} ${code('@')} ${code('[ ]')} and ${code('|')} as special; everything else is matched as typed.`, fixes: [{ label: 'Use Regex', tool: 'regex', text }] });
   }
   return {
     tokens,
     error,
-    reading: ok ? `Finds entries that ${matchModeWhere(mode)} ${joinParts(parts)}${mode ? '' : ' anywhere inside'}.` : null,
+    reading: ok ? `Finds entries that ${matchModeWhere(mode)} ${readings.length > 1 ? 'either ' : ''}${readings.join(' or ')}${mode ? '' : ' anywhere inside'}.` : null,
     hints,
   };
 }

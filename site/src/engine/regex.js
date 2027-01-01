@@ -1,7 +1,7 @@
 'use strict';
 
 import { toNorm, displayOf, normToDisplayMap } from './norm.js';
-import { HL_COLORS, SEARCH_KINDS, groupSpansToRanges, matchModeOk } from './search.js';
+import { HL_COLORS, SEARCH_KINDS, groupSpansToRanges, matchModeOk, nextMatch, afterMatch } from './search.js';
 
 // ─── Regex tool helpers ─────────────────────────────────────────────────────
 
@@ -213,34 +213,19 @@ export const replacementMarksOutput = (tokens, capturing) => tokens.some(tok => 
 export const groupColor = g => (g <= 0 ? 0 : (g - 1) % HL_COLORS);
 export const kindForGroup = g => SEARCH_KINDS[groupColor(g)];
 
-export function regexExecAll(re, text, matchOk = null, kinds = null) {
-  re.lastIndex = 0;
+export function regexExecAll(res, text, matchOk = null, kinds = null) {
   const ranges = [];
-  let m, hit = false;
-  while ((m = re.exec(text)) !== null) {
-    if (matchOk && !matchOk(m)) {
-      re.lastIndex = m.index + 1;   // an accepted match may overlap the rejected one — see searchRangesFor
-      continue;
-    }
+  let hit = false;
+  for (let m = nextMatch(res, text, 0, matchOk); m; m = nextMatch(res, text, afterMatch(m), matchOk)) {
     hit = true;
     ranges.push(...groupSpansToRanges(m, kinds));
-    if (m[0].length === 0) re.lastIndex++;   // step past a zero-width match or loop forever
   }
   return { hit, ranges };
 }
 
-export function execMatches(re, text, matchOk = null) {
-  re.lastIndex = 0;
+export function execMatches(res, text, matchOk = null) {
   const matches = [];
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    if (matchOk && !matchOk(m)) {
-      re.lastIndex = m.index + 1;   // an accepted match may overlap the rejected one — see searchRangesFor
-      continue;
-    }
-    matches.push(m);
-    if (m[0].length === 0) re.lastIndex++;   // a zero-width match leaves lastIndex put; step it or loop forever
-  }
+  for (let m = nextMatch(res, text, 0, matchOk); m; m = nextMatch(res, text, afterMatch(m), matchOk)) matches.push(m);
   return matches;
 }
 
@@ -252,12 +237,14 @@ export function execMatches(re, text, matchOk = null) {
 // misaligns in-list highlights, which must stay in norm coords because the
 // executor re-resolves the result onto the real entry.
 export function runReplace(wlEntry, prepared, wordlist) {
-  const { re, hlRe, hlKinds = null, tokens, allowUnlisted, matchMode, spacing = null } = prepared;
+  const { res, hlRes, hlKinds = null, tokens, allowUnlisted, matchMode, spacing = null } = prepared;
   const norm = wlEntry.norm, display = displayOf(wlEntry);
-  let armNorm = true, matches = execMatches(re, norm, matchModeOk(matchMode, wlEntry, 'norm', spacing));
+  let armNorm = true, matchOk = matchModeOk(matchMode, wlEntry, 'norm', spacing);
+  let matches = execMatches(res, norm, matchOk);
   if (!matches.length && wlEntry.display != null) {
     armNorm = false;
-    matches = execMatches(re, display, matchModeOk(matchMode, wlEntry, 'display', spacing));
+    matchOk = matchModeOk(matchMode, wlEntry, 'display', spacing);
+    matches = execMatches(res, display, matchOk);
   }
   if (!matches.length) return [];
   const src = armNorm ? norm : display;
@@ -273,9 +260,9 @@ export function runReplace(wlEntry, prepared, wordlist) {
     const gapD = display.slice(dispPos, dStart(mStart));
     outNorm += armNorm ? norm.slice(inPos, mStart) : toNorm(gapD);
     outDisp += gapD;
-    if (hlRe) {
-      hlRe.lastIndex = mStart;   // lockstep with `re`: same pattern, literal runs or backreferences wrapped
-      inputHighlights.push(...groupSpansToRanges(hlRe.exec(src), hlKinds).map(tag));
+    if (hlRes) {
+      // Lockstep with `res`: same patterns, literal runs or backreferences wrapped.
+      inputHighlights.push(...groupSpansToRanges(nextMatch(hlRes, src, mStart, matchOk), hlKinds).map(tag));
     } else if (groups) {
       for (let g = 1; g < m.length; g++) {
         if (m.indices[g]) inputHighlights.push(tag({ start: m.indices[g][0], end: m.indices[g][1], kind: kindForGroup(g) }));

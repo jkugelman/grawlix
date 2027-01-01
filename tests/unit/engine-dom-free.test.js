@@ -72,7 +72,7 @@ test('engine hot-path leaf calls are worker-safe at call time', async () => {
     assert.equal(toNorm('Abc'), 'abc');
     const pat = buildSearchPattern('a*c');
     assert.equal(typeof pat.test, 'function');
-    assert.ok(pat.globalRe instanceof RegExp);
+    assert.ok(pat.res[0] instanceof RegExp);
   } finally {
     restore();
   }

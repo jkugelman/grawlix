@@ -256,6 +256,10 @@ Folding search into the pipeline — rather than running it as a scroller-side f
 
 **Search syntax.**
 A Search pattern is letters plus five wildcards: `?` any letter or digit, `#` a consonant, `@` a vowel, `*` any substring, and a class `[abc]` / `[^abc]` / `[a-m]` (`[0-9]` too).
+A `|` between patterns finds entries matching any of them, each side a complete pattern under the same match mode: `ale|porter` as a whole entry is exactly *ale* or *porter*.
+There are no parentheses, so a pipe always splits the whole query; anything fancier is Regex's job.
+An empty side is ignored, so a half-typed `ale|` is still just `ale`.
+Head off, Back off and the rescore rules' `pattern` field take the same patterns, pipes included.
 Every pattern runs against an entry both as written and as its letters alone, matching if either does, so `theirs` finds `the IRS` while a typed `co-op` finds only `co-op`; a `?` counts grid squares, never a separator ([`wordlists.md`](wordlists.md) § *Dual-arm search*).
 Focusing the pattern pops the wildcard cheat sheet (§ *Cheat-sheet popovers are a per-param opt-in*).
 
@@ -279,6 +283,7 @@ Each declares a sync `replay` ([`pipeline.md`](pipeline.md) § *A highlight re-d
 `matchModeOk` reads an entry's breaks on its first match rather than up front, so an entry the pattern rejects never costs a table lookup, and a spanning candidate shorter than two letters is rejected before the lookup.
 `full`, `start`, and `end` are anchors on the compiled regex (`anchorPattern`, `engine/search.js`, non-capturing so Regex's `$N` backrefs keep their numbers); `word`/`span` are **per-match gates** (`matchModeOk`, `engine/search.js`) applied wherever matches are iterated — the Search matcher's dual arms, `regexExecAll`, and `execMatches` for replace mode, where only gate-passing matches are rewritten (an entry whose every match fails the gate drops).
 One subtlety is load-bearing: when a gate rejects a match the scan resumes from **one past the match's start**, not its end, because an accepted match can overlap the rejected one (`at.` on `data table`: the rejected `ata` at 1–4 hides the spanning `ata` at 3–6).
+Search also scans each side of a `|` separately under a gate (`nextMatch`), because a joined regex offers only the first side that fits at each spot: for `cat|cats` as a whole word in `cats`, the gate rejects `cat` and `cats` would never be tried.
 Highlights show only gate-passing matches.
 In the UI the param renders as a split control (`.tool-row-match`): a checkbox-plus-label toggle (`.match-mode-toggle`, reading Whole entry / Starts entry / Ends entry / Whole word / Spans words) sits beside a caret button (`.choice-arrow`) that opens the mode menu — the overflow-menu convention where the body performs the primary action and only the caret reveals the options.
 Clicking the label toggles on/off (it's a native `<label>` over the checkbox; Alt-W toggles it too); clicking the caret opens the menu (`toggleChoiceMenu`, the shared choice dropdown in `components.js`: a top-layer `.split-btn-menu` singleton under the whole control rather than an in-row dropdown, because `.tool-row` clips overflow).

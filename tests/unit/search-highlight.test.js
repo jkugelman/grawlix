@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildSearchPattern, isLiteralQuery, searchRangesFor,
+  buildSearchPattern, patternLengthRange, isLiteralQuery, searchRangesFor,
   groupSpansToRanges, renderHighlightedText, HL_COLORS,
 } from '../../site/src/engine/search.js';
 
 const wl = (norm, display = null) => ({ norm, display });
-const matches = (pat, s) => { pat.globalRe.lastIndex = 0; return pat.globalRe.test(s); };
+const matches = (pat, s) => pat.res.some(re => s.search(re) !== -1);
 
 test('buildSearchPattern: only the empty query compiles to null', () => {
   assert.equal(buildSearchPattern(''), null);
@@ -227,6 +227,54 @@ test('buildSearchPattern: searchRanges falls back to the norm arm when display h
   ]);
 });
 
+const hl = (start, end, coord = 'norm') => ({ start, end, kind: 'search:0', coord });
+
+test('pipes: an entry matches if any side does, wildcards included', () => {
+  const pat = buildSearchPattern('ale|p*er|#pa');
+  for (const s of ['pale', 'porter', 'spa']) assert.equal(pat.test(wl(s)), true, s);
+  for (const s of ['lager', 'ipa']) assert.equal(pat.test(wl(s)), false, s);
+});
+
+test('pipes: the match mode applies to every side', () => {
+  const ok = (mode, s) => buildSearchPattern('ale|porter', mode).test(wl(s));
+  assert.deepEqual(['ale', 'porter', 'alehouse', 'reporter'].map(s => ok('full', s)), [true, true, false, false]);
+  assert.deepEqual(['alehouse', 'porterhouse', 'pale', 'reporter'].map(s => ok('start', s)), [true, true, false, false]);
+  assert.deepEqual(['pale', 'reporter', 'alehouse', 'porterhouse'].map(s => ok('end', s)), [true, true, false, false]);
+});
+
+test('pipes: a side the word gate rejects does not hide a longer one at the same spot', () => {
+  for (const q of ['cat|cats', 'cats|cat']) {
+    const word = buildSearchPattern(q, 'word');
+    assert.deepEqual(word.searchRanges(wl('cats')), [hl(0, 4)], q);
+    assert.equal(word.test(wl('catsup')), false, q);
+  }
+  assert.deepEqual(buildSearchPattern('he|heir', 'span').searchRanges(wl('theirs', 'the IRS')), [hl(1, 5)]);
+});
+
+test('pipes: every side is highlighted wherever it matches', () => {
+  assert.deepEqual(buildSearchPattern('ale|porter').searchRanges(wl('portersale')), [hl(0, 6), hl(7, 10)]);
+});
+
+test('pipes: an empty side is ignored', () => {
+  for (const q of ['ale|', '|ale', 'ale||']) {
+    assert.equal(buildSearchPattern(q).test(wl('pale')), true, q);
+    assert.equal(buildSearchPattern(q).test(wl('porter')), false, q);
+  }
+  assert.equal(buildSearchPattern('|'), null);
+});
+
+test('pipes: a pipe inside [ ] or in literal mode is a plain character', () => {
+  const cls = buildSearchPattern('a[b|c]d');
+  assert.equal(cls.test(wl('acd')), true);
+  assert.equal(cls.test(wl('cd')), false);
+  assert.equal(buildSearchPattern('ale|porter', '', { literal: true }).test(wl('ale')), false);
+});
+
+test('patternLengthRange: pipes span the shortest and longest sides', () => {
+  assert.deepEqual(patternLengthRange('un|[aeiou]nti|re'), { min: 2, max: 4 });
+  assert.deepEqual(patternLengthRange('???|a*'), { min: 1, max: Infinity });
+});
+
 test('isLiteralQuery: a plain query with no metacharacters is literal', () => {
   assert.equal(isLiteralQuery('cat'), true);
   assert.equal(isLiteralQuery('hello world'), true);
@@ -238,6 +286,7 @@ test('isLiteralQuery: any wildcard metacharacter makes a query non-literal', () 
   assert.equal(isLiteralQuery('a#'), false);
   assert.equal(isLiteralQuery('a@'), false);
   assert.equal(isLiteralQuery('a[bc]'), false);
+  assert.equal(isLiteralQuery('a|b'), false);
 });
 
 test('isLiteralQuery: an empty query is not literal', () => {
@@ -246,7 +295,7 @@ test('isLiteralQuery: an empty query is not literal', () => {
 
 test('searchRangesFor: highlights only the captured literal runs, not the wildcard gap', () => {
   const hlRe = new RegExp('(c).*(t)', 'giud');
-  assert.deepEqual(searchRangesFor('cat', hlRe), [
+  assert.deepEqual(searchRangesFor('cat', [hlRe]), [
     { start: 0, end: 1, kind: 'search:0' },
     { start: 2, end: 3, kind: 'search:1' },
   ]);
@@ -256,7 +305,7 @@ test('searchRangesFor: a zero-width-capable pattern terminates (advance guard)',
   // `(a*)` can match the empty string; without the lastIndex++ guard exec would
   // re-match the same index forever. Reaching the assertions proves it advances.
   const hlRe = new RegExp('(a*)', 'giud');
-  assert.deepEqual(searchRangesFor('baab', hlRe), [
+  assert.deepEqual(searchRangesFor('baab', [hlRe]), [
     { start: 0, end: 0, kind: 'search:0' },
     { start: 1, end: 3, kind: 'search:0' },
     { start: 3, end: 3, kind: 'search:0' },
@@ -266,7 +315,7 @@ test('searchRangesFor: a zero-width-capable pattern terminates (advance guard)',
 
 test('searchRangesFor: no match yields no ranges', () => {
   const hlRe = new RegExp('(z)', 'giud');
-  assert.deepEqual(searchRangesFor('cat', hlRe), []);
+  assert.deepEqual(searchRangesFor('cat', [hlRe]), []);
 });
 
 const matchWith = (n, text) => new RegExp('(.)'.repeat(n), 'd').exec(text);

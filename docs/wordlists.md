@@ -346,7 +346,7 @@ Two of its invariants fail silently when broken:
 Search compiles its friendly wildcard query to one regex (`buildSearchPattern`) and runs it against **both** representations of each entry — `norm` (letters and digits only: lowercased, accents and separators stripped) and `display` (verbatim, or `norm` when null) — matching if *either* does.
 The norm arm, its separators already gone, lets a gap-free query span them: `theirs` finds "the IRS", and a bare `resume` finds both "resume" and "résumé".
 The display arm requires whatever you type literally: `co-op` finds "co-op" but not "coop", a typed space needs a space, `résumé` matches only "résumé".
-Wildcards map the obvious way — `?`→`[\p{L}\p{N}]`, `*`→`.*`, `#`/`@`/`[…]` to character classes.
+Wildcards map the obvious way — `?`→`[\p{L}\p{N}]`, `*`→`.*`, `#`/`@`/`[…]` to character classes, `|` to alternation.
 `?` is a letter or digit, deliberately *not* a separator: it matches an accented display char (which folds to a letter) but skips the hyphen/apostrophe the display arm carries, so a `?` counts one grid square rather than one display character — `??????????????` finds fourteen-square entries, and `WELL-DOCUMENTED` (fourteen squares, a hyphen, fifteen characters) is not among them.
 `\p{…}` relies on the `u` flag the compiled regexes carry.
 The other one-character classes (`#`/`@`/`[…]`) stay ASCII-only, so on the display arm they match an accented char only through the norm arm's fold — an intentional asymmetry, since folding accents into a user-written class is a separate concern.

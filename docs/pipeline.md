@@ -336,7 +336,7 @@ A count is just N `?`s, so "remove N letters" and "remove the string *can*" are 
 Cut matches the pattern against the front (or back) segment, removes it, and keeps the remainder if it is an entry; a `*` makes cut multivalued (several prefix lengths match).
 The reverse — growing the word — builds a reverse index over the corpus once in `prepare`, each word keyed by the entry it would grow *from*, so `run` is an O(1) lookup, with `*` the heavy path (every split, not one fixed length).
 So counts and affixes, cut or grown, fit in **two** tools (Head off ⇄ Head on, Back off ⇄ Back on), which keeps the index short.
-Back off keeps the plural→singular skip for a wildcard cut but not a literal `s` (the user asked for that character).
+Back off keeps the plural→singular skip for a wildcard cut but not when any side of the pattern is literal, like `s` (the user asked for that character).
 There is no default pattern — an empty Head off is inert, like Search.
 
 **The ⇄ button is on the tool's card**, beside where a filter has Invert results; no tool has both, since every reversible tool is a transform.
@@ -789,7 +789,7 @@ Search is a tool, so its hits are baked into the chain like any tool's — `buil
 **Literal-run highlighting.**
 Both Search and Regex color the *literal runs* of a pattern — maximal stretches of verbatim literal characters — and leave wildcards dark.
 The premise: highlighting *locates and groups*, it never *reveals* (the entry text is fully visible regardless), so a wildcard position carries no information worth a colored band and a dark notch for it only costs contiguity.
-So a run breaks on every wildcard: Search's `* ? # @` and `[…]` classes, Regex's `.`, classes (`[…]`, `\d`…), quantified atoms, groups, alternation, and anchors.
+So a run breaks on every wildcard: Search's `* ? # @ |` and `[…]` classes, Regex's `.`, classes (`[…]`, `\d`…), quantified atoms, groups, alternation, and anchors.
 `c?t` (Search) and `c.t` (Regex) both light `c` and `t`, leaving the middle dark — the two tools stay consistent because they apply the same rule.
 `buildSearchPattern` wraps each literal run of the compiled query in a capture group; `analyzeRegexPattern` does the same for a regex body, except it first checks for the user's own capture groups and honors those instead when the pattern has any.
 Either way a match's `indices` expose the runs to `groupSpansToRanges`.

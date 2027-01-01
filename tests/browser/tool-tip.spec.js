@@ -30,7 +30,7 @@ test('hovering a tool row\'s name explains the tool, and leaving puts it away', 
   await expect(tip(page)).toBeHidden();
   await barLabel(page).hover();
   await expectTipFor(page, TOOLS.search);
-  await expect(tip(page).locator('code')).toHaveText(['?', '*', '#', '@']);
+  await expect(tip(page).locator('code')).toHaveText(['?', '*', '#', '@', '|']);
   await expect(tip(page).getByRole('img', { name: 'Replace' })).toBeVisible();
 });
 

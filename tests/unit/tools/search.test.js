@@ -291,3 +291,10 @@ test('the unigram corpus is declared only while a word-relative mode is on', () 
   assert.deepEqual(toolAssets(TOOLS.hidden_anagram, { entry: 'salt', mode: 'span' }), ['unigrams']);
   assert.deepEqual(toolAssets(TOOLS.rhymes, {}), ['cmudict', 'cmuSupplement', 'unigrams']);
 });
+
+test('pipes: replace rewrites whichever side matched, under the word gate too', async () => {
+  sameVisible(await visible(['cats', 'cat', 'dog', 'catsup'], search('cat|cats', { mode: 'word', replace: 'dog' })),
+    [['cat', 'dog'], ['cats', 'dog']]);
+  sameVisible(await visible(['pale', 'porter', 'pipa', 'ppa'], search('al|i', { replace: 'p', unlisted: true })),
+    [['pale', 'ppe'], ['pipa', 'pppa']]);
+});

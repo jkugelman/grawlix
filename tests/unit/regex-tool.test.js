@@ -175,7 +175,7 @@ test('kindForGroup: group 0 and below map to color 0; later groups cycle by HL_C
 });
 
 test('regexExecAll: collects each match group span as a range', () => {
-  const out = regexExecAll(/(a)/gd, 'banana');
+  const out = regexExecAll([/(a)/gd], 'banana');
   assert.equal(out.hit, true);
   assert.deepEqual(out.ranges, [
     { start: 1, end: 2, kind: 'search:0' },
@@ -185,19 +185,19 @@ test('regexExecAll: collects each match group span as a range', () => {
 });
 
 test('regexExecAll: no match reports hit=false and no ranges', () => {
-  assert.deepEqual(regexExecAll(/x/gd, 'abc'), { hit: false, ranges: [] });
+  assert.deepEqual(regexExecAll([/x/gd], 'abc'), { hit: false, ranges: [] });
 });
 
 test('regexExecAll: a zero-width pattern terminates (advance guard) and still reports a hit', () => {
   // Without the lastIndex++ guard, exec would re-match the empty string at the
   // same index forever; reaching the assertions proves the guard advances it.
-  const out = regexExecAll(/a*/gd, 'baa');
+  const out = regexExecAll([/a*/gd], 'baa');
   assert.equal(out.hit, true);
   assert.deepEqual(out.ranges, []);
 });
 
 test('regexExecAll: a zero-width lookahead with a capture still advances and collects spans', () => {
-  const out = regexExecAll(/(?=(b))/gd, 'abab');
+  const out = regexExecAll([/(?=(b))/gd], 'abab');
   assert.equal(out.hit, true);
   assert.deepEqual(out.ranges, [
     { start: 1, end: 2, kind: 'search:0' },
@@ -206,7 +206,7 @@ test('regexExecAll: a zero-width lookahead with a capture still advances and col
 });
 
 test('runReplace: capture-group replacement rewrites and highlights both sides', () => {
-  const prepared = { re: /(cat)/gid, hlRe: null, tokens: parseReplacement('$1z') };
+  const prepared = { res: [/(cat)/gid], hlRes: null, tokens: parseReplacement('$1z') };
   const out = runReplace(wl('cat'), prepared, corpus(['catz']));
   assert.deepEqual(out, [{
     entry: 'catz',
@@ -215,8 +215,8 @@ test('runReplace: capture-group replacement rewrites and highlights both sides',
   }]);
 });
 
-test('runReplace: a groupless pattern draws its input highlights from the wrapped hlRe', () => {
-  const prepared = { re: /cat/gid, hlRe: /(cat)/gid, tokens: parseReplacement('dog') };
+test('runReplace: a groupless pattern draws its input highlights from the wrapped hlRes', () => {
+  const prepared = { res: [/cat/gid], hlRes: [/(cat)/gid], tokens: parseReplacement('dog') };
   const out = runReplace(wl('cat'), prepared, corpus(['dog']));
   assert.deepEqual(out, [{
     entry: 'dog',
@@ -226,17 +226,17 @@ test('runReplace: a groupless pattern draws its input highlights from the wrappe
 });
 
 test('runReplace: a result absent from the corpus is dropped', () => {
-  const prepared = { re: /(cat)/gid, hlRe: null, tokens: parseReplacement('$1z') };
+  const prepared = { res: [/(cat)/gid], hlRes: null, tokens: parseReplacement('$1z') };
   assert.deepEqual(runReplace(wl('cat'), prepared, corpus([])), []);
 });
 
 test('runReplace: an output equal to the input is dropped even if in the corpus', () => {
-  const prepared = { re: /cat/gid, hlRe: /(cat)/gid, tokens: parseReplacement('$&') };
+  const prepared = { res: [/cat/gid], hlRes: [/(cat)/gid], tokens: parseReplacement('$&') };
   assert.deepEqual(runReplace(wl('cat'), prepared, corpus(['cat'])), []);
 });
 
 test('runReplace: allowUnlisted keeps an off-list result, array-wrapped for a synthetic score', () => {
-  const prepared = { re: /(cat)/gid, hlRe: null, tokens: parseReplacement('$1z'), allowUnlisted: true };
+  const prepared = { res: [/(cat)/gid], hlRes: null, tokens: parseReplacement('$1z'), allowUnlisted: true };
   const out = runReplace(wl('cat'), prepared, corpus([]));
   assert.deepEqual(out, [{
     entry: ['catz'], coined: true,
@@ -246,17 +246,17 @@ test('runReplace: allowUnlisted keeps an off-list result, array-wrapped for a sy
 });
 
 test('runReplace: allowUnlisted leaves an in-list result a plain string (keeps the real lookup)', () => {
-  const prepared = { re: /(cat)/gid, hlRe: null, tokens: parseReplacement('$1z'), allowUnlisted: true };
+  const prepared = { res: [/(cat)/gid], hlRes: null, tokens: parseReplacement('$1z'), allowUnlisted: true };
   assert.equal(runReplace(wl('cat'), prepared, corpus(['catz']))[0].entry, 'catz');
 });
 
 test('runReplace: allowUnlisted still drops an output equal to the input', () => {
-  const prepared = { re: /cat/gid, hlRe: /(cat)/gid, tokens: parseReplacement('$&'), allowUnlisted: true };
+  const prepared = { res: [/cat/gid], hlRes: [/(cat)/gid], tokens: parseReplacement('$&'), allowUnlisted: true };
   assert.deepEqual(runReplace(wl('cat'), prepared, corpus([])), []);
 });
 
 test('runReplace: a synthetic result splices the replacement into the display', () => {
-  const prepared = { re: /bonnie/gid, hlRe: /(bonnie)/gid, tokens: parseReplacement('xxx'), allowUnlisted: true };
+  const prepared = { res: [/bonnie/gid], hlRes: [/(bonnie)/gid], tokens: parseReplacement('xxx'), allowUnlisted: true };
   const entry = wl('03bonnieandclyde', "'03 Bonnie and Clyde");
   const out = runReplace(entry, prepared, corpus([]));
   assert.deepEqual(out, [{
@@ -267,7 +267,7 @@ test('runReplace: a synthetic result splices the replacement into the display', 
 });
 
 test('runReplace: a group echo in a synthetic result takes its display slice', () => {
-  const prepared = { re: /(03)(bonnie)/gid, hlRe: null, tokens: parseReplacement('$2$1'), allowUnlisted: true };
+  const prepared = { res: [/(03)(bonnie)/gid], hlRes: null, tokens: parseReplacement('$2$1'), allowUnlisted: true };
   const entry = wl('03bonnieandclyde', "'03 Bonnie and Clyde");
   const out = runReplace(entry, prepared, corpus([]));
   assert.deepEqual(out[0].entry, ["'Bonnie03 and Clyde"]);
@@ -278,7 +278,7 @@ test('runReplace: a group echo in a synthetic result takes its display slice', (
 });
 
 test('runReplace: an in-list result stays in norm space for the executor lookup', () => {
-  const prepared = { re: /bonnie/gid, hlRe: /(bonnie)/gid, tokens: parseReplacement('xxx') };
+  const prepared = { res: [/bonnie/gid], hlRes: [/(bonnie)/gid], tokens: parseReplacement('xxx') };
   const entry = wl('03bonnieandclyde', "'03 Bonnie and Clyde");
   const out = runReplace(entry, prepared, corpus(['03xxxandclyde']));
   assert.equal(out[0].entry, '03xxxandclyde');
@@ -286,12 +286,12 @@ test('runReplace: an in-list result stays in norm space for the executor lookup'
 });
 
 test('runReplace: a whole-entry match on a formatted entry keeps boundary punctuation', () => {
-  const prepared = { re: /^(?:cat)$/gid, hlRe: null, tokens: parseReplacement('dog'), allowUnlisted: true };
+  const prepared = { res: [/^(?:cat)$/gid], hlRes: null, tokens: parseReplacement('dog'), allowUnlisted: true };
   assert.deepEqual(runReplace(wl('cat', '"CAT!"'), prepared, corpus([]))[0].entry, ['"dog!"']);
 });
 
 test('runReplace: a search-shaped literal token rewrites and highlights both sides', () => {
-  const prepared = { re: /a/gd, hlRe: /(a)/gd, tokens: [{ lit: 'o' }] };
+  const prepared = { res: [/a/gd], hlRes: [/(a)/gd], tokens: [{ lit: 'o' }] };
   const out = runReplace(wl('cat'), prepared, corpus(['cot']));
   assert.deepEqual(out, [{
     entry: 'cot',
@@ -301,13 +301,13 @@ test('runReplace: a search-shaped literal token rewrites and highlights both sid
 });
 
 test('runReplace: a norm-only match reaches across display separators (search norm arm)', () => {
-  const prepared = { re: /noft/gd, hlRe: /(noft)/gd, tokens: [{ lit: 'X' }], allowUnlisted: true };
+  const prepared = { res: [/noft/gd], hlRes: [/(noft)/gd], tokens: [{ lit: 'X' }], allowUnlisted: true };
   const out = runReplace(wl('helenoftroy', 'Helen of Troy'), prepared, corpus([]));
   assert.deepEqual(out[0].entry, ['HeleXroy']);
 });
 
 test('runReplace: both arms matching prefers the norm arm', () => {
-  const prepared = { re: /a./gid, hlRe: null, tokens: [{ lit: 'x' }], allowUnlisted: true };
+  const prepared = { res: [/a./gid], hlRes: null, tokens: [{ lit: 'x' }], allowUnlisted: true };
   // Norm arm: `a.` spans the whole norm "aa" → "x". The display arm would have
   // matched only "a-" and produced "xa".
   const out = runReplace(wl('aa', 'a-a'), prepared, corpus([]));
@@ -315,7 +315,7 @@ test('runReplace: both arms matching prefers the norm arm', () => {
 });
 
 test('runReplace: a display-only pattern falls back to the display arm', () => {
-  const prepared = { re: /\s/gd, hlRe: null, tokens: [{ lit: '-' }], allowUnlisted: true };
+  const prepared = { res: [/\s/gd], hlRes: null, tokens: [{ lit: '-' }], allowUnlisted: true };
   const out = runReplace(wl('helenoftroy', 'Helen of Troy'), prepared, corpus([]));
   assert.deepEqual(out, [{
     entry: ['Helen-of-Troy'], coined: true,
@@ -328,32 +328,32 @@ test('runReplace: a display-only pattern falls back to the display arm', () => {
 });
 
 test('runReplace: a display-arm in-list result converts to norm space for the executor lookup', () => {
-  const prepared = { re: /of\s/gd, hlRe: null, tokens: [{ lit: 'X' }] };
+  const prepared = { res: [/of\s/gd], hlRes: null, tokens: [{ lit: 'X' }] };
   const out = runReplace(wl('helenoftroy', 'Helen of Troy'), prepared, corpus(['helenxtroy']));
   assert.equal(out[0].entry, 'helenxtroy');
   assert.deepEqual(out[0].outputHighlights, [{ start: 5, end: 6, kind: 'search:0' }]);
 });
 
 test('runReplace: a norm-preserving rewrite coins a synthetic form under allowUnlisted', () => {
-  const prepared = { re: /a/gd, hlRe: /(a)/gd, tokens: [{ lit: 'A' }], allowUnlisted: true };
+  const prepared = { res: [/a/gd], hlRes: [/(a)/gd], tokens: [{ lit: 'A' }], allowUnlisted: true };
   assert.deepEqual(runReplace(wl('cat'), prepared, corpus([]))[0].entry, ['cAt']);
 });
 
 test('runReplace: a norm-preserving rewrite is dropped without allowUnlisted', () => {
   // Never resolved in-list either: the lookup could only re-emit the input row.
-  const prepared = { re: /a/gd, hlRe: /(a)/gd, tokens: [{ lit: 'A' }] };
+  const prepared = { res: [/a/gd], hlRes: [/(a)/gd], tokens: [{ lit: 'A' }] };
   assert.deepEqual(runReplace(wl('cat'), prepared, corpus(['cat'])), []);
 });
 
 test('runReplace: a deletion that empties the entry is dropped even with allowUnlisted', () => {
-  const prepared = { re: /cat/gid, hlRe: /(cat)/gid, tokens: parseReplacement(''), allowUnlisted: true };
+  const prepared = { res: [/cat/gid], hlRes: [/(cat)/gid], tokens: parseReplacement(''), allowUnlisted: true };
   assert.deepEqual(runReplace(wl('cat'), prepared, corpus([])), []);
 });
 
 test('runReplace: a zero-width matcher terminates (advance guard)', () => {
   // Reaching the assertion at all proves the guard advances lastIndex; a runaway
   // empty-match loop would hang the test.
-  const prepared = { re: /b*/gd, hlRe: null, tokens: [{ lit: '-' }] };
+  const prepared = { res: [/b*/gd], hlRes: null, tokens: [{ lit: '-' }] };
   assert.deepEqual(runReplace(wl('ca'), prepared, corpus(['ca'])), []);
 });
 

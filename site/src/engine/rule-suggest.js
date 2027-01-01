@@ -65,7 +65,7 @@ const INFO = {
     short: 'Search pattern, like *ing',
     desc: 'The whole entry matches a pattern like the ones the search box takes.',
     examples: [['*ing', 'Ends in ING'], ['re*', 'Starts with RE'], ['*[xz]*', 'Has an X or a Z'], ['?@?@?', 'Five letters, vowels 2nd and 4th']],
-    hint: '<code>?</code> any letter · <code>*</code> any letters · <code>@</code> vowel · <code>#</code> consonant · <code>[abc]</code> one of these',
+    hint: '<code>?</code> any letter · <code>*</code> any letters · <code>@</code> vowel · <code>#</code> consonant · <code>[abc]</code> one of these · <code>|</code> or',
   },
   regex: {
     short: 'Regular expression, like ing$',

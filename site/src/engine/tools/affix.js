@@ -1,6 +1,6 @@
 'use strict';
 
-import { buildSearchPattern, patternLengthRange, isLiteralQuery } from '../search.js';
+import { buildSearchPattern, patternLengthRange, splitAlternatives, isLiteralQuery } from '../search.js';
 import { SEARCH_HELP, looksPlural } from './shared.js';
 
 function affixSpec(pattern) {
@@ -31,7 +31,7 @@ export function makeAffixTool({ side, ...info }) {
       const spec = affixSpec(params.pattern || '');
       if (!spec) return null;
       if (!(ctx && ctx.reversed)) {
-        return { spec, reversed: false, pluralSkip: !front && !isLiteralQuery(params.pattern || '') };
+        return { spec, reversed: false, pluralSkip: !front && !splitAlternatives(params.pattern || '').some(isLiteralQuery) };
       }
       const index = new Map();
       const norms = ctx.wordlist.norms;

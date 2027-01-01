@@ -41,3 +41,10 @@ test('cut and grow enumerate spellings symmetrically — each grow row is a cut 
     [['a wing', 'wing'], ['a wing', 'w ing'], ['awing', 'wing'], ['awing', 'w ing']]);
   sameVisible(grow, cut.map(([input, output]) => [output, input]));
 });
+
+test('pipes cut whichever side matches, and grow it back', async () => {
+  const lib = ['undo', 'redo', 'outdo', 'do'];
+  const params = { pattern: 're|out' };
+  sameVisible(await visible(lib, [{ tool: 'head_off', params }]), [['redo', 'do'], ['outdo', 'do']]);
+  sameVisible(await visible(lib, [{ tool: 'head_off', params, reverse: true }]), [['do', 'redo'], ['do', 'outdo']]);
+});

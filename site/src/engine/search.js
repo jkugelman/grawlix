@@ -15,16 +15,34 @@ export function escapeRegex(s)        { return s.replace(/[.+*?^${}()|[\]\\]/g, 
 // Re-adding it (it reads as an oversight) silently kills every range.
 export function escapeRegexClass(s)   { return s.replace(/[\]\\^]/g, '\\$&'); }
 
-// Wildcards buildSearchPattern recognizes — keep this list in sync with it.
-export const SEARCH_WILDCARD_RE = /[*?#@[]/;
+// Special characters buildSearchPattern recognizes — keep this list in sync with it.
+export const SEARCH_WILDCARD_RE = /[*?#@[|]/;
 export function isLiteralQuery(query) { return query !== '' && !SEARCH_WILDCARD_RE.test(query); }
 
+// The patterns between a query's pipes. A pipe inside `[…]` is one of the
+// class's characters. Empty sides are dropped, or `ale|` would match everything
+// while its second half is being typed.
+export function splitAlternatives(query) {
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < query.length; i++) {
+    if (query[i] === '[') { const end = query.indexOf(']', i); if (end !== -1) i = end; }
+    else if (query[i] === '|') { out.push(query.slice(start, i)); start = i + 1; }
+  }
+  out.push(query.slice(start));
+  return out.filter(Boolean);
+}
+
 export function patternLengthRange(query) {
-  const q = (query || '').normalize('NFC');
+  const ranges = splitAlternatives((query || '').normalize('NFC')).map(alternativeLengthRange);
+  return { min: Math.min(...ranges.map(r => r.min)), max: Math.max(...ranges.map(r => r.max)) };
+}
+
+function alternativeLengthRange(q) {
   let min = 0, star = false;
   for (let i = 0; i < q.length; i++) {
     if (q[i] === '*') { star = true; continue; }
-    if (q[i] === '[') { const end = q.indexOf(']', i); if (end !== -1) i = end; }   // a class is one token — mirror buildSearchPattern's scan
+    if (q[i] === '[') { const end = q.indexOf(']', i); if (end !== -1) i = end; }   // a class is one token — mirror compileAlternative's scan
     min++;
   }
   return { min, max: star ? Infinity : min };
@@ -39,19 +57,65 @@ export function patternLengthRange(query) {
 // entry's words through `reader`, a SpacingReader, when one is given.
 // `literal` treats the query as plain text (no wildcards) so Ctrl-F can
 // share this exact matcher and stay in agreement with Search on what matches.
+// `res` and `hlRes` are lists for nextMatch.
 export function buildSearchPattern(query, mode = '', { literal = false, reader = null } = {}) {
   // Don't trim: a typed space is a literal that anchors to a word boundary in
   // the display arm. Re-adding `.trim()` reads as an oversight but silently
   // kills that — even an all-whitespace query is a real space search.
   const q = query.normalize('NFC');
   if (!q) return null;
+  const alts = (literal ? [q] : splitAlternatives(q)).map(alt => compileAlternative(alt, literal));
+  if (!alts.length) return null;
 
-  function customClass(body) {
-    const expanded = body.replace(/#/g, CONSONANTS).replace(/@/g, VOWELS);
-    if (expanded.startsWith('^')) return `[^${escapeRegexClass(expanded.slice(1))}]`;
-    return `[${escapeRegexClass(expanded)}]`;
+  const gated = mode === 'word' || mode === 'span';
+  const joined = key => alts.map(a => a[key]).join('|');
+  // A gate can reject one alternative and accept another at the same spot
+  // (`cat|cats` as a whole word in `cats`), which a joined regex never retries.
+  const scanned = key => (gated ? alts.map(a => a[key]) : [joined(key)])
+    .map(src => new RegExp(anchorPattern(mode, src), 'giud'));
+  let filterRe, hlRes, res;
+  try {
+    filterRe = new RegExp(anchorPattern(mode, joined('pat')), 'iu');
+    hlRes    = scanned('hlPat');
+    res      = scanned('pat');
+  } catch {
+    return null;   // invalid class (e.g. reversed range `[m-a]`) — no usable pattern
   }
 
+  const tag = (ranges, coord) => ranges.map(r => ({ ...r, coord }));
+  return {
+    test(wlEntry) {
+      if (!gated) {
+        if (filterRe.test(wlEntry.norm)) return true;
+        const d = wlEntry.display;
+        return d != null && filterRe.test(d);
+      }
+      const d = wlEntry.display;
+      return anyMatch(res, wlEntry.norm, matchModeOk(mode, wlEntry, 'norm', reader))
+          || (d != null && anyMatch(res, d, matchModeOk(mode, wlEntry, 'display', reader)));
+    },
+    // Prefer the display arm's ranges (already in display coordinates); fall back
+    // to the norm arm, whose coordinates projectRangesToDisplay maps at render.
+    searchRanges(wlEntry) {
+      const d = wlEntry.display;
+      if (d != null) {
+        const dispRanges = searchRangesFor(d, hlRes, matchModeOk(mode, wlEntry, 'display', reader));
+        if (dispRanges.length) return tag(dispRanges, 'display');
+      }
+      return tag(searchRangesFor(wlEntry.norm, hlRes, matchModeOk(mode, wlEntry, 'norm', reader)), 'norm');
+    },
+    res,
+    hlRes,
+  };
+}
+
+function customClass(body) {
+  const expanded = body.replace(/#/g, CONSONANTS).replace(/@/g, VOWELS);
+  if (expanded.startsWith('^')) return `[^${escapeRegexClass(expanded.slice(1))}]`;
+  return `[${escapeRegexClass(expanded)}]`;
+}
+
+function compileAlternative(q, literal) {
   const tokens = [];
   for (let i = 0; i < q.length; i++) {
     const ch = q[i];
@@ -79,42 +143,7 @@ export function buildSearchPattern(query, mode = '', { literal = false, reader =
     hlPat += tok.re;
   }
   closeRun();
-
-  const gated = mode === 'word' || mode === 'span';
-  let filterRe, hlRe, globalRe;
-  try {
-    filterRe = new RegExp(anchorPattern(mode, pat),   'iu');
-    hlRe     = new RegExp(anchorPattern(mode, hlPat), 'giud');
-    globalRe = new RegExp(anchorPattern(mode, pat),   'giud');
-  } catch {
-    return null;   // invalid class (e.g. reversed range `[m-a]`) — no usable pattern
-  }
-
-  const tag = (ranges, coord) => ranges.map(r => ({ ...r, coord }));
-  return {
-    test(wlEntry) {
-      if (!gated) {
-        if (filterRe.test(wlEntry.norm)) return true;
-        const d = wlEntry.display;
-        return d != null && filterRe.test(d);
-      }
-      const d = wlEntry.display;
-      return anyMatch(globalRe, wlEntry.norm, matchModeOk(mode, wlEntry, 'norm', reader))
-          || (d != null && anyMatch(globalRe, d, matchModeOk(mode, wlEntry, 'display', reader)));
-    },
-    // Prefer the display arm's ranges (already in display coordinates); fall back
-    // to the norm arm, whose coordinates projectRangesToDisplay maps at render.
-    searchRanges(wlEntry) {
-      const d = wlEntry.display;
-      if (d != null) {
-        const dispRanges = searchRangesFor(d, hlRe, matchModeOk(mode, wlEntry, 'display', reader));
-        if (dispRanges.length) return tag(dispRanges, 'display');
-      }
-      return tag(searchRangesFor(wlEntry.norm, hlRe, matchModeOk(mode, wlEntry, 'norm', reader)), 'norm');
-    },
-    globalRe,
-    hlRe,
-  };
+  return { pat, hlPat };
 }
 
 // Non-capturing, so a regex's `$N` backrefs keep their group numbers.
@@ -142,30 +171,35 @@ export function matchModeOk(mode, wlEntry, coord, reader = null) {
   };
 }
 
-function anyMatch(re, text, matchOk) {
-  re.lastIndex = 0;
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    if (matchOk(m)) return true;
-    re.lastIndex = m.index + 1;   // an accepted match may overlap the rejected one — see searchRangesFor
+// The leftmost match any of `res` finds at or after `from` that the gate
+// accepts; on a tie the earlier regex wins, as in an alternation. Every regex
+// needs the `g` flag, or the scan restarts from 0 forever.
+export function nextMatch(res, text, from, matchOk = null) {
+  let best = null;
+  for (const re of res) {
+    re.lastIndex = from;
+    let m = re.exec(text);
+    while (m && matchOk && !matchOk(m)) {
+      // Resume just past the rejected match's *start*, not its end: a match
+      // that satisfies the gate can overlap the rejected one, and resuming
+      // at the end silently skips it.
+      re.lastIndex = m.index + 1;
+      m = re.exec(text);
+    }
+    if (m && (!best || m.index < best.index)) best = m;
   }
-  return false;
+  return best;
 }
 
-export function searchRangesFor(text, hlRe, matchOk = null) {
-  hlRe.lastIndex = 0;
+// Steps past a zero-width match, or the scan loops forever.
+export const afterMatch = m => m.index + (m[0].length || 1);
+
+const anyMatch = (res, text, matchOk) => nextMatch(res, text, 0, matchOk) !== null;
+
+export function searchRangesFor(text, hlRes, matchOk = null) {
   const ranges = [];
-  let m;
-  while ((m = hlRe.exec(text)) !== null) {
-    if (matchOk && !matchOk(m)) {
-      // Resume just past the rejected match's *start*, not its end: a match
-      // that satisfies the gate can overlap the rejected one, and the normal
-      // hop-past-the-match scan silently skips it.
-      hlRe.lastIndex = m.index + 1;
-      continue;
-    }
+  for (let m = nextMatch(hlRes, text, 0, matchOk); m; m = nextMatch(hlRes, text, afterMatch(m), matchOk)) {
     ranges.push(...groupSpansToRanges(m));
-    if (m[0].length === 0) hlRe.lastIndex++;   // step past a zero-width match or loop forever
   }
   return ranges;
 }

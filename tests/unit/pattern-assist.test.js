@@ -133,6 +133,12 @@ test('regex-only constructs in Search hint at the Regex tool', () => {
   assert.deepEqual(fixLabels(analyzeSearch('^cat.*').hints[0].fixes), ['Use Regex']);
 });
 
+test('pipes in Search read as either/or', () => {
+  assert.equal(text(analyzeSearch('ale|p*r', { mode: 'full' }).reading), 'Finds entries that are exactly either ALE or P, then anything, then R.');
+  assert.equal(text(analyzeSearch('ale|').reading), 'Finds entries that contain ALE anywhere inside.');
+  assert.equal(analyzeSearch('|').reading, null);
+});
+
 // ─── Shared ───────────────────────────────────────────────────────────────────
 
 test('an unfinished construct at the end stays quiet while the caret is on it', () => {
@@ -220,7 +226,7 @@ test('a waiting error shows once the caret moves off it or the box loses focus',
 const VALID = {
   umiaq: ['AB;A!=B', '7-9:A~A', '10+:AB', 'A;|A|=3-5', 'A;|A|>=2', 'AB;|A|=|B|', 'A;A=[^aeiou]*', '/abc?', 'l\\.ve', 'ab\\ cd', 'A;|A|!=3'],
   regex: ['(?:ab)+', '(?<n>a)\\k<n>', '(?=a)b', '(?<!x)y', '(?!q)u', '[a-z]{2,4}?', '^a|b$', 'a\\.b', '(a|b)\\1', 'x{3}'],
-  search: ['[a-m]*', 'c?t', '[^aeiou]#@', 'u.s.'],
+  search: ['[a-m]*', 'c?t', 'ale|p*r', '[^aeiou]#@', 'u.s.'],
 };
 
 test('typing a valid query never shows an error along the way', () => {
