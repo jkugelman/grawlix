@@ -481,6 +481,7 @@ function decodeAll(items, decode) {
 
 function decodeFlatRow({ atoms, norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds, ...row }, sourceById) {
   const { wlEntry } = decodeAtom({ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds }, sourceById);
+  if (row.columnEntry) row.columnEntry = decodeAtom(row.columnEntry, sourceById).wlEntry;
   return { ...row, atoms: atoms.map(a => ({ wlEntry, highlights: a.highlights, glyph: a.glyph })) };
 }
 

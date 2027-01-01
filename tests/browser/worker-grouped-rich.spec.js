@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp } from './helpers.js';
+import { stubPublisherFetches, gotoApp, expectGroups } from './helpers.js';
 
 // Chunk oracle: GROUPED and TRANSFORM-CHAIN results ship their corpus atoms RICH
 // (self-contained: norm/display/score/rawScore/comment/sourceId) — mirroring what
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 // column is non-trivial and the rich atom's sourceId must reconstruct the winner.
 //
 // Fixture constraints (executor.js bucketize): a group needs >= 2 members, and
-// an anchored tool (initialisms) drops a group whose key isn't itself an entry.
+// an anchored tool (Dead center) drops a group whose key isn't itself an entry.
 // Head off/Back off only emit an output that's itself a corpus entry, so the chains
 // stay corpus-atom (rich) — synthetic { s } atoms aren't reachable from these
 // transforms and aren't this chunk's subject (they're untouched here and already
@@ -35,18 +35,9 @@ const PRIMARY = [
   ['scare', 50, ''],
   ['care', 40, 'tend'],   // head_off('scare',1) → 'care'
   ['car', 35, ''],        // back_off('care',1) → 'car'
-  ['hot', 20, ''],        // initialism anchor for the colliding phrases below
   ['abe', 45, ''],        // dead-center anchor for babel/label below
   ['babel', 40, ''],      // b·abe·l
   ['label', 38, ''],      // l·abe·l
-];
-
-// Three phrases whose initialisms all collide on "hot" (so the group has >= 2
-// members), with "hot" present above as the anchor entry.
-const PHRASES = [
-  ['Helen of Troy', 90, ''],
-  ['Heart of Texas', 85, 'song'],
-  ['House of Tudor', 80, ''],
 ];
 
 // Overlapping list, seeded FIRST below so it's the earlier (higher-priority)
@@ -63,13 +54,11 @@ function unzip(rows) {
 }
 
 async function seedCorpus(page) {
-  await page.evaluate(({ primary, phrases, secondary }) => {
+  await page.evaluate(({ primary, secondary }) => {
     window.__grawlixTest.addCustomWordlist({ name: 'Beta', ...secondary });
-    window.__grawlixTest.addCustomWordlist({ name: 'Phrases', ...phrases });
     return window.__grawlixTest.addCustomWordlist({ name: 'Alpha', ...primary });
   }, {
     primary: unzip(PRIMARY),
-    phrases: unzip(PHRASES),
     secondary: unzip(SECONDARY),
   });
 }
@@ -177,20 +166,6 @@ test('a highlighting filter above a group keeps its marks on the members', async
   expect(elvis.marks.filter(m => m === 'v').length).toBe(4);
 });
 
-test('grouped initialisms (display-keyed, with anchor) ship rich atoms', async ({ page }) => {
-  await gotoApp(page);
-  await seedCorpus(page);
-  await renderRich(page, [{ tool: 'initialisms', grouped: true }], undefined);
-
-  const groups = await page.evaluate(() => window.__grawlixTest.getVisibleGroups());
-  const hot = groups.find(g => g.anchor?.entry === 'hot');
-  expect(hot).toBeTruthy();
-  const members = hot.chains.flat();
-  for (const phrase of ['Helen of Troy', 'Heart of Texas', 'House of Tudor']) {
-    expect(members).toContain(phrase);
-  }
-});
-
 test('grouped dead center (anchored, highlighted members) ships rich atoms with center marks', async ({ page }) => {
   await gotoApp(page);
   await seedCorpus(page);
@@ -205,6 +180,31 @@ test('grouped dead center (anchored, highlighted members) ships rich atoms with 
   const rows = await captureRows(page);
   const abeRow = rows.find(r => r.text.includes('babel'));
   expect(abeRow.marks).toContain('abe');
+});
+
+// Pins the reproject path (runId unchanged): a re-run re-picks the anchor and would pass
+// even with the stale-anchor bug.
+test('a rescore that demotes the anchor re-picks it without dropping the group', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
+    name: 'Spellings',
+    entries: ['ADA', 'Ada', 'madam', 'radar'],
+    scores: [50, 50, 50, 50],
+  }));
+  await page.evaluate(() => window.__grawlixTest.pipelineIdle());
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'dead_center', grouped: true }]));
+  await page.evaluate(() => {
+    const input = document.querySelector('#score-range-input');
+    input.value = '50+';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expectGroups(page, gs => gs.map(g => g.anchor), [{ entry: 'ADA', score: 50 }]);
+  const runId = await page.evaluate(() => window.__grawlixTest.lastCompletedRunId());
+
+  await page.evaluate(() => window.__grawlixTest.rescoreFrom({ norm: 'ada', display: 'ADA' }, 40));
+
+  await expectGroups(page, gs => gs.map(g => g.anchor), [{ entry: 'Ada', score: 50 }]);
+  expect(await page.evaluate(() => window.__grawlixTest.lastCompletedRunId())).toBe(runId);
 });
 
 // ─── Scoped (single-source) view ──────────────────────────────────────────────

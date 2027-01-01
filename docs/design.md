@@ -412,11 +412,14 @@ A match on a guessed reading **marks its initials**, in norm coordinates so the 
 A spaced entry is never marked: its own spelling already shows where the words are, so a mark would only restate it.
 That is also why the marks are worth carrying — on a run-together entry nothing else on the row says where the tool read the boundaries.
 No wildcards, no minimum pattern length — a single-letter pattern matches every one-word display that starts with that letter.
-All-mode buckets every multi-word entry by its initialism — a spaced display as written, an unspaced one as read — and builds the spacing table to do it.
-The first all-mode run on a large list takes a few seconds to read every run-together entry; the table then lasts until the wordlists change, and Rhymes shares it.
-Members are marked by the same rule, through `group.memberHighlights`, which re-derives the reading at render time and **checks it against the cluster key** — an edit since the run can change a reading, and a stale mark would point at the wrong letters.
-It keeps only clusters whose initialism is itself a wordlist entry — the value of the cluster is the bidirectional pair (`TIS` ⇄ `the IRS`/`Tom Is Right`/…), not every prefix coincidence.
-Single-word entries are dropped because a one-letter "initialism" cluster is just a prefix bucket.
+All-mode lists every phrase whose initials are themselves an entry, one per row, with an **Initialism** column naming that entry (`Helen of Troy` beside `HOT`).
+It's still a filter, not a group tool, so its rows are plain entries with everything those have: their own length, score and comment, and tools chained after it.
+Each initialism carries its own score badge, which rescores it like any other badge, and the column's header sorts by the initialism, its length or its score.
+Sorting by the initialism brings the phrases that share one together under a run bracket, best score first.
+The initialism can come from any enabled wordlist, and the score range judges it along with the phrase, so narrowing the range drops phrases that spell junk.
+Single-word entries are left out, because a one-letter initialism is just a first letter.
+Run-together entries are marked as they are for a typed word.
+All-mode builds the spacing table, so its first run on a large list takes a few seconds to read every run-together entry; the table then lasts until the wordlists change, and Rhymes shares it.
 Other rich-format tools (Initials, Has-accent, Word-count, …) ship later as the catalog grows.
 
 ### Double date
@@ -1204,7 +1207,7 @@ A tool's parameters spread across one or more adjacent query keys:
   `all` (all-mode) and `not` (invert) are flags on the preceding row rather than params of it, so each is a bare reserved keyword the decoder binds to the row before it: `?letter_bank&all`, `?search=c%3Ft&not`.
   `not` rides at the tail of its row's params (`search=c%3Ft&mode=word&not`); the decoder binds a bare flag to the current row wherever it falls, so an older link with `not` mid-row still decodes.
   Like any row flag it must be distinct from every tool slug and param name.
-  Both are dropped when the row can't take them — `all` when the tool declares no `group:`, `not` when the row isn't a filter — so a hand-written link never encodes a mode nothing honors.
+  Both are dropped when the row can't take them — `all` when the tool has no all-mode, `not` when the row isn't a filter — so a hand-written link never encodes a mode nothing honors.
 - **Direction → the reverse slug.**
   A reversible tool reversed serializes under its reverse slug in place of the base one — `head_on`, `back_on` — so `?head_on=can` reads on screen as the reversed Head off it is; decode maps the reverse slug back to (tool, reversed).
   Retired pre-rename slugs — the count keys `behead`/`curtail` and the affix keys `add_prefix`/`remove_suffix`/… — live on as decode-only aliases onto the renamed tool plus its direction; the count keys digit-migrate (`?behead=3` → `???`) while the affix values stay literal.

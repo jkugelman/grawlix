@@ -5,7 +5,7 @@
 import { normalizeParams } from './tools.js';
 import { displayOf } from './norm.js';
 import { collapseRepeatAtoms } from './executor.js';
-import { activeFlatColumn } from './sort.js';
+import { activeFlatColumn, toolColumnAxes } from './sort.js';
 
 // ─── Flat-tier highlight re-derivation ──────────────────────────────────────
 // The flat result ships no highlights; the visible window re-derives them by
@@ -32,7 +32,7 @@ export function compileFlatHighlighters(stack, ctx) {
 function preparedSync(row, ctx) {
   const { def } = row;
   const params = normalizeParams(row.params, def.params);
-  return def.replay ? def.replay(params, ctx)
+  return def.replay ? def.replay(params, { ...ctx, grouped: row.grouped })
     : def.prepare ? def.prepare(params, {}) : params;
 }
 
@@ -47,11 +47,23 @@ export function compileFlatColumn(stack, ctx) {
   if (!col) return null;
   const { def } = col.row;
   const prepared = preparedSync(col.row, ctx);
-  return {
-    key: col.key,
-    value: e => col.value(runInput(def, e), prepared),
-    order: e => col.order(runInput(def, e), prepared),
-  };
+  const read = name => e => col[name](runInput(def, e), prepared);
+  const axes = toolColumnAxes(col);
+  if (!col.entry) return { key: col.key, axes, value: read('value'), order: read('order') };
+  const entry = read('entry');
+  return { key: col.key, axes, entry, value: e => { const cell = entry(e); return cell ? displayOf(cell) : ''; }, order: entry };
+}
+
+// A sort asks for a row's order dozens of times, and a tool may read the entry's words
+// for it. Hold one only for the sort or stream at hand: it grows with the rows.
+export function memoColumn(column) {
+  if (!column) return null;
+  const seen = new Map();
+  return { ...column, order(e) {
+    let order = seen.get(e);
+    if (order === undefined) seen.set(e, order = column.order(e));
+    return order;
+  } };
 }
 
 function tagCoord(ranges, coord) {

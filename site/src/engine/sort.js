@@ -205,7 +205,8 @@ const DESC_FIRST_AXES = new Set(['score', 'min-score', 'max-score', 'max-length'
 export function firstSortDir(key) {
   if (DESC_FIRST_AXES.has(key)) return 'desc';
   for (const tool of Object.values(TOOLS)) {
-    if (tool.column?.key === key) return tool.column.defaultSort ?? 'asc';
+    const axis = tool.column && toolColumnAxes(tool.column)[key];
+    if (axis) return axis.firstDir ?? 'asc';
     const groupCol = tool.group?.columns?.find(col => col.key === key);
     if (groupCol) return groupCol.firstSort ?? 'asc';
   }
@@ -229,7 +230,7 @@ export function sortAxes(tier, stack, anchors = null) {
   if (isMultiLaneTier(tier)) return groupSortAxes(stack);
   let axes = SORT_AXES[tier];
   const col = tier === 'single' ? activeFlatColumn(stack) : null;
-  if (col) axes = { ...axes, [col.key]: { label: col.label } };
+  if (col) axes = { ...axes, ...toolColumnAxes(col) };
   const chainCol = activeChainColumn(stack);
   if (chainCol) {
     axes = { ...axes, [chainCol.key]: {
@@ -247,7 +248,7 @@ export function sortAxes(tier, stack, anchors = null) {
 export function isValidSortAxis(key) {
   if (key in SORT_AXES.single || key in SORT_AXES.multi
       || key in GROUP_SORT_AXES) return true;
-  if (Object.values(TOOLS).some(tool => tool.column?.key === key)) return true;
+  if (Object.values(TOOLS).some(tool => tool.column && key in toolColumnAxes(tool.column))) return true;
   for (const tool of Object.values(TOOLS)) {
     for (const col of tool.group?.columns || []) {
       if (col.key === key) return true;
@@ -313,12 +314,22 @@ export const GROUP_SORT_AXES = {
 export function activeGroupRow(stack) {
   return stack.find(r => r.kind() === 'group' && !r.isInert()) ?? null;
 }
+// The sorts a tool column offers. One whose cells are entries also sorts by their length
+// and score; `of` reads each from the entry.
+export function toolColumnAxes({ key, label, entry, defaultSort }) {
+  if (!entry) return { [key]: { label, firstDir: defaultSort } };
+  return {
+    [key]:             { label,                       of: e => e?.norm ?? '' },
+    [`${key}-length`]: { label: `${label} length`, of: e => e?.norm.length ?? 0 },
+    [`${key}-score`]:  { label: `${label} score`,  of: e => e?.score ?? 0, firstDir: 'desc' },
+  };
+}
 // Main's header and the worker's row values both gate on this; a forked gate would
 // silently render a column of empty cells.
 export function activeFlatColumn(stack) {
   if (!stack || !isFilterOnlyChain(stack) || isGroupChain(stack) || isTupleChain(stack)) return null;
   const row = stack.find(r => r.def.column && r.kind() === 'filter' && !r.isInert()
-    && r.inputHi() && !r.inverted());
+    && r.inputHi() && !r.inverted() && (r.grouped || !r.def.column.allOnly));
   return row ? { row, ...row.def.column } : null;
 }
 // A transform's column value rides on its output atom (`out.column`), through the

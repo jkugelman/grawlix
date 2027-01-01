@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setUnigramCorpus, invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
-import { executePipeline } from '../../../site/src/engine/executor.js';
+import { executePipeline, needsPredicate } from '../../../site/src/engine/executor.js';
 import { makeToolRow } from '../../../site/src/engine/tools.js';
-import { visible, sameVisible, groups, merged, run, rowByFirst, highlightTexts } from './harness.js';
+import { compileFlatColumn } from '../../../site/src/engine/flat-highlight.js';
+import { defaultSortFor, firstSortDir, isValidSortAxis, sortAxes } from '../../../site/src/engine/sort.js';
+import { parseRanges } from '../../../site/src/engine/range.js';
+import { visible, sameVisible, merged, run, rowByFirst, highlightTexts } from './harness.js';
 
 const LIB = ['what the fuck', 'world tour finals', 'cat', 'co-op', "don't", 'big easy'];
 
@@ -44,29 +47,68 @@ test('accents and leading quotes do not hide an initial', async () => {
     ["'Tis true"]);
 });
 
-test('grouped: clusters multi-word entries by their initialism when the initialism is an entry', async () => {
-  const gs = await groups(
-    [{ entry: 'WTF', score: 60 }, 'what the fuck', 'where the front', 'who the fudge'],
-    [{ tool: 'initialisms', grouped: true }]);
-  assert.deepEqual(gs.map(g => ({ anchor: g.anchor, count: g.count, chains: g.chains.flat().sort() })),
-    [{ anchor: { entry: 'WTF', score: 60 }, count: 3,
-       chains: ['what the fuck', 'where the front', 'who the fudge'] }]);
+// ─── All-mode ────────────────────────────────────────────────────────────────
+
+const ALL = [{ tool: 'initialisms', grouped: true }];
+
+test('all-mode: one row per phrase whose initials are an entry, however few share them', async () => {
+  sameVisible(await visible(['WTF', 'what the fuck', 'who the fudge', 'CC', 'cool cat', 'big easy'], ALL),
+    ['what the fuck', 'who the fudge', 'cool cat']);
 });
 
-test('grouped: drops clusters whose initialism is not an entry in the wordlist', async () => {
-  assert.deepEqual(await groups(['cool cat', 'cow case'], [{ tool: 'initialisms', grouped: true }]), []);
+test('all-mode: skips single-word entries, whose one initial is just their first letter', async () => {
+  sameVisible(await visible(['C', 'cat', 'cow'], ALL), []);
 });
 
-test('grouped: skips single-word entries (one-letter initialisms are just prefix buckets)', async () => {
-  assert.deepEqual(await groups(['C', 'cat', 'cow'], [{ tool: 'initialisms', grouped: true }]), []);
+test('all-mode: hyphens are word boundaries too', async () => {
+  sameVisible(await visible(['CO', 'Cycle Op', 'co-op'], ALL), ['Cycle Op', 'co-op']);
 });
 
-test('grouped: hyphens are word boundaries in grouped mode too', async () => {
-  const gs = await groups(
-    [{ entry: 'CO', score: 60 }, 'Cycle Op', 'Camera Op', 'co-op'],
-    [{ tool: 'initialisms', grouped: true }]);
-  assert.deepEqual(gs.map(g => ({ anchor: g.anchor, chains: g.chains.flat().sort() })),
-    [{ anchor: { entry: 'CO', score: 60 }, chains: ['Camera Op', 'Cycle Op', 'co-op'] }]);
+test('all-mode: ignores a word left in the box', async () => {
+  sameVisible(await visible(['CC', 'cool cat'], [{ tool: 'initialisms', params: { word: 'wtf' }, grouped: true }]), ['cool cat']);
+});
+
+test('all-mode: looks the initials up in every wordlist, not just the one in view', async () => {
+  const { rows } = await run(['cool cat'], ALL, { vocab: ['CC', 'cool cat'] });
+  assert.deepEqual(rows.map(r => r.atoms[0].wlEntry.norm), ['coolcat']);
+});
+
+test('all-mode: the score range judges the initialism as well as the phrase', async () => {
+  const { rows, wordlist } = await run(
+    [{ entry: 'CC', score: 20 }, { entry: 'BE', score: 60 }, { entry: 'cool cat', score: 50 }, { entry: 'big easy', score: 50 }], ALL);
+  const ok = needsPredicate({ score: parseRanges('50+') }, wordlist);
+  assert.deepEqual(rows.filter(r => ok(r.needs)).map(r => r.atoms[0].wlEntry.norm), ['bigeasy']);
+});
+
+test('all-mode can be inverted, leaving everything whose initials spell nothing', async () => {
+  sameVisible(await visible(['CC', 'cool cat', 'big easy'], [{ tool: 'initialisms', grouped: true, invert: true }]), ['CC', 'big easy']);
+});
+
+const column = (wordlist, params, grouped) =>
+  compileFlatColumn([makeToolRow('initialisms', params, grouped)], { vocab: wordlist, cache: { get: () => null } });
+
+test('the Initialism column shows the initialism as it is best listed, and only in all-mode', async () => {
+  const { rows, wordlist } = await run([{ entry: 'ada', score: 40 }, { entry: 'Ada', score: 50 }, 'a dog ate'], ALL);
+  const col = column(wordlist, {}, true);
+  const cells = rows.map(r => r.atoms[0].wlEntry);
+  assert.deepEqual(cells.map(col.value), ['Ada']);
+  assert.deepEqual(cells.map(e => col.entry(e).score), [50]);
+  assert.equal(column(wordlist, { word: 'ada' }, false), null);
+});
+
+test('the Initialism column sorts by the initialism, its length or its score, and only when asked', () => {
+  const stack = [makeToolRow('initialisms', {}, true)];
+  assert.deepEqual(defaultSortFor(stack), { key: 'entry', dir: 'asc' });
+  const axes = sortAxes('single', stack);
+  for (const [key, label, dir] of [
+    ['initialism', 'Initialism', 'asc'],
+    ['initialism-length', 'Initialism length', 'asc'],
+    ['initialism-score', 'Initialism score', 'desc'],
+  ]) {
+    assert.equal(axes[key].label, label);
+    assert.equal(firstSortDir(key), dir);
+    assert.ok(isValidSortAxis(key));
+  }
 });
 
 // ─── Unspaced entries ────────────────────────────────────────────────────────
@@ -95,20 +137,10 @@ test('without the word-frequency corpus an unspaced entry is one word', async ()
     [{ tool: 'initialisms', params: { word: 'HOT' } }]), []);
 });
 
-test('grouped: unspaced entries cluster beside spaced ones', async () => {
+test('all-mode: reads unspaced entries beside spaced ones', async () => {
   spaced();
-  const gs = await groups(
-    [{ entry: 'TIS', score: 60 }, 'the irate senator', 'timeisshort', 'time', 'is', 'short'],
-    [{ tool: 'initialisms', grouped: true }]);
-  assert.deepEqual(gs.map(g => ({ anchor: g.anchor, chains: g.chains.flat().sort() })),
-    [{ anchor: { entry: 'TIS', score: 60 }, chains: ['the irate senator', 'timeisshort'] }]);
-});
-
-test('grouped: one phrase listed spaced and unspaced is not a cluster', async () => {
-  spaced();
-  assert.deepEqual(await groups(
-    [{ entry: 'HOT', score: 60 }, 'Helen of Troy', 'helenoftroy', 'helen', 'of', 'troy'],
-    [{ tool: 'initialisms', grouped: true }]), []);
+  sameVisible(await visible(['TIS', 'the irate senator', 'timeisshort', 'time', 'is', 'short'], ALL),
+    ['the irate senator', 'timeisshort']);
 });
 
 test('all-mode builds the spacing table; the filter reads through it without building', async () => {
@@ -149,12 +181,9 @@ test('marks sit in norm coordinates, so punctuation in the display cannot shift 
   assert.deepEqual(atom.highlights.map(r => [r.start, r.coord]), [[0, 'norm'], [5, 'norm'], [7, 'norm']]);
 });
 
-test('grouped: marks the initials of unspaced members only', async () => {
+test('all-mode: marks the initials of unspaced entries only', async () => {
   spaced();
-  const { rows } = await run(
-    [{ entry: 'TIS', score: 60 }, 'the irate senator', 'timeisshort', 'time', 'is', 'short'],
-    [{ tool: 'initialisms', grouped: true }]);
-  const g = rows.find(r => r.key === 'tis');
-  const marks = Object.fromEntries(g.chains.map(c => [c.atoms[0].wlEntry.norm, tailMarks(c)]));
-  assert.deepEqual(marks, { timeisshort: ['t', 'i', 's'], theiratesenator: [] });
+  const { rows } = await run(['TIS', 'the irate senator', 'timeisshort', 'time', 'is', 'short'], ALL);
+  assert.deepEqual(Object.fromEntries(rows.map(r => [r.atoms[0].wlEntry.norm, tailMarks(r)])),
+    { timeisshort: ['t', 'i', 's'], theiratesenator: [] });
 });

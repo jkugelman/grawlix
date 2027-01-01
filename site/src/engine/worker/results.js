@@ -19,7 +19,7 @@ import { getHistogramLayout, bucketCounts } from '../histogram.js';
 import { computeStatsRaw } from '../stats.js';
 import { rowCode, codeIndex, entryAt, FlatJoin, FlatRowCodes } from '../flat-row.js';
 import { computeWidthHints } from '../width-hints.js';
-import { compileFlatHighlighters, compileFlatColumn } from '../flat-highlight.js';
+import { compileFlatHighlighters, compileFlatColumn, memoColumn } from '../flat-highlight.js';
 import { ownedMerged, ownedCorpus, ownedAllSourcesAxis } from './corpus-store.js';
 import { retainedResult, corpusFor, postSnapshot, encodeView, FIRST_WINDOW, resultLength } from './rows.js';
 import { lastFlatResult, lastGroupedResult, retain, lastTransformResult } from './state.js';
@@ -46,7 +46,7 @@ function flatViewIndices(join, viewSpec, corpus, column) {
     arr.push(code);
     if (anchors) foldAnchor(anchors, e);
   });
-  arr.sort(flatComparator(viewSpec.sort, corpus, anchors, column));
+  arr.sort(flatComparator(viewSpec.sort, corpus, anchors, memoColumn(column)));
   return { indices: FlatRowCodes.from(arr), anchors };
 }
 
@@ -450,7 +450,7 @@ const cmpVal = compareValues;
 // not cosmetic: without a total order the streaming emitter's incremental merge
 // is batch-order dependent, so the rendered sort would shift with scan timing.
 export function flatComparator(sort, runCorpus, anchors = null, column = null) {
-  const axisOf = key => FLAT_SORT_AXES[key] ?? (column && key === column.key ? columnAxis(column) : null);
+  const axisOf = key => FLAT_SORT_AXES[key] ?? (column && key in column.axes ? columnAxis(column, key) : null);
   const picks = (sort || []).filter(s => s && axisOf(s.key));
   const list = picks.length ? picks : [{ key: 'entry', dir: 'asc' }];
   const keyed = list.map(s => ({ p: axisOf(s.key).primary, dir: s.dir === 'desc' ? -1 : 1 }));
@@ -471,17 +471,20 @@ export function flatComparator(sort, runCorpus, anchors = null, column = null) {
   };
 }
 
-function columnAxis(column) {
+function columnAxis(column, key) {
+  const { of } = column.axes[key], byName = column.axes[column.key].of;
+  const tiebreakers = [{ p: e => e.score, dir: -1 }, { p: e => collationKey(e), dir: 1 }];
+  if (!of) return { primary: column.order, tiebreakers };
   return {
-    primary: e => column.order(e),
-    tiebreakers: [{ p: e => e.score, dir: -1 }, { p: e => collationKey(e), dir: 1 }],
+    primary: e => of(column.order(e)),
+    tiebreakers: [{ p: e => byName(column.order(e)), dir: 1 }, ...tiebreakers],
   };
 }
 
 export function flatBracketKey(sort, column) {
-  const primary = (sort || []).find(s => s && (FLAT_SORT_AXES[s.key] || s.key === column?.key))?.key ?? 'entry';
+  const primary = (sort || []).find(s => s && (FLAT_SORT_AXES[s.key] || (column && s.key in column.axes)))?.key ?? 'entry';
   if (primary === 'entry') return e => e.family;
-  if (primary === column?.key) return column.order;
+  if (primary === column?.key) return columnAxis(column, primary).primary;
   return null;
 }
 

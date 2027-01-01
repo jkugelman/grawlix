@@ -185,11 +185,12 @@ export function toolAssets(def, params) {
 }
 
 // A tool with `groupedWhen(params)` groups by its params instead of a ✱ (Spoonerisms).
+// A tool with `allMode` and no `group` keeps its kind under ✱ (Initialisms).
 // A group-only tool (static `kind: 'group'`, like Stress shift) has no flat mode
 // and so no ✱ toggle. Its rows are always grouped, which is what keeps it under
 // the one-✱-per-stack rule that every gate reads off `row.grouped`.
 export const isGroupOnly = def => def.kind === 'group' || !!def.groupedWhen;
-export const hasAllToggle = def => !!def.group && !isGroupOnly(def);
+export const hasAllToggle = def => !!(def.group || def.allMode) && !isGroupOnly(def);
 
 export function makeToolRow(tool, params = {}, grouped = false, invert = false, reverse = false) {
   const def = TOOLS[tool];
@@ -209,7 +210,7 @@ export function makeToolRow(tool, params = {}, grouped = false, invert = false, 
       // A function `kind` decides the all-mode (`*`) case itself, rather than
       // defaulting to group: Caesar's `*` is a transform when a shift is set.
       if (typeof def.kind === 'function') return def.kind(row.params, row.grouped);
-      return row.grouped ? 'group' : def.kind;
+      return row.grouped && def.group ? 'group' : def.kind;
     },
     // Read this, never `row.invert`: `?search=a&replace=b&not` sets the flag on a
     // non-filter row, where a reader skipping the kind test diverges from the stage.

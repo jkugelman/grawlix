@@ -72,7 +72,7 @@ A param with no flag is lowercased and keeps its spaces and symbols, which mean 
 A param flagged `raw` in the tool's schema passes through untouched: Regex's pattern, whose `\D` classes and group names lowercasing would corrupt; Umiaq's query, which is case-sensitive because its capitals are variables; Search's and Regex's replacements; and Rebus's symbol.
 
 **Runtime input routing.**
-`matchOn` on a tool definition selects what `runToolStage` feeds the tool's `run` (and, via `bucketize`, its `group.key`): the default gives `wlEntry.norm` (letter tools); `'display'` gives `displayOf(wlEntry)` (Initialisms, whose grouped mode needs word boundaries); `'both'` hands over the whole `wlEntry` so the tool can test norm and display itself (Search, Regex — see [`wordlists.md`](wordlists.md) § *Dual-arm search*).
+`matchOn` on a tool definition selects what `runToolStage` feeds the tool's `run` (and, via `bucketize`, its `group.key`): the default gives `wlEntry.norm` (letter tools); `'display'` gives `displayOf(wlEntry)` (Initialisms, which needs word boundaries); `'both'` hands over the whole `wlEntry` so the tool can test norm and display itself (Search, Regex — see [`wordlists.md`](wordlists.md) § *Dual-arm search*).
 The flag also sets the default coordinate space (`norm` or `display`) tagged onto any ranges the tool emits, so the renderer can project at paint time without each tool having to think about coordinates — and a `'both'` tool tags each range itself, since its hits straddle both spaces.
 
 ## The chain-row model
@@ -149,6 +149,7 @@ Spoonerisms' DIY uses it, with a row for each pair of words that can swap.
   A marking can lean on words the row doesn't show: DIY's ACE PRIDE FLAG needs FLIED and PRAG.
   The tool names them in `needs`, a list of lists of norms, without looking at any score, and `needsPredicate` hides the row unless each list has a word in range.
   A list holds words that would serve equally well, such as the homophones RIGHT and WRITE.
+  A filter without markings can name words too, through `needs(input, prepared)`, asked once for each row it keeps: Initialisms' all-mode names the initialism.
   Only the flat tier checks them: under a transform or a group the range judges what's on screen.
 - **A tool can spell out what a marking makes.**
   Its `phrases(wlEntry, item, lookup)` gets one item from its own `run` and returns `{ phrases: [{ text, ranges }], total }`, listing only the best few.
@@ -164,16 +165,17 @@ How repeated rows select and edit is in [`design.md`](design.md) § *Keyboard na
 ## The group-row model
 
 A **group row** clusters the merged wordlist rather than transforming it entry by entry, then runs the rest of the pipeline as a *per-group* sub-pipeline.
-Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter set — POST, STOP, SPOT, TOPS cluster under `opst`), Same consonants (consonant skeleton), Same vowels (vowel skeleton), Caesar shift (shift-invariant key — STEEDS and TUFFET cluster), Cryptogram (letter-pattern key — LEVEL and ROTOR cluster), Initialisms (word-initial letters of multi-word displays), Dead center (the centered core), Rhymes (the rhyming part), Assonance and Consonance (the vowel or consonant sounds in order), Stress shift (a clique of readings alike but for stress), and Spoonerisms (a pair whose sounds trade).
+Groupable tools today: Anagrams (letter multiset), Letter bank (distinct-letter set — POST, STOP, SPOT, TOPS cluster under `opst`), Same consonants (consonant skeleton), Same vowels (vowel skeleton), Caesar shift (shift-invariant key — STEEDS and TUFFET cluster), Cryptogram (letter-pattern key — LEVEL and ROTOR cluster), Dead center (the centered core), Rhymes (the rhyming part), Assonance and Consonance (the vowel or consonant sounds in order), Stress shift (a clique of readings alike but for stress), and Spoonerisms (a pair whose sounds trade).
 
 **All-mode is a flag on the stack row, not a separate tool.**
 A flat tool declares groupability by adding a `group: { key, columns }` sub-object — `key(entry)` returns the equivalence's canonical string — or an array of them, when one entry reads several ways (Rhymes' pronunciations, Dead center's cores) — and `columns` declares the per-group attributes that surface in the row.
 A `✱` toggle anchored to the right of the row's input flips `row.grouped` in place.
+A tool that wants the `✱` without grouping declares `allMode: true` instead, and keeps its own kind: Initialisms' `✱` is a filter for phrases whose initials are an entry, which its `prepare` and `passes` tell apart by `ctx.grouped` and a second argument.
 `✱` means *run over all inputs* — usually, but not always, *group*.
-For a static-`kind` tool `row.kind()` promotes the grouped row to `'group'` and its `params` are ignored (its input is the whole upstream row set); a tool with a function `kind` decides instead, reading `row.grouped` — Caesar's `✱` is a `'group'` with no shift but a rotate-every-entry `'transform'` with one, so its Shift param stays live in all-mode to switch between them (and its `prepare` branches on `ctx.grouped`).
+For a static-`kind` tool with a `group`, `row.kind()` promotes the grouped row to `'group'` and its `params` are ignored (its input is the whole upstream row set); a tool with a function `kind` decides instead, reading `row.grouped` — Caesar's `✱` is a `'group'` with no shift but a rotate-every-entry `'transform'` with one, so its Shift param stays live in all-mode to switch between them (and its `prepare` branches on `ctx.grouped`).
 The one-at-a-time rule still keys off the `✱` flag, not the resolved kind, so a Caesar transform-in-all-mode counts against it like any group.
 URL representation: `?letter_bank=SPOT` is the flat tool; `?letter_bank&all` is the grouped row.
-`all` is a reserved positional keyword — the decoder treats it as a flag on the preceding row when that row's tool declares a `group:` sub-object.
+`all` is a reserved positional keyword — the decoder treats it as a flag on the preceding row when that row's tool has a `✱` (`hasAllToggle`).
 
 **The toggle shows the row's state.**
 It gates on the one-at-a-time rule and explains a refusal with a tooltip (*Only one ✱ tool at a time*).
@@ -207,16 +209,14 @@ Packing refuses an entry listed twice, so a packed member always has a single re
 
 **Optional `group.anchor(key, wordlist)` hook + `group.anchorLabel`.**
 Returns the wlEntry that anchors the cluster (or `null` to drop it); the label names what that anchor is for the user.
-Initialisms declares `anchor: (key, wordlist) => bestRowForNorm(wordlist, key)` and `anchorLabel: 'Initialism'`, so a `TIS ⇄ the IRS` cluster only survives when `TIS` itself is in the wordlist — the value is the bidirectional pair, not the one-way coincidence.
-Dead center declares the same pair with `anchorLabel: 'Center'`.
-The anchor's score also gates the score-range filter (`applyViewFilterToRows` drops a group whose anchor falls outside the bracket, alongside its chain-atom check), so dragging the range narrower trims initialisms whose anchor leaves the band even when the expansions wouldn't have been cut on their own.
+Dead center declares `anchor: (key, wordlist) => bestRowForNorm(wordlist, key)` and `anchorLabel: 'Center'`, so an `ABE ⇄ papa bears / alphabetize` cluster only survives when `ABE` itself is in the wordlist — the value is the bidirectional pair, not the one-way coincidence.
+The anchor's score also gates the score-range filter (`applyViewFilterToRows` drops a group whose anchor falls outside the bracket, alongside its chain-atom check), so dragging the range narrower trims clusters whose anchor leaves the band even when the members wouldn't have been cut on their own.
 Because the anchor is score-derived, every derive of a group result (terminal, cache hit, reproject) re-picks it (`reanchorGroups`): a score edit reprojects the retained join, and a stale anchor demoted out of the range would drop the group instead of handing the slot to the key's other spelling.
 The histogram source (`bottomLineAtoms` of the unfiltered pipeline output) still reflects chain atoms only — the anchor score isn't bar-counted, so an anchor-driven cut isn't visualized by the histogram.
-Initialism anchors typically land in the same score band as their expansions, so the cosmetic gap is rare.
 
 The anchor is **first-class on the row**: when `anchorLabel` is set, the group row renders a dedicated slot between Count and the chains, drawn as a real atom (mono entry text + colored score badge — the same `.atom-entry`/`.atom-score` spans chain atoms use).
 Click anywhere on it and EntryPanel opens on the anchor's wlEntry, so editing it is exactly like editing any other atom and routes into My Edits.
-The slot also drives **three derived sort axes** keyed off the anchor: `entry` (alphabetical by `anchor.norm`, label tracks `anchorLabel` — "Initialism" rather than "Entry"), plus added `length` (anchor letter count) and `score` (anchor score).
+The slot also drives **three derived sort axes** keyed off the anchor: `entry` (alphabetical by `anchor.norm`, label tracks `anchorLabel` — "Center" rather than "Entry"), plus added `length` (anchor letter count) and `score` (anchor score).
 For unanchored group tools (Anagrams, Letter bank, Same consonants, Same vowels) nothing changes — the slot is omitted and the standard group axes apply.
 
 **Group columns appear as row attributes and sort axes.**
@@ -259,7 +259,7 @@ Unlike the score range it rides the URL (`length=`), since a length means the sa
 **It judges the bottom line, where the score range judges every atom.**
 This asymmetry is the design, not an oversight.
 Score's "every atom in range" rule reads as *this row is fully valid under the current range*, and a chain that relied on an out-of-range source word genuinely isn't.
-Length can't work that way, because a large class of tools **change length** on purpose: Head off, Back off, Remove string, Kangaroos, Joeys, Hidden anagram, Dead center, Interrupting letter, Changed letter, Initialisms, Weave, Rebus, Optional letters.
+Length can't work that way, because a large class of tools **change length** on purpose: Head off, Back off, Remove string, Kangaroos, Joeys, Hidden anagram, Dead center, Interrupting letter, Changed letter, Weave, Rebus, Optional letters.
 Under an every-atom rule, `Head off "s"` with a length of 4 asks the 5-letter seed `swing` to also be 4 letters and returns nothing — the filter would read as broken on precisely the tools worth filtering.
 Judging the last atom instead asks the question the user is actually asking: *does the thing this row produced fit my slot?*
 Length-preserving tools (Anagrams, Caesar, Cryptogram, Space out) behave identically under either rule, so the divergence costs nothing where the rules agree.
@@ -620,12 +620,15 @@ A transform that hides a side (§ *A row can hide the side it came from*) leaves
 Comment owns its own column (single-axis, like Entry and Length), sorting on the first atom's comment text (`localeCompare`).
 
 **A flat tool can add one column.**
-A filter declares `column: { key, label, value(input, prepared), order(input, prepared), width(params) }`; Bookends' Split is the one user.
+A filter declares `column: { key, label, value(input, prepared), order(input, prepared), width(params) }`, as Bookends' Split, Twins' Similarity and Initialisms' Initialism do.
+A column whose cells are entries declares `entry(input, prepared)` in place of `value` and `order`, as Initialism does: the cell gains the entry's score badge, and the header offers the entry's length and score as sorts too (`toolColumnAxes`, keyed `<key>-length` and `<key>-score`).
+`allOnly: true` shows the column only in all-mode: with a word typed, every Initialism cell would repeat it.
 `activeFlatColumn(stack)` picks the first active, non-inverted, highlighting filter that declares one, and only in a filter-only stack (no transform, group, or tuple row); main's header and the worker's rows and sort both gate on it.
-The column sits after Score with its own single-axis sort (`order`, ties to score desc then collation), its cells carry `value`, and `width` sizes the track from the params, since main never sees every row.
+The column sits after Score with its own sort (`order`, ties to score desc then collation), its cells carry `value`, and `width` sizes the track from the params, since main never sees every row.
+A sort asks for each row's `order` many times, so `memoColumn` holds the answers for the length of one sort or stream.
 Under its sort the run bracket marks runs of equal `order` (`design.md` § *Run bracket*).
 A column with `meter: N` draws its value as an N-step meter instead of text: a number is the level, and a string draws as a full meter in a lighter purple (`--meter-special`), its text read out as the label; exports carry the value.
-A column with a `defaultSort` direction is also the default sort while it's active, the one exception to the same default in every tier, for a tool whose rows mean nothing in alphabetical order, such as Twins' Similarity, sorted descending.
+A column with a `defaultSort` direction is also the default sort while it's active, the one exception to the same default in every tier, for a tool whose rows are best read in that order: Twins' Similarity, sorted descending.
 `defaultSortFor(stack)` names the default axis and direction, and only a sort the user hasn't picked follows it: `AppView.sortPicked` turns true on a header click or a URL `sort=`, and until then `reconcileSort` applies the stack's default, so removing the tool returns to Entry.
 The URL leaves out `sort=` when the sort equals that default, direction included, so a picked Entry sort under such a tool is written out and survives a reload.
 Removing the tool drops the axis through `reconcileSort` like any other axis the tier lacks.
@@ -638,14 +641,14 @@ The Sources column shows each entry's contributing wordlists as a row of icons r
 Because the worker keys every source by `dbKey` and nothing sorts by name, it never carries the human label at all.
 - **Grouped pipelines** (a group tool in the stack): Entry, Count, Min score, Max score, Min length, Max length.
   Default Entry asc.
-  **With an anchor** (Initialisms): Entry's label and projection track the anchor (alphabetical by `anchor.norm`, labeled "Initialism"), and two extra axes register — `length` ("Initialism length", `anchor.norm.length`) and `score` ("Initialism score", `anchor.score`); those measure the anchor, distinct from the cluster-wide Min/Max length across the member entries.
+  **With an anchor** (Dead center): Entry's label and projection track the anchor (alphabetical by `anchor.norm`, labeled "Center"), and two extra axes register — `length` ("Center length", `anchor.norm.length`) and `score` ("Center score", `anchor.score`); those measure the anchor, distinct from the cluster-wide Min/Max length across the member entries.
 
 **Column headers are the sort control** — there is no separate Sort-by control; the headers carry the whole story.
 Each header column owns an ordered set of axes (canonical first), filtered at render time to the axes the current tier actually has.
 A **single-axis column** sorts on a direct click: it flips direction when its axis is already active, else jumps to that axis in its starting direction (`nextSortForColumn` over a `data-sort-axes` attribute `buildEntryHeadersHTML` stamps onto each cell, dispatched by a delegated listener on `.sticky-stack`).
 A **multi-axis column** instead opens `SortMenu` on click — an anchored listbox naming each of its axes (the active one marked with its direction arrow), with `aria-haspopup` advertising the popup; picking an axis switches to it in its starting direction, or flips direction when it's already active.
 The bindings: Entry/Length/Score map to `entry`/`length`/`score`; once a transform promotes the tier the Length column also owns `min-length`/`max-length` and the Score column `max-score`, so their menus offer Length plus Min/Max length, and Min/Max score.
-In a grouped pipeline Count owns `count`, each group column owns its own key, the anchor header (Initialisms) owns `entry`/`length`/`score`, and the **Entries column owns `min-score`/`max-score`/`min-length`/`max-length`** — group rows carry no score or length column, so the cluster's aggregate scores and lengths live there (it also owns `entry` when no anchor has claimed that axis).
+In a grouped pipeline Count owns `count`, each group column owns its own key, the anchor header (Dead center) owns `entry`/`length`/`score`, and the **Entries column owns `min-score`/`max-score`/`min-length`/`max-length`** — group rows carry no score or length column, so the cluster's aggregate scores and lengths live there (it also owns `entry` when no anchor has claimed that axis).
 **Every axis a tier has is reachable from some column.**
 Naming the menu rows by axis (not the column label) is what makes *which* sub-axis is active legible — the header arrow only marks *that* the column is the active sort.
 An axis starts in the direction that puts the rows people want on top (`firstSortDir`, `engine/sort.js`).

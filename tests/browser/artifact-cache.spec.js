@@ -66,7 +66,7 @@ test('a second tool reads the table the first built', async ({ page }) => {
   await expectGroups(page, members, ['cage', 'code', 'codepage', 'page', 'rage', 'road', 'roadrage']);
 
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'initialisms', grouped: true }]));
-  await expectGroups(page, members, ['red rover', 'roadrage']);
+  await expectVisible(page, ['red rover', 'roadrage']);
   const state = await cacheState(page);
   expect(state.hits).toBeGreaterThanOrEqual(1);
   expect(state.misses).toBe(1);
