@@ -61,7 +61,7 @@ Markers: **[★ advertise]** = shows off a feature / nook. **[deep]** = needs a 
     Theme-mining use case.* **[★]**
 26. **How do I build a rhyme family for a theme set?** — *Rhymes in all-mode clusters your list into rhyme groups; add a score range so you only get good fill.
     Pronunciation-based, loose vs. strict.* **[★]**
-27. **How do I find phrases hiding a word in their initials?** — *Initialisms all-mode: "then it’s settled", "this is serious", and the run-together "timeisshort" all land under TIS — and only surface if TIS is itself an entry (bidirectional pairs).
+27. **How do I find phrases hiding a word in their initials?** — *Initialisms all-mode: "then it’s settled", "this is serious", and the run-together "timeisshort" all show TIS in the Initialism column — and only appear because TIS is itself an entry.
     Great theme generator.* **[★]**
 28. **Rhymes that actually rhyme?** — *matched on pronunciation not spelling (BLUE rhymes THROUGH; THROUGH doesn't rhyme ROUGH); multi-word rhymes on the last word.
     Show off the CMU-dict cleverness.* **[★]**

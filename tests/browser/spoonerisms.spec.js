@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp, expectGroups, toggleInvert } from './helpers.js';
+import { stubPublisherFetches, gotoApp, toggleInvert } from './helpers.js';
 
 // Fictional words: with real ones the suite would silently pass against the
 // live dictionary instead of the stub.
 const DICT = [
   'zree Z R IY1', 'vole V OW1 L', 'veez V IY1 Z', 'role R OW1 L',
   'zutterfly Z AH1 T ER0 F L AY2', 'flutterzy F L AH1 T ER0 Z AY2', 'zork Z AO1 R K',
-  'zay Z EY1', 'mo M OW1', 'may M EY1', 'zo Z OW1', '',
+  'zay Z EY1', 'mo M OW1', 'may M EY1', 'zo Z OW1', 'zoe Z OW1', '',
 ].join('\n');
 
 test.beforeEach(async ({ page }) => {
@@ -25,30 +25,44 @@ test.beforeEach(async ({ page }) => {
   }));
 });
 
-test('groups each pair', async ({ page }) => {
+// The worker picks which side leads, so compare each pair sorted.
+const expectPairs = (page, pairs) => expect.poll(() => page.evaluate(async () =>
+  (await window.__grawlixTest.getVisibleEntries()).map(r => [r].flat().sort().join(' ↔ ')).sort())).toEqual(pairs);
+
+test('shows each pair on one row', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'loose' } }]));
-  await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['flutterzy', 'zutterfly'], ['veez role', 'zree vole']]);
+  await expectPairs(page, ['flutterzy ↔ zutterfly', 'veez role ↔ zree vole']);
+  await expect(page.locator('.entry-row')).toHaveCount(2);
+  await expect(page.locator('.atom-glyph').first()).toHaveText('↔');
+});
+
+test('a length filter keeps a pair when either entry fits', async ({ page }) => {
+  await page.evaluate(() => window.__grawlixTest.saveMyEdit('may zoe', 'may zoe', 50));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'strict' } }]));
+  for (const [length, pairs] of [['5', ['may zoe ↔ zay mo']], ['6', ['may zoe ↔ zay mo']], ['7', []]]) {
+    await page.locator('#length-range-input').fill(length);
+    await expectPairs(page, pairs);
+  }
 });
 
 test('an added entry pairs once the edit rebuilds the index', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'loose' } }]));
-  const pairs = gs => gs.map(g => g.chains.map(c => c[0]).sort()).sort();
-  await expectGroups(page, pairs, [['flutterzy', 'zutterfly'], ['veez role', 'zree vole']]);
+  await expectPairs(page, ['flutterzy ↔ zutterfly', 'veez role ↔ zree vole']);
   // MAY ZO sorts ahead of the other pairs, shifting their rows: an index kept
   // past the edit would pair the wrong ones.
   await page.evaluate(() => window.__grawlixTest.saveMyEdit('may zo', 'may zo', 50));
-  await expectGroups(page, pairs, [['flutterzy', 'zutterfly'], ['may zo', 'zay mo'], ['veez role', 'zree vole']]);
+  await expectPairs(page, ['flutterzy ↔ zutterfly', 'may zo ↔ zay mo', 'veez role ↔ zree vole']);
 });
 
 test('strict pairs whole words, and the slider explains loose', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.saveMyEdit('may zo', 'may zo', 50));
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'spoonerisms', params: { match: 'strict' } }]));
-  await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['may zo', 'zay mo']]);
+  await expectPairs(page, ['may zo ↔ zay mo']);
   await page.locator('.tool-row input[type="range"]').focus();
   await expect(page.locator('.popup-help.open')).toContainText('across the spaces');
 });
 
-test('DIY is the default and marks the letters that can trade, and the slider switches back to groups', async ({ page }) => {
+test('DIY is the default and marks the letters that can trade, and the slider switches back to pairs', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
     name: 'Words', entries: ['may', 'zo'], scores: [50, 30],
   }));
@@ -59,16 +73,16 @@ test('DIY is the default and marks the letters that can trade, and the slider sw
   await expect(page.locator('.atom-entry')).toHaveText(['zay mo']);
   await expect(page.locator('.atom-entry mark, .atom-entry [class^="hl-"]')).toHaveText(['z', 'ay', 'm', 'o']);
   await slider.fill('0');
-  await expectGroups(page, gs => gs.map(g => g.chains.map(c => c[0]).sort()), [['may zo', 'zay mo']]);
+  await expectPairs(page, ['may zo ↔ zay mo']);
 });
 
-test('the slider refuses a grouping stop while another tool groups', async ({ page }) => {
+test('the slider pairs even while a ✱ tool is on', async ({ page }) => {
   await page.evaluate(() => window.__grawlixTest.setStack([
     { tool: 'spoonerisms', params: { match: 'diy' } }, { tool: 'anagrams', grouped: true }]));
   const slider = page.locator('.tool-row input[type="range"]');
   await slider.fill('0');
-  await expect(slider).toHaveValue('2');
-  await expect(page.getByText('Only one ✱ tool at a time')).toBeVisible();
+  await expect(slider).toHaveValue('0');
+  await expect(page).toHaveURL(/spoonerisms=strict/);
 });
 
 test('"not" lists the phrases with no swap to make', async ({ page }) => {

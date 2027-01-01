@@ -138,6 +138,8 @@ function buildFlatRows(lo, hi) {
     if (before) row.before = before;
     if (after) row.after = after;
     if (column) row.columnValue = column.value(e);
+    const cell = column?.entry?.(e);
+    if (cell) row.columnEntry = encodeAtom({ wlEntry: cell });
     // Per-row run-boundary flag for the demarcation bracket — set only under a sort
     // whose equal keys are contiguous (Entry's families, the tool column's values);
     // under any other sort it would mark false runs. The client reads it off each row.

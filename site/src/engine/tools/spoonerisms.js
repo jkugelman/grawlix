@@ -87,20 +87,23 @@ async function buildPairIndex(ctx, reader) {
   }, PAIR_PASS);
   let bytes = 0;
   const byNorm = (set) => {
-    const keysByNorm = new Map();
+    const partners = new Map();
     for (const key of set) {
-      for (const norm of key.split('|')) {
-        const keys = keysByNorm.get(norm);
-        if (keys) keys.push(key);
-        else keysByNorm.set(norm, [key]);
-        bytes += BYTES_PER_PAIR_SLOT + 2 * (key.length + norm.length);
+      const [a, b] = key.split('|');
+      for (const [norm, partner] of [[a, b], [b, a]]) {
+        const found = partners.get(norm);
+        if (found) found.push(partner);
+        else partners.set(norm, [partner]);
+        bytes += BYTES_PER_PAIR_SLOT + 2 * (norm.length + partner.length);
       }
     }
-    return keysByNorm;
+    return partners;
   };
   const index = { loose: byNorm(pairs.loose), strict: byNorm(pairs.strict) };
   return { index, bytes };
 }
+
+const isDiy = (params) => params.match === 'diy';
 
 // ─── Tool ────────────────────────────────────────────
 
@@ -130,22 +133,20 @@ export default {
         { value: 'diy', label: 'DIY' },
       ] },
   ],
-  kind: (params, grouped) => (grouped ? 'group' : 'filter'),
-  matchOn: 'both', input: 'highlight', marksMany: true,
-  groupedWhen: params => params.match !== 'diy',
-  passes: [SPACING_PASS, WORDS_PASS],
-  prepare: (params, ctx) => prepareSwaps(ctx),
+  kind: params => (isDiy(params) ? 'filter' : 'transform'),
+  matchOn: 'both', marksMany: true,
+  input: params => (isDiy(params) ? 'highlight' : 'plain'), output: 'plain',
+  passes: params => [SPACING_PASS, ...(isDiy(params) ? [WORDS_PASS] : [READ_PASS, PAIR_PASS])],
+  async prepare(params, ctx) {
+    if (isDiy(params)) return prepareSwaps(ctx);
+    const reader = readerOf(await phoneticSpacing(ctx));
+    return { partners: (await pairIndex(ctx, reader))[params.match] };
+  },
   replay: (params, ctx) => replaySwaps(ctx),
   held: ({ words }) => words,
-  run: swapsOf,
+  // Both directions of a pair, which `unify` folds into one ↔ row.
+  run: (wlEntry, prepared) => (prepared.partners
+    ? prepared.partners.get(wlEntry.norm)?.map(entry => ({ entry }))
+    : swapsOf(wlEntry, prepared)),
   phrases: phrasesOf,
-  group: {
-    passes: [SPACING_PASS, READ_PASS, PAIR_PASS],
-    weights: { keys: 0.5, groups: 0.5 },
-    async prepare(params, ctx) {
-      const reader = readerOf(await phoneticSpacing(ctx));
-      return { keysByNorm: (await pairIndex(ctx, reader))[params.match === 'loose' ? 'loose' : 'strict'] };
-    },
-    key: (norm, { keysByNorm }) => keysByNorm.get(norm) ?? [],
-  },
 };

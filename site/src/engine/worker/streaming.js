@@ -15,7 +15,7 @@ import { PackedRecordJoin, recordComparator, recordPasses } from '../packed-join
 import { parseViewFilter } from '../range.js';
 import { entryAt, FlatJoin, FlatRowCodes } from '../flat-row.js';
 import { makeWidthHintAcc } from '../width-hints.js';
-import { compileFlatHighlighters, compileFlatColumn } from '../flat-highlight.js';
+import { compileFlatHighlighters, compileFlatColumn, memoColumn } from '../flat-highlight.js';
 import { testHooks, supersedeRun, lastFlatResult, retain, lastGroupedResult, lastTransformResult } from './state.js';
 import {
   renderCtx, partialCache, cacheEntryValid, cacheStats, unpackJoin, heldBy, resultCacheKey,
@@ -55,7 +55,7 @@ function maybeTestHoldAtTotal(total) {
 // per-batch delta it can't accumulate would leave the stats/histogram stale.
 export function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamState, resumeCtx = null) {
   const widthAcc = makeWidthHintAcc();
-  const column = compileFlatColumn(stack, renderCtx(scope));
+  const column = compileFlatColumn(stack, renderCtx(scope)), sortColumn = memoColumn(column);
   const join = resumeCtx ? resumeCtx.join : new FlatJoin();   // resumed: append past catch-up to the painted join
   let cursor = 0, caughtUp = !resumeCtx || !!resumeCtx.caughtUp;
   if (resumeCtx) {   // seed width hints from the painted prefix so post-crossover snapshots match a cold run
@@ -105,7 +105,7 @@ export function makeStreamEmitter(runId, viewSpec, scope, stack, signal, streamS
     // No anchor-drop repair, unlike the transform tier: the scan runs in norm order and
     // an anchor is its family's lowest norm, so the first member seen is final. Feed
     // this emitter out of norm order and mergeSortedIndices silently interleaves.
-    const cmp = flatComparator(viewSpec.sort, ownedCorpus, anchors, column);
+    const cmp = flatComparator(viewSpec.sort, ownedCorpus, anchors, sortColumn);
     const placed = mine?.indices;
 
     batchIdx.sort(cmp);
@@ -270,7 +270,9 @@ export function makeTransformStreamEmitter(runId, viewSpec, scope, stack, signal
               seen.set(fwd, { ...row, atoms: promoteMirror(row.atoms) });
               swapped = true;
             } else {
+              const shown = !chainOk || chainOk(mirror);
               mirror.atoms = promoteMirror(mirror.atoms);
+              if (!shown && chainOk(mirror)) swapped = true;   // the length filter wants its other end
             }
             folded = true;
           }

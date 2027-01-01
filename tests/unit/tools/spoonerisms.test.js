@@ -4,7 +4,7 @@ import { setCmuDict } from '../../../site/src/engine/cmu-dict.js';
 import { invalidateUnigramCorpus } from '../../../site/src/engine/segmenter.js';
 import { prepReading, readEntry, tableSplits } from '../../../site/src/engine/phone-reading.js';
 import { tradesOf, makeTrades, sameSounds, sharedSuffix, spoonKey } from '../../../site/src/engine/spoonerisms.js';
-import { groups } from './harness.js';
+import { run, rowWords } from './harness.js';
 
 const DICT = {
   TREE: 'T R IY1', POSE: 'P OW1 Z', PETE: 'P IY1 T', ROSE: 'R OW1 Z',
@@ -67,13 +67,15 @@ const sorted = (pairs) => pairs.map((p) => [...p].sort()).sort();
 async function pairsOf(list, params) {
   invalidateUnigramCorpus();
   setCmuDict(DICT);
-  return sorted((await groups(list, [{ tool: 'spoonerisms', params }])).map((g) => g.chains.map((c) => c[0])));
+  const { rows } = await run(list, [{ tool: 'spoonerisms', params }]);
+  assert.ok(rows.every((r) => r.atoms.at(-1).glyph === '↔'), 'both directions fold into one row');
+  return sorted(rows.map(rowWords));
 }
 
 // The misses are in LIST: TIN PIN / PIN TIN is the same words reordered, KEERY /
 // RICKEY recolors a vowel, PESTERED's S and BRUSHLAND's SH end their syllables,
 // and COLD SORES / OLD SCORES is a sound shift.
-test('loose groups every spoonerism pair once', async () => {
+test('loose lists every spoonerism pair once', async () => {
   assert.deepEqual(await pairsOf(LIST, { match: 'loose' }), sorted(PAIRS));
 });
 
@@ -81,6 +83,6 @@ test('strict keeps only two words trading their openings in place', async () => 
   assert.deepEqual(await pairsOf(LIST, { match: 'strict' }), sorted(STRICT));
 });
 
-test('every spelling of an entry joins its group', async () => {
-  assert.deepEqual(await pairsOf(['pie tin', 'Pie Tin', 'tie pin'], { match: 'strict' }), [['Pie Tin', 'pie tin', 'tie pin']]);
+test('every spelling of an entry gets its own pair', async () => {
+  assert.deepEqual(await pairsOf(['pie tin', 'Pie Tin', 'tie pin'], { match: 'strict' }), [['Pie Tin', 'tie pin'], ['pie tin', 'tie pin']]);
 });

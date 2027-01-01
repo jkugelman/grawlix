@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stubPublisherFetches, gotoApp, expectVisible, expectGroups } from './helpers.js';
+import { stubPublisherFetches, gotoApp, expectVisible } from './helpers.js';
 
 // The marks are re-derived at render time, off the worker's retained result rather
 // than the run that produced it, so only a real-worker render proves they survive.
@@ -14,11 +14,9 @@ const LIST = {
 
 const marksFor = (rows, text) => rows.find(r => r.text === text)?.marks;
 
-// Per member, not per row: a group row holds every member, so its marks are the
-// cluster's and say nothing about which member carries them.
-function captureMembers(page) {
+function captureRows(page) {
   return page.evaluate(() => [
-    ...document.querySelectorAll('#vs-host .entry-row:not(.skeleton) .atom-entry, #vs-host .group-chain .atom-entry'),
+    ...document.querySelectorAll('#vs-host .entry-row:not(.skeleton) .atom-entry'),
   ].map(el => ({
     text: (el.textContent || '').trim(),
     marks: [...el.querySelectorAll('mark')].map(m => m.textContent),
@@ -43,48 +41,85 @@ test('the filter marks a run-together match and leaves a spaced one bare', async
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'initialisms', params: { word: 'hot' } }]));
   await expectVisible(page, ['helenoftroy', 'Helen of Troy', 'helen of time']);
 
-  const rows = await captureMembers(page);
+  const rows = await captureRows(page);
   expect(marksFor(rows, 'helenoftroy')).toEqual(['h', 'o', 't']);
   expect(marksFor(rows, 'Helen of Troy')).toEqual([]);
   expect(marksFor(rows, 'helen of time')).toEqual([]);
 });
 
-test('all-mode marks a run-together member and leaves a spaced one bare', async ({ page }) => {
+const cells = page => page.locator('#vs-host .entry-row .atom-tool');
+
+const sortBy = async (page, name) => {
+  await page.locator('.col-tool .col-sort').click();
+  await page.locator('.sort-menu-opt').getByText(name, { exact: true }).click();
+};
+
+test('all-mode lists one phrase per row beside its initialism', async ({ page }) => {
   await seed(page);
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'initialisms', grouped: true }]));
-  await expectGroups(page, gs => gs.flatMap(g => g.chains.map(c => c[0])).sort(),
-    ['Helen of Troy', 'helen of time', 'helenoftroy', 'the irate senator', 'timeisshort']);
+  await expectVisible(page, ['Helen of Troy', 'helen of time', 'helenoftroy', 'the irate senator', 'timeisshort']);
+  await expect(page.locator('.entry-headers .col-tool')).toContainText('Initialism');
+  await expect(cells(page)).toHaveText(['HOT60', 'HOT60', 'HOT60', 'TIS60', 'TIS60']);
+  await expect(page).not.toHaveURL(/sort=/);
 
-  const rows = await captureMembers(page);
+  const rows = await captureRows(page);
   expect(marksFor(rows, 'timeisshort')).toEqual(['t', 'i', 's']);
   expect(marksFor(rows, 'helenoftroy')).toEqual(['h', 'o', 't']);
   // Spaced, and its run-together form reads the same initials — so a mark here
   // would mean the tool marked what the spacing already shows.
   expect(marksFor(rows, 'Helen of Troy')).toEqual([]);
   expect(marksFor(rows, 'helen of time')).toEqual([]);
+
+  const input = page.locator('#score-range-input');
+  await sortBy(page, 'Initialism');
+  await expect(page).toHaveURL(/sort=initialism(&|$)/);
+  await sortBy(page, 'Initialism');
+  await expect(page).toHaveURL(/sort=initialism:desc/);
+  await expectVisible(page, ['the irate senator', 'timeisshort', 'Helen of Troy', 'helen of time', 'helenoftroy']);
+  await expect(cells(page)).toHaveText(['TIS60', 'TIS60', 'HOT60', 'HOT60', 'HOT60']);
+
+  // The phrases score 50 and the initialisms 60, so only the initialisms leave the range.
+  await input.fill('1-55');
+  await expectVisible(page, []);
 });
 
-// Pins the reproject path (runId unchanged): a re-run re-picks the anchor and would pass
-// even with the stale-anchor bug.
-test('a rescore that demotes the anchor re-picks it without dropping the group', async ({ page }) => {
+test('typing a word drops the Initialism column', async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'initialisms', grouped: true }]));
+  await expect(page.locator('.entry-headers .col-tool')).toHaveCount(1);
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'initialisms', params: { word: 'hot' } }]));
+  await expectVisible(page, ['helenoftroy', 'Helen of Troy', 'helen of time']);
+  await expect(page.locator('.entry-headers .col-tool')).toHaveCount(0);
+});
+
+test('rescoring an initialism out of the range drops its phrases', async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'initialisms', grouped: true }]));
+  await page.locator('#score-range-input').fill('50+');
+  await expectVisible(page, ['Helen of Troy', 'helen of time', 'helenoftroy', 'the irate senator', 'timeisshort']);
+  await page.evaluate(() => window.__grawlixTest.rescoreFrom({ norm: 'tis', display: 'TIS' }, 20));
+  await expectVisible(page, ['Helen of Troy', 'helen of time', 'helenoftroy']);
+});
+
+test('the Initialism column sorts by length and score, and its badge rescores the initialism', async ({ page }) => {
   await gotoApp(page);
   await page.evaluate(() => window.__grawlixTest.addCustomWordlist({
-    name: 'Spellings',
-    entries: ['ADA', 'Ada', 'a dog ate', 'all day air'],
-    scores: [50, 50, 50, 50],
+    name: 'Scored',
+    entries: ['ATE', 'IRS', 'BE', 'a tall elm', 'inner rage sings', 'big easy'],
+    scores: [30, 40, 50, 50, 50, 50],
   }));
-  await page.evaluate(() => window.__grawlixTest.pipelineIdle());
   await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'initialisms', grouped: true }]));
-  await page.evaluate(() => {
-    const input = document.querySelector('#score-range-input');
-    input.value = '50+';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await expectGroups(page, gs => gs.map(g => g.anchor), [{ entry: 'ADA', score: 50 }]);
-  const runId = await page.evaluate(() => window.__grawlixTest.lastCompletedRunId());
+  await expect(cells(page)).toHaveText(['ATE30', 'BE50', 'IRS40']);
 
-  await page.evaluate(() => window.__grawlixTest.rescoreFrom({ norm: 'ada', display: 'ADA' }, 40));
+  await sortBy(page, 'Initialism score');
+  await expect(page).toHaveURL(/sort=initialism-score:desc/);
+  await expect(cells(page)).toHaveText(['BE50', 'IRS40', 'ATE30']);
 
-  await expectGroups(page, gs => gs.map(g => g.anchor), [{ entry: 'Ada', score: 50 }]);
-  expect(await page.evaluate(() => window.__grawlixTest.lastCompletedRunId())).toBe(runId);
+  // Rescoring from the badge writes the initialism, not the row's phrase, and re-sorts.
+  await page.locator('.entry-row', { hasText: 'a tall elm' }).locator('.atom-tool .atom-score').click();
+  await page.locator('.score-picker-opt').first().click();
+  await expect(cells(page)).toHaveText(['ATE60', 'BE50', 'IRS40']);
+
+  await sortBy(page, 'Initialism length');
+  await expect(cells(page)).toHaveText(['BE50', 'ATE60', 'IRS40']);
 });

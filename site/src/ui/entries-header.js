@@ -7,15 +7,16 @@ import { normalizeParams } from '../engine/tools.js';
 import { isGroupChain } from '../engine/executor.js';
 import {
   activeGroupColumns, activeGroupAnchorLabel, activeToolColumn, sortAxes, chainSortTier,
-  defaultSortFor, firstSortDir,
+  defaultSortFor, firstSortDir, toolColumnAxes,
 } from '../engine/sort.js';
+import { buildScoreBadgeHTML } from '../model/score-display.js';
 import { AppView } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { positionMenu } from './components.js';
 import { getEntriesScroller } from './rendering.js';
 import { ScorePicker } from './score-picker.js';
 import { EntryPanel } from './entry-panel.js';
-import { measureMonoChPx, sortableHeaderPx } from './entry-row.js';
+import { badgeWidthPx, measureMonoChPx, sortableHeaderPx } from './entry-row.js';
 
 // An axis with no counterpart in the new tier maps across rather than
 // snapping to the tier default, so a sort survives a tier round-trip. Count is
@@ -290,7 +291,7 @@ export function buildEntryHeadersHTML() {
       <span class="col-entry">${hdr('Entry', columnSortAxes('col-entry', tierAxes), 'col-entry')}</span>
       <span class="col-len">${hdr('Length', columnSortAxes('col-len', tierAxes), 'col-len')}</span>
       <span class="col-score">${hdr('Score', columnSortAxes('col-score', tierAxes), 'col-score')}</span>
-      ${toolCol ? `<span class="col-tool">${hdr(toolCol.label, toolCol.key in tierAxes ? [toolCol.key] : [], 'col-tool')}</span>` : ''}
+      ${toolCol ? `<span class="col-tool">${hdr(toolCol.label, Object.keys(toolColumnAxes(toolCol)).filter(k => k in tierAxes), 'col-tool')}</span>` : ''}
       <span class="col-comment">${hdr('Comment', columnSortAxes('col-comment', tierAxes), 'col-comment')}</span>
       <span class="col-source">Sources</span>
     </div>`;
@@ -322,7 +323,11 @@ export function onSortHeaderActivate(e) {
 }
 
 let toolColMeter = null;
-export function toolCellHTML(value) {
+export function toolCellHTML(value, entry) {
+  if (entry) {
+    return `<span class="atom-tool tool-entry"><span class="tool-entry-text">${esc(value)}</span>`
+      + `<span class="atom-score">${buildScoreBadgeHTML(entry.score)}</span></span>`;
+  }
   if (!toolColMeter) return `<span class="atom-tool">${esc(value)}</span>`;
   const { label, steps } = toolColMeter;
   if (typeof value === 'string') {
@@ -343,7 +348,8 @@ export function applyToolColumnLayout() {
   toolColMeter = col?.meter ? { label: col.label, steps: col.meter } : null;
   target.classList.toggle('has-tool-col', !!col);
   if (!col) return;
-  const contentW = Math.ceil(col.width(normalizeParams(col.row.params, col.row.def.params)) * measureMonoChPx()) + 1;
+  const contentW = Math.ceil(col.width(normalizeParams(col.row.params, col.row.def.params)) * measureMonoChPx()) + 1
+    + (col.entry ? 5 + badgeWidthPx(2) : 0);
   target.style.setProperty('--toolcol-w', `${Math.max(contentW, sortableHeaderPx(col.label))}px`);
 }
 

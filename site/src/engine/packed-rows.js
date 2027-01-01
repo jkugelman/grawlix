@@ -18,6 +18,7 @@ const BYTES_PER_OUTSIDER = 160;        // an entry in no wordlist, with its text
 const BYTES_PER_GROUP = 80;
 const BYTES_PER_REF = 8;
 const BYTES_PER_STRING = 16;
+const BYTES_PER_NEED_SET = 64;
 
 // Highlights are compared by value and shared once unpacked: nothing downstream writes to one.
 class StyleTable {
@@ -73,16 +74,16 @@ export class PackedRows {
   #outsiders = [];
   #table = new StyleTable();
   #columns = null;                     // atom → its tool column's value
-  #needs = null;                       // row → the lists it needs, by number
-  #lists = [];
+  #needs = new PerRow(Uint32Array);    // into #needSets
+  #needSets = [undefined];             // each distinct set of lists a row needs
   #groups = null;
   #members = null;                     // each group's rows, by number; rows may be in several
   byteLength = 0;
 
   constructor(groups, corpus) {
-    const listIds = new Map();
+    const needIds = { lists: new Map(), sets: new Map() };
     if (groups.length === 1 && groups[0].key === undefined) {
-      for (const row of groups[0].chains) this.#addRow(row, corpus.entries, listIds);
+      for (const row of groups[0].chains) this.#addRow(row, corpus.entries, needIds);
     } else {
       this.#groups = [];
       this.#members = new Grow(Uint32Array);
@@ -90,7 +91,7 @@ export class PackedRows {
       for (const { chains, key, anchor } of groups) {
         for (const row of chains) {
           let id = ids.get(row);
-          if (id === undefined) { ids.set(row, id = this.#atoms.length); this.#addRow(row, corpus.entries, listIds); }
+          if (id === undefined) { ids.set(row, id = this.#atoms.length); this.#addRow(row, corpus.entries, needIds); }
           this.#members.push(id);
         }
         this.#groups.push({ key, anchor, end: this.#members.length });
@@ -99,10 +100,10 @@ export class PackedRows {
     }
     this.#table.seal();
     for (const column of [this.#entries, this.#styles, this.#members]) column?.trim();
-    for (const column of [this.#atoms, this.#markings, this.#matched]) column.each?.trim();
-    this.byteLength += this.#table.bytes + this.#outsiders.length * BYTES_PER_OUTSIDER + this.#lists.length * BYTES_PER_REF
+    for (const column of [this.#atoms, this.#markings, this.#matched, this.#needs]) column.each?.trim();
+    this.byteLength += this.#table.bytes + this.#outsiders.length * BYTES_PER_OUTSIDER
       + [this.#entries, this.#styles, this.#members].reduce((n, g) => n + (g?.a.byteLength ?? 0), 0)
-      + [this.#atoms, this.#markings, this.#matched].reduce((n, p) => n + p.bytes, 0);
+      + [this.#atoms, this.#markings, this.#matched, this.#needs].reduce((n, p) => n + p.bytes, 0);
   }
 
   #addEntry(entry, entries) {
@@ -110,12 +111,12 @@ export class PackedRows {
     else this.#entries.push(-this.#outsiders.push(entry));
   }
 
-  #addRow(row, entries, listIds) {
+  #addRow(row, entries, needIds) {
     const atoms = row.atoms;
     this.#markings.push((atoms && row.marking) || 0);
     this.#matched.push(atoms ? MATCHED.indexOf(row.matched) : 0);
     this.#atoms.push(atoms?.length ?? 0);
-    if (!atoms) { this.#addEntry(row, entries); this.#styles.push(PLAIN); return; }
+    if (!atoms) { this.#addEntry(row, entries); this.#styles.push(PLAIN); this.#needs.push(0); return; }
     for (const atom of atoms) {
       if (atom.column !== undefined) {
         (this.#columns ??= new Map()).set(this.#entries.length, atom.column);
@@ -124,13 +125,20 @@ export class PackedRows {
       this.#addEntry(atom.wlEntry, entries);
       this.#styles.push(this.#table.idOf(atom));
     }
-    if (row.needs) {
-      (this.#needs ??= new Map()).set(this.#atoms.length - 1, Uint32Array.from(row.needs, list => {
-        let id = listIds.get(list);
-        if (id === undefined) listIds.set(list, id = this.#lists.push(list) - 1);
-        return id;
-      }));
+    this.#needs.push(row.needs ? this.#needSetId(row.needs, needIds) : 0);
+  }
+
+  #needSetId(needs, { lists, sets }) {
+    const key = needs.map(list => {
+      if (!lists.has(list)) lists.set(list, lists.size);
+      return lists.get(list);
+    }).join();
+    let id = sets.get(key);
+    if (id === undefined) {
+      sets.set(key, id = this.#needSets.push(needs) - 1);
+      this.byteLength += BYTES_PER_NEED_SET + needs.length * BYTES_PER_REF;
     }
+    return id;
   }
 
   unpack(corpus) {
@@ -145,10 +153,10 @@ export class PackedRows {
         atoms[k] = { wlEntry: entryAt(at), highlights, glyph };
         if (this.#columns?.has(at)) atoms[k].column = this.#columns.get(at);
       }
-      const row = rows[r] = { atoms }, marking = this.#markings.at(r), matched = this.#matched.at(r), needs = this.#needs?.get(r);
+      const row = rows[r] = { atoms }, marking = this.#markings.at(r), matched = this.#matched.at(r), needs = this.#needSets[this.#needs.at(r)];
       if (marking) row.marking = marking;
       if (matched) row.matched = MATCHED[matched];
-      if (needs) row.needs = Array.from(needs, id => this.#lists[id]);
+      if (needs) row.needs = needs;
     }
     if (!this.#groups) return [{ key: undefined, chains: rows }];
     let from = 0;

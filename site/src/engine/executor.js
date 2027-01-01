@@ -25,6 +25,7 @@ const withMarking = (row, marking, needs) => {
   if (needs) row.needs = needs;
   return row;
 };
+const joinNeeds = (a, b) => (a && b ? [...a, ...b] : a ?? b);
 export const distinctEntryRows = rows => (rows.some(r => r.marking) ? rows.filter(r => !r.marking) : rows);
 export const hasMarkings = stack => stack.some(row => !row.isInert() && row.marksMany());
 
@@ -412,7 +413,7 @@ const isCached = pass => cache => cache.peek(pass.artifact ?? pass.key) != null;
 
 function declaredPasses(row) {
   const declared = (row.kind() === 'group' ? row.def.group : row.def).passes;
-  return (typeof declared === 'function' ? declared(normalizeParams(row.params, row.def.params)) : declared) ?? [];
+  return (typeof declared === 'function' ? declared(normalizeParams(row.params, row.def.params), row.grouped) : declared) ?? [];
 }
 
 export const artifactsOf = stack => new Set(stack.filter(row => !row.isInert())
@@ -585,11 +586,11 @@ async function runToolStage(rows, stackRow, prepared, wordlist, y, emit = null, 
           result.forEach(({ ranges, needs }, k) => next.push(withMarking({ atoms: [...rowAtoms(row),
             { wlEntry: tailEntry, highlights: tagCoord(ranges, coord), glyph }] },
           (row.marking ?? 0) * result.length + k,
-          row.needs && needs ? [...row.needs, ...needs] : row.needs ?? needs)));
+          joinNeeds(row.needs, needs))));
         } else if (inputHi) {
           const highlights = Array.isArray(result) ? tagCoord(result, coord) : [];
           next.push(withMarking({ atoms: [...rowAtoms(row),
-            { wlEntry: tailEntry, highlights, glyph }] }, row.marking, row.needs));
+            { wlEntry: tailEntry, highlights, glyph }] }, row.marking, joinNeeds(row.needs, def.needs?.(inputText, prepared))));
         } else {
           next.push(row);
         }
@@ -930,14 +931,16 @@ export function bottomLineAtoms(rows) {
 }
 
 // Score judges EVERY atom in a chain — a chain is only as good as its worst entry.
-// Length judges the LAST atom alone: a length-changing tool (Head off, Kangaroos,
-// Initialisms) can't have its seed share the output's length, so an every-atom rule
-// would empty the view for those tools instead of filtering it.
+// Length judges the LAST atom alone: a length-changing tool (Head off,
+// Kangaroos) can't have its seed share the output's length, so an every-atom rule
+// would empty the view for those tools instead of filtering it. A ↔ row stands for both
+// directions, so either end will do: which one is last is only alphabetical.
 export function chainPredicate({ score, length }) {
   return chain => {
     if (score && !rowAtoms(chain).every(a => matchesRange(a.wlEntry.score, score))) return false;
-    if (length && !matchesRange(rowLastEntry(chain).norm.length, length)) return false;
-    return true;
+    if (!length) return true;
+    const atoms = rowAtoms(chain), fits = a => matchesRange(a.wlEntry.norm.length, length);
+    return fits(atoms.at(-1)) || (atoms.some(a => a.glyph === '↔') && fits(atoms[0]));
   };
 }
 

@@ -85,6 +85,22 @@ test('a filter after a transform streams, matching the buffered result', async (
   expect(r.buffered).toEqual(r.streamed);
 });
 
+// A fold lets a row in late: A0001 → B0001XX is hidden at 5 letters until its mirror lands.
+test('a length filter on folded pairs streams, matching the buffered result', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => window.__grawlixTest.installFixtureTools());
+  const pairs = numbered.slice(0, 3000).map(w => ['A' + w.slice(2), 'B' + w.slice(2) + 'XX']);
+  await seedCorpus(page, [...pairs.map(p => p[0]), ...numbered, ...pairs.map(p => p[1])]);
+  await page.locator('#length-range-input').fill('5');
+  const spec = pairs.flatMap(([a, b]) => [`${a}>${b}`, `${b}>${a}`]).join(',').toLowerCase();
+
+  const r = await streamedAndBuffered(page, [{ tool: 'pair_map', params: { pairs: spec } }], { chains: true });
+
+  expect(r.totals.length).toBeGreaterThanOrEqual(1);
+  expect(r.streamed.length).toBe(pairs.length);
+  expect(r.buffered).toEqual(r.streamed);
+});
+
 // A lead scans one norm ahead of the rest, so its family's anchor can drop after the
 // row is placed (`houses` placed, then `house` arrives). The Entry sort must come out
 // as if the corpus had been scanned in order.

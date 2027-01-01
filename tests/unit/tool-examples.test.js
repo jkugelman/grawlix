@@ -76,7 +76,7 @@ async function finds(tool, example, out) {
   const results = rows.map(r => shown(tool, r));
   const has = results.some(lanes => {
     if (tool === 'weave') return lanes[0] === want[0] && wantIn.every(w => lanes.includes(w));
-    if (laneKind !== 'single') return want.every(w => lanes.includes(w));
+    if (laneKind !== 'single' || want.length > 1) return want.every(w => lanes.includes(w));
     if (tool === 'semordnilap') return lanes.includes(want[0]) && lanes.includes(wantIn[0]);
     if (['head_off', 'back_off', 'remove'].includes(tool)) return lanes[0] === wantIn[0] && lanes[1] === want[0];
     return lanes.at(-1) === want[0];

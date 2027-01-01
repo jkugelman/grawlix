@@ -19,29 +19,45 @@ function initialRanges(parts) {
   });
 }
 
-const prepareFilter = (params, ctx) =>
-  ({ target: params.word, spacing: spacingReader(ctx) });
+// The initials of a phrase of two words or more, which all-mode looks up as an entry.
+function phraseInitials(displayText, spacing) {
+  const initials = initialsOf(splitWords(displayText));
+  if (initials.length >= 2) return { initials, parts: null };
+  const parts = isUnspaced(displayText) && spacing.best(toNorm(displayText));
+  return parts ? { initials: initialsOf(parts), parts } : null;
+}
+
+const prepared = (params, ctx, spacing) =>
+  ({ target: ctx.grouped ? null : params.word, spacing, vocab: ctx.vocab, needs: new Map() });
 
 export default {
   name: 'Initialisms', icon: '🔠', category: 'phrases', released: '2026-05-28',
   desc: 'Starting letters spell a word',
-  details: 'Reads the first letter of each word. Show all groups every phrase by its initials.',
+  details: 'Reads the first letter of each word. Show all finds every phrase whose initials are an entry.',
   keywords: 'acronym first letters initials abbreviation',
   examples: [
     { in: 'hot', out: ['Helen of Troy', 'hang on tight', "hold one's tongue"] },
   ],
   assets: ['unigrams'],
+  passes: (params, all) => (all ? [SPACING_PASS] : []),
   params: [{ placeholder: 'word', norm: true }],
-  kind: 'filter', input: 'highlight', output: 'plain',
+  kind: 'filter', input: 'highlight', output: 'plain', allMode: true,
   matchOn: 'display',
   isInert: params => !params.word,
   async prepare(params, ctx) {
     await loadSpacingCorpus();
-    return prepareFilter(params, ctx);
+    return prepared(params, ctx, ctx.grouped ? await buildSpacingTable(ctx) : spacingReader(ctx));
   },
-  replay: prepareFilter,
-  run(displayText, { target, spacing }) {
-    if (!target) return true;
+  // A stream compiles its column before prepare has built the table, so look for it on first use.
+  replay(params, ctx) {
+    let reader = null;
+    return { ...prepared(params, ctx, null), get spacing() { return (reader ??= spacingReader(ctx)); } };
+  },
+  run(displayText, { target, spacing, vocab }) {
+    if (target == null) {
+      const phrase = phraseInitials(displayText, spacing);
+      return !!phrase && vocab.norms.has(phrase.initials) && (!phrase.parts || initialRanges(phrase.parts));
+    }
     if (initialsOf(splitWords(displayText)) === target) return true;
     if (target.length < 2 || !isUnspaced(displayText)) return false;
     // Reading an entry costs a segmenter pass, so rule it out on its letters first.
@@ -50,26 +66,15 @@ export default {
     const parts = spacing.best(norm);
     return !!parts && initialsOf(parts) === target && initialRanges(parts);
   },
-  group: {
-    passes: [SPACING_PASS],
-    async prepare(params, ctx) {
-      await loadSpacingCorpus();
-      return { spacing: await buildSpacingTable(ctx) };
-    },
-    key: (displayText, { spacing }) => {
-      const initials = initialsOf(splitWords(displayText));
-      if (initials.length >= 2) return initials;
-      const parts = isUnspaced(displayText) && spacing.best(toNorm(displayText));
-      return parts ? initialsOf(parts) : null;
-    },
-    // The reading is re-derived here against today's vocab, so it is checked against
-    // the key: an edit since the run can change it, and stale marks would mislead.
-    memberHighlights: (displayText, key, ctx) => {
-      if (!isUnspaced(displayText)) return [];
-      const parts = spacingReader(ctx).best(toNorm(displayText));
-      return parts && initialsOf(parts) === key ? initialRanges(parts) : [];
-    },
-    anchor: (key, wordlist) => bestRowForNorm(wordlist, key),
-    anchorLabel: 'Initialism',
+  needs(displayText, { target, spacing, needs }) {
+    if (target != null) return undefined;
+    const { initials } = phraseInitials(displayText, spacing);
+    if (!needs.has(initials)) needs.set(initials, [[initials]]);
+    return needs.get(initials);
+  },
+  column: {
+    key: 'initialism', label: 'Initialism', allOnly: true,
+    entry: (displayText, { spacing, vocab }) => bestRowForNorm(vocab, phraseInitials(displayText, spacing)?.initials),
+    width: () => 8,
   },
 };

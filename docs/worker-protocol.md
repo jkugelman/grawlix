@@ -225,7 +225,7 @@ The grouped tier windows at a second level: each group row carries only its firs
 | view: `repeats` (rows after the first of their entry) | number, or `null` when no active tool can repeat an entry, and for grouped results | structured clone (tiny) — main labels the count **Results** when it isn't `null`, and subtracts it to count what an export lists |
 | result: `capped` | boolean: the tuple search hit a ceiling (its result cap, or, on the bucket path, the per-solver `maxMatchesPerPattern` budget, which the executor folds in), so the total is a floor, rendered with a trailing `+`; always `false` off the tuple path | structured clone (tiny) |
 | result: `existsInScope`, and the `rebindQuery` echo + `rebindEntry` (rich row / `null`) + `rebindExists` (flat and transform) | small object | structured clone (tiny) |
-| flat row: `runStart` (the run-bracket boundary flag) and `columnValue` (the flat tool column's cell) | per row | `runStart` set only under a bracketing sort (Entry, or the tool column's), `columnValue` only while a tool column is active, else absent; per-row so both render mid-stream with no resident array |
+| flat row: `runStart` (the run-bracket boundary flag) and `columnValue` (the flat tool column's cell, with `columnEntry` beside it when the cell is an entry) | per row | `runStart` set only under a bracketing sort (Entry, or the tool column's), `columnValue` only while a tool column is active, else absent; per-row so both render mid-stream with no resident array |
 | flat row: `phrases` (`{ phrases: [{ text, ranges }], total }`, what the row's marking makes, words out of the score range left out; [`pipeline.md`](pipeline.md) § *Repeated rows*) | per row, only for a tool that declares `phrases` | structured clone (rides each row) |
 | flat row: `marking`, `before` and `after` (which of its entry's rows this is, and how many of the entry's rows in view come before and after it; [`pipeline.md`](pipeline.md) § *Repeated rows*) | per row, each absent when 0 | structured clone (rides each row) |
 | flat row: highlights | per row, re-derived on the worker for each window; never held for off-screen rows | structured clone (rides each row) |
@@ -278,7 +278,7 @@ Worker replies `pong`.
 - `lengthRange` — the **raw range string** (same `parseRanges` syntax as `scoreRange`: `'7'`, `'5+'`, `'5-7'`, `'13, 15'`) the stats-bar length filter is set to, or `null` when it's inactive.
   Sourced from `app-view.js activeLengthRange()`, which returns `''` whenever the filter is **inert** — the tool stack's `chainSortTier` is `'tuple'` — so the worker never sees a length the disabled control is showing.
   Length is measured on `norm.length` (grid squares), the same value the entries table's Length column and the `length` sort axis read.
-  Where it applies is lane-kind dependent, and deliberately *not* score's rule: score judges **every atom** in a chain, length judges only the **last** one, because a length-changing tool (Head off, Kangaroos, Initialisms) can't have its seed share its output's length.
+  Where it applies is lane-kind dependent, and deliberately *not* score's rule: score judges **every atom** in a chain, length judges only the **last** one, because a length-changing tool (Head off, Kangaroos) can't have its seed share its output's length.
   For a `'set'` cluster it trims members like score does but never gates on the anchor (the anchor is the seed, not a candidate answer).
   Unlike `scoreRange` it also narrows the **histogram** source — the bars describe the length-filtered population, with the score bracket drawn over them.
   See [`pipeline.md`](pipeline.md) § *Length filter*.
@@ -427,7 +427,7 @@ The scroller fetches its visible window + prefetch buffer, renders shimmer skele
 - `start` — the floored window start the worker served (`max(0, requested)`; differs from the requested `start` only when it was negative).
 - `rows` — one row per position in the window, in the tier's encoding.
   The client decodes them (`decodeRows`, [`ui/pipeline-worker.js`](../site/src/ui/pipeline-worker.js)), resolving each `sourceId` to its source.
-  - **flat** (`buildFlatRows`): `{ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds, atoms, runStart?, columnValue? }`.
+  - **flat** (`buildFlatRows`): `{ norm, display, score, rawScore, comment, sourceId, sourceIds, activeIds, atoms, runStart?, columnValue?, columnEntry? }`, where `columnEntry` is an atom (below) for a tool column whose cells are entries.
     `sourceId` is the winning source's `dbKey`, `sourceIds`/`activeIds` the presence/active contributor sets (see *Message encoding*); `rawScore` is `undefined` for an unrescored row (structuredClone preserves the slot).
     `atoms` is an **array** — one slot for a plain row, more when stacked highlighting searches produce multiple same-word atom lines — each `{ highlights, glyph }` (`highlights` is the re-derived search-match range array, `null` when no highlighting filter is active; `glyph` is `null`, since flat rows never carry one).
     `runStart` is the run-bracket boundary flag (present only under a bracketing sort; the worker compares each row's `bracketKey` to its predecessor in the sorted array, so it's correct for any window).

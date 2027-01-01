@@ -206,27 +206,24 @@ test('no matches shows "No results"', async ({ page }) => {
   await expect(page.locator('.entry-row .find-hit')).toHaveCount(0);
 });
 
-// One "hot" group of 100 "H.. of T.." phrases + the HOT anchor. Members sort
-// alphabetically, so "Hall of Tan" (first) is a visible inline member while
-// "Home of Tip" (deep in the list) sits past both the inline slot and the shipped chains
-// (64) — exercising the hidden-member reveal + chain fetch. Both are unique.
-function initialismsFixture() {
-  const entries = ['HOT'], scores = [9000];
-  let score = 5000;
-  const firsts = ['Helen', 'House', 'Heart', 'Hall', 'Hat', 'Hill', 'Hope', 'Hand', 'Head', 'Home'];
-  const lasts = ['Troy', 'Tudor', 'Texas', 'Time', 'Tin', 'Tea', 'Top', 'Toe', 'Tan', 'Tip'];
-  for (const f of firsts) for (const l of lasts) { entries.push(`${f} of ${l}`); scores.push(score--); }
-  return { name: 'Phrases', entries, scores };
+// One "hot" group of 100 members + the HOT anchor. Members sort alphabetically, so
+// "hot001" is a visible inline member while "hot095" sits past both the inline slot
+// and the shipped chains (64) — exercising the hidden-member reveal + chain fetch.
+function bigGroupFixture() {
+  const entries = ['hot'], scores = [9000];
+  for (let i = 0; i < 100; i++) { entries.push('hot' + String(i).padStart(3, '0')); scores.push(5000 - i); }
+  return { name: 'Hot', entries, scores };
 }
 
 async function setupGrouped(page) {
   await gotoApp(page);
-  await page.evaluate(f => window.__grawlixTest.addCustomWordlist(f), initialismsFixture());
-  await page.evaluate(() => window.__grawlixTest.setScope('Phrases'));
+  await page.evaluate(() => window.__grawlixTest.installFixtureTools());
+  await page.evaluate(f => window.__grawlixTest.addCustomWordlist(f), bigGroupFixture());
+  await page.evaluate(() => window.__grawlixTest.setScope('Hot'));
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
   await page.evaluate(() => window.__grawlixTest.syncWorkerConfig());
   await page.evaluate(() => window.__grawlixTest.setStack([]));
-  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'initialisms', grouped: true }]));
+  await page.evaluate(() => window.__grawlixTest.setStack([{ tool: 'prefix_group_anchored', grouped: true }]));
   await page.evaluate(() => window.__grawlixTest.pipelineIdle());
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
@@ -234,17 +231,17 @@ async function setupGrouped(page) {
 test('grouped: a hit in a visible member is highlighted in the row', async ({ page }) => {
   await setupGrouped(page);
   await openFind(page);
-  await input(page).fill('Hall of Tan');
+  await input(page).fill('hot001');
   await expect(count(page)).toHaveText('1/1');
-  await expect(page.locator('#vs-host .group-row .group-chain .find-current')).toContainText('Hall of Tan');
+  await expect(page.locator('#vs-host .group-row .group-chain .find-current')).toContainText('hot001');
 });
 
 test('grouped: a hit in a hidden member opens the +N-more popover and highlights it', async ({ page }) => {
   await setupGrouped(page);
   await openFind(page);
-  await input(page).fill('Home of Tip');
+  await input(page).fill('hot095');
   await expect(count(page)).toHaveText('1/1');
   const hit = page.locator('.group-popover .group-chain .find-current');
   await expect(hit).toBeVisible();
-  await expect(hit).toContainText('Home of Tip');
+  await expect(hit).toContainText('hot095');
 });

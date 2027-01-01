@@ -370,8 +370,8 @@ export class EntriesScroller extends BaseVirtualScroller {
       row = target.closest('.entry-row');
       const atomEl = target.closest('.atom');
       if (!row || !atomEl) return null;
-      wlEntry = this._flat
-        ? row._wlEntry
+      wlEntry = target.closest('.atom-tool') ? this._cache.get(parseInt(row.dataset.idx, 10))?.columnEntry
+        : this._flat ? row._wlEntry
         : this._cache.get(parseInt(row.dataset.idx, 10))?.atoms[parseInt(atomEl.dataset.atom, 10)]?.wlEntry;
     }
     if (!wlEntry) return null;
@@ -1632,7 +1632,7 @@ export class EntriesScroller extends BaseVirtualScroller {
         entryCell +
         `<span class="atom-len">${norm.length}</span>` +
         `<span class="atom-score">${scoreInner}</span>` +
-        (ai === 0 && chainRow.columnValue !== undefined ? toolCellHTML(chainRow.columnValue) : '') +
+        (ai === 0 && chainRow.columnValue !== undefined ? toolCellHTML(chainRow.columnValue, chainRow.columnEntry) : '') +
         `<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span>` +
         sourceCell +
         `</span>`;

@@ -466,6 +466,8 @@ mark.find-hit:last-child,
 .tool-meter i.on { background: var(--accent); }
 .tool-meter--special i { background: var(--meter-special); }
 #detail-panel.has-tool-col .entry-row .atom-tool { display: block; grid-column: tool; font-size: 12px; color: var(--muted); }
+#detail-panel.has-tool-col .entry-row .atom-tool.tool-entry { display: flex; gap: 5px; }
+.tool-entry-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #detail-panel.has-tool-col :is(.entry-row, .entry-headers) { --tool-track: [tool] var(--toolcol-w, 6ch); }
 
 /* Comment + source columns appear on every chain shape — a one-atom row and a

@@ -62,12 +62,12 @@ test('identical openings trade nothing', async () => {
   assert.deepEqual(await results(['peek pace', 'peak', 'pace']), []);
 });
 
-test('the mode decides whether the row groups, and no ✱ is offered', () => {
+test('DIY filters, the others pair, and no ✱ is offered', () => {
   const row = makeToolRow('spoonerisms');
   assert.deepEqual([row.grouped, row.kind()], [false, 'filter']);
   assert.deepEqual(encodeRow(row), ['spoonerisms=diy']);
   row.params = { match: 'strict' };
-  assert.deepEqual([row.grouped, row.kind()], [true, 'group']);
+  assert.deepEqual([row.grouped, row.kind()], [false, 'transform']);
   assert.deepEqual(encodeRow(row), ['spoonerisms=strict']);
   assert.equal(hasAllToggle(row.def), false);
 });
