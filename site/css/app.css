@@ -734,18 +734,28 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 .rating-strip .selection-clear { color: var(--muted); font-size: 12px; }
 .selecting:not(.selection-raised) #notify-stack { bottom: calc(62px + var(--theme-bar-h)); }
 
-/* ─── Ratings filter ────────────────────────────────────────────────────────── */
+/* ─── Theme menus ───────────────────────────────────────────────────────────── */
 .theme-filter-menu { box-sizing: border-box; width: min(260px, calc(100vw - 16px)); }
 .theme-filter-menu p { padding: 5px 13px; color: var(--muted); }
-.theme-filter-menu .theme-filter-column::before { content: none; }
 .theme-filter-column.filtering > small { color: var(--accent); font-weight: 600; }
 html.dark-mode .theme-filter-column.filtering > small { color: var(--gold); }
 .theme-filter-menu .theme-filter-column > svg { width: 8px; height: 5px; margin: 0 0 0 7px; transform: rotate(-90deg); }
 .theme-filter-menu .theme-filter-column[aria-expanded="true"] > svg { transform: none; }
 .theme-filter-menu .theme-filter-column[aria-expanded="true"] { font-weight: 600; }
 .theme-filter-menu button::before { flex: none; }
+.theme-filter-menu button:not([aria-checked])::before { content: none; }
 .theme-filter-choices { padding-bottom: 4px; background: var(--surface); }
-.theme-filter-column ~ .theme-filter-choices { border-block: 1px solid var(--border2); }
+.theme-filter-choices { border-block: 1px solid var(--border2); }
+.theme-column-line { display: flex; align-items: center; }
+.theme-column-line > .drag-handle { padding: 6px 2px 6px 11px; line-height: 16px; }
+.theme-column-line > .drag-handle + button { padding-left: 7px; }
+.theme-column-line.dragging { opacity: 0.4; }
+.theme-filter-menu .theme-column-line > button { flex: 1; min-width: 0; }
+.menu-naming { flex: 1; box-sizing: border-box; min-width: 0; height: 26px; margin: 1px 10px 1px 6px; padding: 2px 7px; }
+.theme-column-actions { display: flex; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border2); }
+.theme-filter-menu .theme-column-actions button { width: auto; flex: 1; justify-content: center; }
+.theme-column-new { display: flex; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border2); }
+.theme-filter-choices + .theme-column-new { margin-top: 0; border-top: none; }
 .theme-filter-menu [aria-checked="mixed"]::before { content: "–"; }
 .theme-filter-values { max-height: 238px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border2); }
 .menu-search { display: block; box-sizing: border-box; width: calc(100% - 20px); height: 26px; margin: 4px 10px 6px; padding: 2px 7px; }
@@ -823,7 +833,7 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
 @media (prefers-reduced-motion: reduce) { #theme-note { transition: none; } }
 
 #theme-bar .note-icon { width: 19px; height: 19px; }
-.theme-bar-notes.has-notes::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+:is(.theme-bar-notes.has-notes, .theme-bar-columns.filtering)::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 
 @media (max-width: 759px) {
   #theme-bar { gap: 0; max-width: calc(100vw - 80px); padding: 0 48px 0 5px; }
@@ -836,8 +846,13 @@ body { padding-bottom: calc(64px + var(--theme-note-h, 0px)); }
   html:not(.theme-on) #notify-stack { bottom: 80px; }
   #theme-note { left: auto; right: 0; padding-inline: 9px; font-size: 12px; transform: translateY(12px); }
   .ratings-off #theme-note { transform: none; }
-  .theme-bar-notes > span { display: none; }
-  .theme-bar-notes.has-notes::after { margin: -14px 0 0 -9px; }
+  .theme-bar-label, .theme-bar-columns > .theme-bar-subset { display: none; }
+  :is(.theme-bar-notes.has-notes, .theme-bar-columns.filtering)::after { margin: -14px 0 0 -9px; }
+}
+
+@media (max-width: 479px) {
+  #theme-bar :is(.theme-bar-ratings, .theme-bar-columns) > .more-menu-caret { display: none; }
+  .bar-level:not(.hides):has(~ .bar-level:not(.hides)) { display: none; }
 }
 
 @media (max-width: 359px) {
@@ -890,7 +905,7 @@ html:not(.theme-on) #theme-panel { --panel-bottom: 78px; }
   .selecting #add-fab { display: none; }
 }
 @media (max-width: 759px), (hover: none) {
-  :is(.theme-notes, .theme-panel-title, #row-sheet input, .menu-search) { font-size: 16px; }   /* or iOS zooms in on focus */
+  :is(.theme-notes, .theme-panel-title, #row-sheet input, .menu-search, .menu-naming) { font-size: 16px; }   /* or iOS zooms in on focus */
 }
 
 /* ─── Find bar ──────────────────────────────────────────────────────────────── */

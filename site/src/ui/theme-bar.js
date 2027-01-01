@@ -12,7 +12,8 @@ import {
   themes$, allThemes, collecting, openView, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName, themeOpen,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, followKeyboard } from './components.js';
-import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
+import { buildFaceHTML } from './rating.js';
+import { paintFilterButtons, syncFilterMenu } from './theme-menus.js';
 import { buildTipAttrs } from './control-tip.js';
 import { RowSheet } from './row-sheet.js';
 import { FloatField } from './float-field.js';
@@ -202,8 +203,8 @@ export const ThemeBar = (() => {
             <b class="theme-bar-name"></b>${buildMenuCaretHTML()}
           </button>
           <button type="button" class="theme-bar-ratings" aria-haspopup="menu" aria-expanded="false"></button>
-          <button type="button" class="theme-bar-columns" aria-haspopup="menu" aria-expanded="false" hidden></button>
-          <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes"${buildTipAttrs('Notes')}>${NOTES_ICON}<span>Notes</span></button>
+          <button type="button" class="theme-bar-columns" aria-haspopup="menu" aria-expanded="false"></button>
+          <button type="button" class="theme-bar-notes" aria-expanded="false" aria-label="Notes"${buildTipAttrs('Notes')}>${NOTES_ICON}<span class="theme-bar-label">Notes</span></button>
         </section>
         <div id="theme-note"></div>
       </div>

@@ -553,7 +553,7 @@ export function closeMenus() {
 }
 
 function onMenuKey(e) {
-  if (!_openMenu) return;
+  if (!_openMenu || e.target.closest?.('.menu-naming')) return;
   if (e.key === 'Escape') {
     // Close only the menu, not a modal dialog or the Share popover under it.
     closeMenus();
@@ -649,9 +649,9 @@ function dragGhostLayer() {
 
 // A body-parented fixed layer is occluded by a modal's top layer, so the ghost
 // vanishes behind the dialog; re-parent the singleton into the dragged
-// container's own top-layer host (open dialog, else body). One drag at a time.
+// container's own top-layer host (open dialog or popover, else body). One drag at a time.
 function hostDragGhostLayer(container) {
-  const host = container.closest('dialog[open]') || document.body;
+  const host = container.closest('dialog[open], :popover-open') || document.body;
   const layer = dragGhostLayer();
   if (layer.parentElement !== host) host.appendChild(layer);
   return layer;

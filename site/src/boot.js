@@ -37,7 +37,7 @@ import { RowSheet } from './ui/row-sheet.js';
 import { VoteStrip } from './ui/vote-strip.js';
 import { FloatField } from './ui/float-field.js';
 import { mountThemeColumns } from './ui/theme-columns.js';
-import { mountRatings } from './ui/rating.js';
+import { mountThemeMenus } from './ui/theme-menus.js';
 import { SelectionBar } from './ui/selection-bar.js';
 import { EntryPeek } from './ui/entry-peek.js';
 import { mountDicePreroll } from './ui/dice-preroll.js';
@@ -250,7 +250,7 @@ export function boot({ workerURL, siteRoot }) {
     open: id => Router.openTheme(id),
     create: name => Router.newTheme(name),
   });
-  mountRatings();
+  mountThemeMenus();
   configureThemeColumns(themeColumns);
   RowSheet.mount();
   VoteStrip.mount();

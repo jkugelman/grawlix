@@ -118,16 +118,19 @@ function typeName(anchor, value, save) {
 
 const rename = id => typeName(() => headOf(id), themeColumns().find(c => c.id === id).name, name => renameColumn(id, name));
 
-function add() {
-  bar.scrollLeft = bar.scrollWidth;
-  typeName(() => document.querySelector('.sticky-stack .col-add'), '', name => {
-    const { id } = addColumn(name);
-    reveal(id);
-    announce('theme', `Added ${name}`);
-  });
+export function createColumn(name) {
+  const { id } = addColumn(name);
+  reveal(id);
+  announce('theme', `Added ${name}`);
+  return id;
 }
 
-async function remove(id) {
+function add() {
+  bar.scrollLeft = bar.scrollWidth;
+  typeName(() => document.querySelector('.sticky-stack .col-add'), '', createColumn);
+}
+
+export async function removeColumn(id) {
   const { name } = themeColumns().find(c => c.id === id);
   const count = [...cellCounts(id).values()].reduce((a, n) => a + n, 0);
   const html = `Delete the <strong>${esc(name)}</strong> column?<br>You’ll lose what you typed in it for ${pluralize(count, 'result', 'results')}.`;
@@ -160,7 +163,7 @@ async function fill(id, what) {
   if (undo) offerUndo(`Filled <b>${esc(themeColumns()[indexOf(id)].name)}</b> on ${pluralize(picks.length, 'result', 'results')}`, undo);
 }
 
-const MENU = { rename, left: id => moveBy(id, -1), right: id => moveBy(id, 1), remove };
+const MENU = { rename, left: id => moveBy(id, -1), right: id => moveBy(id, 1), remove: removeColumn };
 const indexOf = id => themeColumns().findIndex(c => c.id === id);
 const moveBy = (id, by) => moveColumn(id, indexOf(id) + by);
 
