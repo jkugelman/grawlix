@@ -349,6 +349,7 @@ for (const [name, viewport] of [['a laptop', { width: 1280, height: 715 }], ['a 
 }
 
 test('a click anywhere outside the index closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });   // room for the table below the index
   await gotoApp(page);
   await fillTable(page);
   const spots = {
