@@ -6,6 +6,7 @@ import { esc } from '../core/util.js';
 import { currentTheme, lastTheme, themeOpen, themesIntroDue, endThemesIntro } from '../data/themes.js';
 import { buildFaceHTML } from './rating.js';
 import { HoverCard, positionPopover } from './components.js';
+import { LIST_ICON } from './theme-view.js';
 
 const BULB = 'M15 14c.2-1 .7-1.700 1.500-2.500 1-.9 1.500-2.200 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500z';
 export const buildBulbHTML = () => `<svg class="bulb" viewBox="0 0 24 24" aria-hidden="true"><path class="bulb-glass" d="${BULB}"/><path d="M9 18h6M10 21.500h4"/><path class="bulb-rays" d="M12 .2v.1M3.400 3.400l-.6-.6M20.600 3.400l.6-.6M2.300 9.500h-1M22.700 9.500h-1"/></svg>`;
@@ -17,7 +18,7 @@ export const themeListHTML = () => listHTML([
   [buildFaceHTML(1), 'Mark your favorite entries', 'Point at a thumb to rate them.'],
   [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
   ['📝', 'Add your own columns', 'Keep track of clues, keywords, or anything else.'],
-  ['🧺', 'Collect from many searches', 'Collected shows everything you’ve rated or filled in.'],
+  [LIST_ICON, 'Collect from many searches', 'Your theme list keeps everything you’ve rated or filled in.'],
   ['🗂️', 'Work on several themes', 'Each gets its own ratings and columns.'],
 ]);
 export const THEMES_HEADING = 'Build theme sets';

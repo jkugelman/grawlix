@@ -18,8 +18,8 @@ import { ThemeRatings, sweepRatings } from './ratings.js';
 export const THEMES_KEY = 'themes';
 export const themes$ = signal(0);
 
-let _onSaveFailed = () => {};
-export function configureThemes({ onSaveFailed }) { _onSaveFailed = onSaveFailed; }
+let _onSaveFailed = () => {}, _onCollecting = () => {};
+export function configureThemes({ onSaveFailed, onCollecting }) { _onSaveFailed = onSaveFailed; _onCollecting = onCollecting; }
 
 // The ratings left out of the results. New levels show.
 const HIDE_DOWN = { levels: [-1] };
@@ -342,6 +342,7 @@ export function fillCells(picks, id, rowFrom, valueOf) {
 
 export const rowOf = row => openRatings().rowOf(themeRowKey(row));
 
+const isCollected = kept => !!kept && kept.stars >= 0 && !!(kept.stars || Object.keys(cellsOf(kept)).length);
 const sameRating = (a, b) => (a?.stars ?? 0) === (b?.stars ?? 0)
  && sameCells(cellsOf(a), cellsOf(b));
 const sameCells = (a, b) => [...Object.keys(a), ...Object.keys(b)].every(id => a[id] === b[id]);
@@ -356,6 +357,8 @@ async function editRows(rows, next) {
   await ratings.ready;
   const before = new Map(rows.map(row => [themeRowKey(row), ratings.rowOf(themeRowKey(row))]));
   if (rows.every(row => { const was = before.get(themeRowKey(row)); return sameRating(was, next(was, row)); })) return null;
+  const added = rows.filter(row => { const was = before.get(themeRowKey(row)); return isOneEntry(row) && !isCollected(was) && isCollected(next(was, row)); });
+  if (added.length) _onCollecting(added);
   const saved = ratings.edit(r => {
     for (const row of rows) {
       const key = themeRowKey(row), kept = next(r.rowOf(key), row);

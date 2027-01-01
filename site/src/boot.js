@@ -160,6 +160,7 @@ export function boot({ workerURL, siteRoot }) {
   });
   configureStorage({ onSettingsSaved: reportSettingsSaved });
   configureThemes({
+    onCollecting: rows => ThemeView.flyTo(rows),
     onSaveFailed: () => showToast('Couldn’t save your ratings. Your browser’s storage may be full.'),
   });
 

@@ -20,7 +20,7 @@ import { parseRanges } from '../engine/range.js';
 import { renderHighlightedText } from '../engine/search.js';
 import { FIND_MATCH_CAP } from '../engine/find.js';
 import { rowLastEntry, distinctEntryRows, rowSetAtoms } from '../engine/executor.js';
-import { chainThemeRow, entryThemeRow, tupleThemeRow } from '../engine/theme-rows.js';
+import { chainThemeRow, entryThemeRow, themeRowKey, tupleThemeRow } from '../engine/theme-rows.js';
 import { activeGroupColumns, activeGroupAnchorLabel, isMultiLaneTier } from '../engine/sort.js';
 import { state, getEditsWordlist } from '../data/state.js';
 import { mergedEntryCount, mergedWidthBound } from '../data/merge.js';
@@ -426,6 +426,13 @@ export class EntriesScroller extends BaseVirtualScroller {
     const cached = this._groupAt(node.closest('.entry-row, .group-row')?.dataset.idx);
     if (!cached) return null;
     return cached.atoms ? chainThemeRow(cached) : tupleThemeRow(cached);
+  }
+
+  entryCellsOf(keys) {
+    return [...this._mounted.values()].flatMap(({ node }) => {
+      const row = node.querySelector('.rate') && this._ratedRow(node);
+      return row && keys.has(themeRowKey(row)) ? [{ cell: node.querySelector('.atom-entry'), row }] : [];
+    });
   }
 
   _paintRatings(rowEl) {
