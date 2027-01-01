@@ -246,9 +246,8 @@ export function sortAxes(tier, stack, anchors = null) {
   return { ...axes, entry: { ...axes.entry, primary: entryPrimary(anchors) } };
 }
 export function isValidSortAxis(key) {
-  if (key in SORT_AXES.single || key in SORT_AXES.multi
-      || key in GROUP_SORT_AXES) return true;
-  if (Object.values(TOOLS).some(tool => tool.column && key in toolColumnAxes(tool.column))) return true;
+  if ([SORT_AXES.single, SORT_AXES.multi, GROUP_SORT_AXES].some(axes => Object.hasOwn(axes, key))) return true;
+  if (Object.values(TOOLS).some(tool => tool.column && Object.hasOwn(toolColumnAxes(tool.column), key))) return true;
   for (const tool of Object.values(TOOLS)) {
     for (const col of tool.group?.columns || []) {
       if (col.key === key) return true;

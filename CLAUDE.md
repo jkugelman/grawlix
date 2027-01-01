@@ -304,6 +304,9 @@ A small, safe change can go without; a large or risky one can't.
   Before adding a component or a CSS class, grep `site/src/ui/` and `site/css/` for the name you're about to give it — not for what it will look like — and read the whole module you're extending, not just the function.
   A related-but-different hit is not a negative result; keep looking.
   The shared vocabulary is catalogued in [`docs/components.md`](docs/components.md).
+- **Never look up outside text in a plain object.**
+  A word, URL key, or saved value can be `constructor` or `toString`, and `table[word]` or `word in table` then finds JavaScript's built-in property.
+  Use a `Map` or `Set`, or check `Object.hasOwn` first where the table has to stay an object.
 - **Prefer a broad rule to special cases.**
   Take the simple rule even when it covers a little less.
   A fact about one word belongs in the data, such as the [pronunciation supplement](docs/cmu-supplement.md), not in a condition in the code.

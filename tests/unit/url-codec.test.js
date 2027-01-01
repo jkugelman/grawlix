@@ -333,3 +333,11 @@ test('a bare leading checkbox round-trips both ways', () => {
     assert.equal(query(rows[0]), qs);
   }
 });
+
+for (const key of ['constructor', 'toString', 'valueOf', '__proto__', 'hasOwnProperty']) {
+  test(`a link naming the built-in property ${key} is an unknown tool`, () => {
+    const { rows, droppedUnknown } = decode(`search=a&${key}=x`);
+    assert.deepEqual(rows.map(r => r.tool), ['search']);
+    assert.equal(droppedUnknown, true);
+  });
+}

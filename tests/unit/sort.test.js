@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sortGroups, composeSortAxis, compareItems, sortAxes, chainRowComparator, chainSortTier, foldAnchor } from '../../site/src/engine/sort.js';
+import { sortGroups, composeSortAxis, compareItems, sortAxes, chainRowComparator, chainSortTier, foldAnchor, isValidSortAxis } from '../../site/src/engine/sort.js';
 import { applyViewFilterToRows, cacheGroupStats } from '../../site/src/engine/executor.js';
 import { parseRanges } from '../../site/src/engine/range.js';
 
@@ -234,4 +234,9 @@ test('single Entry sort: a row with no family key still collates on its display'
   const axis = composeSortAxis([{ key: 'entry', dir: 'asc' }], sortAxes('single', null, new Map()));
   const out = rows.slice().sort((a, b) => compareItems(a, b, axis, 'asc')).map(r => r.display);
   assert.deepEqual(out, ['amber', 'beryl', 'cobalt']);
+});
+
+test('a sort axis named after a built-in property is not valid', () => {
+  for (const key of ['constructor', 'toString', 'valueOf', '__proto__']) assert.equal(isValidSortAxis(key), false, key);
+  for (const key of ['entry', 'score', 'min-score', 'count']) assert.equal(isValidSortAxis(key), true, key);
 });

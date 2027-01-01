@@ -79,6 +79,10 @@ test('loose lists every spoonerism pair once', async () => {
   assert.deepEqual(await pairsOf(LIST, { match: 'loose' }), sorted(PAIRS));
 });
 
+test('a match setting no menu offers reads as loose', async () => {
+  assert.deepEqual(await pairsOf(LIST, { match: 'constructor' }), sorted(PAIRS));
+});
+
 test('strict keeps only two words trading their openings in place', async () => {
   assert.deepEqual(await pairsOf(LIST, { match: 'strict' }), sorted(STRICT));
 });

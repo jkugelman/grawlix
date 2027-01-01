@@ -9,7 +9,7 @@ const KEY = 'favoriteTools';
 // DEFAULT_FAVORITES as it changes.
 const current = () => lsLoadArray(KEY) ?? DEFAULT_FAVORITES;
 
-export const favoriteTools = () => current().filter(slug => TOOLS[slug]);
+export const favoriteTools = () => current().filter(slug => Object.hasOwn(TOOLS, slug));
 
 // Slugs this page doesn't know stay stored: a lab page shares the key and its tools
 // exist only there.

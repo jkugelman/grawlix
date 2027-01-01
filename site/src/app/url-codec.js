@@ -14,13 +14,12 @@ import { TOOLS, makeToolRow, isGroupOnly, hasAllToggle } from '../engine/tools.j
 // key is named `length`, so reserving it costs no tool its URL key.
 const RESERVED = new Set(['sort', 'sort-dir', 'entry', 'length']);
 
-const REVERSE_SLUGS = {};
-for (const [key, def] of Object.entries(TOOLS)) if (def.reverseSlug) REVERSE_SLUGS[def.reverseSlug] = key;
+const REVERSE_SLUGS = new Map(Object.entries(TOOLS).filter(([, def]) => def.reverseSlug).map(([key, def]) => [def.reverseSlug, key]));
 
 // Retired slugs → the renamed tool + direction. The old count-based behead/curtail
 // digit-migrate (?behead=3 → ???); the pre-merge affix slugs stay literal
 // (?add_prefix=3 is the prefix "3"), per each entry's `migrate`.
-const LEGACY_SLUGS = {
+const LEGACY_SLUGS = new Map(Object.entries({
   behead:        { tool: 'head_off', reverse: false, migrate: true },
   curtail:       { tool: 'back_off', reverse: false, migrate: true },
   remove_prefix: { tool: 'head_off', reverse: false, migrate: false },
@@ -29,7 +28,7 @@ const LEGACY_SLUGS = {
   add_suffix:    { tool: 'back_off', reverse: true,  migrate: false },
   consonantcy:   { tool: 'same_consonants', reverse: false, migrate: false },
   vowelcy:       { tool: 'same_vowels', reverse: false, migrate: false },
-};
+}));
 
 function encodeTailParams(row, schema, start = 1) {
   const parts = [];
@@ -125,17 +124,17 @@ export function decodeRows(params) {
       if (cur) cur.invert = true;
       continue;
     }
-    const reverseTool = REVERSE_SLUGS[key];
+    const reverseTool = REVERSE_SLUGS.get(key);
     if (reverseTool) {
       rows.push(makeSlugRow(reverseTool, value, true, true));
       continue;
     }
-    const legacy = LEGACY_SLUGS[key];
+    const legacy = LEGACY_SLUGS.get(key);
     if (legacy) {
       rows.push(makeSlugRow(legacy.tool, value, legacy.reverse, legacy.migrate));
       continue;
     }
-    if (TOOLS[key]) {
+    if (Object.hasOwn(TOOLS, key)) {
       const row = makeSlugRow(key, value, false, true);
       if (!(row.grouped && rows.some(r => r.grouped))) rows.push(row);
       continue;

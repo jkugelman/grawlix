@@ -79,12 +79,12 @@ function synonymsOf(t, z, sources) {
   return out;
 }
 
-const BLANK_FITS = {
+const BLANK_FITS = new Map(Object.entries({
   end:    (p, q) => !q,
   start:  (p, q) => !p,
   middle: (p, q) => !!p && !!q,
   any:    () => true,
-};
+}));
 
 function clueOutput(hit) {
   const { p, x, y, a, b, z, quality } = hit;
@@ -164,7 +164,7 @@ export default {
     return {
       t: await loadThesaurus(),
       sources: new Set(choice === 'all' ? SOURCES : [choice]),
-      fits: BLANK_FITS[params.blank] || BLANK_FITS.end,
+      fits: BLANK_FITS.get(params.blank) ?? BLANK_FITS.get('end'),
     };
   },
   run(entry, { t, sources, fits }) {

@@ -140,7 +140,8 @@ export default {
   async prepare(params, ctx) {
     if (isDiy(params)) return prepareSwaps(ctx);
     const reader = readerOf(await phoneticSpacing(ctx));
-    return { partners: (await pairIndex(ctx, reader))[params.match] };
+    const { strict, loose } = await pairIndex(ctx, reader);
+    return { partners: params.match === 'strict' ? strict : loose };
   },
   replay: (params, ctx) => replaySwaps(ctx),
   held: ({ words }) => words,
