@@ -337,6 +337,11 @@ test('run-together words that could be contractions are read both ways, except a
   assert.deepEqual(rhymingPartsOf('illbe', 'whole', { guess: () => ['ill', 'be'] }), ['AY L | IY', 'IH L | IY']);
 });
 
+test('CONSTRUCTOR reads as a word inside a run-together entry', () => {
+  setCmuDict({ CONSTRUCTOR: ['K AH0 N S T R AH1 K T ER0'], SET: ['S EH1 T'] });
+  assert.deepEqual(rhymingPartsOf('constructorset', 'loose', { guess: () => ['constructor', 'set'] }), ['EH T']);
+});
+
 test('initials are said as their names, and a short initialism CMU lacks is spelled out', () => {
   setCmuDict({ A: ['AH0', 'EY1'], LA: ['L AA1'], SPA: ['S P AA1'], NASA: ['N AE1 S AH0'] });
   assert.deepEqual(rhymingPartsOf('spa in L.A.'), ['EY']);

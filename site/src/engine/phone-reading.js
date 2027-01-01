@@ -90,14 +90,15 @@ const saysLetters = parts => !isLoneLetter(parts.at(-1)) && parts.filter(isLoneL
 // EM past the start of an entry. The rest could be either word except at the end, so
 // both are read: a list with no spaces or apostrophes has every WE'LL as WELL, and a
 // miss there shows nowhere.
-const EITHER = {
+// A Map, because a plain object answers CONSTRUCTOR with a built-in function.
+const EITHER = new Map(Object.entries({
   ill: "i'll", were: "we're", id: "i'd", well: "we'll", hell: "he'll", shell: "she'll", wed: "we'd", shed: "she'd",
-};
+}));
 
 const spellingsOf = (part, i, parts) => {
   if (part === 'im') return ["i'm"];
   if (part === 'em' && i > 0) return ["'em"];
-  return i < parts.length - 1 && EITHER[part] ? [EITHER[part], part] : [part];
+  return i < parts.length - 1 && EITHER.has(part) ? [EITHER.get(part), part] : [part];
 };
 
 function soundsOfAny(spellings, lookup) {
