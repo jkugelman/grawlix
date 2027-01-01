@@ -895,7 +895,7 @@ export const ToolStack = (() => {
   // What the table runs: a theme's collection takes no tools.
   const noTools = [makeToolRow('search')];
   const shownStack = () => (collecting() ? noTools : stack);
-  function syncInert() { for (const el of [stackEl(), document.getElementById('tool-bar')]) if (el) el.inert = collecting(); }
+  function syncInert() { for (const el of [stackEl(), document.getElementById('tool-bar'), document.querySelector('.wls')]) if (el) el.inert = collecting(); }
 
   let announcedErrors = '';
   function refreshRowMarks() {

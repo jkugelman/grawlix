@@ -172,5 +172,5 @@ export const Router = (() => {
     showRows();
   }
 
-  return { navigate, applyURL, openPendingEntry, restoreTheme, openTheme, newTheme, showCollection };
+  return { navigate, applyURL, openPendingEntry, restoreTheme, openTheme, newTheme, showCollection, showRows };
 })();

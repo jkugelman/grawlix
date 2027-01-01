@@ -4,6 +4,7 @@
 
 import { MERGED_ID } from '../core/constants.js';
 import { state, bumpConfigSummary } from './state.js';
+import { shownScope } from './themes.js';
 import { EMPTY_HISTOGRAM_LAYOUT } from '../engine/histogram.js';
 
 // The worker ships this axis on selfReady; it's the badge-gradient axis
@@ -32,9 +33,9 @@ export function scopedHistogramLayout() {
   // scope-keyed layout. Until the worker's layout lands (cold boot, a scope-switch
   // transient) main has no scoped corpus to bucket, so it shows the empty layout;
   // the value is replaced the instant the run's layout arrives.
-  if (state.selected === MERGED_ID) {
+  if (shownScope() === MERGED_ID) {
     if (_shippedAxis) return _shippedAxis;
-  } else if (_shippedScopedLayout && _shippedScopedScopeKey === state.selected?.dbKey) {
+  } else if (_shippedScopedLayout && _shippedScopedScopeKey === shownScope()?.dbKey) {
     return _shippedScopedLayout;
   }
   return EMPTY_HISTOGRAM_LAYOUT;

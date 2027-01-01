@@ -22,6 +22,7 @@ import { scopedHistogramLayout } from '../data/derived.js';
 import { scoreColor } from '../model/score-display.js';
 import { PopupHelp } from './components.js';
 import { paintPatternFields } from './pattern-assist.js';
+import { collectedCounts, collecting, shownScopeKey } from '../data/themes.js';
 import { AppView, scopeKey, activeScoreRange, activeLengthRange, lengthFilterDisabled } from './app-view.js';
 import { EntriesScroller, buildEntriesTablePanelHTML } from './entries-table.js';
 import { EntryPanel } from './entry-panel.js';
@@ -34,7 +35,7 @@ import { ToolTip } from './tool-tip.js';
 import { repositionAllHistogramRects } from './histogram-view.js';
 import { WordlistSelector } from './scope-selector.js';
 import { DiscoveryBanner } from './discovery-banner.js';
-import { sendWorkerScope, resyncWorkerConfig, reprojectPipeline, repatchPipeline } from './pipeline-worker.js';
+import { sendWorkerScope, workerScopeDiffers, resyncWorkerConfig, reprojectPipeline, repatchPipeline } from './pipeline-worker.js';
 
 let _refreshDerivedDisplays    = () => {};
 let _deleteFromEdits           = () => {};
@@ -303,7 +304,7 @@ export async function setScope(target) {
   DiscoveryBanner.refresh();
   // Before the scope's run: FIFO must put the worker's ownedCorpus rebuild ahead
   // of that run's fetchRows, or rich rows enrich from the prior scope's corpus.
-  sendWorkerScope(target === MERGED_ID ? MERGED_ID : target?.dbKey ?? MERGED_ID);
+  sendWorkerScope(shownScopeKey());
   await renderMergedDetail();
 }
 
@@ -325,6 +326,7 @@ export function mountPanel(panel) {
   entriesScroller.onFilterChange = refreshStatsBarFromScroller;
   document.getElementById('stats')?.addEventListener('click', e => {
     if (e.target.closest('[data-action="refresh-results"]')) refreshMergedScroller();
+    if (e.target.closest('[data-action="show-all"]')) AppView.clearRanges();
   });
   attachHelpPopups();
   publishBarHeights();
@@ -339,6 +341,8 @@ export function mountPanel(panel) {
   stickyStack.addEventListener('click', onSortHeaderActivate);
   stickyStack.addEventListener('keydown', onSortHeaderActivate);
 }
+
+const filtersOn = () => !!(activeScoreRange() || activeLengthRange());
 
 export function buildStatsBarHTML() {
   const scroller = entriesScroller;
@@ -369,10 +373,13 @@ export function buildStatsBarHTML() {
   }).join('');
 
   const incomplete = !!scroller?._view.capped;
+  const hidden = collecting() && !scroller?.ratingsHeld ? collectedCounts().passing - countValue : 0;
   const countText = countValue.toLocaleString() + (incomplete ? '+' : '');
   const countsHTML = groupCount != null
     ? buildStatItemHTML('Entries', countValue.toLocaleString(), null, 'stat-entries') +
       buildStatItemHTML('Groups', groupCount.toLocaleString())
+    : hidden > 0 ? buildStatItemHTML('Entries', `${countText} of ${(countValue + hidden).toLocaleString()}`, null, 'stat-entries')
+      + (filtersOn() ? '<button type="button" class="stats-show-all" data-action="show-all">Show all</button>' : '')
     : buildStatItemHTML(results ? 'Results' : 'Entries', countText, incomplete ? 'Results incomplete' : null, 'stat-entries');
 
   const rangeHTML = _buildScoreRangeInputHTML('score-range-input', AppView.scoreRange, 'AppView');
@@ -534,6 +541,7 @@ export async function showNewStack(ready) {
   EntryPanel.close();
   GroupMorePopover.close();
   ToolStack.syncInert();
+  if (workerScopeDiffers()) { invalidateHistogramLayout(); sendWorkerScope(shownScopeKey()); }
   rebuildLengthFilterControl();
   entriesScroller.holdRatings();
   _nextStack = ready;

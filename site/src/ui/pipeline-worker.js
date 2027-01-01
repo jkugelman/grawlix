@@ -4,7 +4,7 @@
 // site/ serves it from src/ui/, so a literal relative to it would resolve to
 // different places in the two builds.
 
-import { collecting, ratingFilter, sortData } from '../data/themes.js';
+import { collecting, ratingFilter, shownScope, shownScopeKey, sortData } from '../data/themes.js';
 import { isThemeAxis } from '../engine/theme-sort.js';
 import { currentAtomCount } from '../engine/executor.js';
 import { prerollContext } from '../engine/preroll.js';
@@ -184,7 +184,11 @@ function onWorkerCrash() {
   if (deferred) runOnWorker(deferred.stack, deferred.sort).then(deferred.resolve);
 }
 
+let sentScope = null;
+export const workerScopeDiffers = () => sentScope !== shownScopeKey();
+
 export function sendWorkerScope(scope) {
+  sentScope = scope;
   // Fresh state: the worker's setScope re-slices ownedCorpus synchronously,
   // FIFO-before the scope's run, so the optimistic mirror can't outrun it.
   if (ownedFreshScope !== null) {
@@ -257,7 +261,7 @@ export function runOnWorker(stack, sort) {
   for (const row of stack) { if (row._error != null) hadError = true; row._error = null; }
   if (hadError) bumpErrorMarks();
 
-  const scope = state.selected === MERGED_ID ? MERGED_ID : state.selected?.dbKey ?? null;
+  const scope = shownScopeKey();
 
   // A replacing run/defer supersedes any prior deferred run (settle path 2): the
   // old deferral can never dispatch, so settle it aborted now or it dangles.
@@ -430,7 +434,7 @@ function onWorkerMessage({ data }) {
     // gain/lose slots — adopt the shipped one (scoped runs only; merged ships null and
     // rides the ack's axis), or the stats bar buckets fresh counts against a stale-length
     // layout, trips its length-mismatch guard, and blanks every bar.
-    if (data.histogramLayout) setShippedScopedLayout(data.histogramLayout, state.selected?.dbKey);
+    if (data.histogramLayout) setShippedScopedLayout(data.histogramLayout, shownScope()?.dbKey);
     reprojectToScroller(decodeView(data));
     if (pendingReproject?.reprojectId === data.reprojectId) { pendingReproject.resolve({ stale: false }); pendingReproject = null; }
     return;
@@ -573,7 +577,7 @@ const _configWaiters = new Map();
 export function syncWorkerConfig(sources) {
   if (workerUnavailable) return Promise.resolve(0);
   const w = getWorker();
-  const scope = state.selected === MERGED_ID ? MERGED_ID : state.selected?.dbKey ?? MERGED_ID;
+  const scope = sentScope = shownScopeKey();
   // Mirror the worker clearing ownedCorpusFresh synchronously at syncConfig start:
   // a run dispatched in the rebuild gap would execute against the STALE corpus
   // (e.g. a just-added source missing), so clear the mirror to force a defer until
@@ -733,7 +737,7 @@ export function runInFlight() { return !!(pendingRun || deferredRun); }
 function prerollRequest(stack, row) {
   const serialized = serializeStack(stack);
   const param = stack[row].def.dice;
-  const scope = state.selected === MERGED_ID ? MERGED_ID : state.selected?.dbKey ?? null;
+  const scope = shownScopeKey();
   const scoreRange = activeScoreRange() || null, lengthRange = activeLengthRange() || null;
   return { stack: serialized, row, param, scope, scoreRange, lengthRange,
     context: prerollContext(serialized, row, param, scope, scoreRange, lengthRange) };

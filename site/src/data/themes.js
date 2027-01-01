@@ -8,11 +8,11 @@
 // Each one's rated rows are apart (ratings.js). Every change starts from what's stored, not
 // from what this tab last read, so two tabs don't undo each other.
 
-import { LS_PREFIX } from '../core/constants.js';
+import { LS_PREFIX, MERGED_ID } from '../core/constants.js';
 import { signal } from '../core/signals.js';
 import { themeRowKey, isThemeRow, isOneEntry, cellsOf, TAG_COLUMN, CLUE_COLUMN } from '../engine/theme-rows.js';
 import { lsLoad, lsSave } from './storage.js';
-import { newDbKey } from './state.js';
+import { newDbKey, state } from './state.js';
 import { ThemeRatings, sweepRatings } from './ratings.js';
 
 export const THEMES_KEY = 'themes';
@@ -151,16 +151,22 @@ export const ratingOf = row => openRatings().ratingOf(themeRowKey(row));
 export const collecting = () => themeOpen() && tabLoad(VIEW_KEY) === 'collected';
 export function setCollecting(on) { tabSave(VIEW_KEY, on ? 'collected' : 'results'); changed(); }
 
-// The table can't show a result made of several entries among single ones.
+// `left` are the results made of several entries, which the table can't show among single
+// ones. `passing` is how many get through the bar's own filters.
 export function collectedCounts() {
   if (!_collected) {
     const kept = [...openRatings().rated.values()].filter(row => row.stars >= 0), shown = kept.filter(isOneEntry).length;
-    _collected = { shown, left: kept.length - shown };
+    const passing = ratingFilter().slice(1).split('\n').filter(key => key && !key.includes('\0\0')).length;
+    _collected = { shown, left: kept.length - shown, passing };
   }
   return _collected;
 }
 
 export const leavesView = (row, rating) => isHidden(rating) || (collecting() && !rating && !Object.keys(cellsOf(rowOf(row))).length);
+
+export const openView = () => `${currentTheme().id} ${collecting()}`;
+export const shownScope = () => (collecting() ? MERGED_ID : state.selected);
+export const shownScopeKey = () => (shownScope() === MERGED_ID ? MERGED_ID : shownScope()?.dbKey ?? MERGED_ID);
 
 // The tools in the URL, along with any sort by the theme's columns, which the URL leaves out.
 export const saveTabQuery = query => tabSave(QUERY_KEY, query);
@@ -317,6 +323,19 @@ export const contentCounts = () => ({
   rated: sum(levelCounts()),
   columns: themeColumns().map(({ id, name }) => ({ name, count: sum(cellCounts(id)) })),
 });
+
+export function fillCells(picks, id, rowFrom, valueOf) {
+  const values = new Map();
+  for (const pick of picks) {
+    const row = rowFrom(pick), key = themeRowKey(row), value = valueOf(pick);
+    if (!value) continue;
+    if (!values.has(key)) values.set(key, { row, all: new Set() });
+    values.get(key).all.add(value);
+  }
+  return editRows([...values.values()].map(v => v.row), (was, row) => {
+    return { stars: 0, ...was, cells: { ...cellsOf(was), [id]: [...values.get(themeRowKey(row)).all].join(', ') } };
+  });
+}
 
 // ── Rating ──
 // Each resolves to a way back, or to null if nothing changed or it couldn't be saved.

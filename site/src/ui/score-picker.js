@@ -6,6 +6,7 @@ import { MERGED_ID } from '../core/constants.js';
 import { esc } from '../core/util.js';
 import { parseRange } from '../engine/range.js';
 import { state, getEditsWordlist } from '../data/state.js';
+import { shownScope } from '../data/themes.js';
 import { buildScoreBadgeHTML } from '../model/score-display.js';
 import { positionPopover } from './components.js';
 import { getEntriesScroller } from './rendering.js';
@@ -16,7 +17,7 @@ import { seedFromWinnerRow, editBaselineFor, EntryPanel } from './entry-panel.js
 // a foreign single-list scope is read-only — not ours to change.
 export function scopeIsEditable() {
   const edits = getEditsWordlist();
-  return state.selected === MERGED_ID || (edits != null && state.selected === edits);
+  return shownScope() === MERGED_ID || (edits != null && shownScope() === edits);
 }
 
 export function scoreQuickPickable() {

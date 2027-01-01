@@ -78,13 +78,14 @@ export function idbGetAllKeys() {
 }
 
 // Read, compute, and write in one transaction, so no other tab can write in between.
-// `compute` must be synchronous; returning undefined writes nothing.
+// `compute` must be synchronous; returning undefined writes nothing. It can save under
+// another key too, with the `put` it's given.
 export function idbUpdate(key, compute) {
   return transact('readwrite', (store, done, fail) => {
     const req = store.get(key);
     req.onsuccess = () => {
       try {
-        const next = compute(req.result ?? null);
+        const next = compute(req.result ?? null, (other, value) => store.put(value, other));
         if (next !== undefined) store.put(next, key);
       } catch (err) { fail(err); }
     };

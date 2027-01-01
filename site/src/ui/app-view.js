@@ -88,6 +88,13 @@ export const AppView = (() => {
     getEntriesScroller()?.setLengthRange(activeLengthRange());
   }
 
+  function clearRanges() {
+    onScoreRange('');
+    onLengthRange('');
+    for (const id of ['score-range-input', 'length-range-input']) document.getElementById(id).value = '';
+    refreshScoreRangeButtons();
+  }
+
   function restoreLengthRange(range) { _lengthRange = range; }
 
   // Stores '' too (not lsDel on blank): absence means "apply the default", so a
@@ -133,7 +140,7 @@ export const AppView = (() => {
   return {
     show,
     onScoreRange, resetScoreRange,
-    onLengthRange, restoreLengthRange,
+    onLengthRange, restoreLengthRange, clearRanges,
     pickSortList, setSortList, applyURLState, restoreScoreRange,
     get searchQuery()     { return ToolStack.getSearchBarRow().params.pattern || ''; },
     get scoreRange()      { return _scoreRange; },

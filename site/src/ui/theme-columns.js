@@ -7,9 +7,10 @@
 
 import { esc, pluralize } from '../core/util.js';
 import {
-  themeColumns, cellCounts, isProse, setCells, rowOf, addColumn, renameColumn, moveColumn, deleteColumn,
+  fillCells, themeColumns, cellCounts, isProse, setCells, rowOf, addColumn, renameColumn, moveColumn, deleteColumn,
 } from '../data/themes.js';
-import { cellsOf, themeRowLabel } from '../engine/theme-rows.js';
+import { cellsOf, entryThemeRow, themeRowLabel } from '../engine/theme-rows.js';
+import { displayOf } from '../engine/norm.js';
 import { AppView } from './app-view.js';
 import { announce } from './announce.js';
 import { buildMenuCaretHTML, toggleMenu } from './components.js';
@@ -33,7 +34,7 @@ export const buildCellsHTML = kept => {
 };
 
 export const buildColumnHeadsHTML = hdr => `<span class="cols"><span class="cols-in">${themeColumns().map(({ id, name }) =>
-  `<span class="col-own" data-col="${esc(id)}">${hdr(name, [id], id)}<button type="button" class="col-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(name)} column"${buildTipAttrs('Rename, move or delete')}>${buildMenuCaretHTML()}</button></span>`).join('')}</span></span>
+  `<span class="col-own" data-col="${esc(id)}">${hdr(name, [id], id)}<button type="button" class="col-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(name)} column"${buildTipAttrs('Fill, rename, move or delete')}>${buildMenuCaretHTML()}</button></span>`).join('')}</span></span>
   <button type="button" class="col-add" aria-label="Add a column"${buildTipAttrs('Add a column')}>+</button>`;
 
 const headOf = id => document.querySelector(`.sticky-stack .col-own[data-col="${CSS.escape(id)}"]`);
@@ -139,6 +140,26 @@ async function remove(id) {
   offerUndo(`Deleted the <b>${esc(name)}</b> column`, undo);
 }
 
+// ── Filling from the tools' results ──
+
+const FILLS = { made: 'Changed word', matched: 'Matched letters' };
+
+function buildFillHTML() {
+  const picks = getEntriesScroller()?.selectedPicks() ?? [];
+  const items = Object.entries(FILLS).flatMap(([what, label]) => {
+    const example = picks.find(p => p[what])?.[what];
+    return example ? `<button type="button" role="menuitem" data-fill="${what}">${label}<small>${esc(example)}</small></button>` : [];
+  });
+  return items.length ? `<div class="split-btn-menu-header">Fill ${pluralize(picks.length, 'selected result', 'selected results')}</div>${items.join('')}<div class="theme-menu-line" role="separator"></div>` : '';
+}
+
+async function fill(id, what) {
+  const picks = getEntriesScroller().selectedPicks().filter(p => p[what]);
+  const undo = await fillCells(picks, id, p => entryThemeRow(displayOf(p)), p => p[what]);
+  getEntriesScroller().sizer.focus({ preventScroll: true });
+  if (undo) offerUndo(`Filled <b>${esc(themeColumns()[indexOf(id)].name)}</b> on ${pluralize(picks.length, 'result', 'results')}`, undo);
+}
+
 const MENU = { rename, left: id => moveBy(id, -1), right: id => moveBy(id, 1), remove };
 const indexOf = id => themeColumns().findIndex(c => c.id === id);
 const moveBy = (id, by) => moveColumn(id, indexOf(id) + by);
@@ -194,8 +215,9 @@ export function mountThemeColumns() {
   const menu = document.querySelector('.col-menu');
   let menuFor = null;
   menu.addEventListener('click', e => {
-    const action = e.target.closest('button')?.dataset.do;
-    if (action) MENU[action](menuFor);
+    const { do: action, fill: what } = e.target.closest('button')?.dataset ?? {};
+    if (what) fill(menuFor, what);
+    else if (action) MENU[action](menuFor);
   });
   document.addEventListener('click', e => {
     if (e.target.closest?.('.col-add')) { add(); return; }
@@ -203,7 +225,7 @@ export function mountThemeColumns() {
     if (!btn) return;
     menuFor = btn.closest('.col-own').dataset.col;
     const at = indexOf(menuFor), item = (action, label, off) => `<button type="button" role="menuitem" data-do="${action}"${off ? ' disabled' : ''}>${label}</button>`;
-    menu.innerHTML = item('rename', 'Rename') + item('left', 'Move left', !at) + item('right', 'Move right', at === themeColumns().length - 1) + item('remove', 'Delete column');
+    menu.innerHTML = buildFillHTML() + item('rename', 'Rename') + item('left', 'Move left', !at) + item('right', 'Move right', at === themeColumns().length - 1) + item('remove', 'Delete column');
     toggleMenu(menu, btn, { align: 'right', offset: 6 });
   });
   document.addEventListener('pointerdown', e => {

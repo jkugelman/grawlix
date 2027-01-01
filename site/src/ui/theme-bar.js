@@ -9,7 +9,7 @@ import { esc, pluralize } from '../core/util.js';
 import { effect } from '../core/signals.js';
 import { isMobile } from '../core/platform.js';
 import {
-  themes$, allThemes, collecting, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName, themeOpen,
+  themes$, allThemes, collecting, openView, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName, themeOpen,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, followKeyboard } from './components.js';
 import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
@@ -241,7 +241,7 @@ export const ThemeBar = (() => {
       VoteStrip.refresh();
       SelectionBar.refresh();
       // Another theme, or its collection, gets a run of its own, which brings its filter along.
-      const keys = ratingFilter(), view = `${currentTheme().id} ${collecting()}`;
+      const keys = ratingFilter(), view = openView();
       if (filteredBy?.view === view && filteredBy.keys !== keys) reprojectMergedScroller(collecting());
       filteredBy = { view, keys };
     });

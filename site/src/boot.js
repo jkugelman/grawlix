@@ -208,7 +208,7 @@ export function boot({ workerURL, siteRoot }) {
   mountMenus();
   mountToasts();
   mountAnnouncer();
-  mountDicePreroll(() => ToolStack.getStack());
+  mountDicePreroll(() => ToolStack.shownStack());
 
   // Dialog/overlay singletons append to <body>. showConfirm must exist before
   // init() (init's migration path calls it); the rest before any UI opens them.

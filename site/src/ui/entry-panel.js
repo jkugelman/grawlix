@@ -8,6 +8,7 @@ import { hoverCapable } from '../core/platform.js';
 import { displayOf, toNorm, buildUserWlEntry } from '../engine/norm.js';
 import { entriesAtNorms } from '../engine/edit-plan.js';
 import { state, getEditsWordlist } from '../data/state.js';
+import { shownScope } from '../data/themes.js';
 import { getTrashScore, getMergeMode } from '../data/serialize.js';
 import { rescoreEntry, getRescoredByNorm, groupEntries } from '../engine/rescore.js';
 import { buildScoreBadgeHTML, buildScoreCellHTML } from '../model/score-display.js';
@@ -77,7 +78,7 @@ export function seedFromWinnerRow(row, winnerIsEdits, editsRows = editsAt(row.no
 }
 
 function resolveScopedEntry(norm, display) {
-  const wl = state.selected;
+  const wl = shownScope();
   if (wl === MERGED_ID) return null;
   const group = groupEntries(getRescoredByNorm(wl).get(norm));
   return group.find(e => (e.display ?? null) === (display ?? null))
@@ -421,7 +422,7 @@ export const EntryPanel = (() => {
   // Merged seeds synchronously (clicked IS the winner); a route open has no clicked
   // row, so it asks the worker too.
   function needsWorkerSeed(clicked, route) {
-    return route || (state.selected !== MERGED_ID && clicked?.norm != null);
+    return route || (shownScope() !== MERGED_ID && clicked?.norm != null);
   }
 
   // The forced reflow is load-bearing: without it the add/remove of no-anim coalesces
@@ -459,9 +460,9 @@ export const EntryPanel = (() => {
     activeReadOnly = mode === 'edit' && !scopeIsEditable();
     // Read-only shows the scoped list's own entry, not the merged winner. A route open
     // or Related click hands us some other list's row (or none), so rebuild from scope.
-    if (activeReadOnly && wlEntry.wordlist !== state.selected) {
+    if (activeReadOnly && wlEntry.wordlist !== shownScope()) {
       const scoped = resolveScopedEntry(wlEntry.norm, wlEntry.display ?? null);
-      if (scoped) wlEntry = { ...scoped, wordlist: state.selected };
+      if (scoped) wlEntry = { ...scoped, wordlist: shownScope() };
     }
     activeWlEntry = wlEntry;
     activeRow = rowEl;
@@ -811,7 +812,7 @@ export const EntryPanel = (() => {
     // The flags describe the saved merge, which a pending edit is about to change.
     const markWinners = !rows.some(r => r.diff);
     const body = rows.map(({ wordlist, entry, enabled, winner, diff, saved, isEdits, isStaged, adoptStaged }) => {
-      const isScopedRow = activeReadOnly && wordlist === state.selected;
+      const isScopedRow = activeReadOnly && wordlist === shownScope();
       const disabled = wordlist ? wordlist.enabled === false : enabled === false;
       const cls = ['entry-panel-prov-row'];
       if (disabled && !isScopedRow) cls.push('entry-panel-prov-row--disabled');

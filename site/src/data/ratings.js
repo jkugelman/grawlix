@@ -36,7 +36,8 @@ export class ThemeRatings {
 
   async _load(legacyRows = null) {
     const stored = await idbGet(PREFIX + this.id);
-    if (stored && hasMadeEntries(stored) && !await idbHasKey(COPY_PREFIX + this.id)) await idbPut(COPY_PREFIX + this.id, stored);
+    const old = stored ?? (legacyRows && { rated: legacyRows });
+    if (old && hasMadeEntries(old) && !await idbHasKey(this._copyKey(old))) await idbPut(this._copyKey(old), old);
     this._adopt(stored);
     this.loaded = true;
     if (legacyRows && !stored) this.edit(r => { for (const { note, ...row } of legacyRows) r.put({ clue: note, ...row }); });
@@ -44,6 +45,8 @@ export class ThemeRatings {
   }
 
   reload() { return this._load(); }
+
+  _copyKey({ rev = null }) { return `${COPY_PREFIX}${this.id}_${rev ?? 'first'}`; }
 
   _adopt(stored) {
     this._rev = stored?.rev ?? null;
@@ -116,8 +119,11 @@ export class ThemeRatings {
       await this.ready;
       while (this._pending.length) {
         let saving;
-        await idbUpdate(PREFIX + this.id, stored => {
-          if ((stored?.rev ?? null) !== this._rev) this._adopt(stored);
+        await idbUpdate(PREFIX + this.id, (stored, put) => {
+          if ((stored?.rev ?? null) !== this._rev) {
+            if (stored && hasMadeEntries(stored)) put(this._copyKey(stored), stored);
+            this._adopt(stored);
+          }
           this._make(this._pending);
           saving = this._pending.length;
           this._rev = newDbKey();

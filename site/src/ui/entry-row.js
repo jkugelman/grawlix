@@ -8,6 +8,7 @@ import { isMobile } from '../core/platform.js';
 import { displayOf, projectRangesToDisplay } from '../engine/norm.js';
 import { renderHighlightedText } from '../engine/search.js';
 import { state } from '../data/state.js';
+import { shownScope } from '../data/themes.js';
 import { buildScoreBadgeHTML, buildScoreCellHTML } from '../model/score-display.js';
 import { getWordlistIcon } from './icons.js';
 
@@ -19,7 +20,7 @@ const SRC_SLOT_GAP = 5;
 // The slot universe must mirror the worker's contributor universe (shipContributors,
 // worker/rows.js): a row's sourceId with no slot here renders nowhere, silently dropping it.
 export function sourceMatrixSlots() {
-  const scopedKey = state.selected !== MERGED_ID ? state.selected.dbKey : null;
+  const scopedKey = shownScope() !== MERGED_ID ? shownScope().dbKey : null;
   return state.sources.filter(w => w.enabled || w.dbKey === scopedKey);
 }
 

@@ -14,7 +14,7 @@ import { signal } from '../core/signals.js';
 import { ROW_HEIGHT, VS_BUFFER, MERGED_ID, MERGED_NAME } from '../core/constants.js';
 import { esc, pluralize } from '../core/util.js';
 import { isMobile, hasShortcutMod } from '../core/platform.js';
-import { displayOf, projectRangesToDisplay } from '../engine/norm.js';
+import { displayOf, projectRangesToDisplay, toNorm } from '../engine/norm.js';
 import { entriesAtNorms } from '../engine/edit-plan.js';
 import { parseRanges } from '../engine/range.js';
 import { renderHighlightedText } from '../engine/search.js';
@@ -27,10 +27,10 @@ import { mergedEntryCount, mergedWidthBound } from '../data/merge.js';
 import { buildScoreCellHTML } from '../model/score-display.js';
 import { showToast, showProgressToast } from './toasts.js';
 import { announce } from './announce.js';
-import { AppView, activeLengthRange } from './app-view.js';
+import { AppView, activeLengthRange, activeScoreRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { collectedCounts, collecting, leavesView, ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
+import { collectedCounts, collecting, leavesView, ratingFilter, ratingOf, rowOf, shownScope, themeOpen } from '../data/themes.js';
 import { buildThemeCellsHTML, paintRate, clickRate, pickLevel, ratingStep, stepRows } from './rating.js';
 import { RowSheet, usesSheet } from './row-sheet.js';
 import { FloatField } from './float-field.js';
@@ -226,6 +226,17 @@ const LONG_PRESS_MS = 450;
 const MOST_ROWS_SHOWN = 1000;
 const CHAIN_GAP = 18;   // .group-chains in app.css
 
+// ─── What a row can fill a column with ────────────────────────────────────────
+
+const madeFrom = ({ atoms }) => (atoms.some(a => a.glyph) ? displayOf(atoms.at(-1).wlEntry) : '');
+
+function matchedIn({ atoms }) {
+  const end = atoms.findIndex(a => a.glyph), { wlEntry } = atoms[0];
+  const found = atoms.slice(0, end < 0 ? atoms.length : end).flatMap(a => a.highlights ?? [])
+    .map(r => toNorm((r.coord === 'display' ? displayOf(wlEntry) : wlEntry.norm).slice(r.start, r.end)));
+  return [...new Set(found.filter(Boolean))].join(', ');
+}
+
 // How many tools made the grouped results on screen, or 0 if they aren't grouped. Undefined
 // while they're still the last theme's: 0 there would say the new theme's can be rated.
 export const groupingTools$ = signal(undefined);
@@ -339,14 +350,14 @@ export class EntriesScroller extends BaseVirtualScroller {
         return;
       }
       // The first click brought this up under the mouse, so the browser sends no dblclick.
-      if (this._flat && byMouse && e.detail === 2 && e.target.closest('.mark-add')) { this._openCursorPanel(); return; }
+      if (this._selectable && byMouse && e.detail === 2 && e.target.closest('.mark-add')) { this._openCursorPanel(); return; }
       const cell = markCell(e);
-      if (cell && !(this._flat && (e.shiftKey || e.ctrlKey || e.metaKey))) {
+      if (cell && !(this._selectable && (e.shiftKey || e.ctrlKey || e.metaKey))) {
         const row = !this.ratingsHeld && this._ratedRow(cell);
         if (!row) return;
         const rowEl = cell.closest('.entry-row, .group-row');
-        const several = this._flat && this._selection.size > 1 && rowEl.matches('.selected');
-        if (this._flat && byMouse && !several) this._selectSingleAt(parseInt(rowEl.dataset.idx, 10));
+        const several = this._selectable && this._selection.size > 1 && rowEl.matches('.selected');
+        if (this._selectable && byMouse && !several) this._selectSingleAt(parseInt(rowEl.dataset.idx, 10));
         if (usesSheet()) RowSheet.open(row);
         else editCell(several ? this._targets() : [row], row, rowEl, cell.dataset.col);
         return;
@@ -358,14 +369,16 @@ export class EntriesScroller extends BaseVirtualScroller {
         if (g) GroupMorePopover.toggle(g, moreBtn, this);
         return;
       }
-      if (this._flat) {
+      if (this._selectable) {
         const rowEl = e.target.closest('.entry-row');
         if (rowEl && !rowEl.classList.contains('skeleton')) {
           const idx = parseInt(rowEl.dataset.idx, 10);
           const focus = () => this.sizer.focus({ preventScroll: true });
           if (e.shiftKey)             { focus(); this._extendSelectionByClick(idx); return; }
           if (e.ctrlKey || e.metaKey) { focus(); this._toggleSelectionAt(idx);      return; }
-          if (!e.target.closest('.atom-score')) {
+          const onEntry = e.target.closest('.atom-entry');
+          if (!this._flat && onEntry) { if (!isMobile()) { focus(); this._selectSingleAt(idx); } }
+          else if (!e.target.closest('.atom-score')) {
             // Touch can't double-click, drag, or reach multi-select (it's keyboard-fed),
             // so a lone tap opens the panel rather than selecting a row it can't act on.
             // View-first — don't pop the keyboard until a field is tapped.
@@ -375,7 +388,7 @@ export class EntriesScroller extends BaseVirtualScroller {
               return;
             }
             // Selecting as well as opening keeps the table selection and the panel in sync.
-            if (e.target.closest('.atom-entry')) {
+            if (onEntry) {
               focus(); this._selectSingleAt(idx); this._openCursorPanel(); return;
             }
             focus(); this._selectSingleAt(idx); return;
@@ -395,7 +408,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // The single clicks preceding a double-click already selected + cursored the row,
     // so this just opens on it. The score badge keeps its quick-pick, so it's exempt.
     this.sizer.addEventListener('dblclick', e => {
-      if (!this._flat) return;
+      if (!this._selectable) return;
       if (markCell(e) || e.target.closest('.atom-score, .group-more, .rate')) return;
       const rowEl = e.target.closest('.entry-row');
       if (!rowEl || rowEl.classList.contains('skeleton')) return;
@@ -405,7 +418,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const idx = parseInt(rowEl.dataset.idx, 10);
       this._cursorIndex = idx;
       this._cursor = this._rowIdentity(idx);
-      this._openCursorPanel();
+      this._openCursorPanel(this._flat ? 0 : parseInt(e.target.closest('.atom')?.dataset.atom ?? 0, 10));
     });
   }
 
@@ -447,7 +460,9 @@ export class EntriesScroller extends BaseVirtualScroller {
     return ids.map(id => entryThemeRow(displayOf(id)));
   }
 
-  selectionCount() { return this._flat ? this._selection.size : 0; }
+  selectedPicks() { return this._selectable ? [...this._selection.values()] : []; }
+
+  selectionCount() { return this._selectable ? this._selection.size : 0; }
   clearSelection() { this._clearSelection(); }
 
   // Drawn on every scroll, so a huge selection doesn't get its shared rating looked up.
@@ -471,7 +486,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     GroupMorePopover.close();
   }
 
-  takesRowKeys() { return this._flat && !this.ratingsHeld; }
+  takesRowKeys() { return this._selectable && !this.ratingsHeld; }
 
   // The cursor keeps its place and lets go of its row, so it lands on the next one.
   _letGoOfRows() {
@@ -515,7 +530,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.sizer.addEventListener('pointerdown', e => {
       stop();
       const rowEl = e.target.closest('.entry-row');
-      if (e.pointerType !== 'touch' || !this._flat || !themeOpen() || !rowEl || e.target.closest('.rate')) return;
+      if (e.pointerType !== 'touch' || !this._selectable || !themeOpen() || !rowEl || e.target.closest('.rate')) return;
       this._suppressClick = false;
       from = [e.clientX, e.clientY];
       timer = setTimeout(() => {
@@ -531,7 +546,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this.sizer.addEventListener('contextmenu', e => { if (this._suppressClick || this._isTouchSelecting()) e.preventDefault(); });
   }
 
-  _isTouchSelecting() { return isMobile() && this._flat && this._selection.size > 0 && themeOpen(); }
+  _isTouchSelecting() { return isMobile() && this._selectable && this._selection.size > 0 && themeOpen(); }
 
   _resolveAtomTarget(node) {
     const target = node.closest?.('.atom-entry, .atom-score');
@@ -568,7 +583,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   // A row, not an entry: an entry shown once per marking (executor.js) selects row by
   // row. Edits are per entry, so they go through _selectedEntries.
-  _idKey(id) { return this._entryKey(id) + (id.marking ? '\x00' + id.marking : ''); }
+  _idKey(id) { return this._entryKey(id) + (id.marking ? '\x00' + id.marking : '') + (id.made ? '\x00>' + id.made : ''); }
   _entryKey(id) { return id.norm + '\x00' + (id.display ?? ''); }
 
   _selectedEntries() {
@@ -582,7 +597,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _identityOf(row) {
     const { norm, display } = row.atoms[0].wlEntry;
-    return { norm, display: display ?? null, marking: row.marking ?? 0 };
+    return { norm, display: display ?? null, marking: row.marking ?? 0, ...(themeOpen() && { made: madeFrom(row), matched: matchedIn(row) }) };
   }
 
   // A transform chain row holds several atoms and the panel can open on any of
@@ -595,6 +610,7 @@ export class EntriesScroller extends BaseVirtualScroller {
       const atoms = decoded.atoms;
       const first = this._flat ? !decoded.before : !decoded.marking;
       if (!atoms || !(id.marking == null ? first : (decoded.marking ?? 0) === id.marking)) continue;
+      if (id.made && madeFrom(decoded) !== id.made) continue;
       for (let atom = 0; atom < atoms.length; atom++) {
         const wl = atoms[atom].wlEntry;
         if (wl && this._entryKey(wl) === key) return { row: i, atom };
@@ -660,7 +676,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _onRowMouseDown(e) {
-    if (!this._flat || e.button !== 0) return;
+    if (!this._selectable || e.button !== 0) return;
     if (e.target.closest('.group-more, .rate')) return;
     const rowEl = e.target.closest('.entry-row');
     if (!rowEl || rowEl.classList.contains('skeleton')) return;
@@ -730,7 +746,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   // Membership is identity-keyed, so it survives a re-ingest untouched; only the
   // cursor/anchor *indices* are re-derived here.
   _reconcileSelectionCursor() {
-    if (!this._flat) { this._resetSelectionState(); return false; }
+    if (!this._selectable) { this._resetSelectionState(); return false; }
     const n = this._renderRowCount();
     if (n === 0) { this._resetSelectionState(); return false; }
     const before = this._cursorIndex;
@@ -762,7 +778,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   rescoreSelectionByDigit(digit) {
-    if (!scoreQuickPickable() || this._selection.size === 0) return false;
+    if (!this._flat || !scoreQuickPickable() || this._selection.size === 0) return false;
     const opt = optionForDigit(buildScoreOptions(), digit);
     if (!opt) return false;
     this._batchRescoreSelection(opt.score);
@@ -797,7 +813,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _deleteAllowed() {
     const edits = getEditsWordlist();
-    return edits != null && state.selected === edits && this._selection.size > 0;
+    return this._flat && edits != null && shownScope() === edits && this._selection.size > 0;
   }
 
   _deleteSelection() {
@@ -809,9 +825,9 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   // Focus the entry field as a caret (no selection, so typing appends).
-  _openCursorPanel() {
+  _openCursorPanel(atom = 0) {
     if (this._cursorIndex < 0) return;
-    const wlEntry = this._cache.get(this._cursorIndex)?.atoms?.[0]?.wlEntry;
+    const wlEntry = this._cache.get(this._cursorIndex)?.atoms?.[atom]?.wlEntry;
     if (!wlEntry) return;
     const rowEl = this._mounted.get(this._cursorIndex)?.node ?? null;
     // ≥2, not ≥1: a lone selected row walks the table rather than dead-ending as a
@@ -851,7 +867,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // Flat 'replace' tracks the walked row in the table selection (a visible anchor,
     // and Esc-then-Enter reopens it); the transform tier has no selection, so 'move'
     // just cursors + scrolls the row into view.
-    await this._moveCursor(target, this._flat ? 'replace' : 'move');
+    await this._moveCursor(target, this._selectable ? 'replace' : 'move');
     const atoms = this._cache.get(this._cursorIndex)?.atoms;
     return atoms?.[Math.min(atom, atoms.length - 1)]?.wlEntry ?? null;
   }
@@ -1061,7 +1077,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (!this._find || this._find.matches[this._find.current] !== m) return;   // closed / moved on while awaiting
     // Adopt the match as cursor+selection so Esc lands edit-ready. Flat-tier only:
     // _selectSingleAt reads the flat-only _rowIdentity; non-flat rows aren't selectable.
-    if (this._flat) this._selectSingleAt(m.row);
+    if (this._selectable) this._selectSingleAt(m.row);
     else this._render();
     this._revealGroupMatch(m);
   }
@@ -1101,7 +1117,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._render();
     await this.windowIdle();
     if (token !== this._revealToken) return;
-    if (this._flat) this._selectSingleAt(row);
+    if (this._selectable) this._selectSingleAt(row);
     else this._render();
   }
 
@@ -1189,7 +1205,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     // Alt+Up/Down move the cursor like plain Up/Down; every other Alt combo still
     // falls through to the global Alt+digit/letter handler (don't broaden this bail).
     const altArrow = e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown');
-    if (!this._flat || EntryPanel.isOpen() || (e.altKey && !altArrow)) return;
+    if (!this._selectable || EntryPanel.isOpen() || (e.altKey && !altArrow)) return;
     const n = this._renderRowCount();
     if (n === 0) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -1226,7 +1242,7 @@ export class EntriesScroller extends BaseVirtualScroller {
   }
 
   _applyListboxRole() {
-    if (this._flat) {
+    if (this._selectable) {
       this.sizer.tabIndex = 0;
       this.sizer.setAttribute('role', 'listbox');
       this.sizer.setAttribute('aria-multiselectable', 'true');
@@ -1320,7 +1336,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     this._streamVersion = view.version;
     this._view = { ...EMPTY_VIEW, ...view };
     this._cache.put(view.windowStart, view.rows);
-    if (this._flat) this._followSelection(view.windowStart, view.rows.length);
+    if (this._selectable) this._followSelection(view.windowStart, view.rows.length);
     this._renderResult();
     // First batch: paint the dots + initial readouts synchronously so the panel
     // class and the dots can't disagree mid-frame; later batches coalesce to rAF.
@@ -1550,6 +1566,10 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   get _flat() { return this._view.tier === 'flat'; }
 
+  // A changed row, `A → B`, is selected for its theme columns. Its keys would be vague about
+  // which entry to rescore or delete.
+  get _selectable() { return this._flat || (this._view.tier === 'transform' && themeOpen()); }
+
   // The entries listed, which for grouped rows isn't the rows laid out (`_view.total`).
   _renderRowCount() {
     return this.sortTier === 'group' ? this._view.chainCount : this._view.total;
@@ -1645,9 +1665,9 @@ export class EntriesScroller extends BaseVirtualScroller {
 
     SelectionBar.refresh();
     this._applyListboxRole();
-    if (this._flat && this._cursorIndex >= start && this._cursorIndex < end) {
+    if (this._selectable && this._cursorIndex >= start && this._cursorIndex < end) {
       this.sizer.setAttribute('aria-activedescendant', 'entry-opt-' + this._cursorIndex);
-    } else if (this._flat) {
+    } else if (this._selectable) {
       this.sizer.removeAttribute('aria-activedescendant');
     }
 
@@ -1678,7 +1698,8 @@ export class EntriesScroller extends BaseVirtualScroller {
         this._buildChainRow(chainRow, i, ctx.activeNorm),
       skeletonHTML: i => `<span class="atom-count">${i + 1}.</span>`,
       decorateRow: (row, i) => {
-        if (this._flat) { this._applyRunBracket(row, i); this._applyRowSelection(row, i); }
+        if (this._flat) this._applyRunBracket(row, i);
+        if (this._selectable) this._applyRowSelection(row, i);
       },
     };
   }
@@ -1766,7 +1787,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (this._streamRunId != null && reply.version !== this._streamVersion) return;
     this._richRowsConsumed += reply.rows.length;
     this._cache.put(reply.start, reply.rows);
-    if (this._flat) this._followSelection(reply.start, reply.rows.length);
+    if (this._selectable) this._followSelection(reply.start, reply.rows.length);
     this._render();
   }
 
@@ -1827,7 +1848,7 @@ export class EntriesScroller extends BaseVirtualScroller {
         `<span class="atom-len">${norm.length}</span>` +
         `<span class="atom-score">${scoreInner}</span>` +
         (ai === 0 && chainRow.columnValue !== undefined ? toolCellHTML(chainRow.columnValue) : '') +
-        `${ai === 0 ? buildThemeCellsHTML({ inListbox: this._flat }) : ''}<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span>` +
+        `${ai === 0 ? buildThemeCellsHTML({ inListbox: this._selectable }) : ''}<span class="atom-comment"${commentText ? ` title="${esc(commentText)}"` : ''}>${commentInner}</span>` +
         sourceCell +
         `</span>`;
     });
@@ -1880,10 +1901,11 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _renderFooter(n) {
     const empty = n === 0 && this._resolved;
-    const scoped = state.selected !== MERGED_ID;
+    const scoped = shownScope() !== MERGED_ID;
+    const missing = collecting() && !this.ratingsHeld && !activeScoreRange() && !activeLengthRange() ? collectedCounts().passing - n : 0;
     const existing = this.host.querySelector('.entries-footer');
     const { shown, left } = collecting() ? collectedCounts() : {};
-    if (!empty && !scoped && !left) { existing?.remove(); return; }
+    if (!empty && !scoped && !left && !(missing > 0)) { existing?.remove(); return; }
 
     // While a search/tool input is focused an empty result is usually transient —
     // hold the parked footer (below the fold) rather than rebuild it each keystroke;
@@ -1891,7 +1913,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (empty && existing && this._isReservationActive() && !this._revealEmpty) return;
 
     const rated = this.sortTier !== 'group' && !!ratingFilter();
-    const key = `${empty}|${scoped}|${rated}|${shown}|${left}`;
+    const key = `${empty}|${scoped}|${rated}|${shown}|${left}|${missing}`;
     if (existing && existing.dataset.key === key) return;
 
     const el = existing || document.createElement('div');
@@ -1901,6 +1923,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     el.innerHTML =
       (empty ? shown === 0 ? '<p>Nothing collected yet. Rate a result to add it here.</p>' : `<p>No matches.${rated ? ' Some may be hidden by your theme’s filter.' : ''}</p>` : '')
       + (left ? `<p>${pluralize(left, 'result', 'results')} made of several entries can’t be shown here yet.</p>` : '')
+      + (missing > 0 ? `<p>${pluralize(missing, 'collected entry isn’t', 'collected entries aren’t')} in your wordlists.</p>` : '')
       + (scoped ? `<p>Expecting more? ${switchBtn}</p>` : '');
     if (scoped) el.querySelector('.entries-footer-btn').onclick = () => setScope(MERGED_ID);
 
