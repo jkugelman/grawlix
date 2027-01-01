@@ -269,7 +269,7 @@ Two surfaces use cards: the scope selector dropdown (`WordlistSelector`) stashes
 
 All colors are CSS variables on `html.dark-mode` / `html.light-mode`.
 The naming convention:
-- `--bg`, `--surface` — background layers (`--bg` is the page; `--surface` is a slightly-tinted layer for bars, sidebars, popovers)
+- `--desk`, `--bg`, `--surface` — background layers (`--desk` is the page behind the boxes; `--bg` is the table and dialogs; `--surface` is a slightly-tinted layer for bars, sidebars, popovers)
 - `--border`, `--border2`, `--border3` — border layers
 - `--text`, `--muted`, `--faint` — text strength layers
 - `--accent`, `--accent-hover` — brand purple

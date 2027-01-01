@@ -9,9 +9,13 @@
   --pinned-h: 179px;
   --entry-panel-w: 500px;
   --star-on-accent: #ffd54f;
+  --box-gap: 6px;
+  --box-inset: 8px;
+  --box-radius: 8px;
 }
 html.dark-mode {
   color-scheme: dark;
+  --desk:      #141317;
   --bg:        #282828;
   --surface:   #232323;
   --border:    #525252;
@@ -57,6 +61,7 @@ html.dark-mode {
 }
 html.light-mode {
   color-scheme: light;
+  --desk:      #e2dfeb;
   --bg:        #ffffff;
   --surface:   #fafafa;
   --border:    #dddddd;

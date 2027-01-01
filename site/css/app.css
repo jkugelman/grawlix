@@ -38,14 +38,17 @@ header h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-hei
    container and trap the in-content sticky stack inside it. */
 
 /* ─── App shell ─────────────────────────────────────────────────────────────── */
-#app { background: var(--bg); overflow: clip; flex: 1 1 auto; display: flex; flex-direction: column; }
+/* Three boxes on a darker desk: wordlist bar, tools, entries. The pinned layers
+   are desk-colored so rows scrolling behind don't show in the gaps or corners. */
+#app { background: var(--desk); padding: var(--box-gap) var(--box-inset) 0; overflow: clip; flex: 1 1 auto; display: flex; flex-direction: column; }
+@media (max-width: 759px) { :root { --box-gap: 5px; --box-inset: 0px; } }
 
 #add-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: var(--accent); color: white; font-size: 26px; line-height: 1; box-shadow: 0 4px 14px rgba(0,0,0,0.32); transition: background 0.12s, transform 0.12s, box-shadow 0.12s; }
 #add-fab:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 7px 20px rgba(0,0,0,0.38); }
 #add-fab:active { transform: translateY(0); box-shadow: 0 3px 10px rgba(0,0,0,0.3); }
 
 /* ─── Wordlist bar ──────────────────────────────────────────────────────────── */
-#wordlist-bar { display: flex; flex-direction: column; padding: 6px 16px 6px 6px; background: var(--surface); border-bottom: 1px solid var(--border2); }
+#wordlist-bar { display: flex; flex-direction: column; padding: 4px 16px 4px 6px; background: var(--surface); border-radius: var(--box-radius); }
 .wls-bar-top { display: flex; align-items: center; gap: 12px; }
 .wls { min-width: 0; display: flex; }
 .wls-trigger { min-width: 0; max-width: 380px; font-weight: 600; }
@@ -166,7 +169,8 @@ input.copy-field { overflow-x: auto; }
 
 .stats-bar {
   border-bottom: 1px solid var(--border3);
-  padding: 10px 16px;
+  border-radius: var(--box-radius) var(--box-radius) 0 0;
+  padding: 8px 16px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
@@ -191,12 +195,12 @@ input.copy-field { overflow-x: auto; }
 .stats-bar.stats-no-hist { padding-left: 10px; padding-right: 10px; gap: 8px; }
 .stats-bar.stats-no-entries .stat-entries { display: none; }
 
-.sticky-stack { position: sticky; top: var(--tool-bar-h); z-index: 50; background: var(--surface); }
-.sticky-stack > #tool-stack { position: relative; z-index: 53; background: var(--surface); border-bottom: 1px solid var(--border2); }
-.sticky-stack > #stats { position: relative; z-index: 52; background: var(--surface); }
+.sticky-stack { position: sticky; top: var(--tool-bar-h); z-index: 50; background: var(--desk); }
+.sticky-stack > #tool-stack { position: relative; z-index: 53; margin-bottom: var(--box-gap); background: var(--surface); border-radius: 0 0 var(--box-radius) var(--box-radius); }
+.sticky-stack > #stats { position: relative; z-index: 52; }
 .sticky-stack > .entry-headers,
 .sticky-stack > .group-headers { position: relative; z-index: 51; background: var(--bg); border-bottom: 1px solid var(--border2); }
-.sticky-stack .search-bar { border-bottom: none; }
+.sticky-stack .search-bar { border-bottom: none; border-radius: inherit; }
 .stat { display: flex; flex-direction: column; gap: 2px; }
 .stat-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .stat-value { font-size: 16px; font-weight: 600; line-height: 1; margin-top: 3px; }
@@ -1324,8 +1328,9 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .rescore-kebab .more-menu-btn:hover:not(:disabled), .rescore-kebab.open .more-menu-btn { background: var(--border); }
 
 /* ─── Tool bar & index ──────────────────────────────────────────────────────── */
-#tool-bar { position: sticky; top: 0; z-index: 60; min-height: 41px; border-bottom: 1px solid var(--border2); }
-.tool-bar-row { display: flex; align-items: center; gap: 6px; padding: 4px 16px 4px 6px; background: var(--surface); }
+#tool-bar { position: sticky; top: 0; z-index: 60; min-height: calc(41px + var(--box-gap)); padding-top: calc(4px + var(--box-gap)); background: var(--desk); }
+#tool-bar::before { content: ''; position: absolute; inset: var(--box-gap) 0 0; z-index: -1; background: var(--surface); border-bottom: 1px solid var(--border2); border-radius: var(--box-radius) var(--box-radius) 0 0; }
+.tool-bar-row { display: flex; align-items: center; gap: 6px; padding: 4px 16px 4px 6px; }
 .tool-bar-open, .tool-bar-favorite { flex: none; }
 .tool-bar-open { font-weight: 600; }
 .tool-bar-favorites { display: flex; align-items: center; gap: 2px; min-width: 0; padding-left: 6px; border-left: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
@@ -1646,7 +1651,7 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
   .sync-sign--saving .sync-ring circle { animation: none; }
 }
 
-#discovery-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 16px; font-size: 13px; border-bottom: 1px solid var(--border2); }
+#discovery-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: var(--box-gap); padding: 9px 16px; font-size: 13px; border-radius: var(--box-radius); }
 html.light-mode #discovery-banner { background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
 html.dark-mode #discovery-banner { background: color-mix(in srgb, var(--accent) 15%, var(--bg)); }
 #discovery-banner p { flex: 1 1 240px; margin: 0; line-height: 1.45; color: var(--text); }

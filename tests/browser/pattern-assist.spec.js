@@ -213,7 +213,7 @@ test('the panel opens above with hints nearest the box, then drops the cheat she
   }
   expect(L).toMatchObject({ open: true, clear: true, onScreen: true, cheatShown: false });
 
-  await page.setViewportSize({ width: 1000, height: 60 });
+  await page.setViewportSize({ width: 1000, height: 70 });
   await regexBox(page).click();
   await expect(panel(page)).toBeHidden();
 });

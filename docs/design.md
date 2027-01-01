@@ -45,7 +45,13 @@ One scrollbar, the document's.
 On mobile the scrollbars are overlay-drawn and reserve no space, so the declaration is inert there — which is fine, since the shift it prevents only happens with classic desktop scrollbars.
 
 A scoped scroll container — a centered, max-width card inside a viewport-height `<main>` that owns the only scrollbar — behaves badly on mobile: it kills pull-to-refresh, and pinch-zoom leaves the pinned header chrome stranded off-screen.
-So the app uses a plain document scroll with a full-bleed screen.
+So the app uses a plain document scroll with a full-width screen.
+
+**Three boxes on a darker page.**
+The wordlist bar, the tools (tool bar, tool stack, and search bar), and the entries table with its stats bar each sit in their own rounded box, a few pixels apart on `--desk`.
+The gaps show what belongs together: everything that shapes the results is in the tools box, and the stats bar describes the table it's joined to.
+The gap above the tools stays when they pin, and the pinned layers are painted `--desk` so entries scrolling behind don't show through the gaps or the rounded corners.
+On a phone the boxes run edge to edge, with gaps only above and below, so entries lose no width.
 
 **Header is brand chrome only.**
 Wordmark on the left, the personal text (the byline, whose name links to email, plus GitHub) in the center, settings/help on the right.
