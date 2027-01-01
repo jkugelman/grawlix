@@ -319,6 +319,7 @@ Keep a literal `'Control'` only where a test deliberately enumerates one modifie
 
 Every tool gets its own spec under `tests/unit/tools/`, named for the tool's key in `TOOLS` — `tests/unit/tools/<tool>.test.js`.
 The shared [`harness.js`](../tests/unit/tools/harness.js) builds a merged wordlist from a compact fixture (a string is the entry; an object carries `score`/`comment`/`display`) and runs the tool through the real exported `executePipeline`, so the spec asserts that tool's *own* contract — params, filter / transform / group behavior, the inert cases, and highlight ranges — exactly as the app produces them, no browser.
+[`built-in-names.test.js`](../tests/unit/tools/built-in-names.test.js) covers every tool at once: it runs each on entries and values named like JavaScript's built-in properties (`constructor`, `toString`), and a new tool is included automatically.
 `visible(fixture, stack)` returns the words per row (mirroring `getVisibleEntries` — a lone word is a string, a chain an array), `groups(...)` the grouped projection (seeds, count, anchor), and `highlightTexts(atom)` the marked substrings.
 The existing files (`anagrams.test.js`, `head_off.test.js`, `search.test.js`) are the template.
 **When you add a tool to `TOOLS`, add its unit spec**; [`tool-specs.test.js`](../tests/unit/tool-specs.test.js) fails without one.
