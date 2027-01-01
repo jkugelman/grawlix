@@ -40,7 +40,7 @@ header h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-hei
 /* ─── App shell ─────────────────────────────────────────────────────────────── */
 /* Three boxes on a darker desk: wordlist bar, tools, entries. The pinned layers
    are desk-colored so rows scrolling behind don't show in the gaps or corners. */
-#app { background: var(--desk); padding: var(--box-gap) var(--box-inset) 0; overflow: clip; flex: 1 1 auto; display: flex; flex-direction: column; }
+#app { background: var(--desk); padding: var(--box-gap) var(--box-inset); overflow: clip; flex: 1 1 auto; display: flex; flex-direction: column; }
 @media (max-width: 759px) { :root { --box-gap: 5px; --box-inset: 0px; } }
 
 #add-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: var(--accent); color: white; font-size: 26px; line-height: 1; box-shadow: 0 4px 14px rgba(0,0,0,0.32); transition: background 0.12s, transform 0.12s, box-shadow 0.12s; }
@@ -277,7 +277,7 @@ mark.find-hit:last-child,
    rows; each row is a vertical stack of atoms — one per significant transition
    through the tool pipeline — sharing column widths via grid so the eye reads
    straight down each column. */
-#entries-table-panel { background: var(--bg); position: relative; }
+#entries-table-panel { flex: 1 0 auto; background: var(--bg); border-radius: 0 0 var(--box-radius) var(--box-radius); position: relative; }
 /* Faded "the results you see are stale, a new run is in flight" treatment —
    the runtime adds .pipeline-running at the start of every run and removes it
    on completion or abort. The visible effects each carry a 100ms

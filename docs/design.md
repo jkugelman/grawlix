@@ -52,6 +52,7 @@ The wordlist bar, the tools (tool bar, tool stack, and search bar), and the entr
 The gaps show what belongs together: everything that shapes the results is in the tools box, and the stats bar describes the table it's joined to.
 The gap above the tools stays when they pin, and the pinned layers are painted `--desk` so entries scrolling behind don't show through the gaps or the rounded corners.
 On a phone the boxes run edge to edge, with gaps only above and below, so entries lose no width.
+The entries box ends with the same gap below it, and a short list stretches the box to the bottom of the window, so the page doesn't change shape as filtering shrinks the list.
 
 **Header is brand chrome only.**
 Wordmark on the left, the personal text (the byline, whose name links to email, plus GitHub) in the center, settings/help on the right.
