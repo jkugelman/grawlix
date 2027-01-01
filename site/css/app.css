@@ -727,8 +727,8 @@ td.entry-panel-prov-entry::after { content: attr(data-text); display: block; hei
 .entry-panel-foot.dirty .entry-panel-close { display: none; }
 
 .entry-panel-foot.nudge .entry-panel-cancel,
-.entry-panel-foot.nudge .entry-panel-save { animation: entry-foot-shake 0.4s ease-in-out; }
-@keyframes entry-foot-shake {
+.entry-panel-foot.nudge .entry-panel-save { animation: shake 0.4s ease-in-out; }
+@keyframes shake {
   0%, 100%  { transform: translateX(0); }
   20%, 60%  { transform: translateX(-4px); }
   40%, 80%  { transform: translateX(4px); }
@@ -736,6 +736,7 @@ td.entry-panel-prov-entry::after { content: attr(data-text); display: block; hei
 @media (prefers-reduced-motion: reduce) {
   .entry-panel-foot.nudge .entry-panel-cancel,
   .entry-panel-foot.nudge .entry-panel-save { animation: none; box-shadow: 0 0 0 2px var(--accent); }
+  .tool-info-conflict.nudge { text-decoration: underline; }
 }
 
 /* The 0fr/1fr row IS the height transition — `height: auto` does not interpolate. The
@@ -1361,6 +1362,9 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .tool-info p code { padding: 1px 4px; border-radius: 3px; background: var(--border2); font-family: var(--font-mono); font-size: 12px; }
 .tool-info > * { flex: none; }
 .tool-info > .tool-examples { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.tool-info-conflict { font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { .tool-info-conflict.nudge { animation: shake 0.4s ease-in-out; } }
+:is(.tool-info-add, .tool-bar-favorite, .tool-name:not(.selected))[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .tool-info-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .tool-info-actions button { gap: 4px; }
 .tool-info-favorite[aria-pressed="false"] .tool-star { color: inherit; }

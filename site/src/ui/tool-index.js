@@ -10,7 +10,7 @@ import { findTools } from '../engine/tool-finder.js';
 import { favoriteTools, toggleFavorite } from '../data/favorites.js';
 import { isNewTool } from '../data/new-tools.js';
 import { buildMenuCaretHTML, buildClearableInputHTML, syncClearButton, openMenu, closeMenus, isMenuOpen } from './components.js';
-import { ToolStack, buildToolLabelHTML, allModeTooltip } from './tool-stack.js';
+import { ToolStack, buildToolLabelHTML } from './tool-stack.js';
 
 function buildOpenButtonHTML() {
   return `<button type="button" class="bar-btn tool-bar-open" aria-haspopup="dialog" aria-expanded="false" title="Tools (Alt-T)">
@@ -38,9 +38,9 @@ function buildExamplesHTML(tool) {
   return `<ul class="tool-examples${paired ? ' paired' : ''}">${rows.join('')}</ul>`;
 }
 
-function buildAddButtonHTML(slug) {
+function buildAddButtonHTML(slug, conflictId) {
   const { name } = TOOLS[slug];
-  const blocked = ToolStack.canAdd(slug) ? '' : ` disabled title="${esc(allModeTooltip({ blocked: true }))}"`;
+  const blocked = conflictId ? ` aria-disabled="true" aria-describedby="${conflictId}"` : '';
   return `<button type="button" class="primary tool-info-add" aria-label="Add ${esc(name)}"${blocked}>Add<span class="tool-info-label">${esc(name)}</span></button>`;
 }
 
@@ -59,10 +59,13 @@ function buildReverseButtonHTML(target) {
 export function buildToolInfoHTML(slug, { add, invert, reverse, descId }) {
   const tool = reverse?.active ? switchedInfo(TOOLS[slug]) : TOOLS[slug];
   const favorite = favoriteTools().includes(slug);
+  const conflict = add && ToolStack.addConflict(slug);
+  const conflictId = conflict ? `${descId}-conflict` : '';
   return `<p><span id="${descId}">${esc(tool.desc)}.</span> ${tool.details ?? ''}</p>
     ${buildExamplesHTML(tool)}
+    ${conflict ? `<p class="tool-info-conflict" id="${conflictId}">${esc(conflict)}</p>` : ''}
     <div class="tool-info-actions">
-      ${add ? buildAddButtonHTML(slug) : ''}
+      ${add ? buildAddButtonHTML(slug, conflictId) : ''}
       <button type="button" class="tool-info-favorite" aria-label="Favorite" aria-pressed="${favorite}"><span class="tool-star" aria-hidden="true">${favorite ? '★' : '☆'}</span><span class="tool-info-label">Favorite</span></button>
       ${invert ? buildInvertButtonHTML(invert) : ''}
       ${reverse ? buildReverseButtonHTML(tool.reverseName) : ''}
@@ -113,7 +116,7 @@ export const ToolIndex = (() => {
     detail.hidden = !slug;
     if (!slug) { reserveCardRoom(); findInput.removeAttribute('aria-activedescendant'); return; }
     show(slug);
-    name.setAttribute('aria-describedby', 'tool-detail-desc');
+    name.setAttribute('aria-describedby', 'tool-detail-desc tool-detail-desc-conflict');
     findInput.setAttribute('aria-activedescendant', name.id);
     name.scrollIntoView({ block: 'nearest' });
   }
@@ -147,10 +150,10 @@ export const ToolIndex = (() => {
     renderFavorites();
   }
 
+  // aria-disabled, not disabled: a blocked tool still answers a click with the reason.
   function refresh() {
-    for (const b of favorites.querySelectorAll('.tool-bar-favorite')) {
-      b.disabled = !ToolStack.canAdd(b.dataset.tool);
-      b.title = b.disabled ? allModeTooltip({ blocked: true }) : '';
+    for (const b of [...favorites.querySelectorAll('.tool-bar-favorite'), ...names()]) {
+      b.setAttribute('aria-disabled', String(!!ToolStack.addConflict(b.dataset.tool)));
     }
     if (isMenuOpen(panel)) show(shown);
   }
@@ -163,6 +166,7 @@ export const ToolIndex = (() => {
       anchor: bar, align: 'left', stayOpen: true, ...(onPhone() && { offset: 0, margin: 0 }),
     });
     list.innerHTML = buildListHTML(favoriteTools());   // which tools are new changes after mount
+    refresh();
     findInput.value = '';
     syncClearButton(findInput);
     applyFind();
@@ -176,7 +180,14 @@ export const ToolIndex = (() => {
     ToolStack.add(slug);
   }
 
-  const addShown = () => detail.querySelector('.tool-info-add:not(:disabled)')?.click();
+  // The card already says why a tool is blocked, so a try at adding it only points there.
+  function addShown() {
+    const conflict = detail.querySelector('.tool-info-conflict');
+    if (!conflict) { add(shown); return; }
+    conflict.classList.remove('nudge');
+    void conflict.offsetWidth;   // restart the animation
+    conflict.classList.add('nudge');
+  }
 
   const dropKeyboard = () => { if (!hoverCapable().matches) findInput.blur(); };
 
@@ -258,7 +269,7 @@ export const ToolIndex = (() => {
       if (b) add(b.dataset.tool);
     });
     favorites.addEventListener('mouseover', e => {
-      if (e.target.closest('.tool-bar-favorite:not(:disabled)')) ToolStack.showInsertCursor();
+      if (e.target.closest('.tool-bar-favorite:not([aria-disabled="true"])')) ToolStack.showInsertCursor();
       else ToolStack.removeInsertCursor();
     });
     favorites.addEventListener('mouseleave', () => ToolStack.removeInsertCursor());
@@ -287,7 +298,7 @@ export const ToolIndex = (() => {
     list.addEventListener('pointerleave', () => { if (selected && shown !== selected) show(selected); });
 
     detail.addEventListener('click', e => {
-      if (e.target.closest('.tool-info-add')) { add(shown); return; }
+      if (e.target.closest('.tool-info-add')) { addShown(); return; }
       if (!e.target.closest('.tool-info-favorite')) return;
       toggleStar(shown);
       select(shown);

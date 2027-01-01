@@ -178,7 +178,7 @@ URL representation: `?letter_bank=SPOT` is the flat tool; `?letter_bank&all` is 
 `all` is a reserved positional keyword — the decoder treats it as a flag on the preceding row when that row's tool has a `✱` (`hasAllToggle`).
 
 **The toggle shows the row's state.**
-It gates on the one-at-a-time rule and explains a refusal with a tooltip (*Only one ✱ tool at a time*).
+It gates on the one-at-a-time rule; a refused toggle dims, and its tooltip and a toast on click name the tool in the way.
 When the row is in all-mode the `✱` toggle turns accent-colored, and the input clears, takes a `var(--surface)` disabled-style background, shows an accent-colored `all` placeholder, and `pointer-events` go to none — the field still reads as a text box but is clearly inert until toggled off.
 The user's typed value is preserved in `row.params` across the toggle and restored on exit.
 
@@ -243,7 +243,7 @@ A tool whose static `kind` is `'group'` (Stress shift) has no flat mode, so it s
 Its URL carries no `all`, since the slug alone means grouped (`?stress_shift=homophones`).
 
 **At most one group tool per pipeline.**
-A second has nothing well-defined to cluster — the first already replaced the entries with group rows — so the `✱` toggle on every other groupable row greys out once one is active, the toggle handler refuses to flip a second on, and the URL decoder ignores group tools past the first.
+A second has nothing well-defined to cluster — the first already replaced the entries with group rows — so the `✱` toggle on every other groupable row greys out once one is active, the toggle handler refuses to flip a second on, the index refuses a tool that always groups ([`design.md`](design.md) § *Tool index & stack*), and the URL decoder ignores group tools past the first.
 
 ## Length filter
 

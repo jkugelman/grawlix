@@ -11,7 +11,7 @@ const SHOW_DELAY = 400;
 const HIDE_DELAY = 300;
 
 const ROW_LABEL = '#tool-stack :is(.tool-row, .search-bar) > .tool-label';
-const FAVORITE  = '#tool-bar .tool-bar-favorite:not(:disabled)';
+const FAVORITE  = '#tool-bar .tool-bar-favorite';
 
 export const ToolTip = (() => {
   let el, card;

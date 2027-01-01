@@ -385,16 +385,62 @@ test('hovering the Tools button colors it like a favorite, open or not', async (
   expect(await background(tools)).toBe(hovered);
 });
 
-test('a group-only tool is refused while another tool is in all-mode', async ({ page }) => {
+test.describe('with a tool already grouping', () => {
+  const REASON = 'Only one tool can group results at a time, and Anagrams already does.';
+  const reason = page => detail(page).locator('.tool-info-conflict');
+  const FORCE = { force: true };   // Playwright won't click an aria-disabled button otherwise
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('grawlix_favoriteTools', JSON.stringify(['stress_shift'])));
+    await gotoApp(page);
+    await addTool(page, 'anagrams');
+    await page.locator('#tool-stack .tool-row-all-toggle').click();
+    await expect(page.locator('#tool-stack .tool-row-all-toggle.active')).toHaveCount(1);
+  });
+
+  test('a tool that always groups is dimmed, and its card says why it can\'t be added', async ({ page }) => {
+    await openToolIndex(page);
+    await expect(toolName(page, 'stress_shift')).toHaveAttribute('aria-disabled', 'true');
+    await expect(toolName(page, 'cryptogram')).toHaveAttribute('aria-disabled', 'false');
+    await toolName(page, 'cryptogram').click();
+    await expect(reason(page)).toHaveCount(0);
+    await toolName(page, 'stress_shift').dblclick(FORCE);
+    await expect(reason(page)).toHaveText(REASON);
+    await expect(reason(page)).toHaveClass(/nudge/);
+    await detail(page).locator('.tool-info-add').click(FORCE);
+    await page.keyboard.press('Enter');
+    await expect(index(page)).toBeVisible();
+    await expect(stack(page)).toHaveText(['Anagrams']);
+  });
+
+  test('a blocked favorite says why when clicked, and works once the other tool is gone', async ({ page }) => {
+    const favorite = favorites(page).first();
+    await expect(favorite).toHaveAttribute('aria-disabled', 'true');
+    await favorite.click(FORCE);
+    await expect(page.locator('.toast', { hasText: REASON })).toBeVisible();
+    await expect(stack(page)).toHaveText(['Anagrams']);
+    await page.locator('#tool-stack .tool-row-remove').click();
+    await expect(favorite).toHaveAttribute('aria-disabled', 'false');
+    await favorite.click();
+    await expect(stack(page)).toHaveText(['Stress shift']);
+  });
+
+  test('a second ✱ is refused with the reason', async ({ page }) => {
+    await addTool(page, 'letter_bank');
+    await page.locator('.tool-row[data-tool="letter_bank"] .tool-row-all-toggle').click(FORCE);
+    await expect(page.locator('.toast', { hasText: REASON })).toBeVisible();
+    await expect(page.locator('#tool-stack .tool-row-all-toggle.active')).toHaveCount(1);
+  });
+});
+
+test('a ✱ that filters rather than groups blocks a tool in its own words', async ({ page }) => {
   await gotoApp(page);
-  await addTool(page, 'anagrams');
+  await addTool(page, 'initialisms');
   await page.locator('#tool-stack .tool-row-all-toggle').click();
-  await expect(page.locator('#tool-stack .tool-row-all-toggle.active')).toHaveCount(1);
   await openToolIndex(page);
-  await toolName(page, 'cryptogram').click();
-  await expect(detail(page).getByRole('button', { name: 'Add Cryptogram' })).toBeEnabled();
-  await toolName(page, 'stress_shift').click();
-  await expect(detail(page).getByRole('button', { name: 'Add Stress shift' })).toBeDisabled();
+  await toolName(page, 'stress_shift').click({ force: true });
+  await expect(detail(page).locator('.tool-info-conflict'))
+    .toHaveText('Only one tool can show all results at a time, and Initialisms already does.');
 });
 
 test('a favorite adds its tool from the bar in one click', async ({ page }) => {

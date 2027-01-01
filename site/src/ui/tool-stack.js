@@ -42,7 +42,7 @@ import { showToast, showActionToast } from './toasts.js';
 import { announce } from './announce.js';
 import { keepFocus } from './focus.js';
 import {
-  TOOLS, groupColumnCSS, makeToolRow, toolAssets, isGroupOnly, hasAllToggle,
+  TOOLS, groupColumnCSS, makeToolRow, toolAssets, hasAllToggle,
 } from '../engine/tools.js';
 import { MATCH_PARAM, isReplacing } from '../engine/tools/shared.js';
 import { runOnWorker, preloadWorkerAsset, fetchWorkerRandomEntry } from './pipeline-worker.js';
@@ -330,11 +330,7 @@ export function buildToolLabelHTML({ icon, name, shortName, opensCard }) {
     + `<span class="tool-row-name">${nameHTML}</span></span>`;
 }
 
-export function allModeTooltip({ blocked, active }) {
-  if (active) return 'Show one';
-  if (blocked) return 'Only one ✱ tool at a time';
-  return 'Show all';
-}
+const allModeTooltip = ({ blocked, active }) => blocked || (active ? 'Show one' : 'Show all');
 
 export const ToolStack = (() => {
   // The user's pipeline. The last row is always the permanent Search bar —
@@ -399,7 +395,7 @@ export const ToolStack = (() => {
 
   function decorateMainWithAllToggle(mainHTML, rowIdx, row) {
     const active = !!row.grouped;
-    const blocked = !active && stack.some(r => r !== row && r.grouped);
+    const blocked = allModeConflict(row);
     const wrapClasses = `clearable-input has-all-toggle${active ? ' all-on' : ''}`;
     const toggle = buildAllToggleHTML(rowIdx, active, blocked);
     let html = mainHTML
@@ -448,7 +444,7 @@ export const ToolStack = (() => {
     if (blocked) cls.push('disabled');
     const title = allModeTooltip({ blocked, active });
     return `<button type="button" class="${cls.join(' ')}" data-all-toggle="${rowIdx}"`
-      + ` title="${esc(title)}" aria-pressed="${active}" aria-disabled="${blocked}" aria-label="Show all">`
+      + ` title="${esc(title)}" aria-pressed="${active}" aria-disabled="${!!blocked}" aria-label="Show all">`
       + `<span class="ast-glyph" aria-hidden="true">✱</span></button>`;
   }
 
@@ -481,8 +477,18 @@ export const ToolStack = (() => {
     rowEls()[idx]?.classList.add('flash');
   }
 
-  const hasAllMode = () => stack.some(r => r.grouped);
-  const canAdd = toolKey => !(isGroupOnly(TOOLS[toolKey]) && hasAllMode());
+  // Why `row` can't be in all-mode, naming the tool in the way, or '' when it can.
+  function allModeConflict(row) {
+    const other = stack.find(r => r !== row && r.grouped);
+    if (!other) return '';
+    const what = other.kind() === 'group' ? 'group results' : 'show all results';
+    return `Only one tool can ${what} at a time, and ${other.name()} already does.`;
+  }
+  // Why a tool can't be added, or ''.
+  function addConflict(toolKey) {
+    const row = makeToolRow(toolKey);
+    return row.grouped ? allModeConflict(row) : '';
+  }
 
   function searchBarEl() { return panelEl()?.querySelector('.search-bar'); }
   function removeInsertCursor() { document.querySelector('.tool-stack-cursor')?.remove(); }
@@ -542,7 +548,8 @@ export const ToolStack = (() => {
 
   function add(toolKey) {
     if (!TOOLS[toolKey]) return;
-    if (!canAdd(toolKey)) return;
+    const conflict = addConflict(toolKey);
+    if (conflict) { showToast(esc(conflict)); return; }
     const idx = stack.length - 1;            // insert just above the Search bar
     const above = stack[idx - 1];
     if (above?.tool === toolKey && takesPairs(above.def)) { addPairInstead(idx - 1); return; }
@@ -625,7 +632,8 @@ export const ToolStack = (() => {
     const row = stack[idx];
     if (!row || !hasAllToggle(row.def)) return;
     const turningOn = !row.grouped;
-    if (turningOn && stack.some(r => r !== row && r.grouped)) return;
+    const conflict = turningOn && allModeConflict(row);
+    if (conflict) { showToast(esc(conflict)); return; }
     row.grouped = turningOn;
     const rowEl = rowEls()[idx];
     const wrap = rowEl?.querySelector('.clearable-input.has-all-toggle');
@@ -690,14 +698,13 @@ export const ToolStack = (() => {
   }
 
   function refreshOtherAllToggles(skipIdx) {
-    const groupTaken = hasAllMode();
     rowEls().forEach((el, i) => {
       if (i === skipIdx) return;
       const otherBtn = el.querySelector('.tool-row-all-toggle');
       if (!otherBtn) return;
       const otherRow = stack[i];
       applyAllModeButtonState(otherBtn, {
-        blocked: !otherRow.grouped && groupTaken,
+        blocked: allModeConflict(otherRow),
         active: !!otherRow.grouped,
       });
     });
@@ -773,7 +780,6 @@ export const ToolStack = (() => {
       }
       const allBtn = e.target.closest('.tool-row-all-toggle[data-all-toggle]');
       if (allBtn) {
-        if (allBtn.classList.contains('disabled')) return;
         toggleAllMode(parseInt(allBtn.dataset.allToggle, 10));
         return;
       }
@@ -930,5 +936,5 @@ export const ToolStack = (() => {
     });
   }
 
-  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseState, toggleReverse, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
+  return { buildHTML, addConflict, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseState, toggleReverse, moveQueryTo, getStack, setStack, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
 })();

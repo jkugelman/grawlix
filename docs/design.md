@@ -192,6 +192,9 @@ Every tool's name sits under its category in columns, all visible at once on a d
 Names alone keep a catalog of dozens scannable, and a single card has room to explain a tool properly.
 Hovering a name previews its card, clicking selects it, and leaving the names returns to the selection.
 **Add** appends the tool to the end of the user stack and closes the index; double-clicking a name does the same.
+A tool that always groups, such as Stress shift, can't join a stack where another tool groups or has its `✱` on ([`pipeline.md`](pipeline.md) § *The group-row model*).
+Its name and **Add** button dim, and its card says why, naming the tool in the way; trying to add it anyway shakes that line, and a click on a dimmed favorite shows it as a toast.
+The reason is never only a tooltip, which touch can't reach.
 On a phone the index fills the window below the tool bar, edge to edge; its names run in two columns and it opens without a card; tapping a name brings one up along the bottom edge.
 Below 560px wide or 650px tall, that card is slimmed to one line of buttons, the description, and one example.
 A larger window, like an unfolded iPhone Duo held upright, gets the full card, capped at 65% of the index's height so names stay in view above it; past that its examples scroll.
