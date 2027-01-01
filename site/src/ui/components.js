@@ -473,9 +473,10 @@ export function toggleSplitMenu(event) {
 
 let _openMenu = null;   // { menu, trigger, anchor, align, offset, margin, stayOpen }
 
-const menuItems = menu => [...menu.querySelectorAll('[role^="menuitem"], [role="option"]')].filter(b => !b.disabled);
+const MENU_ITEMS = '[role^="menuitem"], [role="option"], .menu-search';
+const menuItems = menu => [...menu.querySelectorAll(MENU_ITEMS)].filter(b => !b.disabled);
 
-function placeOpenMenu() {
+export function placeOpenMenu() {
   const { menu, anchor, align, offset, margin, flip } = _openMenu;
   positionMenu(menu, anchor, { align, offset, margin, flip });
 }
@@ -561,8 +562,9 @@ function onMenuKey(e) {
     return;
   }
   const { menu } = _openMenu;
-  const item = e.target.closest?.('[role^="menuitem"], [role="option"]');
+  const item = e.target.closest?.(MENU_ITEMS);
   if (!item || !menu.contains(item) || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (item.matches('.menu-search') && !['ArrowDown', 'ArrowUp', 'Tab'].includes(e.key)) return;
   // Closing returns focus to the trigger, so the browser's own Tab moves on from there.
   if (e.key === 'Tab' && item.closest('[role="menu"]')) { closeMenus(); return; }
   const to = listTarget(e.key, menuItems(menu), item);

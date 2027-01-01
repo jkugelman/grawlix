@@ -735,12 +735,20 @@ html.theme-on.dark-mode { --mark-tint: color-mix(in srgb, var(--accent) 20%, tra
 .selecting:not(.selection-raised) #notify-stack { bottom: calc(62px + var(--theme-bar-h)); }
 
 /* ─── Ratings filter ────────────────────────────────────────────────────────── */
-.theme-filter-menu { min-width: 190px; max-width: min(320px, calc(100vw - 16px)); }
-.theme-filter-menu .split-btn-menu-header { display: flex; align-items: center; }
-.theme-filter-menu .split-btn-menu-header:not(:first-child) { margin-top: 8px; }
-.theme-filter-menu .split-btn-menu-header button { width: auto; height: 20px; margin: -2px -6px -2px auto; padding: 0 6px; color: var(--accent); font-size: 12px; font-weight: 400; }
-.theme-filter-menu .split-btn-menu-header button::before { content: none; }
-.theme-filter-menu p { box-sizing: border-box; width: 0; min-width: 100%; padding: 2px 13px 6px; color: var(--muted); white-space: normal; }
+.theme-filter-menu { box-sizing: border-box; width: min(260px, calc(100vw - 16px)); }
+.theme-filter-menu p { padding: 5px 13px; color: var(--muted); }
+.theme-filter-menu .theme-filter-column::before { content: none; }
+.theme-filter-column.filtering > small { color: var(--accent); font-weight: 600; }
+html.dark-mode .theme-filter-column.filtering > small { color: var(--gold); }
+.theme-filter-menu .theme-filter-column > svg { width: 8px; height: 5px; margin: 0 0 0 7px; transform: rotate(-90deg); }
+.theme-filter-menu .theme-filter-column[aria-expanded="true"] > svg { transform: none; }
+.theme-filter-menu .theme-filter-column[aria-expanded="true"] { font-weight: 600; }
+.theme-filter-menu button::before { flex: none; }
+.theme-filter-choices { padding-bottom: 4px; background: var(--surface); }
+.theme-filter-column ~ .theme-filter-choices { border-block: 1px solid var(--border2); }
+.theme-filter-menu [aria-checked="mixed"]::before { content: "–"; }
+.theme-filter-values { max-height: 238px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border2); }
+.menu-search { display: block; box-sizing: border-box; width: calc(100% - 20px); height: 26px; margin: 4px 10px 6px; padding: 2px 7px; }
 .theme-filter-value { min-width: 0; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; }
 .theme-filter-menu button > small { margin-left: auto; padding-left: 14px; color: var(--muted); }
 .theme-filter-menu button { height: 28px; padding-block: 0; }
@@ -867,7 +875,7 @@ html:not(.theme-on) #theme-panel { --panel-bottom: 78px; }
   .selecting #add-fab { display: none; }
 }
 @media (max-width: 759px), (hover: none) {
-  :is(.theme-notes, .theme-panel-title, #row-sheet input) { font-size: 16px; }   /* or iOS zooms in on focus */
+  :is(.theme-notes, .theme-panel-title, #row-sheet input, .menu-search) { font-size: 16px; }   /* or iOS zooms in on focus */
 }
 
 /* ─── Find bar ──────────────────────────────────────────────────────────────── */

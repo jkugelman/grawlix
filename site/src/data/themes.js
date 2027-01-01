@@ -225,9 +225,9 @@ function findRatingFilter() {
   if (!themeOpen()) return '';
   const { rated, bare } = openRatings();
   const { levels } = hiddenNow();
-  const hides = themeColumns().map(({ id }) => ({ id, off: new Set(columnChoices(id).filter(c => !c.shown).map(c => c.value)) })).filter(h => h.off.size);
-  const hidesRow = (rating, cells = {}) => levels.includes(rating)
-    || hides.some(({ id, off }) => off.has(cells[id] ?? BLANK) || (cells[id] && off.has(FILLED)));
+  const hides = themeColumns().map(({ id }) => [id, columnFilter(id)]).filter(([, f]) => f)
+    .map(([id, { values, blank }]) => ({ id, off: new Set(values.filter(v => !v.shown).map(v => v.value).concat(blank ? [] : [BLANK])) }));
+  const hidesRow = (rating, cells = {}) => levels.includes(rating) || hides.some(({ id, off }) => off.has(cells[id] ?? BLANK));
   // Rows with nothing kept on them aren't stored, so hiding them takes listing the others.
   const only = collecting() || hidesRow(0);
   const keys = [];
@@ -306,17 +306,23 @@ export function isProse(id) {
 }
 
 export const BLANK = '', FILLED = '\n';   // FILLED can't be typed in a cell
-export function columnChoices(id) {
-  const counts = cellCounts(id), hidden = currentTheme().hiddenCells[id] ?? [];
-  if (!counts.size) return [];
-  const values = isProse(id) ? [FILLED] : [...counts.keys()].sort((a, b) => a.localeCompare(b));
-  return [...values, BLANK].map(value => ({ value, count: value === FILLED ? sum(counts) : counts.get(value) ?? 0, shown: !hidden.includes(value) }));
+
+// Which of a column's values show, or null when it's empty. Hiding them all is stored as
+// FILLED, so that what's typed later is hidden too.
+export function columnFilter(id) {
+  const counts = cellCounts(id), hidden = new Set(currentTheme().hiddenCells[id]);
+  if (!counts.size) return null;
+  const values = [...counts.keys()].sort((a, b) => a.localeCompare(b))
+    .map(value => ({ value, count: counts.get(value), shown: !hidden.has(FILLED) && !hidden.has(value) }));
+  return { values, filled: sum(counts), blank: !hidden.has(BLANK) };
 }
 
-export function showCells(id, values, on) {
-  const hide = new Set(columnChoices(id).filter(c => !c.shown).map(c => c.value));
-  for (const value of values) if (on) hide.delete(value); else hide.add(value);
-  updateTheme(currentTheme().id, { hiddenCells: { ...currentTheme().hiddenCells, [id]: [...hide] } });
+export function showCells(id, value, on) {
+  const { values, blank } = columnFilter(id);
+  const stays = v => (value === BLANK ? v.shown : value === FILLED || v.value === value ? on : v.shown);
+  const hide = values.filter(v => !stays(v)).map(v => v.value);
+  const hidden = [...(hide.length === values.length ? [FILLED] : hide), ...((value === BLANK ? on : blank) ? [] : [BLANK])];
+  updateTheme(currentTheme().id, { hiddenCells: { ...currentTheme().hiddenCells, [id]: hidden } });
 }
 
 export const contentCounts = () => ({

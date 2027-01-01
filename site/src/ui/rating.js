@@ -7,12 +7,12 @@
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
-  ratingOf, rate, isHidden, leavesView, levelCounts, ratingLevels, showLevel, themeColumns, columnChoices, showCells, BLANK, FILLED, themeOpen,
+  ratingOf, rate, isHidden, leavesView, levelCounts, ratingLevels, showLevel, themeColumns, columnFilter, showCells, BLANK, FILLED, themeOpen,
 } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
 import { announce } from './announce.js';
 import { buildTipAttrs } from './control-tip.js';
-import { toggleMenu, isMenuOpen, closeMenus, buildMenuCaretHTML } from './components.js';
+import { toggleMenu, isMenuOpen, closeMenus, placeOpenMenu, buildMenuCaretHTML } from './components.js';
 import { keepFocus } from './focus.js';
 import { RowSheet, usesSheet } from './row-sheet.js';
 import { ThemeBar } from './theme-bar.js';
@@ -112,7 +112,6 @@ export const pickLevel = (rows, level) => rateRows(rows, () => level);
 // ── The filter ──
 
 const levelName = n => (n ? buildFaceHTML(n) : 'Unrated');
-const valueName = value => ({ [BLANK]: 'Blank', [FILLED]: 'Filled in' })[value] ?? value;
 
 const buildLevelHTML = (rating, on) => `<span class="bar-level${on ? '' : ' hides'}">${buildFaceHTML(rating)}</span>`;
 
@@ -125,8 +124,16 @@ function buildUpHTML() {
 
 const buildShownHTML = () => buildLevelHTML(-1, !isHidden(-1)) + buildLevelHTML(0, !isHidden(0)) + buildUpHTML();
 
-const filterColumns = () => themeColumns().map(c => ({ ...c, choices: columnChoices(c.id) })).filter(c => c.choices.length);
-const isFiltering = c => c.choices.some(v => !v.shown);
+const filterColumns = () => themeColumns().map(c => ({ ...c, ...columnFilter(c.id) })).filter(c => c.values);
+const shownCount = c => c.values.filter(v => v.shown).length;
+const isFiltering = c => !c.blank || shownCount(c) < c.values.length;
+
+function shownLabel(c) {
+  const shown = shownCount(c), total = c.values.length;
+  if (shown === total) return c.blank ? 'All' : 'Filled in';
+  if (!shown) return c.blank ? 'Blank' : 'None';
+  return `${shown + c.blank} of ${total + 1}`;
+}
 
 const wide = globalThis.matchMedia?.('(min-width: 640px)');
 const columnsApart = () => wide.matches;
@@ -136,39 +143,84 @@ const isOff = btn => btn.getAttribute('aria-disabled') === 'true';
 export function paintFilterButtons(ratingsBtn, columnsBtn, off) {
   const columns = filterColumns(), by = columns.filter(isFiltering), apart = columnsApart();
   const named = by.length ? `<span class="theme-bar-subset">${by.length > 1 ? by.length : esc(by[0].name)}</span>` : '';
-  const states = columns.flatMap(c => c.choices.map(v => [`${c.name} ${valueName(v.value)}`, v.shown]));
+  const filters = by.map(c => `${c.name}: ${shownLabel(c)}`);
   ratingsBtn.innerHTML = buildShownHTML() + (apart ? '' : named) + buildMenuCaretHTML();
-  describe(ratingsBtn, apart ? 'Show ratings' : 'Show ratings and columns', ratingLevels().map(n => [levelLabel(n), !isHidden(n)]).concat(apart ? [] : states));
+  describe(ratingsBtn, apart ? 'Show ratings' : 'Show ratings and columns', ratingLevels().map(n => [levelLabel(n), !isHidden(n)]), apart ? [] : filters);
   columnsBtn.hidden = !apart || !columns.length;
   columnsBtn.innerHTML = `Columns${named}${buildMenuCaretHTML()}`;
-  describe(columnsBtn, 'Filter by column', states);
+  describe(columnsBtn, 'Filter by column', [], filters);
   for (const btn of [ratingsBtn, columnsBtn]) btn.setAttribute('aria-disabled', String(off));
 }
 
-function describe(btn, what, states) {
+function describe(btn, what, states, filters) {
   const [shown, hidden] = [true, false].map(on => states.filter(s => s[1] === on).map(s => s[0]).join(', '));
-  const lines = [what, ...(hidden ? [`Showing ${shown || 'nothing'}`, `Hiding ${hidden}`] : ['Showing all'])];
+  const lines = [what, ...(hidden ? [`Showing ${shown || 'nothing'}`, `Hiding ${hidden}`] : filters.length ? [] : ['Showing all']), ...filters];
   btn.dataset.tip = what;
   btn.setAttribute('aria-label', lines.join('. '));
 }
 
 let filterMenu, drawnMenu;
 let menuFor = null;   // the button that opened it
+const RATINGS = 'ratings';
+let unfolded = null;  // the id of the one column whose values show, or RATINGS
+let query = '';       // typed to narrow those down
+const SEARCH_FROM = 9;
+
+const filterItem = (key, on, label, count) =>
+  `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${esc(key)}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
+
+function buildValuesHTML({ id, values }) {
+  const found = values.filter(v => v.value.toLowerCase().includes(query.trim().toLowerCase()));
+  return found.map(v => filterItem(`cell:${id}:${v.value}`, v.shown, `<span class="theme-filter-value" title="${esc(v.value)}">${esc(v.value)}</span>`, v.count)).join('')
+    || '<p>No matches</p>';
+}
+
+function buildChoicesHTML(c) {
+  const shown = shownCount(c), filled = shown === c.values.length || (shown ? 'mixed' : false);
+  return `<div class="theme-filter-choices" role="group" aria-label="${esc(c.name)}">`
+    + filterItem(`cell:${c.id}:${FILLED}`, filled, 'Filled in', c.filled) + filterItem(`cell:${c.id}:${BLANK}`, c.blank, 'Blank')
+    + (c.values.length >= SEARCH_FROM ? `<input type="text" class="menu-search" aria-label="Find in ${esc(c.name)}" placeholder="Find" value="${esc(query)}" autocomplete="off" autocapitalize="off" spellcheck="false">` : '')
+    + `<div class="theme-filter-values" role="group" aria-label="Values">${buildValuesHTML(c)}</div></div>`;
+}
+
+function buildFoldHTML(id, name, label, filtering, choicesHTML) {
+  const open = id === unfolded;
+  return `<button type="button" class="theme-filter-column${filtering ? ' filtering' : ''}" role="menuitem" aria-expanded="${open}" data-key="column:${esc(id)}"><span class="theme-filter-value">${esc(name)}</span><small>${label}</small>${buildMenuCaretHTML()}</button>${open ? choicesHTML() : ''}`;
+}
+
+const buildColumnFoldHTML = c => buildFoldHTML(c.id, c.name, shownLabel(c), isFiltering(c), () => buildChoicesHTML(c));
+
+function buildFilterMenuHTML() {
+  const counts = levelCounts(), levels = ratingLevels(), shown = levels.filter(n => !isHidden(n)).length, columns = filterColumns();
+  const levelsHTML = () => levels.map(n => filterItem(`level:${n}`, !isHidden(n), levelName(n), counts.get(n))).join('');
+  const header = what => `<div class="split-btn-menu-header">Show ${esc(what)}</div>`;
+  if (menuFor.matches('.theme-bar-columns')) return columns.length === 1 ? header(columns[0].name) + buildChoicesHTML(columns[0]) : columns.map(buildColumnFoldHTML).join('');
+  if (columnsApart() || !columns.length) return header('ratings') + levelsHTML();
+  const all = shown === levels.length;
+  return buildFoldHTML(RATINGS, 'Rating', all ? 'All' : `${shown} of ${levels.length}`, !all,
+    () => `<div class="theme-filter-choices" role="group" aria-label="Rating">${levelsHTML()}</div>`) + columns.map(buildColumnFoldHTML).join('');
+}
 
 function renderFilterMenu() {
-  const counts = levelCounts(), forColumns = menuFor.matches('.theme-bar-columns');
-  const item = (key, on, label, count) =>
-    `<button type="button" role="menuitemcheckbox" aria-checked="${on}" data-key="${esc(key)}">${label}<small>${count ? count.toLocaleString() : ''}</small></button>`;
-  const columnHTML = c => `<div class="split-btn-menu-header"><span>Show ${esc(c.name)}</span><button type="button" role="menuitem" data-key="all:${esc(c.id)}">${isFiltering(c) ? 'Show all' : 'Hide all'}</button></div>`
-    + c.choices.map(v => item(`cell:${c.id}:${v.value}`, v.shown, `<span class="theme-filter-value">${esc(valueName(v.value))}</span>`, v.count)).join('');
-  filterMenu.setAttribute('aria-label', forColumns ? 'Filter by column' : 'Show ratings');
-  const html = (forColumns ? '' : '<div class="split-btn-menu-header">Show ratings</div>'
-    + ratingLevels().map(n => item(`level:${n}`, !isHidden(n), levelName(n), counts.get(n))).join(''))
-    + (!forColumns && columnsApart() ? '' : filterColumns().map(columnHTML).join(''));
+  filterMenu.setAttribute('aria-label', menuFor.matches('.theme-bar-columns') ? 'Filter by column' : 'Show ratings');
+  const html = buildFilterMenuHTML();
   // Drawing it again as results arrive would lose a click that's under way.
   if (html === drawnMenu) return;
   drawnMenu = html;
+  const scrolled = filterMenu.querySelector('.theme-filter-values')?.scrollTop ?? 0;
   keepFocus(filterMenu, () => { filterMenu.innerHTML = html; });
+  const values = filterMenu.querySelector('.theme-filter-values');
+  if (values) values.scrollTop = scrolled;
+}
+
+function unfold(id) {
+  unfolded = id;
+  query = '';
+  renderFilterMenu();
+  const values = filterMenu.querySelector('.theme-filter-values');
+  if (values) values.scrollTop = 0;
+  placeOpenMenu();
+  filterMenu.querySelector(`[data-key="column:${CSS.escape(id ?? '')}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
 function onFilterMenu(e) {
@@ -176,9 +228,17 @@ function onFilterMenu(e) {
   if (!btn) return;
   const { key } = btn.dataset, on = btn.getAttribute('aria-checked') !== 'true';
   const [kind, id] = key.split(':', 2);
-  if (kind === 'all') { const choices = columnChoices(id); showCells(id, choices.map(c => c.value), !choices.every(c => c.shown)); }
-  else if (kind === 'cell') showCells(id, [key.slice(id.length + 6)], on);
+  if (kind === 'column') unfold(unfolded === id ? null : id);
+  else if (kind === 'cell') showCells(id, key.slice(id.length + 6), on);
   else showLevel(Number(key.slice(6)), on);
+}
+
+function onFilterSearch(e) {
+  query = e.target.value;
+  const columns = filterColumns(), column = columns.length === 1 ? columns[0] : columns.find(c => c.id === unfolded);
+  filterMenu.querySelector('.theme-filter-values').innerHTML = buildValuesHTML(column);
+  drawnMenu = buildFilterMenuHTML();
+  placeOpenMenu();
 }
 
 export function syncFilterMenu() {
@@ -192,12 +252,14 @@ export function mountRatings() {
   filterMenu.setAttribute('popover', 'manual');
   filterMenu.setAttribute('role', 'menu');
   filterMenu.addEventListener('click', onFilterMenu);
+  filterMenu.addEventListener('input', onFilterSearch);
   document.body.append(filterMenu);
   wide.addEventListener('change', () => ThemeBar.refresh());
   document.addEventListener('click', e => {
     const btn = e.target.closest?.('.theme-bar-ratings, .theme-bar-columns');
     if (!btn || isOff(btn)) return;
     menuFor = btn;
+    if (!isMenuOpen(filterMenu)) { unfolded = btn.matches('.theme-bar-ratings') ? RATINGS : null; query = ''; }
     renderFilterMenu();
     toggleMenu(filterMenu, btn, { align: 'right', offset: 4, flip: true, stayOpen: true });
   });
