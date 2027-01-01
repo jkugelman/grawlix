@@ -460,9 +460,11 @@ function syncStreamDots(bar, streaming) {
 
 export function publishBarHeights() {
   const bar = document.getElementById('tool-bar');
-  if (bar) document.documentElement.style.setProperty('--tool-bar-h', bar.offsetHeight + 'px');
+  // A negative sticky `top` leaves part of the bar off screen while pinned.
+  const barH = bar ? bar.offsetHeight + parseFloat(getComputedStyle(bar).top) : 0;
+  if (bar) document.documentElement.style.setProperty('--tool-bar-h', barH + 'px');
   const stickyStack = document.querySelector('#app .sticky-stack');
-  if (stickyStack) document.documentElement.style.setProperty('--pinned-h', (bar?.offsetHeight ?? 0) + stickyStack.offsetHeight + 'px');
+  if (stickyStack) document.documentElement.style.setProperty('--pinned-h', barH + stickyStack.offsetHeight + 'px');
 }
 // Lazily constructed: a sibling ui module (entries-table) imports this one, and
 // its node unit tests evaluate the module where ResizeObserver doesn't exist.

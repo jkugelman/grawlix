@@ -502,10 +502,13 @@ for (const [name, viewport] of [['desktop', { width: 1280, height: 800 }], ['a p
         const r = document.querySelector(s).getBoundingClientRect();
         return [Math.round(r.top), Math.round(r.bottom)];
       }));
-    await expect.poll(async () => (await tops())[0][0]).toBe(0);
-    const bands = await tops();
     const boxGap = await page.evaluate(() => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--box-gap'), 10));
     expect(boxGap).toBeGreaterThan(0);
+    // The gap above the tools pins only where there are side gutters.
+    const sideGutter = (await page.locator('#tool-bar').boundingBox()).x;
+    expect(sideGutter > 0).toBe(name === 'desktop');
+    await expect.poll(async () => (await tops())[0][0]).toBe(sideGutter > 0 ? 0 : -boxGap);
+    const bands = await tops();
     // The stats bar starts the entries box, a gap below the tools box.
     for (let i = 1; i < bands.length; i++) expect(bands[i][0], `band ${i}`).toBe(bands[i - 1][1] + (i === 2 ? boxGap : 0));
     expect(await page.evaluate(() => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--pinned-h'), 10)))

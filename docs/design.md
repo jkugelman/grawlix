@@ -50,8 +50,8 @@ So the app uses a plain document scroll with a full-width screen.
 **Three boxes on a darker page.**
 The wordlist bar, the tools (tool bar, tool stack, and search bar), and the entries table with its stats bar each sit in their own rounded box, a few pixels apart on `--desk`.
 The gaps show what belongs together: everything that shapes the results is in the tools box, and the stats bar describes the table it's joined to.
-The gap above the tools stays when they pin, and the pinned layers are painted `--desk` so entries scrolling behind don't show through the gaps or the rounded corners.
-On a phone the boxes run edge to edge, with gaps only above and below, so entries lose no width.
+The gap above the tools stays when they pin, except where there are no side gutters, and the pinned layers are painted `--desk` so entries scrolling behind don't show through the gaps or the rounded corners.
+On a phone the boxes run edge to edge, with gaps only between them, so entries lose no width; while scrolling, the tools pin flush with the top of the screen.
 The entries box ends with the same gap below it, and a short list stretches the box to the bottom of the window, so the page doesn't change shape as filtering shrinks the list.
 
 **Header is brand chrome only.**

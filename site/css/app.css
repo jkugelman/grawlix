@@ -1328,7 +1328,9 @@ button.rule-note-text, button.rule-note-text:hover:not(:disabled) { display: blo
 .rescore-kebab .more-menu-btn:hover:not(:disabled), .rescore-kebab.open .more-menu-btn { background: var(--border); }
 
 /* ─── Tool bar & index ──────────────────────────────────────────────────────── */
-#tool-bar { position: sticky; top: 0; z-index: 60; min-height: calc(41px + var(--box-gap)); padding-top: calc(4px + var(--box-gap)); background: var(--desk); }
+/* The gap above the tools pins with them, but only as wide as the side gutters:
+   where the boxes run edge to edge, it scrolls off. */
+#tool-bar { position: sticky; top: calc(min(var(--box-inset), var(--box-gap)) - var(--box-gap)); z-index: 60; min-height: calc(41px + var(--box-gap)); padding-top: calc(4px + var(--box-gap)); background: var(--desk); }
 #tool-bar::before { content: ''; position: absolute; inset: var(--box-gap) 0 0; z-index: -1; background: var(--surface); border-bottom: 1px solid var(--border2); border-radius: var(--box-radius) var(--box-radius) 0 0; }
 .tool-bar-row { display: flex; align-items: center; gap: 6px; padding: 4px 16px 4px 6px; }
 .tool-bar-open, .tool-bar-favorite { flex: none; }
