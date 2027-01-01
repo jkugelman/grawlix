@@ -57,16 +57,6 @@ Those name the concept in plain English, which is what a search for an existing 
 These are anchors for grepping and for orientation; keep them stable.
 A small single-purpose module needs no banner; use them where a file has several distinct sections.
 
-## Comments
-
-**Don't over-comment.**
-Well-named identifiers and short functions do the work; self-explanatory code doesn't need commentary.
-
-Comment the **why**, not the **what** — a reader can see *what* the code does, but *why* (hidden constraints, invariants, workarounds, alternatives tried and rejected) vanishes silently and is expensive to reconstruct.
-The exception is when the *what* itself is hard to reconstruct: shape annotations on state vars, non-obvious sequencing, data flow that would otherwise require digging through other files to follow.
-
-If removing a comment wouldn't confuse a reader, remove it.
-
 ## CSS
 
 **Single-line by default.**
@@ -76,14 +66,7 @@ One declaration block per line, properties space-separated:
 .stat { display: flex; flex-direction: column; gap: 2px; }
 ```
 
-No line length limit.
-
-**Multi-line is preserved for:**
-
-- The CSS-variable palette blocks (`:root`, `html.dark-mode`, `html.light-mode`) — values are vertically aligned (`--bg:        #1e1e1e;`) so the palette reads as a table.
-  Single-lining loses that.
-- `@keyframes` blocks — nested structure can't be compacted.
-- `@media` query wrappers — the wrapper stays multi-line; rules inside are still single-line.
+Palette blocks (`:root`, `html.dark-mode`, `html.light-mode`), `@keyframes`, and `@media` wrappers stay multi-line.
 
 **No inline `style="..."` attributes** - add CSS to [`site/css/`](../site/css/) instead.
 One exception: passing per-instance computed values (CSS custom properties for theming, pixel dimensions for sizing) into a class whose stylesheet rule reads them.
@@ -96,11 +79,6 @@ Both palettes are first-class.
 Don't treat one as the default and the other as an override.
 
 ## JavaScript
-
-### Function declarations
-
-- `function` declarations for top-level helpers, HTML builders (`buildXxxHTML`), and lifecycle-component methods.
-- Arrow functions for short callbacks (event handlers, `.map`/`.filter` callbacks, internal one-liners).
 
 ### Naming
 

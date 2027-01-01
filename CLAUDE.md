@@ -13,30 +13,42 @@ See the *Architecture* section below and [`docs/design.md`](docs/design.md) § *
 **Don't smoke-test by running `python -m http.server`.**
 Serving the module graph locally only verifies that the filesystem can read it, which is theatre.
 For real verification, syntax-check changed JS modules with `node --check <file>`, read the diff carefully, and say "I can't visually verify" when that's the truth — visual inspection requires the user's browser.
-Two test tiers: the Playwright browser suite ([`tests/browser/`](tests/browser/), `npm run test:browser`) covers user-visible behavior; a `node:test` unit tier ([`tests/unit/`](tests/unit/), `npm run test:unit`) covers pure logic by importing the engine/data modules directly.
-`npm test` is the everyday gate: unit tier, then **chromium only** against the bundled `dist` (~1 min).
-`npm run test:all` adds firefox and webkit (~4 min); run it before a push that touches storage, the File System Access API, workers, or rendering geometry.
-CI runs all three engines on every push to any branch touching site, tests, or config, except that a commit that already passed on another branch isn't tested again.
-Only `main` deploys, and only a build that passed, so an engine-specific break blocks the release.
-See [`docs/testing.md`](docs/testing.md) for what's covered and what isn't.
-**The full browser matrix must run against the bundled `dist`, not the raw `site/`** — `npm test`, `npm run test:all`, and `npm run test:dist` all build first; `npm run test:browser` runs against the unbundled `site/`, which flakes on webkit under the cold-load module waterfall, so use it only for single-browser chromium iteration.
-**Don't re-run the suite just to recover results you already have** — the last run is saved under `test-results/` (`.last-run.json` for status + failed-test IDs, one folder per failed test).
-Read those instead of re-running, and prefer targeted runs (`npm run test:browser -- <file> --project=chromium`) over the full matrix when verifying a fix.
-**While the user is making quick visual tweaks, hold the full suite until they're happy with the result.**
-Show each edit with the `/preview` skill, syntax-check it, then run the tests once at the end, before merging.
-**Browser runs serialize repo-wide** through [`scripts/with-test-lock.sh`](scripts/with-test-lock.sh), so only one worktree runs the suite at a time: `another worktree is running tests, waiting for the lock...` is expected and can last minutes, not a hang — don't kill it and don't route around it.
-A bare `npx playwright test` bypasses the lock; the `npm run test:browser -- …` form takes it.
 
-**In a cloud session** (`CLAUDE_CODE_REMOTE=true`), the machine is small and starts without the right browsers.
+**Tests.**
+There are two tiers: a `node:test` unit tier ([`tests/unit/`](tests/unit/)) covers pure logic by importing the engine/data modules directly, and a Playwright browser suite ([`tests/browser/`](tests/browser/)) covers user-visible behavior.
+See [`docs/testing.md`](docs/testing.md) for what's covered and what isn't.
+- **While working, run only the tests that cover your change**: `node --test <file>` for a unit file, `npm run test:browser -- <file> --project=chromium` for a browser one.
+  For storage, the File System Access API, workers, or rendering geometry, run the browser files in all three engines with `npm run test:dist -- <file>`.
+  After a failure, re-run only what failed.
+- **The full suite runs once, when the work is finished.**
+  Who runs it depends on whether you push:
+  - *Working locally, without pushing*: run it yourself before calling the work done.
+    `npm test` is the unit tier plus chromium (~1 min); use `npm run test:all` (all three engines, ~4 min) for the engine-sensitive areas above.
+    A small, contained change needs only the tests that cover it.
+  - *Pushing your branch*: leave it to CI, which runs all three engines on every branch in about 6 minutes.
+    Check that its run passed before calling the work done.
+- **While the user is making quick visual tweaks, hold the tests until they're happy with the result.**
+  Show each edit after a syntax check, with `npm run preview` (the `/preview` skill in Claude Code).
+- **Never pipe a test run through `tail`, `head`, or `grep`.**
+  The pipe's exit code replaces the tests', so a failing run looks like it passed.
+  To keep output short, send it to a file and check the exit code: `npm test > /tmp/test.log 2>&1; echo "exit $?"`.
+- **Don't re-run tests just to see results again.**
+  The last browser run is saved under `test-results/` (`.last-run.json` for status and failed-test IDs, one folder per failed test).
+- **Use `npm run test:browser -- …`, not a bare `npx playwright test`**, which skips the lock that keeps worktrees from running browser tests at the same time.
+  `another worktree is running tests, waiting for the lock...` can last minutes and isn't a hang: don't kill it or route around it.
+- `test:browser` serves the unbundled `site/`, which flakes on webkit, so use it only with chromium.
+  `npm test`, `test:all`, and `test:dist` build and test the bundled `dist`.
+
+Only `main` deploys, and only a build that passed CI.
+
+**In a Claude Code cloud session** (`CLAUDE_CODE_REMOTE=true`), the machine is small and starts without the right browsers.
 - `npm ci` and `npm run test:unit` work as they are.
 - Browser tests need the browsers this Playwright version expects, and WebKit's system libraries: `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD= npx playwright install --with-deps` (under a minute).
   The Chromium that comes with the machine is the wrong version.
-- Run the specs for what you changed, in all three engines if it's engine-shaped, then push your branch and let CI run the full matrix.
-  CI takes about 6 minutes; chromium alone takes about 8 on a cloud machine.
-  Check that CI's run passed before calling the work done.
+- Push your branch for the full suite: chromium alone takes about 8 minutes here.
 - Wordlists to test with are public, at the URLs in `site/src/core/constants.js` (codeberg.org is blocked, but Nediger's GitHub repo has a copy).
   The exception is XWord Info's, a paid list: never commit it or share it publicly.
-  If it isn't in the session, anything measured on the user's full merged wordlist has to run on their Mac.
+  Without a copy, leave anything that has to be measured against it to someone who has one.
 
 **For tricky bugs, ask for dev-tools output.**
 If you're having difficulty reasoning through a complicated bug or feature, write a console snippet and ask the user to paste the result.
@@ -293,13 +305,6 @@ A small, safe change can go without; a large or risky one can't.
 
 ## Coding style
 
-- **Don't over-comment.**
-  Well-named identifiers and short functions do the work; self-explanatory code doesn't need commentary.
-  Comment the **why**, not the **what** — *why* vanishes silently and is expensive to reconstruct.
-  A comment is earned by *stakes*, not by mere non-obviousness: before writing one, ask what breaks if it's missing.
-  If the answer is a glitch someone would spot immediately, or a detail verifiable by looking at the running result — most CSS tuned by eye, a value that just matches a sibling — that's minutia; leave it bare.
-  Reserve comments for what fails silently and is costly to rediscover, and keep them proportional: a clause, never a three-line block over one fiddly value.
-  A hard-to-reconstruct *what* earns a comment only when getting it wrong is also costly — clever alone doesn't qualify.
 - **Reuse before you build.**
   Before adding a component or a CSS class, grep `site/src/ui/` and `site/css/` for the name you're about to give it — not for what it will look like — and read the whole module you're extending, not just the function.
   A related-but-different hit is not a negative result; keep looking.

@@ -82,8 +82,8 @@ The engines cost different amounts — measured locally at the default worker co
 They compose additively, so the full local matrix is ~243s (4 min) versus ~57s for chromium alone.
 That 4.3x is paid on every run to re-prove what CI proves anyway: the matrix job runs all three engines sharded 18 ways, and `deploy` waits for a passing run, so an engine-specific break blocks the release rather than shipping.
 Locally the full matrix is also *less* trustworthy than CI's — it runs fully parallel with no retries, so a saturated box produces contention timeouts that read as failures.
-Hence the split: `npm test` for the everyday gate, `npm run test:all` before a push you want extra confidence in.
-Reach for `test:all` when you have touched anything engine-shaped — storage, the File System Access API, workers, or rendering geometry.
+So CI runs the full matrix for any branch that is pushed, and work that isn't being pushed gets `npm test` once at the end, or `npm run test:all` if it touched anything engine-shaped: storage, the File System Access API, workers, or rendering geometry.
+While working, run only the files that cover the change.
 
 ## What stays manual
 
@@ -181,7 +181,7 @@ On macOS `install-deps` is neither needed nor supported; `npx playwright install
 ## Cheat sheet
 
 ```sh
-npm test              # the everyday gate: unit tier, then chromium against the bundled dist/
+npm test              # unit tier, then chromium against the bundled dist/
 npm run test:all      # every engine: unit tier, then the full chromium+firefox+webkit matrix
 npm run test:unit     # node:test unit tier (fast, no browser)
 npm run test:browser  # browser suite against the unbundled site/ — what CI's matrix jobs run
