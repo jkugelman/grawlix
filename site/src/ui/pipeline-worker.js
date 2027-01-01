@@ -4,7 +4,7 @@
 // site/ serves it from src/ui/, so a literal relative to it would resolve to
 // different places in the two builds.
 
-import { ratingFilter, sortData } from '../data/themes.js';
+import { collecting, ratingFilter, sortData } from '../data/themes.js';
 import { isThemeAxis } from '../engine/theme-sort.js';
 import { currentAtomCount } from '../engine/executor.js';
 import { prerollContext } from '../engine/preroll.js';
@@ -279,11 +279,11 @@ const serializeStack = stack => stack.map(r => ({ tool: r.tool, params: r.params
 let ratingFilterSentTo = null, ratingFilterSent = null;
 function sendRatingFilter() {
   const w = getWorker();
-  const keys = ratingFilter();
-  if (w === ratingFilterSentTo && keys === ratingFilterSent) return;
+  const keys = ratingFilter(), sent = collecting() + keys;
+  if (w === ratingFilterSentTo && sent === ratingFilterSent) return;
   ratingFilterSentTo = w;
-  ratingFilterSent = keys;
-  w.postMessage({ type: 'ratingFilter', keys });
+  ratingFilterSent = sent;
+  w.postMessage({ type: 'ratingFilter', keys, collection: collecting() });
 }
 
 // Only for a run or a new sort. Any other reproject keeps the ratings the rows were last

@@ -6,11 +6,12 @@
 // are only a key and a rating in `bare`. `rated` holds everything else whole, with the
 // rating as `stars`.
 
-import { idbDel, idbGet, idbGetAllKeys, idbUpdate } from '../core/idb.js';
-import { themeRowKey, themeRowOfKey } from '../engine/theme-rows.js';
+import { idbDel, idbGet, idbGetAllKeys, idbHasKey, idbPut, idbUpdate } from '../core/idb.js';
+import { cellsOf, hasMadeEntries, startingAtoms, startingKey, themeRowKey, themeRowOfKey } from '../engine/theme-rows.js';
 import { newDbKey } from './state.js';
 
 const PREFIX = 'stars_';
+const COPY_PREFIX = 'beforeCollections_';   // as it was while changed results were rated apart from their entries
 
 const unsaved = new Set();   // the ones with edits still to save
 export const hasUnsavedRatings = () => unsaved.size > 0;
@@ -35,6 +36,7 @@ export class ThemeRatings {
 
   async _load(legacyRows = null) {
     const stored = await idbGet(PREFIX + this.id);
+    if (stored && hasMadeEntries(stored) && !await idbHasKey(COPY_PREFIX + this.id)) await idbPut(COPY_PREFIX + this.id, stored);
     this._adopt(stored);
     this.loaded = true;
     if (legacyRows && !stored) this.edit(r => { for (const { note, ...row } of legacyRows) r.put({ clue: note, ...row }); });
@@ -50,13 +52,30 @@ export class ThemeRatings {
     this.rated = new Map();
     this.bare = new Map();
     for (const { note, ...row } of stored?.rated ?? []) {
-      this.put({ ...row, ...(note && { clue: note }), ...(old && row.stars === 0 && { stars: -1 }) });
+      this._fold({ ...row, ...(note && { clue: note }), ...(old && row.stars === 0 && { stars: -1 }) });
     }
     for (const keys of Object.values((old ? { '-1': stored.zeros } : stored?.bare) ?? {})) {
-      if (keys) for (const key of keys.split('\n')) this.bare.set(key, -1);
+      if (keys) for (const key of keys.split('\n')) this._foldBare(startingKey(key));
     }
     for (const edit of this._pending) edit.made = false;
     this._make(this._pending.filter(edit => !edit.held));
+  }
+
+  // Several changed results can have come from one entry. It keeps the best of their ratings
+  // and all of what was written on them.
+  _fold(row) {
+    const was = this.rated.get(themeRowKey(row));
+    if (!was) { this.put(row); return; }
+    const cells = { ...cellsOf(was) };
+    for (const [id, value] of Object.entries(cellsOf(row))) {
+      cells[id] = !cells[id] || cells[id] === value ? value : `${cells[id]}, ${value}`;
+    }
+    this.put({ ...was, stars: was.stars && row.stars ? Math.max(was.stars, row.stars) : was.stars || row.stars, cells });
+  }
+
+  _foldBare(key) {
+    const was = this.rated.get(key);
+    if (!was) this.bare.set(key, -1); else if (!was.stars) was.stars = -1;
   }
 
   _make(edits) {
@@ -70,8 +89,8 @@ export class ThemeRatings {
 
   // `stars` is above 0 for thumbs up and -1 for thumbs down, which the prototypes also counted.
   // A row with neither is kept only for what's written on it. One it already has keeps its place.
-  put({ atoms, stars: given, clue, tags, cells }) {
-    const key = themeRowKey({ atoms }), stars = Math.max(given, -1);
+  put({ atoms: all, stars: given, clue, tags, cells }) {
+    const atoms = startingAtoms(all), key = themeRowKey({ atoms }), stars = Math.max(given, -1);
     this.bare.delete(key);
     if (stars <= 0 && !clue && !tags?.length && !Object.keys(cells ?? {}).length) {
       this.rated.delete(key);

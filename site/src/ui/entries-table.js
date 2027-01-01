@@ -30,7 +30,7 @@ import { announce } from './announce.js';
 import { AppView, activeLengthRange } from './app-view.js';
 import { ToolStack } from './tool-stack.js';
 import { EntryPeek } from './entry-peek.js';
-import { isHidden, ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
+import { collectedCounts, collecting, leavesView, ratingFilter, ratingOf, rowOf, themeOpen } from '../data/themes.js';
 import { buildThemeCellsHTML, paintRate, clickRate, pickLevel, ratingStep, stepRows } from './rating.js';
 import { RowSheet, usesSheet } from './row-sheet.js';
 import { FloatField } from './float-field.js';
@@ -482,8 +482,9 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   rateSelection(level) {
     if (this.ratingsHeld) return;
-    pickLevel(this._targets(), level);
-    if (isHidden(level)) this._letGoOfRows();
+    const rows = this._targets(), leaves = rows.some(row => leavesView(row, level));
+    pickLevel(rows, level);
+    if (leaves) this._letGoOfRows();
   }
 
   // With nothing selected, the cursor's row only counts while the table has the focus and shows it.
@@ -1684,7 +1685,7 @@ export class EntriesScroller extends BaseVirtualScroller {
 
   _groupRenderPlan() {
     const activeNorm = EntryPanel.activeNorm(this);
-    const stack = ToolStack.getStack();
+    const stack = ToolStack.shownStack();
     const columns = activeGroupColumns(stack);
     const hasAnchor = !!activeGroupAnchorLabel(stack);
     return {
@@ -1881,7 +1882,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     const empty = n === 0 && this._resolved;
     const scoped = state.selected !== MERGED_ID;
     const existing = this.host.querySelector('.entries-footer');
-    if (!empty && !scoped) { existing?.remove(); return; }
+    const { shown, left } = collecting() ? collectedCounts() : {};
+    if (!empty && !scoped && !left) { existing?.remove(); return; }
 
     // While a search/tool input is focused an empty result is usually transient —
     // hold the parked footer (below the fold) rather than rebuild it each keystroke;
@@ -1889,7 +1891,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     if (empty && existing && this._isReservationActive() && !this._revealEmpty) return;
 
     const rated = this.sortTier !== 'group' && !!ratingFilter();
-    const key = `${empty}|${scoped}|${rated}`;
+    const key = `${empty}|${scoped}|${rated}|${shown}|${left}`;
     if (existing && existing.dataset.key === key) return;
 
     const el = existing || document.createElement('div');
@@ -1897,7 +1899,8 @@ export class EntriesScroller extends BaseVirtualScroller {
     el.dataset.key = key;
     const switchBtn = `<button type="button" class="entries-footer-btn">Switch to ${MERGED_NAME}</button>`;
     el.innerHTML =
-      (empty ? `<p>No matches.${rated ? ' Some may be hidden by your theme’s filter.' : ''}</p>` : '')
+      (empty ? shown === 0 ? '<p>Nothing collected yet. Rate a result to add it here.</p>' : `<p>No matches.${rated ? ' Some may be hidden by your theme’s filter.' : ''}</p>` : '')
+      + (left ? `<p>${pluralize(left, 'result', 'results')} made of several entries can’t be shown here yet.</p>` : '')
       + (scoped ? `<p>Expecting more? ${switchBtn}</p>` : '');
     if (scoped) el.querySelector('.entries-footer-btn').onclick = () => setScope(MERGED_ID);
 
@@ -1916,7 +1919,7 @@ export class EntriesScroller extends BaseVirtualScroller {
     const rownumW = measureTextWidth(rownumCeil + '.', 'entry-headers-font');
     target.style.setProperty('--group-count-w', `${countW}px`);
     target.style.setProperty('--group-rownum-w', `${rownumW}px`);
-    const stack = ToolStack.getStack();
+    const stack = ToolStack.shownStack();
     const monoCh = measureMonoChPx();
     const anchorLabel = activeGroupAnchorLabel(stack);
     let anchorW = 0;

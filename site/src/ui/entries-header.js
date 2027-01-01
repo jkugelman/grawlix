@@ -127,7 +127,7 @@ export const SortMenu = (() => {
     EntryPanel.close();
     extendMode = extend;
     menuAxisKeys = axisKeys;
-    const stack = ToolStack.getStack();
+    const stack = ToolStack.shownStack();
     const tierAxes = sortAxes(chainSortTier(stack), stack);
     // Label by axis name (Min score / Max score), never the column label, or the
     // active sub-axis stops being distinguishable — the gap this menu exists to close.
@@ -239,7 +239,7 @@ export const SortMenu = (() => {
 // stay constant whether a row has one atom or many. Comment / Source surface
 // on every chain shape when the viewport has room (gated by media query).
 export function buildEntryHeadersHTML() {
-  const stack = ToolStack.getStack();
+  const stack = ToolStack.shownStack();
   const tier = chainSortTier(stack);
   const tierAxes = sortAxes(tier, stack);
   const sortList = AppView.sortList;
@@ -347,7 +347,7 @@ export function toolCellHTML(value) {
 export function applyToolColumnLayout() {
   const target = document.getElementById('detail-panel');
   if (!target) return;
-  const col = activeToolColumn(ToolStack.getStack());
+  const col = activeToolColumn(ToolStack.shownStack());
   toolColMeter = col?.meter ? { label: col.label, steps: col.meter } : null;
   target.classList.toggle('has-tool-col', !!col);
   if (!col) return;

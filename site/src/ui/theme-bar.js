@@ -2,14 +2,14 @@
 
 // ─── Theme bar ────────────────────────────────────────────────────────────────
 // Working on a theme is a mode: a bubble beside the button names the open one, and ratings,
-// its own columns show in the results. Turning it off goes back to plain Grawlix and the tools
-// that were up there, and the button opens the last theme again.
+// its own columns show in the results. Turning it off goes back to plain Grawlix, and the
+// button opens the last theme again. The tools stay as they are throughout.
 
 import { esc, pluralize } from '../core/util.js';
 import { effect } from '../core/signals.js';
 import { isMobile } from '../core/platform.js';
 import {
-  themes$, themeQuery$, allThemes, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName, themeOpen,
+  themes$, allThemes, collecting, currentTheme, lastTheme, deleteTheme, updateTheme, contentCounts, ratingFilter, nextThemeName, themeOpen,
 } from '../data/themes.js';
 import { toggleMenu, buildMenuCaretHTML, buildTrashIconHTML, followKeyboard } from './components.js';
 import { buildFaceHTML, paintFilterButtons, syncFilterMenu } from './rating.js';
@@ -176,7 +176,7 @@ export const ThemeBar = (() => {
     const kind = panelKind;
     if (kind === 'rename' && name) updateTheme(panelFor, { name });
     closePanel();
-    if (kind === 'start') _create(currentTheme().query, name);
+    if (kind === 'start') _create(name);
   }
 
   // ── Opening and closing ──
@@ -240,12 +240,11 @@ export const ThemeBar = (() => {
       RowSheet.refresh();
       VoteStrip.refresh();
       SelectionBar.refresh();
-      // Opening another theme runs its tools, which brings its filter along.
-      const keys = ratingFilter(), { id } = currentTheme();
-      if (filteredBy?.id === id && filteredBy.keys !== keys) reprojectMergedScroller();
-      filteredBy = { id, keys };
+      // Another theme, or its collection, gets a run of its own, which brings its filter along.
+      const keys = ratingFilter(), view = `${currentTheme().id} ${collecting()}`;
+      if (filteredBy?.view === view && filteredBy.keys !== keys) reprojectMergedScroller(collecting());
+      filteredBy = { view, keys };
     });
-    effect(() => { themeQuery$.get(); render(); });
     effect(() => {
       if (groupingTools$.get()) { RowSheet.close(); FloatField.close(); VoteStrip.close(); }
       awaiting = false;

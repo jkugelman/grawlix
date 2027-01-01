@@ -246,13 +246,13 @@ export function createScroller() {
 }
 
 function currentSort() {
-  return fullSort(AppView.sortList, ToolStack.getStack());
+  return fullSort(AppView.sortList, ToolStack.shownStack());
 }
 
 const activeToolCount = stack => stack.filter(row => !row.isInert()).length;
 
 export async function refreshMergedScroller() {
-  const stack = ToolStack.getStack();
+  const stack = ToolStack.shownStack();
   reconcileSort(stack);
   if (!entriesScroller) return;
   // Not redundant with the first batch's pipeline-streaming class: a tuple run's first
@@ -269,7 +269,7 @@ export async function refreshMergedScroller() {
 // isn't sent. Falls back to a full re-run only when the worker no longer holds the
 // displayed run fresh (reprojectStale — a scope/config change since it settled).
 export async function reprojectMergedScroller(recomputeHistogram = false) {
-  const stack = ToolStack.getStack();
+  const stack = ToolStack.shownStack();
   reconcileSort(stack);
   // The rows up are the old stack's, and the run to come covers this change too.
   if (!entriesScroller || _nextStack) return;
@@ -281,7 +281,7 @@ export async function reprojectMergedScroller(recomputeHistogram = false) {
 // (wordlists.md § Fetching & updates). Unlike reprojectMergedScroller it rebindEntry's afterward: a
 // repatch changes the SET, so an open panel bound to a now-deleted row must re-bind.
 export async function repatchMergedScroller() {
-  const stack = ToolStack.getStack();
+  const stack = ToolStack.shownStack();
   reconcileSort(stack);
   if (!entriesScroller) return;
   const { stale } = await repatchPipeline(stack, currentSort(), activeScoreRange() || null, activeLengthRange() || null);
@@ -317,6 +317,7 @@ export function mountPanel(panel) {
     ${buildEntriesTablePanelHTML()}
   `;
   ToolIndex.refresh();
+  ToolStack.syncInert();
   ToolTip.hide();
   ToolStack.refreshRowMarks();
   repositionAllHistogramRects();
@@ -532,8 +533,7 @@ let _nextStack = null;   // the promise a new stack's run is waiting for
 export async function showNewStack(ready) {
   EntryPanel.close();
   GroupMorePopover.close();
-  ToolStack.rerenderAll();
-  ToolIndex.refresh();
+  ToolStack.syncInert();
   rebuildLengthFilterControl();
   entriesScroller.holdRatings();
   _nextStack = ready;
@@ -545,7 +545,7 @@ export async function showNewStack(ready) {
 
 export async function renderMergedDetail() {
   let run;
-  const stack = ToolStack.getStack();
+  const stack = ToolStack.shownStack();
   try {
     const panel = document.getElementById('detail-panel');
     reconcileSort(stack);

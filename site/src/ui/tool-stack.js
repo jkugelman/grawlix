@@ -52,6 +52,7 @@ import { ToolIndex } from './tool-index.js';
 import { ToolTip } from './tool-tip.js';
 import { buildEmojiIconHTML } from './icons.js';
 import { bumpPipelineVersion, setResultsStale } from '../data/state.js';
+import { collecting } from '../data/themes.js';
 import {
   buildTextInputHTML, buildParamHTML, syncClearButton, setSegCtrlActive, syncRangeText,
   buildDragHandleHTML, makeReorderable, toggleChoiceMenu, positionPopover, onViewportMove,
@@ -891,6 +892,11 @@ export const ToolStack = (() => {
   }
   function getStack() { return stack; }
 
+  // What the table runs: a theme's collection takes no tools.
+  const noTools = [makeToolRow('search')];
+  const shownStack = () => (collecting() ? noTools : stack);
+  function syncInert() { for (const el of [stackEl(), document.getElementById('tool-bar')]) if (el) el.inert = collecting(); }
+
   let announcedErrors = '';
   function refreshRowMarks() {
     const userRows = getUserStack();
@@ -909,5 +915,5 @@ export const ToolStack = (() => {
     });
   }
 
-  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseState, toggleReverse, moveQueryTo, getStack, setStack, rerenderAll, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
+  return { buildHTML, canAdd, showInsertCursor, removeInsertCursor, init, add, invertState, toggleInvert, reverseState, toggleReverse, moveQueryTo, getStack, shownStack, syncInert, setStack, rerenderAll, getSearchBarRow, getUserStack, isRowExpanded, refreshRowMarks };
 })();

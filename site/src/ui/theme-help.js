@@ -17,6 +17,7 @@ export const themeListHTML = () => listHTML([
   [buildFaceHTML(1), 'Mark your favorite entries', 'Point at a thumb to rate them.'],
   [buildFaceHTML(-1), 'Hide the rest', 'They stay out of your way in this theme.'],
   ['📝', 'Add your own columns', 'Keep track of clues, keywords, or anything else.'],
+  ['🧺', 'Collect from many searches', 'Collected shows everything you’ve rated or filled in.'],
   ['🗂️', 'Work on several themes', 'Each gets its own ratings and columns.'],
 ]);
 export const THEMES_HEADING = 'Build theme sets';

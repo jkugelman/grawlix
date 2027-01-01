@@ -43,6 +43,7 @@ export function syncHelp() {
 function resetView() {
   closeMenus();
   if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+  Router.showCollection(false);
   if (!location.search) return;   // every resettable bit round-trips the URL, so a bare one is already reset
   history.replaceState(history.state, '', location.pathname + searchOf(''));
   Router.applyURL();

@@ -9,7 +9,7 @@ import { withoutThemeSort } from '../engine/theme-sort.js';
 import { EntryPanel, entryPanelRouteValue } from '../ui/entry-panel.js';
 import { ToolStack } from '../ui/tool-stack.js';
 import { encodeRow, decodeRows } from './url-codec.js';
-import { openThemeFor, saveThemeQuery, selectTheme, createTheme, currentTheme, ratingsReady } from '../data/themes.js';
+import { openThemeFor, saveTabQuery, tabQuery, selectTheme, createTheme, collecting, setCollecting, ratingsReady } from '../data/themes.js';
 import { RowSheet } from '../ui/row-sheet.js';
 import { FloatField } from '../ui/float-field.js';
 import { showNewStack } from '../ui/rendering.js';
@@ -62,7 +62,7 @@ export const Router = (() => {
       parts.push(...encodeRow(row));
     });
     const def = defaultSortFor(stack);
-    const list = AppView.sortList;
+    const list = AppView.resultsSort;
     const isDefault = list.length === 1 && list[0].key === def.key && list[0].dir === def.dir;
     if (!isDefault) {
       const enc = list.map(s => s.dir === 'asc' ? s.key : `${s.key}:${s.dir}`).join(',');
@@ -76,7 +76,7 @@ export const Router = (() => {
   }
 
   function navigate({ push = false } = {}) {
-    saveThemeQuery(buildQuery({ withEntry: false }));
+    saveTabQuery(buildQuery({ withEntry: false }));
     const target = location.pathname + buildSearch();
     // Replace preserves history.state: the entry panel tags its pushed entry there
     // (EntryPanel.open) to drive close-time history, and a stray replace while it's
@@ -142,31 +142,35 @@ export const Router = (() => {
 
   // Before the first applyURL.
   function restoreTheme() {
-    const params = new URLSearchParams(location.search);
-    const entry = params.get('entry');
+    const params = new URLSearchParams(location.search), entry = params.get('entry');
     params.delete('entry');
     params.delete('sample');
-    const theme = openThemeFor(params.toString());
-    if (theme.query && (SAMPLE || theme.id || !location.search)) showQuery([entry && `entry=${encodeURIComponent(entry)}`, theme.query].filter(Boolean).join('&'));
-  }
-
-  function showQuery(query) {
+    openThemeFor(SAMPLE ? '' : params.toString());
+    const same = new URLSearchParams(withoutThemeSort(tabQuery())).toString() === params.toString();
+    if (!same) return;
+    const query = [entry && `entry=${encodeURIComponent(entry)}`, tabQuery()].filter(Boolean).join('&');
     history.replaceState(history.state, '', location.pathname + searchOf(query) + location.hash);
-  }
-
-  function showOpenTheme() {
-    const shown = buildQuery({ withEntry: false });
-    showQuery(currentTheme().query);
-    applyURL();
-    showQuery(withoutThemeSort(currentTheme().query));
-    if (buildQuery({ withEntry: false }) !== shown) window.scrollTo(0, 0);
-    showNewStack(ratingsReady());
   }
 
   // Closing one saves what's typed, which belongs to the theme that's still open.
   const saveOpenFields = () => { RowSheet.close(); FloatField.close(); };
-  function openTheme(id) { saveOpenFields(); if (selectTheme(id)) showOpenTheme(); }
-  function newTheme(query, name) { saveOpenFields(); if (createTheme(query, name)) showOpenTheme(); }
+  function showRows() {
+    if (collecting()) window.scrollTo(0, 0);
+    showNewStack(ratingsReady());
+  }
+  function openTheme(id) { saveOpenFields(); if (selectTheme(id)) showRows(); }
+  function newTheme(name) {
+    saveOpenFields();
+    if (!createTheme(name)) return;
+    setCollecting(false);
+    showRows();
+  }
+  function showCollection(on) {
+    if (on === collecting()) return;
+    saveOpenFields();
+    setCollecting(on);
+    showRows();
+  }
 
-  return { navigate, applyURL, openPendingEntry, restoreTheme, openTheme, newTheme };
+  return { navigate, applyURL, openPendingEntry, restoreTheme, openTheme, newTheme, showCollection };
 })();

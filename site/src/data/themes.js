@@ -1,16 +1,16 @@
 'use strict';
 
 // ─── Themes ───────────────────────────────────────────────────────────────────
-// Stored as { current, last, themes: [{ id, name, notes, query, hidden, columns, hiddenCells, starred, rev }] },
+// Stored as { current, last, themes: [{ id, name, notes, hidden, columns, hiddenCells, sort, starred, rev }] },
 // where `current` is '' for plain Grawlix, `last` is the one to open again, and `starred` is how
-// many results are rated up. `columns` is [{ id, name }], or null until they're changed.
+// many results are rated up. `columns` is [{ id, name }], or null until they're changed. `sort`
+// is the order of its collection. Some have a `query`, from when themes kept their own tools.
 // Each one's rated rows are apart (ratings.js). Every change starts from what's stored, not
 // from what this tab last read, so two tabs don't undo each other.
 
 import { LS_PREFIX } from '../core/constants.js';
 import { signal } from '../core/signals.js';
-import { themeRowKey, isThemeRow, cellsOf, TAG_COLUMN, CLUE_COLUMN } from '../engine/theme-rows.js';
-import { withoutThemeSort } from '../engine/theme-sort.js';
+import { themeRowKey, isThemeRow, isOneEntry, cellsOf, TAG_COLUMN, CLUE_COLUMN } from '../engine/theme-rows.js';
 import { lsLoad, lsSave } from './storage.js';
 import { newDbKey } from './state.js';
 import { ThemeRatings, sweepRatings } from './ratings.js';
@@ -46,6 +46,7 @@ function read() {
       id: t.id, name: text(t.name), notes: text(t.notes), query: text(t.query),
       hidden: hiddenOf(t), hiddenTags: Array.isArray(t.hiddenTags) ? t.hiddenTags.filter(tag => typeof tag === 'string') : [],
       columns: Array.isArray(t.columns) ? t.columns.filter(c => typeof c?.id === 'string').map(({ id, name }) => ({ id, name: text(name) })) : null,
+      sort: Array.isArray(t.sort) ? t.sort.filter(s => typeof s?.key === 'string') : null,
       hiddenCells: t.hiddenCells && typeof t.hiddenCells === 'object' ? t.hiddenCells : {},
       starred: t.starred ?? 0, rev: t.rev ?? null,
       ...(rows?.length && { rows, starred: rows.filter(r => r.stars > 0).length }),   // from before ratings.js; goes once they're moved
@@ -59,16 +60,15 @@ function read() {
 export const nextThemeName = (themes = allThemes()) =>
   `Theme ${1 + Math.max(0, ...themes.map(t => Number(/^theme (\d{1,9})$/i.exec(t.name.trim())?.[1] ?? 0)))}`;
 
-const blankTheme = id => ({ id, name: '', notes: '', query: '', hidden: null, hiddenTags: [], columns: null, hiddenCells: {}, starred: 0, rev: null });
+const blankTheme = id => ({ id, name: '', notes: '', hidden: null, hiddenTags: [], columns: null, sort: null, hiddenCells: {}, starred: 0, rev: null });
 
-// Which one is open belongs to the browser tab, like the URL, and so do the tools up in plain
-// Grawlix. The stored `current` is for a new visit to start from.
-const OPEN_KEY = `${LS_PREFIX}openTheme`, PLAIN_KEY = `${LS_PREFIX}plainQuery`;
+// Which one is open belongs to the browser tab, like the URL, and so does whether its
+// collection is up. The stored `current` is for a new visit to start from.
+const OPEN_KEY = `${LS_PREFIX}openTheme`, VIEW_KEY = `${LS_PREFIX}themeView`, QUERY_KEY = `${LS_PREFIX}tabQuery`;
 const tabLoad = key => { try { return sessionStorage.getItem(key); } catch { return null; } };
 const tabSave = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* the stored one stands in */ } };
 const setOpenId = id => tabSave(OPEN_KEY, id);
-let _plain = null;
-const plain = () => _plain ??= { ...blankTheme(''), query: tabLoad(PLAIN_KEY) ?? '' };
+const PLAIN = blankTheme('');
 
 let _held = null;       // what's stored, parsed
 let _ratings = null;    // the open one's
@@ -76,6 +76,7 @@ let _ratingsRev = null; // the last version of them this tab has heard of
 let _filter = null;
 let _sortData = null;
 let _cellCounts = null;
+let _collected = null;
 
 const held = () => _held ??= read();
 
@@ -87,7 +88,7 @@ export function reloadThemes() {
 }
 
 function changed() {
-  _filter = _sortData = _cellCounts = null;
+  _filter = _sortData = _cellCounts = _collected = null;
   themes$.set(themes$.peek() + 1);
 }
 
@@ -136,33 +137,37 @@ export function scheduleThemesIntro(isReturning) {
 }
 
 export const allThemes = () => held().themes;
-export const currentTheme = () => held().themes.find(t => t.id === (tabLoad(OPEN_KEY) ?? held().current)) ?? plain();
+export const currentTheme = () => held().themes.find(t => t.id === (tabLoad(OPEN_KEY) ?? held().current)) ?? PLAIN;
 export const themeOpen = () => !!currentTheme().id;
 export const lastTheme = () => allThemes().find(t => t.id === held().last) ?? allThemes()[0];
 
 export const ratingsReady = () => openRatings().ready.catch(() => {});
 export const ratingOf = row => openRatings().ratingOf(themeRowKey(row));
 
-// The tools change on every keystroke, and nothing about the rows does, so this has a
-// signal of its own.
-export const themeQuery$ = signal(0);
-export function saveThemeQuery(query) {
-  const { id, query: was } = currentTheme();
-  if (was === query) return;
-  if (id) {
-    const data = read(), theme = data.themes.find(t => t.id === id);
-    if (theme) theme.query = query;
-    lsSave(THEMES_KEY, JSON.stringify(data));
-    _held = data;
-  } else {
-    _plain = { ...plain(), query };
-    tabSave(PLAIN_KEY, query);
+// ── The collection ──
+// Everything with a rating or something in a column, whatever the tools are up to. The
+// table shows either that or the tools' results.
+
+export const collecting = () => themeOpen() && tabLoad(VIEW_KEY) === 'collected';
+export function setCollecting(on) { tabSave(VIEW_KEY, on ? 'collected' : 'results'); changed(); }
+
+// The table can't show a result made of several entries among single ones.
+export function collectedCounts() {
+  if (!_collected) {
+    const kept = [...openRatings().rated.values()].filter(row => row.stars >= 0), shown = kept.filter(isOneEntry).length;
+    _collected = { shown, left: kept.length - shown };
   }
-  themeQuery$.set(themeQuery$.peek() + 1);
+  return _collected;
 }
 
-export const createTheme = (query = '', name = '') => {
-  const theme = { ...blankTheme(newDbKey()), query, name: name || nextThemeName() };
+export const leavesView = (row, rating) => isHidden(rating) || (collecting() && !rating && !Object.keys(cellsOf(rowOf(row))).length);
+
+// The tools in the URL, along with any sort by the theme's columns, which the URL leaves out.
+export const saveTabQuery = query => tabSave(QUERY_KEY, query);
+export const tabQuery = () => tabLoad(QUERY_KEY) ?? '';
+
+export const createTheme = name => {
+  const theme = { ...blankTheme(newDbKey()), name: name || nextThemeName() };
   setOpenId(theme.id);
   return change(data => {
     data.themes.push(theme);
@@ -176,15 +181,9 @@ export const selectTheme = id => {
   return change(data => { data.current = id; if (id) data.last = id; });
 };
 
-// Settles which one a page load opens. A reload stays where it was, and a bare address
-// goes back to the last one open. A link brings its own tools, so it opens in plain Grawlix.
-export function openThemeFor(query) {
-  const theme = currentTheme();
-  const same = new URLSearchParams(query).toString() === new URLSearchParams(withoutThemeSort(theme.query)).toString();
-  setOpenId(theme.id && query && !same ? '' : theme.id);
-  if (!themeOpen()) saveThemeQuery(query);
-  return currentTheme();
-}
+// Settles which one a page load opens. A new tab from a link opens in plain Grawlix, so the
+// theme's filter can't hide any of what was shared.
+export const openThemeFor = query => setOpenId(tabLoad(OPEN_KEY) === null && query ? '' : currentTheme().id);
 
 export const updateTheme = (id, fields) => change(data => {
   const theme = data.themes.find(t => t.id === id);
@@ -224,7 +223,7 @@ function findRatingFilter() {
   const hidesRow = (rating, cells = {}) => levels.includes(rating)
     || hides.some(({ id, off }) => off.has(cells[id] ?? BLANK) || (cells[id] && off.has(FILLED)));
   // Rows with nothing kept on them aren't stored, so hiding them takes listing the others.
-  const only = hidesRow(0);
+  const only = collecting() || hidesRow(0);
   const keys = [];
   const add = (key, rating, cells) => { if (hidesRow(rating, cells) !== only) keys.push(key); };
   for (const [key, rating] of bare) add(key, rating);

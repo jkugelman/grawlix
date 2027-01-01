@@ -58,12 +58,12 @@ function flatViewIndices(join, viewSpec, corpus, column) {
 // drags the bracket across; length has no such overlay and reads as the population.
 export function flatHistogram(join, filter, scope, corpus) {
   const entries = corpus.entries;
-  const lenOk = histogramLengthOk(filter);
+  const lenOk = histogramLengthOk(filter), kept = filter?.rows?.collection && filter.rows.entry;
   const scores = new Int32Array(join.length);
   let n = 0;
   for (let i = 0; i < join.length; i++) {
     const e = entryAt(entries, join.codes[i]);
-    if (lenOk && !lenOk(e)) continue;
+    if ((lenOk && !lenOk(e)) || (kept && !kept(e))) continue;
     scores[n++] = e.score;
   }
   const binned = n === join.length ? scores : scores.subarray(0, n);

@@ -32,6 +32,7 @@ import { ToolIndex } from './ui/tool-index.js';
 import { ToolTip } from './ui/tool-tip.js';
 import { ControlTip } from './ui/control-tip.js';
 import { ThemeBar, configureThemeBar } from './ui/theme-bar.js';
+import { ThemeView } from './ui/theme-view.js';
 import { RowSheet } from './ui/row-sheet.js';
 import { VoteStrip } from './ui/vote-strip.js';
 import { FloatField } from './ui/float-field.js';
@@ -246,7 +247,7 @@ export function boot({ workerURL, siteRoot }) {
   ToolIndex.mount();
   configureThemeBar({
     open: id => Router.openTheme(id),
-    create: (query, name) => Router.newTheme(query, name),
+    create: name => Router.newTheme(name),
   });
   mountRatings();
   configureThemeColumns(themeColumns);
@@ -256,6 +257,7 @@ export function boot({ workerURL, siteRoot }) {
   mountThemeColumns();
   SelectionBar.mount();
   ThemeBar.mount();
+  ThemeView.mount({ show: on => Router.showCollection(on) });
   ToolTip.mount();
   ControlTip.mount();
   EntryPeek.mount();

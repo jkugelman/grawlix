@@ -12,6 +12,7 @@ import { repositionAllHistogramRects } from './histogram-view.js';
 import { reconcileSort } from './entries-header.js';
 import { chainSortTier, defaultSortFor } from '../engine/sort.js';
 import { getEntriesScroller } from './rendering.js';
+import { collecting, currentTheme, updateTheme } from '../data/themes.js';
 
 export const scopeKey = scope => scope === MERGED_ID ? MERGED_ID : scope.dbKey;
 
@@ -29,7 +30,7 @@ export function activeLengthRange() { return lengthFilterDisabled() ? '' : AppVi
 // "is this row 7 letters" holds. Derived from the stack, not the worker's laneKind, so
 // the control greys the moment the tool is added rather than a run later.
 export function lengthFilterDisabled() {
-  return chainSortTier(ToolStack.getStack()) === 'tuple';
+  return chainSortTier(ToolStack.shownStack()) === 'tuple';
 }
 
 export function normalizeRangeInput(value, inputId) {
@@ -44,19 +45,25 @@ export const AppView = (() => {
   // View-private state. Read externally via the getters in the returned
   // object; written either through the handlers below or through
   // `applyURLState` (Router) / `restoreScoreRange` (boot). The sort is two
-  // lists: `_sortPick`, what the user chose (a header click or the URL), and
-  // `_sortList`, what's in effect — the pick reconciled against the current
+  // lists: `pick`, what the user chose (a header click or the URL), and
+  // `list`, what's in effect — the pick reconciled against the current
   // stack (`reconcileSort`), so an axis the stack lacks for a while returns
   // with the tool instead of being forgotten.
   // Search query / match mode are *not* here — they live in the permanent
   // Search bar's ToolStack row params; the getters below read them from it.
   let _scoreRange      = '';
   let _lengthRange     = '';
-  let _sortList        = [{ key: 'entry', dir: 'asc' }];
-  let _sortPick        = _sortList;
-  // False until a header click or a URL `sort=`: an unpicked sort follows the
-  // stack's default, so a tool with a default sort of its own can apply it.
-  let _sortPicked      = false;
+  // `picked` is false until a header click or a URL `sort=`: an unpicked sort follows
+  // the stack's default, so a tool with a default sort of its own can apply it.
+  const newSort = (pick, picked) => ({ list: pick, pick, picked });
+  const _results = newSort([{ key: 'entry', dir: 'asc' }], false);
+  let _collection = null;
+  function sorting() {
+    if (!collecting()) return _results;
+    const { id, sort } = currentTheme();
+    if (_collection?.id !== id) _collection = { id, ...newSort(copySort(sort ?? [{ key: 'rating', dir: 'desc' }]), true) };
+    return _collection;
+  }
 
   function show() {
     // Reposition once the bars are laid out: rect positioning reads live
@@ -100,18 +107,22 @@ export const AppView = (() => {
   // No filter call in either write — the scroller re-applies sort itself; these
   // just hold the source of truth the getters and URL read.
   const copySort = list => list.length ? list.map(s => ({ ...s })) : [{ key: 'entry', dir: 'asc' }];
-  function pickSortList(list, picked = true) { _sortPick = copySort(list); _sortList = copySort(list); _sortPicked = picked; }
-  function setSortList(list) { _sortList = copySort(list); }
+  const pickFor = (sorts, list, picked) => Object.assign(sorts, { pick: copySort(list), list: copySort(list), picked });
+  function pickSortList(list) {
+    pickFor(sorting(), list, true);
+    if (collecting()) updateTheme(currentTheme().id, { sort: copySort(list) });
+  }
+  function setSortList(list) { sorting().list = copySort(list); }
 
   // Bulk-apply URL sort state at boot, after Router has set the tool stack.
   // legacyDir carries an old `sort-dir=` that arrived with no `sort=` — the
   // default axis at that direction — so an old shared link keeps its direction.
   function applyURLState({ sortList, legacyDir }) {
     const stack = ToolStack.getStack();
-    if (sortList && sortList.length) pickSortList(sortList);
-    else if (legacyDir) pickSortList([{ key: defaultSortFor(stack).key, dir: legacyDir }]);
-    else pickSortList([defaultSortFor(stack)], false);
-    reconcileSort(stack);
+    if (sortList && sortList.length) pickFor(_results, sortList, true);
+    else if (legacyDir) pickFor(_results, [{ key: defaultSortFor(stack).key, dir: legacyDir }], true);
+    else pickFor(_results, [defaultSortFor(stack)], false);
+    reconcileSort(ToolStack.shownStack());
   }
 
   // Score-range is the lone state field that's localStorage-backed — a single
@@ -127,11 +138,12 @@ export const AppView = (() => {
     get searchQuery()     { return ToolStack.getSearchBarRow().params.pattern || ''; },
     get scoreRange()      { return _scoreRange; },
     get lengthRange()     { return _lengthRange; },
-    get sortKey()         { return _sortList[0].key; },
-    get sortDir()         { return _sortList[0].dir; },
-    get sortList()        { return _sortList.map(s => ({ ...s })); },
-    get sortPick()        { return _sortPick.map(s => ({ ...s })); },
-    get sortPicked()      { return _sortPicked; },
+    get sortKey()         { return sorting().list[0].key; },
+    get sortDir()         { return sorting().list[0].dir; },
+    get sortList()        { return sorting().list.map(s => ({ ...s })); },
+    get sortPick()        { return sorting().pick.map(s => ({ ...s })); },
+    get sortPicked()      { return sorting().picked; },
+    get resultsSort()     { return _results.list; },
   };
 })();
 

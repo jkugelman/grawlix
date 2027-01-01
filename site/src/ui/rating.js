@@ -7,7 +7,7 @@
 import { esc, pluralize } from '../core/util.js';
 import { themeRowLabel } from '../engine/theme-rows.js';
 import {
-  ratingOf, rate, isHidden, levelCounts, ratingLevels, showLevel, themeColumns, columnChoices, showCells, BLANK, FILLED, themeOpen,
+  ratingOf, rate, isHidden, leavesView, levelCounts, ratingLevels, showLevel, themeColumns, columnChoices, showCells, BLANK, FILLED, themeOpen,
 } from '../data/themes.js';
 import { isMobile } from '../core/platform.js';
 import { announce } from './announce.js';
@@ -43,7 +43,7 @@ export function paintRate(el, row) {
 }
 
 export function stepRows(rows, by) {
-  const next = rating => Math.max(rating + by, -1), hides = rows.some(row => isHidden(next(ratingOf(row))));
+  const next = rating => Math.max(rating + by, -1), hides = rows.some(row => leavesView(row, next(ratingOf(row))));
   RowSheet.close();
   VoteStrip.close();
   rateRows(rows, next);
@@ -73,6 +73,7 @@ export async function rateRows(rows, next) {
   const was = rows.map(ratingOf), changed = was.filter(rating => next(rating) !== rating);
   if (!changed.length) return;
   const to = next(changed[0]), same = changed.every(rating => next(rating) === to);
+  const hides = leavesView(rows[0], to);
   const undo = await rate(rows, next);
   if (!undo) return;
   const label = themeRowLabel(rows[0]);
@@ -80,7 +81,7 @@ export async function rateRows(rows, next) {
     const results = pluralize(changed.length, 'result', 'results');
     if (!same) offerUndo(`${to > changed[0] ? 'Raised' : 'Lowered'} the ratings of ${results}`, undo);
     else offerUndo(to ? `Rated ${results} ${buildFaceHTML(to)}` : `Cleared the ratings from ${results}`, undo);
-  } else if (isHidden(to)) offerUndo(`${to ? `${buildFaceHTML(to)} ` : ''}<b>${esc(label)}</b> is hidden`, undo);
+  } else if (hides) offerUndo(!isHidden(to) ? `Removed <b>${esc(label)}</b>` : `${to ? `${buildFaceHTML(to)} ` : ''}<b>${esc(label)}</b> is hidden`, undo);
   else announce('rating', `${label}, ${levelLabel(to)}`);
 }
 

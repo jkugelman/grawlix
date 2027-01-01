@@ -401,7 +401,7 @@ export async function exportWordlist() {
   if (!rows) return;
   const fmt = getOutputFormat();
   const { text, count, skipped, emptied, excluded } = buildWordlistText(rows, grouped, fmt, getTrashScore());
-  triggerDownload(text, exportFilename(ToolStack.getStack(), 'txt'));
+  triggerDownload(text, exportFilename(ToolStack.shownStack(), 'txt'));
   const notes = [];
   if (skipped) notes.push(`${pluralize(skipped, 'entry', 'entries')} skipped due to semicolons`);
   if (emptied) notes.push(`${pluralize(emptied, 'entry', 'entries')} skipped as empty after stripping`);
@@ -511,8 +511,8 @@ export async function exportCSV() {
   const rows = await rowsToExport(scroller);
   if (!rows) return;
   const fmt = getOutputFormat();
-  const { text, excluded } = buildCSVText(rows, isMultiLaneTier(tier), ToolStack.getStack(), tier === 'tuple', fmt, openRatingOf(tier));
-  triggerDownload(text, exportFilename(ToolStack.getStack(), 'csv'));
+  const { text, excluded } = buildCSVText(rows, isMultiLaneTier(tier), ToolStack.shownStack(), tier === 'tuple', fmt, openRatingOf(tier));
+  triggerDownload(text, exportFilename(ToolStack.shownStack(), 'csv'));
   let msg = `Downloaded ${exportCountPhrase(rows, tier, excluded)}`;
   if (excluded) msg += ` (${tierCountPhrase(excluded, tier)} with ${excludedKinds(fmt)} skipped)`;
   showToast(msg);
@@ -575,7 +575,7 @@ export async function exportJSON() {
   const grouped = isMultiLaneTier(scroller.sortTier);
   const rows = await rowsToExport(scroller);
   if (!rows) return;
-  const obj = buildExportJSONObject(rows, grouped, ToolStack.getStack(), scroller.sortTier === 'tuple', openRatingOf(scroller.sortTier));
-  triggerDownload(JSON.stringify(obj, null, 2) + '\n', exportFilename(ToolStack.getStack(), 'json'));
+  const obj = buildExportJSONObject(rows, grouped, ToolStack.shownStack(), scroller.sortTier === 'tuple', openRatingOf(scroller.sortTier));
+  triggerDownload(JSON.stringify(obj, null, 2) + '\n', exportFilename(ToolStack.shownStack(), 'json'));
   showToast(`Downloaded ${exportCountPhrase(rows, scroller.sortTier)}`);
 }
