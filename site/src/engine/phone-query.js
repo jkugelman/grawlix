@@ -79,7 +79,7 @@ export function translatePhoneQuery(text, readWords, { replacement = false } = {
     for (const seq of mergedOneApart(seqs)) lines.push(seq.join(' '));
   }
   const unique = withoutCovered([...new Set(lines)]).slice(0, MAX_LINES);
-  return { text: unique.join(', '), lines: unique, error: null };
+  return { text: unique.join(' | '), lines: unique, error: null };
 }
 
 // A word ending the query can't see what follows it in the entry, so a fold an R

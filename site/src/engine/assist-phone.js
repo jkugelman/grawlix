@@ -29,7 +29,7 @@ export const PHONE_CHEAT = [
   { code: '[^ R]', desc: 'none of these', insert: '[^ ]', caret: 3, spaced: true },
   { code: '(NG)', desc: 'must follow, unmarked', insert: '()', caret: 1, spaced: true },
   { code: '(^ R)', desc: 'mustn\u2019t follow', insert: '(^ )', caret: 3, spaced: true },
-  { code: 'A, B', desc: 'either one', insert: ', ' },
+  { code: 'A|B', desc: 'either one', insert: '|' },
   { code: 'AA1', desc: 'stress: 0, 1 or 2' },
   ...SOUNDS.map(([name, word]) => ({ code: name, desc: word, insert: name, spaced: true, dense: true })),
 ];

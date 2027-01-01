@@ -289,5 +289,5 @@ test('Phone search errors: stress, parentheses, and what a replacement can’t h
   assert.match(text(analyzePhone('S (N) OW').error.msg), /start or the end/);
   assert.ok(analyzePhone('[AA AO').error.pending);
   assert.match(text(analyzePhone('S *', { replacement: true }).error.msg), /replacement/);
-  assert.equal(analyzePhone('S [AA AO] T, K @ (NG), (^ S) N OW (^ Z)').error, null);
+  assert.equal(analyzePhone('S [AA AO] T | K @ (NG)|(^ S) N OW (^ Z)').error, null);
 });

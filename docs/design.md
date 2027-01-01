@@ -730,9 +730,9 @@ The panel holds, nearest the box first:
 Search, the box people type in most, gets no reading: its syntax is a handful of symbols, and a sentence restating `c?t` is clutter.
 
 **Phone search shows its sounds, not a sentence.**
-In place of a reading, the Phone search panel lists the query translated into sounds, one **Searching for** line per alternative (the replace box's panel says **Replacing with**), colored like the box, with each line but the last ending in the comma that separates alternatives when typed.
+In place of a reading, the Phone search panel lists the query translated into sounds, one **Searching for** line per alternative (the replace box's panel says **Replacing with**), colored like the box, with each line but the last ending in the pipe that separates alternatives when typed.
 That is the exact text the tool searches ([`phonetics.md`](phonetics.md) § *Phone search and letter–sound alignment*), so a lowercase word teaches its ARPABET.
-Clicking the lines copies them, comma-joined, and says so in a toast; the block is one button, so copying costs the panel no extra row.
+Clicking the lines copies them, pipe-joined, and says so in a toast; the block is one button, so copying costs the panel no extra row.
 Translating needs the pronunciation dictionary, which only the worker holds, so the panel asks with `fetchPhoneQuery` ([`worker-protocol.md`](worker-protocol.md)) and repaints when the answer lands; coloring, the dialect's own errors and the cheat sheet are local and show at once.
 A word with no pronunciation comes back as an error placed on the word.
 A lone lowercase consonant letter gets a hint: `s` is a word, the letter name EH S, and the fix writes the sound `S`.

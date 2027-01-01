@@ -177,8 +177,8 @@ const Panel = (() => {
   }
 
   function linesHTML(d, lines) {
-    copyText = lines.join(', ');
-    const items = lines.map((line, i) => `<code>${mirrorHTML(line, analyzePhone(line), -1)}${i < lines.length - 1 ? '<span class="q-op">,</span>' : ''}</code>`).join('');
+    copyText = lines.join(' | ');
+    const items = lines.map((line, i) => `<code>${mirrorHTML(line, analyzePhone(line), -1)}${i < lines.length - 1 ? '<span class="q-op"> |</span>' : ''}</code>`).join('');
     return `<div class="assist-lines"><button type="button" class="assist-lines-copy" tabindex="-1" data-copy-lines>`
       + `<span class="assist-cheat-head">${esc(d.lines)}</span>${items}</button></div>`;
   }

@@ -265,9 +265,9 @@ export default {
   glyph: params => (isReplacing(params) ? '→' : null),
   matchOn: 'display',
   isInert: params => {
-    const text = (params.entry || '').trim();
-    return !text || !!parsePhoneQuery(text).error
-      || (isReplacing(params) && !!parsePhoneQuery(params.replace, { replacement: true }).error);
+    const runs = ({ alts, error }) => !error && alts.length > 0;
+    return !runs(parsePhoneQuery(params.entry || ''))
+      || (isReplacing(params) && !!params.replace.trim() && !runs(parsePhoneQuery(params.replace, { replacement: true })));
   },
   async prepare(params, ctx) {
     const spacing = await phoneticSpacing(ctx);

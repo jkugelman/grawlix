@@ -2,7 +2,7 @@
 
 // ─── Phone search's sound dialect ────────────────────────────────────────────
 // ARPABET sounds in capitals plus Search's wildcards: `S N OW`, `K [AA AO] T`,
-// `K @ T`, `S T #`, `T AE B IH (NG)`, comma-separated alternatives. Lowercase
+// `K @ T`, `S T #`, `T AE B IH (NG)`, `|` between alternatives. Lowercase
 // words are shorthand that phone-query.js translates into this dialect before
 // anything is compiled, so the dialect is the only thing ever searched.
 // See docs/phonetics.md § Phone search.
@@ -51,7 +51,7 @@ export function bucketHash(code) {
 
 const SINGLE_NAMES = new Set(['B', 'D', 'F', 'G', 'K', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'W', 'Y', 'Z']);
 const DOUBLE_NAMES = new Set([...CONSONANTS, ...VOWELS, 'AX'].filter(n => n.length === 2));
-const SYNTAX = '[](),*?#@^';
+const SYNTAX = '[]()|*?#@^';
 const isSpace = ch => ch === ' ' || ch === '\t' || ch === ' ';
 const hasLower = text => text !== text.toUpperCase();
 // No sound starts with a digit, so 911 can only be a word.
@@ -101,16 +101,11 @@ export function parsePhoneQuery(text, { replacement = false } = {}) {
     group?.parts.push(el);
     alt.e = el.e;
   };
-  const closeAlt = (at, comma) => {
+  // An empty side is ignored, as Search ignores it, so `knee|` still searches.
+  const closeAlt = () => {
     if (group) fail({ s: group.s, e: group.s + 1, msg: `This ${code('(')} is never closed.`, ...PENDING });
     group = null;
-    if (!alt || !alt.parts.length) {
-      if (comma) fail({ s: at, e: at + 1, msg: 'There are no sounds before this comma.', ...FINAL });
-      else if (alts.length) fail({ s: at - 1, e: at, msg: 'There are no sounds after this comma.', ...PENDING });
-      alt = null;
-      return;
-    }
-    alts.push(shapeAlt(alt, fail));
+    if (alt?.parts.length) alts.push(shapeAlt(alt, fail));
     alt = null;
   };
 
@@ -118,9 +113,9 @@ export function parsePhoneQuery(text, { replacement = false } = {}) {
   while (i < text.length) {
     const ch = text[i];
     if (isSpace(ch)) { i++; continue; }
-    if (ch === ',') {
+    if (ch === '|') {
       tokens.push({ s: i, e: i + 1, kind: 'op' });
-      closeAlt(i, true);
+      closeAlt();
       i++;
       continue;
     }
@@ -193,7 +188,7 @@ export function parsePhoneQuery(text, { replacement = false } = {}) {
       continue;
     }
     let end = i;
-    while (end < text.length && !isSpace(text[end]) && !SYNTAX.includes(text[end]) && text[end] !== ',') end++;
+    while (end < text.length && !isSpace(text[end]) && !SYNTAX.includes(text[end])) end++;
     const chunk = text.slice(i, end);
     if (isWord(chunk)) {
       if (group) fail({ s: i, e: end, msg: 'Inside parentheses, write sounds in capitals rather than words.', fixes: [{ label: `Use ${chunk.toUpperCase()}`, s: i, e: end, text: chunk.toUpperCase() }], ...FINAL });
@@ -220,7 +215,7 @@ export function parsePhoneQuery(text, { replacement = false } = {}) {
     }
     i = end;
   }
-  closeAlt(text.length, false);
+  closeAlt();
   return { tokens, alts: error ? [] : alts, error };
 }
 
@@ -258,7 +253,7 @@ function parseSet(text, s, end, fail) {
       continue;
     }
     let j = i;
-    while (j < end && !isSpace(text[j]) && !SYNTAX.includes(text[j]) && text[j] !== ',') j++;
+    while (j < end && !isSpace(text[j]) && !SYNTAX.includes(text[j])) j++;
     if (j === i) {
       tokens.push({ s: i, e: i + 1, kind: 'bad' });
       fail({ s: i, e: i + 1, msg: `Brackets hold sounds, like ${code('[AA AO]')}; ${code(ch)} can’t go inside.`, ...FINAL });

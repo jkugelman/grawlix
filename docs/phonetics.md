@@ -216,7 +216,7 @@ Its query is written in a small **sound dialect**: ARPABET sounds in capitals pl
 | `[AA AO]`, `[^ R]` | one sound of the set, or not in it |
 | `(NG)` | at the start or end: sounds that must be there but aren't part of the match |
 | `(^ R)` | at the start or end: sounds that mustn't be there; the entry's edge counts as not there |
-| `A, B` | either alternative |
+| `A \| B` | either alternative; an empty side is ignored |
 | `knight` | a word, read through CMU and written out as sounds |
 
 Capitals run together greedily, longest name first, so `SNOW` is S N OW, `SH` is SH, and `S HH` needs the space.
@@ -246,11 +246,11 @@ Each fold is written into the set in both directions, so a sound on either side 
 
 The folds look only inside a word, since across a break WE RACE would lose its IY.
 They judge context by the query's own sounds, except at the query's end, where what follows is the entry's: there a fold an R would have stopped is split off behind a `(^ …)`.
-So `ma` is `M AA, M AO (^ R)` and doesn't find MORE, and `pair` is `P EH R, P EY R (^ @)` and doesn't find PAYROLL.
+So `ma` is `M AA | M AO (^ R)` and doesn't find MORE, and `pair` is `P EH R | P EY R (^ @)` and doesn't find PAYROLL.
 The syntax can't see a word break inside an entry, which costs a few edge cases: `tour` finds ALL TOO REAL, `are` misses SAW RIGHT THROUGH ME, and `toughie` finds LIFT A FINGER, since `(NG)` can't say "no G after it in the same word".
 A word's readings are combined across a run of words, capped at 16, and a line another line already covers is dropped.
 Readings that differ in just one sound share a line, with a set there: READ is `R [EH IY] D`, EITHER `[AY IY] DH ER`.
-Readings further apart keep their own lines, since sets in two places would also match crossings neither reading has; alternatives typed with commas are never merged.
+Readings further apart keep their own lines, since sets in two places would also match crossings neither reading has; alternatives typed with pipes are never merged.
 A word with no pronunciation is an error the panel places on the word.
 
 **Matching.**

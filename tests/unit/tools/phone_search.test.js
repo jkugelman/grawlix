@@ -327,7 +327,7 @@ test('a replacement’s AA stays apart from AO before an R the entry puts after 
   setCmuDict({ MARSHA: ['M AA1 R SH AH0'], PORSCHE: ['P AO1 R SH AH0'], PARSHA: ['P AA1 R SH AH0'], MA: ['M AA1'], PA: ['P AA1'] });
   const specs = ['marsha', 'porsche', 'parsha'];
   sameVisible(await visible(specs, replace('ma', 'pa', 'start')), [['marsha', 'parsha']]);
-  sameVisible(await visible(specs, replace('ma', 'P AA, P AO (^ R)', 'start')), [['marsha', 'parsha']]);
+  sameVisible(await visible(specs, replace('ma', 'P AA | P AO (^ R)', 'start')), [['marsha', 'parsha']]);
   sameVisible(await visible(specs, replace('ma', 'P [AA AO]', 'start')), [['marsha', 'parsha'], ['marsha', 'porsche']]);
 });
 
@@ -384,12 +384,15 @@ test('typed sounds are raw: AO doesn’t meet AA, and a set says when it should'
   assert.deepEqual(await hits(['cot', 'caught'], 'caught'), { cot: ['cot'] });
 });
 
-test('wildcards and comma alternatives', async () => {
+test('wildcards and piped alternatives', async () => {
   seedSnow();
   const specs = ['cat', 'kit', 'coat', 'car', 'scar'];
   const found = async (entry, mode) => visible(specs, [{ tool: 'phone_search', params: { entry, mode } }]);
   sameVisible(await found('K @ T', 'full'), ['cat', 'coat', 'kit']);
-  sameVisible(await found('K AE T, K AA R', 'full'), ['car', 'cat']);
+  sameVisible(await found('K AE T|K AA R', 'full'), ['car', 'cat']);
+  sameVisible(await found('cat|car', 'end'), ['scar']);
+  sameVisible(await found('K AE T|', 'full'), ['cat']);
+  sameVisible(await found('|'), specs);
   sameVisible(await found('# K', 'start'), ['scar']);
 });
 
@@ -420,7 +423,7 @@ test('pronunciations one sound apart share a line, and further apart don’t', (
   assert.deepEqual(lines('read'), ['R [EH IY] D']);
   assert.deepEqual(lines('tomato'), ['T [AH AX] M [AA AO EY] T OW']);
   assert.deepEqual(lines('pecan'), ['P [IH AX] K [AA AO] N', 'P IY K [AA AE AH AO AX] N']);
-  assert.deepEqual(lines('read, R AA D'), ['R [EH IY] D', 'R AA D']);
+  assert.deepEqual(lines('read | R AA D'), ['R [EH IY] D', 'R AA D']);
 });
 
 test('pasting a query’s translation searches the same way, but for the hidden query words', async () => {
