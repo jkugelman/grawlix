@@ -41,7 +41,7 @@ header h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-hei
 /* Three boxes on a darker desk: wordlist bar, tools, entries. The pinned layers
    are desk-colored so rows scrolling behind don't show in the gaps or corners. */
 #app { background: var(--desk); padding: var(--box-gap) var(--box-inset); overflow: clip; flex: 1 1 auto; display: flex; flex-direction: column; }
-@media (max-width: 759px) { :root { --box-gap: 5px; --box-inset: 0px; } }
+@media (max-width: 599px) { :root { --box-gap: 5px; --box-inset: 0px; } }
 
 #add-fab { position: fixed; right: 24px; bottom: 24px; z-index: 40; width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%; background: var(--accent); color: white; font-size: 26px; line-height: 1; box-shadow: 0 4px 14px rgba(0,0,0,0.32); transition: background 0.12s, transform 0.12s, box-shadow 0.12s; }
 #add-fab:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 7px 20px rgba(0,0,0,0.38); }
